@@ -13,6 +13,7 @@ import {
   LOGOUT_PATH,
   MEMORIES_PATH,
   QUEUE_CANCEL_PATH,
+  SEARCH_PATH,
   SESSION_PATH,
   SETUP_PATH,
   TASKS_PATH,
@@ -33,6 +34,7 @@ import type { Conversations } from '../conversations/conversations.ts';
 import type { FigureCounter } from '../figures/figures.ts';
 import type { Files } from '../files/files.ts';
 import type { Memories } from '../memories/memories.ts';
+import type { Search } from '../search/search.ts';
 import type { Storage } from '../storage/database.ts';
 import type { Tasks } from '../tasks/tasks.ts';
 import {
@@ -49,6 +51,7 @@ import { createFileRoutes } from './files.ts';
 import { fail, readTexts } from './http.ts';
 import { createInterfaceSettingsRoutes } from './interfaceSettings.ts';
 import { createMemoryRoutes } from './memories.ts';
+import { createSearchRoutes } from './search.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
 import { createTaskRoutes } from './tasks.ts';
 
@@ -97,6 +100,7 @@ export interface AppOptions extends Supervision {
   tasks: Tasks;
   files: Files;
   memories: Memories;
+  search: Search;
   /** Missing where there is no folder for them. */
   backups?: Backups | undefined;
   storage: Storage;
@@ -114,6 +118,7 @@ export function createApp({
   tasks,
   files,
   memories,
+  search,
   backups,
   storage,
   figures,
@@ -217,6 +222,12 @@ export function createApp({
   app.get(AI_STATUS_PATH, async (_request, response) => {
     response.json(await ai.status());
   });
+  // For an employee with whom there is no conversation yet.
+  app.get(`${AI_STATUS_PATH}/:agentId`, async (request, response) => {
+    const agent = roster.find(request.params.agentId);
+    if (!agent) fail(response, { error: 'not_found' });
+    else response.json(await ai.status(agent.id));
+  });
 
   app.post(QUEUE_CANCEL_PATH, (_request, response) => {
     conversations.stopAll();
@@ -235,8 +246,9 @@ export function createApp({
   app.use(FIGURES_PATH, createFigureRoutes(figures));
   app.use(
     CHAT_PATH,
-    createChatRoutes(conversations, roster, () => control.state().paused),
+    createChatRoutes(conversations, () => control.state().paused),
   );
+  app.use(SEARCH_PATH, createSearchRoutes(search));
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

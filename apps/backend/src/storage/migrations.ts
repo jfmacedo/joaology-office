@@ -38,6 +38,41 @@ export const memoryPlace = (memoryId: string) => [
   'content',
 ];
 
+/** The same for a conversation, and for one message in it. */
+export const conversationPlace = (
+  conversationId: string,
+  column: 'title' | 'context',
+) => ['conversations', conversationId, column];
+/** The CEO, an employee, or what a tool has returned. */
+export type MessageRole = 'user' | 'assistant' | 'tool';
+/** One piece of a message. It includes who speaks, so nobody can swap that. */
+export const partPlace = (
+  message: {
+    conversationId: string;
+    turnId: number;
+    id: number;
+    role: MessageRole;
+  },
+  position: number,
+  kind: string,
+  column: 'content' | 'for_model',
+) => [
+  'message_parts',
+  message.conversationId,
+  String(message.turnId),
+  String(message.id),
+  message.role,
+  String(position),
+  kind,
+  column,
+];
+/** Only for databases of version 9, where a turn held its own texts. */
+export const oldTurnPlace = (
+  conversationId: string,
+  turnId: number,
+  column: 'question' | 'sent' | 'answer',
+) => ['conversation_turns', conversationId, String(turnId), column];
+
 /** Encrypts the texts of the profiles. Keys and languages stay readable. */
 function encryptProfiles(database: DatabaseSync, cipher: Cipher): void {
   database.exec(`
@@ -159,6 +194,169 @@ function recordAiRequests(database: DatabaseSync, cipher: Cipher): void {
      WHERE problem IS NULL OR problem <> 'disabled'`,
   );
   for (const row of asked.all()) add.run(lengthOf(row), String(row.id));
+}
+
+/**
+ * Gives every message a row of its own. A turn stays as the record of one
+ * piece of work, and can have any number of messages. A message has parts,
+ * named without the words of any provider. Only text is written today.
+ */
+function separateMessages(database: DatabaseSync, cipher: Cipher): void {
+  database.exec(`
+    CREATE TABLE new_turns (
+      id INTEGER PRIMARY KEY,
+      conversation_id TEXT NOT NULL
+        REFERENCES conversations (id) ON DELETE CASCADE,
+      -- Who does the work. Today always the employee of the conversation.
+      agent_id TEXT NOT NULL REFERENCES agents (id),
+      usual TEXT NOT NULL CHECK (usual IN ('en', 'pt')),
+      state TEXT NOT NULL CHECK (state <> ''),
+      memories INTEGER NOT NULL CHECK (memories >= 0),
+      provider TEXT,
+      model TEXT,
+      simulated INTEGER CHECK (simulated IN (0, 1)),
+      created_at INTEGER NOT NULL,
+      ended_at INTEGER,
+      UNIQUE (id, conversation_id),
+      CHECK ((state = 'running') = (ended_at IS NULL))
+    ) STRICT;
+
+    INSERT INTO new_turns
+    SELECT turns.id, conversation_id, agent_id, usual, state, memories,
+      provider, model, simulated, turns.created_at, ended_at
+    FROM conversation_turns AS turns
+    JOIN conversations ON conversations.id = conversation_id;
+
+    CREATE TABLE messages (
+      id INTEGER PRIMARY KEY,
+      conversation_id TEXT NOT NULL,
+      turn_id INTEGER NOT NULL,
+      -- The order in the turn.
+      position INTEGER NOT NULL CHECK (position >= 0),
+      role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'tool')),
+      -- The employee who wrote it, or whose tool it was.
+      agent_id TEXT REFERENCES agents (id),
+      created_at INTEGER NOT NULL,
+      UNIQUE (turn_id, position),
+      FOREIGN KEY (turn_id, conversation_id)
+        REFERENCES new_turns (id, conversation_id) ON DELETE CASCADE,
+      CHECK ((role = 'user') = (agent_id IS NULL))
+    ) STRICT;
+
+    CREATE TABLE message_parts (
+      message_id INTEGER NOT NULL REFERENCES messages (id) ON DELETE CASCADE,
+      position INTEGER NOT NULL CHECK (position >= 0),
+      kind TEXT NOT NULL CHECK (kind IN
+        ('text', 'image', 'document', 'tool_call', 'tool_result')),
+      -- Encrypted: the text, a caption, or what a tool was given or returned.
+      content BLOB CHECK (length(content) >= 29),
+      -- What the model gets instead of the text, such as with reminders.
+      for_model BLOB CHECK (length(for_model) >= 29),
+      -- Never a copy. A deleted file leaves an empty reference.
+      file_id TEXT REFERENCES files (id) ON DELETE SET NULL,
+      -- The office's own ID, which joins a result to its call.
+      call_id TEXT CHECK (length(call_id) = 36),
+      PRIMARY KEY (message_id, position),
+      CHECK (content IS NOT NULL OR kind IN ('image', 'document')),
+      CHECK (for_model IS NULL OR kind = 'text'),
+      CHECK (file_id IS NULL OR kind IN ('image', 'document')),
+      CHECK ((call_id IS NOT NULL) = (kind IN ('tool_call', 'tool_result')))
+    ) STRICT;
+
+    CREATE INDEX message_parts_by_file ON message_parts (file_id)
+      WHERE file_id IS NOT NULL;
+  `);
+
+  const addMessage = database.prepare(
+    'INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?)',
+  );
+  const addText = database.prepare(
+    `INSERT INTO message_parts (message_id, position, kind, content, for_model)
+     VALUES (?, 0, 'text', ?, ?)`,
+  );
+  let id = 0;
+  const turns = database
+    .prepare(
+      `SELECT turns.*, agent_id FROM conversation_turns AS turns
+       JOIN conversations ON conversations.id = conversation_id
+       ORDER BY turns.id`,
+    )
+    .iterate();
+  for (const turn of turns) {
+    const conversationId = String(turn.conversation_id);
+    const turnId = Number(turn.id);
+    const move = (
+      from: 'question' | 'sent' | 'answer',
+      role: MessageRole,
+      to: 'content' | 'for_model',
+    ) => {
+      const sealed = turn[from] as Uint8Array;
+      let text: string;
+      try {
+        text = cipher.open(oldTurnPlace(conversationId, turnId, from), sealed);
+      } catch {
+        // It was damaged before. It stays so, instead of being thrown away or
+        // keeping the office from starting.
+        return sealed;
+      }
+      const message = { conversationId, turnId, id, role };
+      return text && cipher.seal(partPlace(message, 0, 'text', to), text);
+    };
+    id++;
+    addMessage.run(
+      id,
+      conversationId,
+      turnId,
+      0,
+      'user',
+      null,
+      turn.created_at!,
+    );
+    addText.run(
+      id,
+      move('question', 'user', 'content'),
+      move('sent', 'user', 'for_model'),
+    );
+    id++;
+    const answer = move('answer', 'assistant', 'content');
+    if (!answer) continue;
+    // Only its end is known.
+    const at = turn.ended_at ?? turn.created_at!;
+    addMessage.run(
+      id,
+      conversationId,
+      turnId,
+      1,
+      'assistant',
+      turn.agent_id!,
+      at,
+    );
+    addText.run(id, answer, null);
+  }
+
+  database.exec(`
+    CREATE TABLE new_turn_memories (
+      turn_id INTEGER NOT NULL REFERENCES new_turns (id) ON DELETE CASCADE,
+      memory_id TEXT NOT NULL REFERENCES memories (id) ON DELETE CASCADE,
+      version INTEGER NOT NULL CHECK (version > 0),
+      PRIMARY KEY (turn_id, memory_id)
+    ) STRICT;
+    INSERT INTO new_turn_memories SELECT * FROM turn_memories;
+
+    DROP TABLE turn_memories;
+    DROP TABLE conversation_turns;
+    -- This also corrects the references of the other tables.
+    ALTER TABLE new_turns RENAME TO conversation_turns;
+    ALTER TABLE new_turn_memories RENAME TO turn_memories;
+
+    CREATE INDEX turn_memories_by_memory ON turn_memories (memory_id);
+    CREATE INDEX turns_by_conversation
+      ON conversation_turns (conversation_id, id);
+    -- Several employees could work in one conversation later.
+    CREATE UNIQUE INDEX one_answer_per_employee
+      ON conversation_turns (conversation_id, agent_id)
+      WHERE state = 'running';
+  `);
 }
 
 /**
@@ -404,4 +602,64 @@ export const MIGRATIONS: readonly Migration[] = [
     updated_at INTEGER NOT NULL
   ) STRICT;
   `,
+  // Conversations (P15). Every word is encrypted. An answer that is being
+  // written has the state 'running', so that a restart finds it again. The
+  // provider is only written down here: which one answers is in the AI settings.
+  `
+  CREATE TABLE conversations (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    created_by TEXT NOT NULL,
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    title BLOB CHECK (length(title) > 29),
+    -- What the CEO wrote about the project, only for this conversation.
+    context BLOB CHECK (length(context) > 29),
+    -- The model reads nothing before this message.
+    read_from INTEGER NOT NULL CHECK (read_from >= 0),
+    archived_at INTEGER,
+    version INTEGER NOT NULL CHECK (version > 0),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE INDEX conversations_by_update ON conversations (updated_at);
+
+  -- One message of the CEO and its answer.
+  CREATE TABLE conversation_turns (
+    id INTEGER PRIMARY KEY,
+    conversation_id TEXT NOT NULL
+      REFERENCES conversations (id) ON DELETE CASCADE,
+    question BLOB NOT NULL CHECK (length(question) > 29),
+    -- The same with the reminders for the model.
+    sent BLOB NOT NULL CHECK (length(sent) > 29),
+    usual TEXT NOT NULL CHECK (usual IN ('en', 'pt')),
+    answer BLOB NOT NULL CHECK (length(answer) >= 29),
+    state TEXT NOT NULL CHECK (state <> ''),
+    memories INTEGER NOT NULL CHECK (memories >= 0),
+    provider TEXT,
+    model TEXT,
+    simulated INTEGER CHECK (simulated IN (0, 1)),
+    created_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    CHECK ((state = 'running') = (ended_at IS NULL))
+  ) STRICT;
+
+  CREATE INDEX turns_by_conversation
+    ON conversation_turns (conversation_id, id);
+  CREATE UNIQUE INDEX one_answer_per_conversation
+    ON conversation_turns (conversation_id) WHERE state = 'running';
+
+  -- Which memories were given with a message. A deleted memory is also gone
+  -- from here.
+  CREATE TABLE turn_memories (
+    turn_id INTEGER NOT NULL
+      REFERENCES conversation_turns (id) ON DELETE CASCADE,
+    memory_id TEXT NOT NULL REFERENCES memories (id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version > 0),
+    PRIMARY KEY (turn_id, memory_id)
+  ) STRICT;
+
+  CREATE INDEX turn_memories_by_memory ON turn_memories (memory_id);
+  `,
+  // Every message in a row of its own (P15).
+  separateMessages,
 ];

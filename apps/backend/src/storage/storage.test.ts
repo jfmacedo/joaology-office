@@ -89,6 +89,8 @@ describe('migrations', () => {
       'agent_profiles',
       'agents',
       'ai_requests',
+      'conversation_turns',
+      'conversations',
       'credentials',
       'departments',
       'encryption',
@@ -97,10 +99,13 @@ describe('migrations', () => {
       'memories',
       'memory_grants',
       'memory_settings',
+      'message_parts',
+      'messages',
       'sessions',
       'task_executions',
       'task_files',
       'tasks',
+      'turn_memories',
       'users',
     ]);
     expect(readdirSync(folder).filter((file) => /version/.test(file))).toEqual(

@@ -66,7 +66,10 @@ export function useLive() {
             void figureStore.load();
             break;
           case 'chat':
-            chatStore.apply(event.agentId, event.event);
+            chatStore.apply(event.conversationId, event.event);
+            break;
+          case 'conversations':
+            void chatStore.loadList();
         }
       },
       onLost: () => {

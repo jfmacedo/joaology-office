@@ -555,3 +555,22 @@ describe('the upgrade that adds the copy of the settings', () => {
     expect(filesWith(SECRET)).toEqual([]);
   });
 });
+
+describe('the upgrade that adds conversations', () => {
+  it('keeps the employees, and makes an encrypted copy', () => {
+    makeOld();
+    const before = openDatabase(folder, store, MIGRATIONS.slice(0, 8));
+    createRoster(before);
+    const employees = createRoster(before).all();
+    before.database.close();
+
+    const after = openDatabase(folder, store);
+    expect(createRoster(after).all()).toEqual(employees);
+    expect(after.database.prepare('SELECT * FROM conversations').all()).toEqual(
+      [],
+    );
+    after.database.close();
+    expect(listCopies(folder)).toContain('office-version-8.db');
+    expect(filesWith(SECRET)).toEqual([]);
+  });
+});

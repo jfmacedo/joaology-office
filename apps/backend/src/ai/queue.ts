@@ -16,6 +16,7 @@ export interface Ticket {
   agentId: string;
   /** Only shown, so that a page can tell tasks from messages. */
   taskId?: string | undefined;
+  conversationId?: string | undefined;
   memory?: boolean | undefined;
   lane: Lane;
   signal?: AbortSignal | undefined;
@@ -28,6 +29,7 @@ export interface Ticket {
 interface Item {
   agentId: string;
   taskId?: string | undefined;
+  conversationId?: string | undefined;
   memory?: boolean | undefined;
   lane: Lane;
   state: QueueState;
@@ -52,10 +54,11 @@ export function createQueue({
 
   const entries = (): Queue =>
     [...items.filter((one) => !isWaiting(one)), ...items.filter(isWaiting)].map(
-      ({ agentId, taskId, memory, state }) => ({
+      ({ agentId, taskId, conversationId, memory, state }) => ({
         agentId,
         state,
         ...(taskId !== undefined && { taskId }),
+        ...(conversationId !== undefined && { conversationId }),
         ...(memory && { memory }),
       }),
     );
@@ -117,7 +120,16 @@ export function createQueue({
      * end when its signal says so. If it doesn't, it is given up.
      */
     async run<T>(
-      { agentId, taskId, memory, lane, signal, onQueued, onStart }: Ticket,
+      {
+        agentId,
+        taskId,
+        conversationId,
+        memory,
+        lane,
+        signal,
+        onQueued,
+        onStart,
+      }: Ticket,
       work: (onWriting: () => void, signal: AbortSignal) => Promise<T>,
     ): Promise<T> {
       if (paused) throw new AiError('paused');
@@ -137,6 +149,7 @@ export function createQueue({
       const item: Item = {
         agentId,
         taskId,
+        conversationId,
         memory,
         lane,
         state: 'waiting',

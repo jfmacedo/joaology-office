@@ -1,4 +1,3 @@
-import { INITIAL_TEAM } from '@office/shared';
 import { useCallback, useState } from 'react';
 import { Indicators } from '../app/Indicators.tsx';
 import { SidePanel } from '../app/SidePanel.tsx';
@@ -11,6 +10,8 @@ import { findPerson } from '../people/roster.ts';
 
 interface OfficePageProps {
   active: boolean;
+  selectedId: string | null;
+  onSelect: (personId: string | null) => void;
   backdrop: string;
   /** Shows only the 3D view. The panels keep their state meanwhile. */
   focusMode: boolean;
@@ -18,25 +19,28 @@ interface OfficePageProps {
 }
 
 /**
- * One selection for the directory, the 3D view and the profile. It starts with
- * the CEO and is then changed only by the owner.
+ * One selection for the directory, the 3D view and the profile. Only the owner
+ * changes it.
  */
 export function OfficePage({
   active,
+  selectedId,
+  onSelect,
   backdrop,
   focusMode,
   onFocusModeChange,
 }: OfficePageProps) {
   const { t, locale } = useI18n();
-  const [selectedId, setSelectedId] = useState<string | null>(
-    INITIAL_TEAM.ceo.id,
-  );
   /** The camera follows this employee, who is always the selected one. */
-  const [followedId, setFollowedId] = useState<string | null>(null);
-  const select = useCallback((personId: string | null) => {
-    setSelectedId(personId);
-    setFollowedId((followed) => (followed === personId ? followed : null));
-  }, []);
+  const [followed, setFollowedId] = useState<string | null>(null);
+  const followedId = followed === selectedId ? followed : null;
+  const select = useCallback(
+    (personId: string | null) => {
+      onSelect(personId);
+      setFollowedId((one) => (one === personId ? one : null));
+    },
+    [onSelect],
+  );
   const stopFollowing = useCallback(() => {
     setFollowedId(null);
   }, []);

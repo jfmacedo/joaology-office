@@ -23,6 +23,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createInterfaceSettings } from '../api/interfaceSettings.ts';
 import { createLive } from '../live/live.ts';
+import { createConversationStore } from '../conversations/conversationStore.ts';
 import { openDatabase, type Storage } from '../storage/database.ts';
 import { createKeyMemory } from '../storage/keychain.ts';
 import {
@@ -284,6 +285,55 @@ describe('a backup', () => {
     cpSync(join(other.path, 'office.db.encrypted'), join(one.path, 'x'));
     cpSync(join(one.path, 'x'), join(one.path, 'office.db.encrypted'));
     expect(await problem(verifyBackup(one.path, cipher))).toBe('damaged');
+  });
+
+  it('brings back the conversations, and nothing of them is readable', async () => {
+    const conversationId = '00000000-0000-4000-8000-000000000001';
+    const words = 'Synthetic words of a conversation';
+    const open = () => {
+      const storage = mac.open();
+      return {
+        storage,
+        store: createConversationStore(storage, { onProblem: () => {} }),
+      };
+    };
+    const before = open();
+    before.store.add(
+      { id: conversationId, agentId: 'agent-01', context: words },
+      NOW,
+    );
+    before.store.addTurn(
+      conversationId,
+      {
+        id: 1,
+        question: words,
+        sent: words,
+        usual: 'en',
+        given: [],
+        answer: '',
+        state: 'waiting',
+        createdAt: NOW,
+      },
+      { readFrom: 0 },
+    );
+    const end = { answer: words, state: 'complete' } as const;
+    before.store.end(conversationId, 1, end, NOW);
+    before.storage.database.close();
+    const { path, manifest } = await back();
+    expect(manifest.contents.conversations).toBe(1);
+    for (const [, content] of everything(path)) {
+      expect(Buffer.from(content!, 'base64').includes('Synthetic')).toBe(false);
+    }
+    const deleted = open();
+    deleted.store.removeAll();
+    deleted.storage.database.close();
+    await restore(path);
+    const after = open();
+    expect(after.store.find(conversationId)?.context).toBe(words);
+    expect(after.store.turns(conversationId, 10)).toMatchObject([
+      { question: words, answer: words, state: 'complete' },
+    ]);
+    after.storage.database.close();
   });
 
   it('is not followed through a link', async () => {

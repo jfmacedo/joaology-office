@@ -1,78 +1,144 @@
 import {
+  AI_STATUS_PATH,
   CHAT_PATH,
   CSRF_HEADER,
+  isAiStatus,
+  isApiError,
   isConversation,
+  isConversationList,
+  isConversationSummary,
+  type AiStatus,
+  type ApiErrorCode,
   type ChatLanguage,
   type Conversation,
+  type ConversationChange,
+  type ConversationSummary,
+  type NewConversation,
 } from '@office/shared';
 
 /** The backend didn't do it: there is no session, or no usable answer. */
 export type ChatFailure =
-  'signed_out' | 'unreachable' | 'already_answering' | 'paused';
+  | 'signed_out'
+  | 'unreachable'
+  | 'already_answering'
+  | 'paused'
+  | 'archived'
+  /** It changed or was deleted meanwhile, for example in another window. */
+  | 'outdated'
+  | 'secret'
+  | 'storage_full';
 
-function failureOf({ status }: Response): ChatFailure {
-  // Another page was faster.
-  if (status === 409) return 'already_answering';
-  if (status === 423) return 'paused';
+const FAILURES: Partial<Record<ApiErrorCode, ChatFailure>> = {
+  already_answering: 'already_answering',
+  archived: 'archived',
+  contains_secret: 'secret',
+  not_found: 'outdated',
+  office_paused: 'paused',
+  outdated: 'outdated',
+  storage_full: 'storage_full',
+};
+
+async function failureOf(response: Response): Promise<ChatFailure> {
   // 403 means that the page belongs to an older session.
-  return status === 401 || status === 403 ? 'signed_out' : 'unreachable';
+  if (response.status === 401 || response.status === 403) return 'signed_out';
+  const body: unknown = await response.json();
+  return (isApiError(body) && FAILURES[body.error]) || 'unreachable';
 }
 
-export async function loadConversation(
-  agentId: string,
-): Promise<Conversation | ChatFailure> {
+/** The checked answer, or why there is none. */
+async function ask<Answer>(
+  path: string,
+  isAnswer: (value: unknown) => value is Answer,
+  init: RequestInit = {},
+): Promise<Answer | ChatFailure> {
   try {
-    const response = await fetch(`${CHAT_PATH}/${agentId}`, {
-      cache: 'no-store',
-    });
-    if (!response.ok) return failureOf(response);
+    const response = await fetch(path, { cache: 'no-store', ...init });
+    if (!response.ok) return await failureOf(response);
     const body: unknown = await response.json();
-    return isConversation(body) ? body : 'unreachable';
+    return isAnswer(body) ? body : 'unreachable';
   } catch {
     return 'unreachable';
   }
 }
 
-/** Stops the answer, or deletes the whole conversation. */
-export async function changeConversation(
-  agentId: string,
-  change: 'stop' | 'delete',
-  csrfToken: string,
+/** For what is only confirmed. */
+async function change(
+  path: string,
+  init: RequestInit,
 ): Promise<ChatFailure | undefined> {
-  const path = `${CHAT_PATH}/${agentId}`;
   try {
-    const response = await fetch(change === 'stop' ? `${path}/stop` : path, {
-      method: change === 'stop' ? 'POST' : 'DELETE',
-      headers: { [CSRF_HEADER]: csrfToken },
-    });
-    return response.ok ? undefined : failureOf(response);
+    const response = await fetch(path, init);
+    return response.ok ? undefined : await failureOf(response);
   } catch {
     return 'unreachable';
   }
 }
 
-export interface Question {
-  agentId: string;
-  text: string;
-  language: ChatLanguage;
-  csrfToken: string;
-}
+const sending = (
+  method: 'POST' | 'PATCH',
+  body: unknown,
+  csrfToken: string,
+): RequestInit => ({
+  method,
+  headers: { 'content-type': 'application/json', [CSRF_HEADER]: csrfToken },
+  body: JSON.stringify(body),
+});
+
+export const loadConversations = () => ask(CHAT_PATH, isConversationList);
+
+/** The latest messages, or those before a certain one. */
+export const loadConversation = (
+  id: string,
+  before?: number,
+): Promise<Conversation | ChatFailure> =>
+  ask(
+    `${CHAT_PATH}/${id}${before === undefined ? '' : `?before=${before}`}`,
+    isConversation,
+  );
+
+/** Who would answer, before there is a conversation. */
+export const loadAiStatus = (
+  agentId: string,
+): Promise<AiStatus | ChatFailure> =>
+  ask(`${AI_STATUS_PATH}/${agentId}`, isAiStatus);
+
+export const createConversation = (
+  conversation: NewConversation,
+  csrfToken: string,
+): Promise<ConversationSummary | ChatFailure> =>
+  ask(
+    CHAT_PATH,
+    isConversationSummary,
+    sending('POST', conversation, csrfToken),
+  );
+
+export const editConversation = (
+  id: string,
+  changed: ConversationChange,
+  csrfToken: string,
+): Promise<ConversationSummary | ChatFailure> =>
+  ask(
+    `${CHAT_PATH}/${id}`,
+    isConversationSummary,
+    sending('PATCH', changed, csrfToken),
+  );
+
+/** One, or without an ID all of them. */
+export const deleteConversation = (id: string | undefined, csrfToken: string) =>
+  change(id === undefined ? CHAT_PATH : `${CHAT_PATH}/${id}`, {
+    method: 'DELETE',
+    headers: { [CSRF_HEADER]: csrfToken },
+  });
+
+export const stopAnswer = (id: string, csrfToken: string) =>
+  change(`${CHAT_PATH}/${id}/stop`, {
+    method: 'POST',
+    headers: { [CSRF_HEADER]: csrfToken },
+  });
 
 /** Sends a message. The answer follows through the live events. */
-export async function askAgent({
-  agentId,
-  text,
-  language,
-  csrfToken,
-}: Question): Promise<ChatFailure | undefined> {
-  try {
-    const response = await fetch(`${CHAT_PATH}/${agentId}/messages`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', [CSRF_HEADER]: csrfToken },
-      body: JSON.stringify({ text, language }),
-    });
-    return response.ok ? undefined : failureOf(response);
-  } catch {
-    return 'unreachable';
-  }
-}
+export const sendMessage = (
+  id: string,
+  message: { text: string; language: ChatLanguage },
+  csrfToken: string,
+) => change(`${CHAT_PATH}/${id}/messages`, sending('POST', message, csrfToken));

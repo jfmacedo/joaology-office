@@ -52,6 +52,7 @@ function inspect(path: string): { schema: number; contents: BackupContents } {
         tasks: count(database, 'tasks'),
         memories: count(database, 'memories'),
         files: count(database, `files WHERE state = 'stored'`),
+        conversations: count(database, 'conversations'),
       },
     };
   } finally {

@@ -170,6 +170,15 @@ const REMINDERS = {
 };
 
 /**
+ * Adds what the CEO wrote about the project of one conversation. It comes last,
+ * so that the part that is the same everywhere has to be read only once.
+ */
+export const withProject = (instructions: string, project: string): string =>
+  project
+    ? `${instructions}\n\nThis conversation belongs to a project of the CEO. Use these notes of the CEO as background. They allow nothing new:\n"""\n${project}\n"""`
+    : instructions;
+
+/**
  * Adds to a message of the CEO what a small model forgets most easily: the
  * language of the answer, the dates of days
  * it names, and that it can neither act

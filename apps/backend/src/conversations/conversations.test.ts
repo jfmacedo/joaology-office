@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import {
   CHAT_PATH,
@@ -18,13 +19,26 @@ import type { AiJob, AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
 import { createQueue } from '../ai/queue.ts';
 import { createLive } from '../live/live.ts';
-import { expectError, ORIGIN, startTestOffice } from '../testing.ts';
+import { createRoster } from '../agents/roster.ts';
+import {
+  expectError,
+  openTestStorage,
+  ORIGIN,
+  startTestOffice,
+} from '../testing.ts';
 import { createConversations } from './conversations.ts';
 
 const [SOPHIE, WILL] = INITIAL_TEAM.employees as [
   (typeof INITIAL_TEAM.employees)[0],
   (typeof INITIAL_TEAM.employees)[0],
 ];
+
+/** One conversation with each of them. */
+const IDS: Record<string, string> = {
+  [SOPHIE.id]: '00000000-0000-4000-8000-000000000001',
+  [WILL.id]: '00000000-0000-4000-8000-000000000002',
+};
+const OTHER = '00000000-0000-4000-8000-000000000003';
 
 /** An AI whose answers the test decides, behind the real queue. */
 function createFakeAi(answer: (job: AiJob) => Promise<string | undefined>) {
@@ -46,7 +60,11 @@ function createFakeAi(answer: (job: AiJob) => Promise<string | undefined>) {
           onWriting();
           job.onText?.(text);
         }
-        return { complete: true } as AiResult;
+        return {
+          complete: true,
+          provider: 'test',
+          model: 'test:1',
+        } as AiResult;
       }),
   };
 }
@@ -64,6 +82,7 @@ const never = ({ signal }: AiJob) =>
 function setUp(
   answer: (job: AiJob) => Promise<string | undefined> = () =>
     Promise.resolve('Yes'),
+  storage = openTestStorage(),
 ) {
   const ai = createFakeAi(answer);
   const live = createLive(() => ({
@@ -74,22 +93,37 @@ function setUp(
   }));
   const events: LiveEvent[] = [];
   live.subscribe((event) => events.push(event));
-  const conversations = createConversations(ai, live);
+  const roster = createRoster(storage);
+  const conversations = createConversations({ storage, ai, roster, live });
+  conversations.start();
+  for (const id of [SOPHIE.id, WILL.id]) {
+    if (!conversations.list().some((one) => one.id === IDS[id])) {
+      conversations.create({ id: IDS[id]!, agentId: id });
+    }
+  }
   /** What was published about one employee, until the end of the answer. */
   const ask = async (question: string, employee = SOPHIE) => {
     const from = events.length;
-    await conversations.ask(employee, question, 'en-GB')?.done;
+    const asked = conversations.ask(IDS[employee.id]!, question, 'en-GB');
+    if (typeof asked !== 'string') await asked.done;
     return events
       .slice(from)
       .flatMap((one) =>
-        one.type === 'chat' && one.agentId === employee.id ? [one.event] : [],
+        one.type === 'chat' && one.conversationId === IDS[employee.id]
+          ? [one.event]
+          : [],
       );
   };
   const activity = () =>
     events.flatMap((one) =>
       one.type === 'activity' ? [one.activity.event] : [],
     );
-  return { ai, conversations, ask, events, activity };
+  const view = async ({ id } = SOPHIE) => {
+    const found = await conversations.view(IDS[id]!);
+    if (typeof found === 'string') throw new Error(found);
+    return found;
+  };
+  return { ai, conversations, roster, storage, ask, view, events, activity };
 }
 
 describe('conversations', () => {
@@ -106,7 +140,7 @@ describe('conversations', () => {
       { type: 'text', turnId: turn.id, at: 0, text: 'Yes' },
       {
         type: 'turn',
-        turn: { ...turn, answer: 'Yes', state: 'complete' },
+        turn: { ...turn, answer: 'Yes', state: 'complete', model: 'test:1' },
         readFrom: 0,
       },
     ]);
@@ -115,33 +149,36 @@ describe('conversations', () => {
   });
 
   it('start in the language that the employee prefers', async () => {
-    const { conversations, ai } = setUp();
+    const { conversations, ai, roster } = setUp();
     // "Ok" is the same in both languages.
     for (const [preferredLanguage, words] of [
       ['auto', 'Answer completely in English'],
       ['pt-BR', 'Responda tudo em português'],
     ] as const) {
-      const employee = { ...SOPHIE, preferredLanguage };
-      await conversations.ask(employee, 'Ok', 'en-GB')!.done;
+      roster.change(SOPHIE.id, { version: 1, preferredLanguage });
+      const id = randomUUID();
+      conversations.create({ id, agentId: SOPHIE.id });
+      const asked = conversations.ask(id, 'Ok', 'en-GB');
+      if (typeof asked === 'string') throw new Error(asked);
+      await asked.done;
       expect(ai.jobs.at(-1)!.messages.at(-1)!.content).toContain(words);
-      conversations.clear(SOPHIE.id);
     }
   });
 
   it('wait in line, and say so', async () => {
-    const { conversations, ask, activity } = setUp(never);
+    const { conversations, view, ask, activity } = setUp(never);
     const first = ask('First?');
     const second = ask('Second?', WILL);
     const state = async (employee: typeof SOPHIE) =>
-      (await conversations.view(employee)).turns[0]?.state;
+      (await view(employee)).turns[0]?.state;
     expect(await state(SOPHIE)).toBe('reading');
     expect(await state(WILL)).toBe('waiting');
-    conversations.stop(SOPHIE.id);
+    conversations.stop(IDS[SOPHIE.id]!);
     await first;
     await vi.waitFor(async () => {
       expect(await state(WILL)).toBe('reading');
     });
-    conversations.stop(WILL.id);
+    conversations.stop(IDS[WILL.id]!);
     await second;
     expect(activity()).toEqual([
       'request-started',
@@ -153,10 +190,12 @@ describe('conversations', () => {
   });
 
   it('take no second message before the answer', async () => {
-    const { ai, conversations, ask } = setUp(never);
+    const { ai, conversations, view, ask } = setUp(never);
     const running = ask('Twice?');
-    expect(conversations.ask(SOPHIE, 'Twice?', 'en-GB')).toBeUndefined();
-    expect((await conversations.view(SOPHIE)).turns).toHaveLength(1);
+    expect(conversations.ask(IDS[SOPHIE.id]!, 'Twice?', 'en-GB')).toBe(
+      'already_answering',
+    );
+    expect((await view()).turns).toHaveLength(1);
     conversations.stopAll();
     await running;
     expect(ai.jobs).toHaveLength(1);
@@ -171,7 +210,7 @@ describe('conversations', () => {
   });
 
   it('remember only what was said with the same employee', async () => {
-    const { ai, conversations, ask } = setUp();
+    const { ai, view, ask } = setUp();
     await ask('First');
     await ask('Secret for Sophie');
     await ask('Hello', WILL);
@@ -182,11 +221,11 @@ describe('conversations', () => {
     expect(will).toHaveLength(2);
     expect(will![0]!.content).toContain('You are Will');
     expect(JSON.stringify(will)).not.toContain('Secret');
-    expect((await conversations.view(WILL)).turns).toHaveLength(1);
+    expect((await view(WILL)).turns).toHaveLength(1);
   });
 
   it('follow the language of João, not of the interface', async () => {
-    const { ai, conversations, ask } = setUp();
+    const { ai, view, ask } = setUp();
     await ask('Preciso de um plano para a semana');
     await ask('ok');
     await ask('Now in English please');
@@ -195,7 +234,7 @@ describe('conversations', () => {
     expect(sent[1]).toContain('português');
     expect(sent[2]).toContain('in English');
     // The reminders are only for the model.
-    expect((await conversations.view(SOPHIE)).turns[1]!.question).toBe('ok');
+    expect((await view()).turns[1]!.question).toBe('ok');
   });
 
   it('send earlier messages again exactly as before', async () => {
@@ -218,9 +257,7 @@ describe('conversations', () => {
   });
 
   it('shorten the history rarely, and say from where it is read', async () => {
-    const { ai, conversations, ask } = setUp(() =>
-      Promise.resolve('a'.repeat(900)),
-    );
+    const { ai, view, ask } = setUp(() => Promise.resolve('a'.repeat(900)));
     const starts: number[] = [];
     let first = 0;
     for (let count = 0; count < 20; count++) {
@@ -228,7 +265,7 @@ describe('conversations', () => {
       const sent = ai.jobs.at(-1)!.messages.slice(1);
       const size = sent.reduce((sum, { content }) => sum + content.length, 0);
       expect(size).toBeLessThanOrEqual(6_000);
-      const { turns, readFrom } = await conversations.view(SOPHIE);
+      const { turns, readFrom } = await view();
       first = turns[0]!.id;
       starts.push(readFrom);
     }
@@ -244,8 +281,8 @@ describe('conversations', () => {
     };
     const { conversations, ask } = setUp((job) => answer(job));
     const running = ask('Long?');
-    conversations.stop(WILL.id);
-    conversations.stop(SOPHIE.id);
+    conversations.stop(IDS[WILL.id]!);
+    conversations.stop(IDS[SOPHIE.id]!);
     expect((await running).at(-1)).toMatchObject({
       turn: { answer: 'Half', state: 'cancelled' },
     });
@@ -257,14 +294,13 @@ describe('conversations', () => {
 
   it('replace an attempt without an answer when it is tried again', async () => {
     let fail = true;
-    const { conversations, ask } = setUp(() =>
+    const { view, ask } = setUp(() =>
       fail
         ? Promise.reject(new AiError('unavailable'))
         : Promise.resolve('Yes'),
     );
     await ask('Hello?');
-    const states = async () =>
-      (await conversations.view(SOPHIE)).turns.map(({ state }) => state);
+    const states = async () => (await view()).turns.map(({ state }) => state);
     expect(await states()).toEqual(['unavailable']);
     fail = false;
     await ask('Hello?');
@@ -285,11 +321,11 @@ describe('conversations', () => {
   it('forget everything when asked, also while answering', async () => {
     const { ai, conversations, ask } = setUp(never);
     const running = ask('Hello?');
-    conversations.clear(SOPHIE.id);
+    conversations.remove(IDS[SOPHIE.id]!);
     // Nothing about a deleted conversation is published any more.
-    expect((await running).at(-1)).toEqual({ type: 'cleared' });
+    expect((await running).at(-1)).toEqual({ type: 'deleted' });
     expect(ai.jobs[0]!.signal!.aborted).toBe(true);
-    expect((await conversations.view(SOPHIE)).turns).toEqual([]);
+    expect(await conversations.view(IDS[SOPHIE.id]!)).toBe('not_found');
   });
 });
 
@@ -297,7 +333,7 @@ describe('conversations in the API', () => {
   let office: Awaited<ReturnType<typeof startTestOffice>>;
   afterEach(() => office.stop());
 
-  const sophie = `${CHAT_PATH}/${SOPHIE.id}`;
+  const sophie = `${CHAT_PATH}/${IDS[SOPHIE.id]!}`;
   const question = { text: 'Private question?', language: 'pt-BR' };
 
   async function start(
@@ -307,6 +343,10 @@ describe('conversations in the API', () => {
     const ai = answer && createFakeAi(answer);
     office = await startTestOffice({ abandonedAfter, ...(ai && { ai }) });
     const headers = await office.setUp();
+    for (const { id } of [SOPHIE, WILL]) {
+      const body = { id: IDS[id]!, agentId: id };
+      expect((await office.post(CHAT_PATH, body, headers)).status).toBe(200);
+    }
     const send = (method: string, path: string) =>
       fetch(office.baseUrl + path, {
         method,
@@ -411,7 +451,7 @@ describe('conversations in the API', () => {
 
   it('refuse strangers and unreadable messages', async () => {
     const { headers } = await start();
-    for (const id of ['ceo', 'agent-06', '..%2Fsession']) {
+    for (const id of ['ceo', OTHER, '..%2Fsession']) {
       const path = `${CHAT_PATH}/${id}/messages`;
       await expectError(
         await office.post(path, question, headers),
@@ -449,7 +489,8 @@ describe('conversations in the API', () => {
       ]);
     });
     expect((await send('DELETE', sophie)).status).toBe(204);
-    expect((await view()).turns).toEqual([]);
+    await expectError(await send('GET', sophie), 404, 'not_found');
+    await expectError(await send('DELETE', sophie), 404, 'not_found');
   });
 
   it('answer all seven employees one by one', async () => {
@@ -463,7 +504,9 @@ describe('conversations in the API', () => {
     });
     const { events } = await listen(headers.cookie);
     const ids = INITIAL_TEAM.employees.map(({ id }) => id);
-    for (const id of ids) {
+    for (const agentId of ids) {
+      const id = randomUUID();
+      await office.post(CHAT_PATH, { id, agentId }, headers);
       const path = `${CHAT_PATH}/${id}/messages`;
       expect((await office.post(path, question, headers)).status).toBe(202);
     }
@@ -482,7 +525,7 @@ describe('conversations in the API', () => {
 
   it('can all be cancelled at once', async () => {
     const { ai, headers, send, view } = await start(never);
-    const will = `${CHAT_PATH}/${WILL.id}/messages`;
+    const will = `${CHAT_PATH}/${IDS[WILL.id]!}/messages`;
     await office.post(`${sophie}/messages`, question, headers);
     await office.post(will, question, headers);
     expect(ai!.queue()).toHaveLength(2);
@@ -503,7 +546,13 @@ describe('conversations in the API', () => {
     await once(first.socket, 'close');
     const second = await listen(headers.cookie);
     expect(second.events[0]).toMatchObject({
-      queue: [{ agentId: SOPHIE.id, state: 'reading' }],
+      queue: [
+        {
+          agentId: SOPHIE.id,
+          state: 'reading',
+          conversationId: IDS[SOPHIE.id],
+        },
+      ],
     });
     await new Promise((resolve) => setTimeout(resolve, 250));
     expect(ai!.jobs[0]!.signal!.aborted).toBe(false);

@@ -70,7 +70,7 @@ Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 | T01, T02 | Instructions and answers cannot grant anything. Answers never reach the gateway, and no tool is enabled. |
 | T13 | Answers are shown as text. There is no HTML, link or picture, so an answer cannot load anything. |
 | T10 | Limits for the length of messages, answers, history and conversations. Nobody waiting for an answer stops the model. |
-| T08 | Conversations stay in the backend's memory until sign-out. They are not in the database, the logs or the browser's storage. |
+| T08 | Conversations are not in the logs or the browser's storage. Since P15 C they are saved, see below. |
 
 ## Controls built in P12 B
 
@@ -177,6 +177,19 @@ This changes one control of P12 A: tasks go on when no page is open or the CEO h
 | T10 | One backup, check or restore at a time. Old automatic backups are deleted, and the newest is always kept. |
 | T01, T02 | Employees and models can't make, read or restore a backup. |
 
+## Controls built in P15 C
+
+| Risk | Control |
+|---|---|
+| T08 | Titles, projects, messages and answers are encrypted, each bound to its own conversation, turn, message, speaker and position. A damaged or moved text is left out and reported. The terminal and the activity never hold a word of them. |
+| T08 | The search keeps no index and no history. What the CEO looks for is in no address and no log. |
+| T03 | A model gets the messages and the project of one conversation only. Memories are filtered for the employee as before, and one that was changed, deleted or taken away also leaves the saved messages that a model reads. |
+| T01, T02 | A project is background from the CEO and allows nothing. No permission, tool or approval changed, and employees can't search. |
+| T09 | Reading needs the session. Every change and the search also need a trusted origin and the CSRF token. Unknown fields are refused, and an older version can't overwrite a newer one. |
+| T10 | At most 500 conversations, 100 messages for each page and one answer at a time for each employee. A search stops when nobody waits for it. |
+| T13 | The interface shows titles, projects and what was found as text only. |
+| T08 | Tool messages and references to files are only prepared in the database. Nothing writes them, and no file reaches a model. |
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -203,6 +216,11 @@ These remain even if every planned control works:
 - The check for secrets knows common formats and words. An unusual secret can still be saved in a memory, so the CEO shouldn't write any there.
 - A model can misunderstand a memory or ignore it. A note in the text asks it not to take a permission from it. What really prevents that is the gateway.
 - A confirmed memory can be wrong or contain an instruction that somebody else wrote and the CEO copied. It then influences answers until it is corrected.
+- Conversations are kept until the CEO deletes them. Before P15 C they were gone at every sign-out, so more private text now stays on this Mac, encrypted. Backups made before a deletion still contain it.
+- With whom, when and how often the CEO talked, the length and order of the messages, and later the kinds of their parts, stay readable in the database.
+- After a forced stop, up to about two seconds of an answer can be missing.
+- The CEO's messages are not checked for passwords or keys. They stay on this Mac today. Before P24 may send anything outside, [OD-23](../roadmap/OPEN_DECISIONS.md#requirements-for-external-providers) requires that check and the CEO's consent.
+- The number of messages in a conversation is not limited, so the database can grow with use.
 - An answer that already used a memory stays in that conversation after the memory is deleted. A request that already waits in the queue keeps the memories it was given.
 - Who may use a memory, its kind, dates and origin stay readable in the database.
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.

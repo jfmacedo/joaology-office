@@ -25,6 +25,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-19 | Scope of recruitment | P22 checkpoint A | Resolved |
 | OD-20 | When employees may read files | P18 checkpoint D | Resolved |
 | OD-21 | Who saves memories | P15 checkpoint A | Resolved |
+| OD-22 | Where backups are and how they are restored | P15 checkpoint B | Resolved |
+| OD-23 | How conversations are saved and searched | P15 checkpoint C | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -168,7 +170,7 @@ What the official pages said on 30 December 2026. Check them again before buildi
 | Claude, included API credits | Yes, on Max ($100 a month), Ultra ($200) and Team. Not on Free, Pro or Enterprise. The owner claims them. When they run out, requests stop, unless the owner has bought credits or turned on auto-reload | [API credits for plans](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) |
 | ChatGPT | Possibly. "Sign in with ChatGPT" offers plan usage to open-source and locally hosted apps. It is a preview, and the pages read did not name the eligible plans or say how it is billed | [Token sharing](https://developers.openai.com/siwc/token-sharing-open-source) |
 
-A cloud provider would also send prompts outside this computer, so it needs its own privacy decision and an update of the threat model.
+A cloud provider would also send prompts outside this computer, so it needs its own privacy decision and an update of the threat model. The owner's first requirements for it are in [OD-23](#requirements-for-external-providers).
 
 ## OD-17: Where the encryption key is kept
 
@@ -224,6 +226,32 @@ A cloud provider would also send prompts outside this computer, so it needs its 
   - After a restore, the password is the one from the time of the backup.
   - The settings of the interface were only in the browser. The office now keeps an encrypted copy, so that backups include the brand and the other choices.
 - **Open:** exporting single records in a readable form belongs to privacy (P20).
+
+## OD-23: How conversations are saved and searched
+
+- **Request:** on 31 December 2026 the owner asked for several independent conversations with each employee, with names, archiving, deletion, a separate project for each, and the search. Ollama stays the only provider for now.
+- **Decision:** on 31 December 2026 the owner approved the following after a review:
+  - One active answer for each employee, for the current local model.
+  - Signing out stops an answer that is being written and deletes nothing.
+  - A project is text that the CEO writes, until employees may read files ([OD-20](#od-20-when-employees-may-read-files)).
+  - The search opens the encrypted texts each time, because an index would be an unprotected copy. People are found in the interface, where their translated titles are. The plan had asked for a search of people on the backend too.
+- **Changed by the owner:** the first version kept a message and its answer in one row. The specification's table `messages` is restored, with a row for every message. A turn stays as the record of one piece of work and can have any number of ordered messages.
+- **Prepared in the database, not built:** messages of tools, several answers in a turn, references to images and documents, tool calls and their results, and messages of several employees. No provider's own format or name is part of it. Nothing writes these yet, and the pages still show one message and one answer for each turn.
+- **For P24, required by the owner:** see [Requirements for external providers](#requirements-for-external-providers).
+- **Open:** how long conversations are kept without the CEO's action belongs to privacy (P20).
+
+### Requirements for external providers
+
+Decided by the owner on 31 December 2026, for P24. They apply to Claude, OpenAI and every later provider outside this computer. None of them is built yet, because nothing leaves this computer today.
+
+| Requirement | Meaning | Today |
+|---|---|---|
+| Consent | Local conversation history, projects and memories go to an external provider only after the CEO's explicit consent. This also counts for a conversation that began with a local model | Not needed, everything is local |
+| Sensitive information | Everything is checked before it is sent, also the CEO's messages | Only projects and memories are checked |
+| Provider and model | Saved before the work starts, so that stopped and failed requests show it too | Saved with a finished answer. The columns exist |
+| Limits | Context and output limits for each model | The same limits for all, made for the small local model |
+| Parallel work | Can be configured later | One answer for each employee, and one at a time for the local model |
+| No automatic switch | Neither to another provider nor to another model, also after a problem | Already so |
 
 ## Requests for later interface checkpoints
 

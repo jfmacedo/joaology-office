@@ -1,4 +1,4 @@
-import type { MemorySource, SuggestionResult } from '@office/shared';
+import type { SuggestionResult, SuggestionSource } from '@office/shared';
 import { use, useEffect, useRef, useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { SessionContext } from '../auth/useSession.ts';
@@ -10,7 +10,7 @@ import { memoryStore, openMemories } from './memoryStore.ts';
 interface SuggestMemoriesProps {
   agentId: string;
   name: string;
-  source: MemorySource;
+  source: SuggestionSource;
   /** Before another page opens. */
   onLeave?: () => void;
 }

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 
 const STATUS: Record<ApiErrorCode, number> = {
   already_answering: 409,
+  archived: 409,
   already_set_up: 409,
   backup_busy: 409,
   backup_damaged: 409,

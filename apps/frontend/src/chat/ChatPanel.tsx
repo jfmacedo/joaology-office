@@ -16,7 +16,8 @@ import { Dots, StateLabel } from '../live/WorkStatus.tsx';
 import { Portrait } from '../people/Portrait.tsx';
 import type { Person } from '../people/roster.ts';
 import { AnswerText } from './AnswerText.tsx';
-import { chatStore } from './chatStore.ts';
+import { chatStore, isNew } from './chatStore.ts';
+import { ConversationBar } from './ConversationBar.tsx';
 import type { useChat } from './useChat.ts';
 
 function problemText({ chat }: Messages, problem: AiProblem, ai?: AiStatus) {
@@ -55,7 +56,7 @@ interface TurnProps {
 
 function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
   const { t, format } = useI18n();
-  const { question, answer, state, memories } = turn;
+  const { question, answer, state, memories, simulated } = turn;
   return (
     <li>
       <div className="bubble" data-from="ceo">
@@ -84,17 +85,25 @@ function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
           {t.memories.used(format.number(memories), memories === 1)}
         </p>
       )}
+      {simulated && (
+        <p className="chat-note">
+          <Icon name="chip" />
+          {t.chat.simulated}
+        </p>
+      )}
       {state === 'cut_off' && (
         <p className="chat-note" data-problem="true">
           {t.chat.cutOff}
         </p>
       )}
-      {isAiProblem(state) && (
+      {(isAiProblem(state) || state === 'interrupted') && (
         <p
           className="chat-note"
           data-problem={state !== 'cancelled' && state !== 'paused'}
         >
-          {problemText(t, state, ai)}
+          {state === 'interrupted'
+            ? t.chat.interrupted
+            : problemText(t, state, ai)}
           {onRetry && (
             <button type="button" onClick={onRetry}>
               {t.chat.tryAgain}
@@ -158,6 +167,7 @@ interface ChatPanelProps extends ReturnType<typeof useChat> {
 export function ChatPanel({
   person,
   inputRef,
+  chatId,
   chat,
   csrfToken,
   report,
@@ -169,6 +179,8 @@ export function ChatPanel({
   const listRef = useRef<HTMLDivElement>(null);
   /** Follows the answer, unless the owner has scrolled up to read. */
   const followRef = useRef(true);
+  /** Distance from the end, so that adding earlier messages moves nothing. */
+  const fromEndRef = useRef<number | undefined>(undefined);
   const turns = conversation?.turns ?? [];
   const last = turns.at(-1);
   const firstRead = turns.findIndex(
@@ -179,37 +191,44 @@ export function ChatPanel({
   /** The queue takes one request for each employee. */
   const onTask = work?.taskId !== undefined;
   const onMemory = work?.memory === true;
+  const elsewhere =
+    work?.conversationId !== undefined && work.conversationId !== chatId;
+  const archived = typeof conversation?.archivedAt === 'number';
   const free =
     conversation !== undefined &&
     !asking &&
     !answering &&
     !paused &&
     !onTask &&
-    !onMemory;
+    !onMemory &&
+    !elsewhere &&
+    !archived;
   const waiting =
-    work?.state === 'waiting'
+    work?.state === 'waiting' && !elsewhere
       ? t.queue.waiting(format.number(work.position ?? 1))
       : t.queue.inLine;
   const stopLabel =
     last?.state === 'waiting' ? t.chat.cancelRequest : t.chat.stop;
 
   useLayoutEffect(() => {
+    // Each conversation starts at its end.
+    followRef.current = true;
+  }, [chatId]);
+
+  useLayoutEffect(() => {
     const list = listRef.current;
-    if (list && followRef.current) list.scrollTop = list.scrollHeight;
+    if (!list) return;
+    if (fromEndRef.current !== undefined) {
+      list.scrollTop = list.scrollHeight - fromEndRef.current;
+      fromEndRef.current = undefined;
+    } else if (followRef.current) list.scrollTop = list.scrollHeight;
   }, [conversation]);
 
   const ask = (text: string) => {
     const question = text.trim();
-    if (!question || !free) return;
+    if (!question || !free || chatId === undefined) return;
     followRef.current = true;
-    void report(
-      chatStore.ask({
-        agentId: id,
-        text: question,
-        language: locale,
-        csrfToken,
-      }),
-    );
+    void report(chatStore.ask(chatId, question, locale, csrfToken));
   };
 
   return (
@@ -223,15 +242,29 @@ export function ChatPanel({
             <StateLabel personId={id} />
           </p>
         </div>
-        {turns.length > 0 && !answering && (
+        {chatId !== undefined && !isNew(chatId) && !answering && (
           <DeleteConversation
+            key={chatId}
             onDelete={() => {
-              void report(chatStore.remove(id, csrfToken));
+              void report(chatStore.remove(chatId, csrfToken));
               inputRef.current?.focus();
             }}
           />
         )}
       </div>
+      {chatId !== undefined && (
+        <ConversationBar
+          agentId={id}
+          chatId={chatId}
+          conversation={conversation}
+          answering={answering}
+          csrfToken={csrfToken}
+          report={report}
+          onNew={() => {
+            inputRef.current?.focus();
+          }}
+        />
+      )}
       {conversation && (
         <p className="chat-ai" data-status={conversation.ai.status}>
           <Icon name="chip" />
@@ -269,7 +302,8 @@ export function ChatPanel({
                       key={code}
                       type="button"
                       onClick={() => {
-                        chatStore.setDraft(id, t.chat.practise(language));
+                        if (chatId === undefined) return;
+                        chatStore.setDraft(chatId, t.chat.practise(language));
                         inputRef.current?.focus();
                       }}
                     >
@@ -280,6 +314,22 @@ export function ChatPanel({
               </div>
             )}
           </div>
+        )}
+        {conversation?.earlier && chatId !== undefined && (
+          <button
+            type="button"
+            className="chat-earlier"
+            onClick={() => {
+              const list = listRef.current;
+              if (list) {
+                followRef.current = false;
+                fromEndRef.current = list.scrollHeight - list.scrollTop;
+              }
+              void report(chatStore.loadEarlier(chatId));
+            }}
+          >
+            {t.chat.earlier}
+          </button>
         )}
         {conversation && (
           <ol>
@@ -317,20 +367,36 @@ export function ChatPanel({
           ? t.supervision.chatPaused
           : onTask
             ? t.chat.onTask(name)
-            : // Refused because of a pause that is over now.
-              failure && failure !== 'paused'
-              ? t.chat.unreachable
-              : conversation?.ai.status === 'problem' &&
-                // Otherwise the last answer already says it.
-                (!last || last.state === 'complete') &&
-                problemText(t, conversation.ai.problem, conversation.ai)}
+            : elsewhere
+              ? t.chat.elsewhere(name)
+              : // Refused because of a pause that is over now.
+                failure && failure !== 'paused'
+                ? t.conversations.failures[failure]
+                : conversation?.ai.status === 'problem' &&
+                  // Otherwise the last answer already says it.
+                  (!last || last.state === 'complete') &&
+                  problemText(t, conversation.ai.problem, conversation.ai)}
       </div>
-      {turns.length > 0 && !answering && (
+      {turns.length > 0 && !answering && chatId !== undefined && (
         <SuggestMemories
+          key={chatId}
           agentId={id}
           name={name}
-          source={{ type: 'conversation' }}
+          source={{ type: 'conversation', conversationId: chatId }}
         />
+      )}
+      {conversation && archived && (
+        <p className="chat-note">
+          {t.conversations.archivedNote}
+          <button
+            type="button"
+            onClick={() => {
+              void report(chatStore.archive(conversation, false, csrfToken));
+            }}
+          >
+            {t.conversations.unarchive}
+          </button>
+        </p>
       )}
       <form
         className="chat-form"
@@ -349,7 +415,7 @@ export function ChatPanel({
           title={t.chat.keys}
           value={draft}
           onChange={({ target }) => {
-            chatStore.setDraft(id, target.value);
+            if (chatId !== undefined) chatStore.setDraft(chatId, target.value);
           }}
           onKeyDown={(event) => {
             if (
@@ -369,7 +435,8 @@ export function ChatPanel({
             aria-label={stopLabel}
             title={stopLabel}
             onClick={() => {
-              void report(chatStore.stop(id, csrfToken));
+              if (chatId === undefined) return;
+              void report(chatStore.stop(chatId, csrfToken));
             }}
           >
             <Icon name="stop" />

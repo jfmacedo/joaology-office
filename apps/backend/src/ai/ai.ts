@@ -20,6 +20,8 @@ export interface AiJob {
   agentId: string;
   /** If this is a task, and not a message. */
   taskId?: string;
+  /** If this is a message in a conversation. */
+  conversationId?: string;
   /** If this only looks for something to remember. */
   memory?: boolean;
   /**
@@ -180,12 +182,13 @@ export function createAi(
      */
     async generate(job: AiJob): Promise<AiResult> {
       const { provider, model } = find(job);
-      const { agentId, taskId, memory, signal, onQueued, onStart, onText } =
-        job;
+      const { agentId, taskId, conversationId, memory, signal } = job;
+      const { onQueued, onStart, onText } = job;
       return queue.run(
         {
           agentId,
           taskId,
+          conversationId,
           memory,
           lane: provider.lane,
           signal,

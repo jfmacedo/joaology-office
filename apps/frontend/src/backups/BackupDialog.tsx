@@ -60,6 +60,9 @@ export function BackupDialog({
               format.number(contents.tasks),
               format.number(contents.memories),
               format.number(contents.files),
+              contents.conversations === undefined
+                ? undefined
+                : format.number(contents.conversations),
             ),
           ],
         ] satisfies [string, string][])

@@ -14,6 +14,7 @@ import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
 import type { PauseStore } from './supervision/pauseFile.ts';
+import { createSearch } from './search/search.ts';
 import type { Storage } from './storage/database.ts';
 import { createTasks } from './tasks/tasks.ts';
 
@@ -34,6 +35,7 @@ export interface OfficeOptions
   onFileProblem?: (problem: string) => void;
   onFigureProblem?: (problem: string) => void;
   onMemoryProblem?: (problem: string) => void;
+  onChatProblem?: (problem: string) => void;
   onBackupProblem?: (problem: string) => void;
   /** Where backups go. Without it there are none. */
   backups?: BackupPlace;
@@ -95,7 +97,7 @@ export function createOfficeServer(options: OfficeOptions) {
     live,
     wordsOf: ({ agentId, source }) =>
       source.type === 'conversation'
-        ? conversations.questionsTo(agentId)
+        ? conversations.questionsIn(source.conversationId, agentId)
         : tasks.wordsOf(source.taskId, agentId),
     onProblem: options.onMemoryProblem,
   });
@@ -142,9 +144,18 @@ export function createOfficeServer(options: OfficeOptions) {
   ai.onQueueChange((queue) => {
     live.publish({ type: 'queue', queue });
   });
-  const conversations = createConversations(ai, live, memories);
+  const conversations = createConversations({
+    storage,
+    ai,
+    roster,
+    live,
+    memories,
+    onProblem: options.onChatProblem,
+  });
+  const search = createSearch({ conversations, tasks, files });
   auth.onSignOut(() => {
-    conversations.clearAll();
+    // They are saved. Only the answers end.
+    conversations.stopAll();
     memories.forgetSuggestions();
     approvals.cancelAll();
     presence.clear();
@@ -156,6 +167,7 @@ export function createOfficeServer(options: OfficeOptions) {
       tasks,
       files,
       memories,
+      search,
       backups,
       figures,
       control,
@@ -175,19 +187,20 @@ export function createOfficeServer(options: OfficeOptions) {
   server.once('listening', () => {
     files.start();
     figures.start();
+    conversations.start();
     tasks.start();
     backups?.start();
   });
   return {
     server,
-    /** Resolves when the database is no longer used for a backup. */
+    /** Resolves when nothing uses the database any more. */
     async settled() {
-      await backups?.stop();
+      await Promise.all([backups?.stop(), conversations.settled()]);
     },
     close: () => {
       void backups?.stop();
       // Otherwise the backend would run until the last answer is written.
-      conversations.stopAll();
+      conversations.close();
       memories.stopAll();
       tasks.stop();
       figures.stop();

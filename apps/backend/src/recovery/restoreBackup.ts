@@ -107,9 +107,10 @@ await runCommand(async () => {
       ...(recoveryKey !== undefined && { recoveryKey }),
     });
     try {
-      const { employees, tasks, memories, files } = prepared.manifest.contents;
+      const { employees, tasks, memories, files, conversations } =
+        prepared.manifest.contents;
       console.log(
-        `It is complete: ${String(employees)} employees, ${String(tasks)} tasks, ${String(memories)} memories, ${String(files)} files.`,
+        `It is complete: ${String(employees)} employees, ${String(tasks)} tasks, ${String(memories)} memories, ${String(files)} files${conversations === undefined ? '' : `, ${String(conversations)} conversations`}.`,
       );
       console.log(
         'It replaces everything in the office on this Mac. The present data is kept beside it. Afterwards you sign in with the password from the time of the backup.',

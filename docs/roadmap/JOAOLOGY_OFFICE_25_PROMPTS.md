@@ -437,6 +437,7 @@ Checkpoint B — feat: add protected local backup and restore
 Checkpoint C — feat: save conversations and add search
 - S05-14: save conversations and add the Conversations page. Checks: Messages stored encrypted; continue after a restart, delete one or all; every employee's conversations stay separate; keep the approved conversation panel
 - S05-15: implement search in the top bar. Checks: Search people, tasks, conversations and files on the backend; only signed in; protected content is not copied into an unprotected index; keyboard use and empty results
+- Built with several conversations for each employee, a project for each and an archive, and every message in a row of its own, see [Conversations](../architecture/ARCHITECTURE.md#conversations), [Search](../architecture/ARCHITECTURE.md#search) and [OD-23](OPEN_DECISIONS.md#od-23-how-conversations-are-saved-and-searched).
 - Proposed owner commit: feat: save conversations and add search
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -697,8 +698,16 @@ Copy this block into Claude Code:
 ```text
 Implement P24: AI providers, atmosphere and optional integrations for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
+For every external provider, the owner requires (OD-23, "Requirements for external providers"):
+- Explicit consent before local conversation history, projects or memories are transferred, also for conversations that began with a local model.
+- Detection of sensitive information in everything that is sent, before the request.
+- Provider and model saved before the execution starts, also for requests that stop or fail.
+- Context and output limits for each model.
+- Parallel execution that can be configured later. One at a time stays the default for local models.
+- No automatic switch to another provider or model.
+
 Checkpoint A — feat: add Claude as an AI provider
-- S09-16: integrate Claude. Checks: Common base for remote providers and the Claude adapter; check the official authentication and billing pages again first; fixed official address, credentials only in protected storage; off until the owner switches it on; show what leaves this computer; provider and model per employee and task; streaming, cancelling, limits, declined answers and revoked sign-in tested against a local imitation; no switch between providers without the owner; one real request only with the owner's explicit approval
+- S09-16: integrate Claude. Checks: Common base for remote providers and the Claude adapter; check the official authentication and billing pages again first; fixed official address, credentials only in protected storage; off until the owner switches it on; show what leaves this computer; provider and model per employee and task; streaming, cancelling, limits, declined answers and revoked sign-in tested against a local imitation; no switch between providers without the owner; every requirement for external providers above, each with a negative test; one real request only with the owner's explicit approval
 - Proposed owner commit: feat: add Claude as an AI provider
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

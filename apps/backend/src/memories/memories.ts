@@ -462,7 +462,7 @@ export function createMemories({
     recall: (
       agentId: string,
       message: string,
-      given: readonly Recalled[] = [],
+      given: readonly Pick<Recalled, 'id' | 'version'>[] = [],
     ): readonly Recalled[] =>
       safely(() => {
         const isGiven = ({ id, version }: Memory) =>
@@ -473,17 +473,23 @@ export function createMemories({
         );
       }, []),
 
-    /** Without what was changed, deleted or taken away since it was given. */
+    /**
+     * What was given before, without what was changed, deleted or taken away
+     * since then.
+     */
     stillValid: (
       agentId: string,
-      given: readonly Recalled[],
+      given: readonly Pick<Recalled, 'id' | 'version'>[],
     ): readonly Recalled[] => {
-      if (given.length === 0) return given;
+      if (given.length === 0) return [];
       return safely(() => {
         const usable = usableBy(agentId);
-        return given.filter(({ id, version }) =>
-          usable.some((one) => one.id === id && one.version === version),
-        );
+        return given.flatMap(({ id, version }) => {
+          const one = usable.find((memory) => memory.id === id);
+          return one?.version === version
+            ? [{ id, version, kind: one.kind, text: one.text }]
+            : [];
+        });
       }, []);
     },
 
@@ -522,7 +528,12 @@ export function createMemories({
           signal: controller.signal,
         });
         if (own !== period) return { ...nothing, problem: 'cancelled' };
-        const result = take(text, safe, { agentId, source, model, simulated });
+        const result = take(text, safe, {
+          agentId,
+          source: source.type === 'task' ? source : { type: 'conversation' },
+          model,
+          simulated,
+        });
         return { ...result, withheld: withheld || result.withheld };
       } catch (error) {
         const problem = error instanceof AiError ? error.problem : 'failed';

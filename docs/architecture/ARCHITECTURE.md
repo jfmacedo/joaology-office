@@ -51,17 +51,19 @@ The last column is where each component is first delivered in the [25-prompt pla
 
 The approved look and the delivery of each part are in the [interface direction](../design/INTERFACE_DIRECTION.md). The frame is in `apps/frontend/src/app` and the pages in `apps/frontend/src/pages`.
 
-- **Pages:** Office View, CEO Dashboard, Task Manager, Team, Files and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
-- **Planned entries** in the navigation, and the search field are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
+- **Pages:** Office View, CEO Dashboard, Task Manager, Conversations, Team, Files and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
+- **Planned entries** in the navigation are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
 - **Team page:** everyone's profile and all rooms as text. It works without WebGL, and the 3D fallback links to it.
 - **3D view on other pages:** it stays loaded but draws nothing, so João keeps his position. A walk to a clicked place waits and then goes on. Held movement keys are forgotten.
 - **Employee directory:** `src/people` groups everyone by the departments of the team data. The search covers names, titles and departments, and ignores accents.
-- **One selection:** the Office page holds who is selected, for the directory, the 3D view and the profile. It starts with the CEO, and only the owner changes it afterwards. A click on the floor or on empty space clears it.
+- **One selection:** `App.tsx` holds who is selected, for the directory, the 3D view and the profile. A person found with the [search](#search) is selected too. It starts with the CEO, and only the owner changes it afterwards. A click on the floor or on empty space clears it.
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, filled with the CEO's real [tasks](#tasks). `taskStore.ts` keeps them as the backend reports them, and the higher version of a task always wins. Labelled demo tasks can be shown in their place, never together with real ones, and count nowhere. Without a connection the last known tasks stay, with a note that they may be out of date.
 - **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, *Files* opens the files that belong to them, and *Memories* what they can use of the [memories](#memories). *Performance* shows the employee's [figures](#figures), and *Locate employee* lets the [camera](#3d-view) follow. Meetings are marked as planned.
-- **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. A line shows how many memories came with a message. Answers become text, bold text or code, never HTML, links or pictures.
+- **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. A row below the employee's name chooses between the [conversations](#conversations) with them, starts a new one and opens its name and project. A line shows how many memories came with a message. Answers become text, bold text or code, never HTML, links or pictures.
+- **Conversations page:** `pages/ConversationsPage.tsx` lists all saved conversations beside the same panel, with a search, a filter by employee, the archived ones and *Delete all*.
+- **Search:** `app/Search.tsx`, in the top bar. It works with the arrow keys, Enter and Escape. In narrow windows it is a symbol until it is used.
 - **Queue:** `src/live` holds the queue as the backend reports it. A line above the activity feed lists everyone in order, with a way to cancel. Without a connection nothing is shown, because nothing is known.
 - **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* count tasks: those that run now, and all with a complete result.
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
@@ -89,7 +91,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. See [Database](#database).
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
-- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. For new figures and changed backups it only says that there are some. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
+- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. For new figures, changed backups and a changed list of conversations it only says that there are some. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
 
 | Route | Purpose |
@@ -99,12 +101,18 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `POST /api/auth/setup` | Choose the password, with the code from the terminal |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Sign in and out |
 | `GET /api/ai` | Whether the AI is ready, disabled or has a problem |
+| `GET /api/ai/:agentId` | The same for the model of one employee, before there is a conversation |
 | `GET /api/agents` | The stored employees with their permissions |
 | `PATCH /api/agents/:agentId` | Change `personality` or `preferredLanguage`, with the `version` that was seen. Refused with 409 if the profile has changed since |
-| `GET /api/conversations/:agentId` | The conversation with one employee, and the state of the AI |
-| `POST /api/conversations/:agentId/messages` | Ask. The answer follows through `/api/events`. Refused with 409 while the employee has an unfinished request |
-| `POST /api/conversations/:agentId/stop` | Cancel the request, waiting or running |
-| `DELETE /api/conversations/:agentId` | Delete the conversation |
+| `GET /api/conversations` | All saved conversations without their messages, the latest first |
+| `POST /api/conversations` | Add one for an employee, with an optional title and project. The page chooses the ID, so sending it twice adds one |
+| `DELETE /api/conversations` | Delete all of them |
+| `GET /api/conversations/:id` | One with its latest 100 messages, and the state of the AI. `?before=` with the ID of a message gives the ones before it |
+| `PATCH /api/conversations/:id` | Change `title`, `context` or `archived`, with the `version` that was seen |
+| `DELETE /api/conversations/:id` | Delete it with every message |
+| `POST /api/conversations/:id/messages` | Ask. The answer follows through `/api/events`. Refused with 409 while the employee has an unfinished request, or if it is archived |
+| `POST /api/conversations/:id/stop` | Cancel the request, waiting or running |
+| `POST /api/search` | Find words in tasks, conversations and files. The words are in the body, so they are in no address |
 | `GET /api/tasks` | All open tasks, and the latest 500 finished ones |
 | `POST /api/tasks` | Add a task, as a draft or started. The page chooses the ID, so sending it twice adds one task |
 | `GET /api/tasks/:taskId` | One task with its latest 20 attempts and their results |
@@ -121,7 +129,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `POST /api/memories` | Add a memory, or confirm a suggestion with its `suggestionId`. The page chooses the ID, so sending it twice adds one |
 | `PATCH /api/memories/:memoryId` | Change words, kind or who may use it, with the `version` that was seen |
 | `DELETE /api/memories/:memoryId` | Delete it for good |
-| `POST /api/memories/suggest` | Let an employee look for memories in the own conversation or in one task. Answered when the model has finished |
+| `POST /api/memories/suggest` | Let an employee look for memories in one own conversation or one task. Answered when the model has finished |
 | `POST /api/memories/suggest/stop` | Stop looking |
 | `DELETE /api/memories/suggestions/:suggestionId` | Discard a suggestion |
 | `PUT /api/memories/mode` | Choose `manual` or `automatic`. Automatic is refused with 409 until a later checkpoint makes it available |
@@ -159,6 +167,11 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `memories` | What employees may remember: the encrypted words, kind, owner, origin and version |
 | `memory_grants` | Which employees and departments may use shared knowledge |
 | `memory_settings` | Whether suggestions need the CEO's confirmation |
+| `conversations` | Each conversation: employee, encrypted title and project, when it was archived, and from where the model reads |
+| `conversation_turns` | The record of one piece of work in a conversation: employee, state, provider, model and times. Never a word |
+| `messages` | Who said something in a turn, in which order and when |
+| `message_parts` | What was said, encrypted, in one or more parts |
+| `turn_memories` | Which memories came with which turn, by ID and version. Never their words |
 | `interface_settings` | The encrypted copy of the browser's settings |
 | `encryption` | Which key belongs to this database |
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
@@ -167,14 +180,14 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 - **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a [backup](#backups).
 - **Transactions:** everything that belongs together goes through `inTransaction`, which does all or nothing.
 - **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
-- **Later tables**, such as conversations, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
+- **Later tables** can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
 
 ### Encryption
 
 Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
 - **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
-- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the copy of the browser's settings, backups, the copies made before an upgrade, and `credentials`. Messages follow with the checkpoint that stores them.
+- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the titles, projects, messages and answers of conversations, the copy of the browser's settings, backups, the copies made before an upgrade, and `credentials`.
 - **Readable:** names, roles, IDs, permissions, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
 
 | Key | Where it is |
@@ -233,7 +246,7 @@ The code is in `apps/backend/src/ai`. [Conversations](#conversations) use it.
 - **Emergency pause:** stops every request at once and refuses new ones with `paused`, whichever provider they use. Nothing starts again by itself.
 - **Closed pages:** requests go on while a page reloads. If no page is open for 30 seconds, all messages are cancelled. Tasks go on, because their results are saved.
 - **Several at once, later:** another provider gets a lane of its own, as wide as `parallel` in its settings (1 to 4, and 1 by default). Its requests don't wait for the local ones. Today only the mock for tests can use this.
-- **Memory only:** a restart of the backend forgets this queue, and with it the messages in conversations. Tasks are saved before they come here, see [Tasks](#tasks).
+- **Memory only:** a restart of the backend forgets this queue. Tasks and messages are saved before they come here, see [Tasks](#tasks) and [Conversations](#conversations).
 - **Why live events:** a browser opens at most six connections of this kind to one address. Seven answers, each with its own open request, would block everything else, including Stop.
 
 ### Choosing models
@@ -268,20 +281,62 @@ Neither is built, and the settings refuse both today. The provider interface fit
 
 - **Stays the same:** agents, the choice of model per agent and task, the queue, cancelling, the time limit and the gateway.
 - **Has to be added:** an adapter with a fixed official address, its type and model names in `settings.ts`, protected storage for the credentials, its `parallel` setting, and problems such as a refused sign-in, a usage limit or a declined answer. Image generation needs its own kind of request, because the interface so far only returns text.
+- **Required by the owner:** consent before older conversations, projects or memories are sent, a check for sensitive information, the provider and the model saved before the start, limits for each model, and no automatic switch. See [OD-23](../roadmap/OPEN_DECISIONS.md#requirements-for-external-providers).
 - **Has to be decided first:** the owner's approval, the sign-in method and what may leave this computer, as in [OD-16](../roadmap/OPEN_DECISIONS.md#od-16-ai-providers-subscriptions-and-costs).
 
 ## Conversations
 
-`agents/instructions.ts` holds the instructions of the seven employees, and `conversations/conversations.ts` holds what was said.
+Saved since P15 C. `agents/instructions.ts` holds the instructions of the seven employees, `conversations/conversationStore.ts` reads and writes what was said, and `conversations/conversations.ts` decides what a model gets. The choices are recorded in [OD-23](../roadmap/OPEN_DECISIONS.md#od-23-how-conversations-are-saved-and-searched).
 
 - **Instructions** are found by the employee's stable ID. Rules for everyone come first: write complete drafts at once, name assumptions, and never claim an action. Because this part is the same, Ollama remembers it and changing employees stays quick. Then come the role, personality, expertise and way of working. The personality comes from the [database](#stored-employees). Increase `INSTRUCTIONS_VERSION` with every change.
 - **Reminders:** a small model forgets rules in a long text, so the backend adds a short reminder to the message for the model only. It gives the language of the answer and the dates of named days. When a message asks for an action or for current facts, it adds that the employee cannot do that. `language.ts`, `dates.ts` and `requests.ts` find this with word lists in code. A wrong guess changes the wording of an answer and never what is allowed.
 - **Languages:** the answer follows the CEO's message, not the interface. A message without a clear language, such as "ok", keeps the one used before. The interface language counts only for the first message, unless the employee has a preferred language. Charlotte also teaches English, French, Czech and Spanish, listed as `teaches` in the team data, and explains in the CEO's English or Portuguese.
 - **No powers:** instructions are only words. An answer is shown and never reaches the gateway.
-- **Separate:** each employee sees only the own conversation.
-- **Memory only:** conversations end at sign-out or when the backend stops. They are saved from P15 C on, encrypted.
-- **Length:** at most 4,000 characters for a message and 768 tokens for an answer. When the history passes 6,000 characters, only about the last 2,000 are kept for the model, and a line in the chat shows where it still reads.
-- **Stopping:** the stop button, deleting the conversation, signing out, and keeping every page closed for 30 seconds all stop the model.
+- **Several with each employee:** a model gets the messages of the one conversation that is asked in, never those of another one, also not with the same employee. What should be known everywhere is a [memory](#memories).
+- **Project:** the CEO can write up to 1,500 characters of background for one conversation. It stands at the end of the instructions, with a note that it allows nothing new. Text that looks like a password or key is refused, as in memories.
+- **Saved while it happens:** the question is saved before the model is asked, the answer about every two seconds and at its end. A new conversation is saved with its first message, so no empty ones are left over.
+- **After a restart** everything is there again. An answer that was not finished keeps what was saved and is marked as *interrupted*. It is never repeated by itself.
+- **Title:** the beginning of the first message, until the CEO chooses one.
+- **Archiving** puts a conversation aside. It can be read and searched, but takes no message until it is taken out again.
+- **Deleting** one or all removes every message for good, also while an answer is written. Memories that the CEO confirmed stay. Earlier [backups](#backups) still contain what was deleted.
+- **Turns and messages:** a turn is the record of one piece of work: which employee, state, provider, model and times. Its messages are rows of their own, in order. The CEO's message is written with the turn, and the answer gets its row with its first words, so a turn without an answer has only one message. See [Messages](#messages).
+- **Later models:** every finished answer keeps the names of the provider and the model, and whether it was invented for a test. Conversations use the same `ai.generate` as everything else and know no provider, so a change of model needs no change here. What has to be built before anything may be sent to Claude or OpenAI is listed in [OD-23](../roadmap/OPEN_DECISIONS.md#requirements-for-external-providers). Until then nothing leaves this computer.
+- **Length:** at most 4,000 characters for a message and 768 tokens for an answer. When the project and the history pass 6,000 characters, only about the last 2,000 are kept for the model, and a line in the chat shows where it still reads. All messages stay saved. There can be 500 conversations.
+- **Stopping:** the stop button, deleting the conversation, signing out, and keeping every page closed for 30 seconds all stop the model. What was written so far stays.
+
+### Messages
+
+```text
+conversations ─┬─ conversation_turns ─┬─ messages ─── message_parts ─── files (reference)
+               │                      └─ turn_memories
+               └─ title, project
+```
+
+| Part of the structure | Today | Prepared for |
+|---|---|---|
+| `messages.role` | `user`, `assistant` | `tool` |
+| `messages.agent_id` | The employee of the conversation | Several employees in one conversation |
+| `messages.position` | The message, then the answer | Any number of messages in a turn |
+| `message_parts.kind` | `text` | `image`, `document`, `tool_call`, `tool_result` |
+| `message_parts.file_id` | Empty | A file of the office. Never a copy: a deleted file leaves an empty reference |
+| `message_parts.call_id` | Empty | The office's own ID, which joins a result to its call |
+
+- **Nothing of this is active.** No code writes tool messages, files or messages of other employees. The database refuses combinations that make no sense, such as a text with a file or a result without a call.
+- **For any provider:** the names are the office's own. An adapter translates them, so that no conversation belongs to one provider.
+- **The model's version of a message**, with the reminders, is `for_model` beside the text. The page never gets it.
+- **Encrypted** are texts, captions, and what a tool gets or returns. Each is bound to its conversation, turn, message, speaker, position and kind, so nobody can move it or change who said it.
+- **A turn on the page** still has one message and one answer. If a turn has several of one side, their texts are put together in order. A better view comes with the first feature that needs it.
+- **Who may take part or read** in a conversation of several employees is not stored yet. That is a matter of permissions and belongs to P17.
+- **Upgrade from version 9:** all texts are opened and encrypted again for their new place, in one transaction and after the encrypted copy. An entry that was already damaged is carried over as it is, so that it neither gets lost nor keeps the office from starting. The time of an old answer is the time when it ended, because its beginning was not saved. On the target Mac, 20,000 messages with answers took about three seconds.
+
+### Search
+
+Built in P15 C, in `search` of the backend.
+
+- **What it finds:** titles and descriptions of tasks, names and folders of files, and titles, projects, messages and answers of conversations. Every word must occur, also as a part of a longer one. Accents and capitals don't matter. The contents of files, the results of tasks and memories are not searched. Memories have a search on their own page.
+- **No index:** each text is opened for one search and then forgotten. A list of words on the disk would be an unprotected copy. On the target Mac, searching 20,000 messages with their answers took about two seconds and never held up the backend for more than about 20 milliseconds.
+- **People** are found in the interface, because their titles are translated only there.
+- **For the CEO only.** It needs the session and the CSRF token. Employees and models can't search.
 
 ## Tasks
 
@@ -379,14 +434,14 @@ A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` 
 | Part | Holds |
 |---|---|
 | `manifest.json` | When and how it was made, `office-keys.json`, and an encrypted list of all parts with their size and SHA-256 |
-| `office.db.encrypted` | The whole database: employees, permissions, memories, tasks with their history, what is known about files, the settings of the interface, and the password as a hash |
+| `office.db.encrypted` | The whole database: employees, permissions, memories, conversations, tasks with their history, what is known about files, the settings of the interface, and the password as a hash |
 | `settings.encrypted` | The AI settings and the backup settings |
 | `files/` | The files, encrypted as they are in the office |
 
-- **Later tables come along by themselves**, such as conversations, employees that the CEO adds and layouts of the office. A new folder or settings file beside the database must be added in `create.ts` and `restore.ts`.
+- **Later tables come along by themselves**, such as employees that the CEO adds and layouts of the office. A new folder or settings file beside the database must be added in `create.ts` and `restore.ts`.
 - **No readable key and no readable text.** `office-keys.json` holds the key only in encrypted form. The Keychain key and the recovery key are never in a backup.
 - **All or nothing:** it is written under another name, opened and checked as a whole, and only then gets its real name. A file that was already damaged doesn't prevent a backup. It is counted and shown.
-- **Not included:** live conversations until P15 C, the emergency pause, the backup history, the address of the second folder, and AI models.
+- **Not included:** the emergency pause, the backup history, the address of the second folder, and AI models.
 
 ### When they are made and kept
 
@@ -464,9 +519,9 @@ Built in P14 E, in `figures` of the backend and of the interface.
 
 - **Counted by the backend** in the database, never by the interface. `figures.measure` is around `ai.generate`, so it counts every provider in the same way, also later ones.
 - **A request** counts when the model starts with it. One that only waited in the queue is not counted. It belongs to the period in which it began.
-- **Saved for a request:** who, for a task, a conversation or suggested memories, when it started and ended, how it ended, how many characters were written and whether it was invented for a test. Conversations themselves stay in memory only.
+- **Saved for a request:** who, for a task, a conversation or suggested memories, when it started and ended, how it ended, how many characters were written and whether it was invented for a test. These rows stay when a conversation is deleted, and hold no word of it.
 - **A task** counts once, in the state it has now, on the day it ended. A failed task that is started again no longer counts as failed. A completed or failed one counts for the employee who worked on it, also if it was given to somebody else afterwards.
-- **Unknown stays unknown:** if the backend was stopped by force, the time and length of that request are missing from the sums, and the interface says for how many. Earlier attempts were taken over when the database was upgraded, with the same rule. Earlier conversations were never saved, so they are missing.
+- **Unknown stays unknown:** if the backend was stopped by force, the time and length of that request are missing from the sums, and the interface says for how many. Earlier attempts were taken over when the database was upgraded, with the same rule. Conversations from before P15 C were never saved, so they are missing.
 - **Characters, not tokens:** providers count tokens differently, characters are the same for all.
 - **Counting never stops work.** If it fails, the answer still arrives, and the terminal shows a problem without any content.
 - **Periods** start at midnight on this computer: today, 7 days, 30 days or everything. The page asks again when the day changes.

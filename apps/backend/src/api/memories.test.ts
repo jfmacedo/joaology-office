@@ -156,7 +156,11 @@ describe('the memories', () => {
   it('are suggested only from what belongs to the employee', async () => {
     const ask = (source: object, agentId = SOPHIE) =>
       call('POST', '/suggest', { agentId, source, language: 'en-GB' });
-    await expectError(await ask({ type: 'conversation' }), 404, 'not_found');
+    await expectError(
+      await ask({ type: 'conversation', conversationId: randomUUID() }),
+      404,
+      'not_found',
+    );
     const taskId = randomUUID();
     await office.post(
       TASKS_PATH,

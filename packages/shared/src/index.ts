@@ -49,11 +49,19 @@ export {
   isAnswering,
   isChatEvent,
   isConversation,
+  isConversationList,
+  isConversationSummary,
+  isTurn,
+  LONGEST_CONTEXT,
+  LONGEST_CONVERSATION_TITLE,
   LONGEST_QUESTION,
   type ChatEvent,
   type ChatLanguage,
   type ChatTurn,
   type Conversation,
+  type ConversationChange,
+  type ConversationSummary,
+  type NewConversation,
   type TurnState,
 } from './chat.ts';
 export {
@@ -153,7 +161,17 @@ export {
   type NewMemory,
   type SuggestionRequest,
   type SuggestionResult,
+  type SuggestionSource,
 } from './memories.ts';
+export {
+  isSearchResult,
+  SEARCH_LENGTH,
+  SEARCH_PATH,
+  SEARCH_SCOPES,
+  type SearchHit,
+  type SearchResult,
+  type SearchScope,
+} from './search.ts';
 export {
   CSRF_HEADER,
   EVENTS_PATH,

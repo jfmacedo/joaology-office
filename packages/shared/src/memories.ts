@@ -98,9 +98,14 @@ export interface MemoryList {
   automaticAvailable: boolean;
 }
 
+/** Where an employee looks. Which conversation it was is not kept. */
+export type SuggestionSource =
+  | { type: 'conversation'; conversationId: string }
+  | { type: 'task'; taskId: string };
+
 export interface SuggestionRequest {
   agentId: string;
-  source: MemorySource;
+  source: SuggestionSource;
   /** For the texts, if the CEO's own words don't show another one. */
   language: ChatLanguage;
 }

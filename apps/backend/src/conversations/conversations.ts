@@ -4,149 +4,212 @@ import {
   type ChatLanguage,
   type ChatTurn,
   type Conversation,
-  type Employee,
-  type PreferredLanguage,
+  type ConversationChange,
+  type ConversationSummary,
+  type NewConversation,
 } from '@office/shared';
 import {
   instructionsFor,
+  withProject,
   withReminders,
-  type OwnLanguage,
 } from '../agents/instructions.ts';
+import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import { AiError, type AiMessage } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
-import type { Memories, Recalled } from '../memories/memories.ts';
+import type { Memories } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
+import { looksLikeSecret } from '../security/secrets.ts';
+import type { Storage } from '../storage/database.ts';
+import {
+  createConversationStore,
+  type Outcome,
+  type StoredConversation,
+  type StoredTurn,
+} from './conversationStore.ts';
 
 /** A plan or report of a page. Over a minute of writing on the target Mac. */
 const ANSWER_TOKENS = 768;
-/** Characters the model gets, with the new message. Leaves room to answer. */
+/**
+ * Characters the model gets: the project, earlier messages and the new one.
+ * Leaves room to answer.
+ */
 const LONGEST_HISTORY = 6_000;
 /**
  * What is kept when that is too much. Much less, because the model must read
  * everything again whenever the start changes, and otherwise only the end.
  */
 const KEPT_HISTORY = 2_000;
-const MOST_TURNS = 100;
+const LEAST_HISTORY = 500;
+/** Messages that a page gets at once. It can ask for the ones before. */
+const PAGE = 100;
+const MOST_CONVERSATIONS = 500;
+/** Milliseconds between saving parts of an answer. */
+const SAVE_EVERY = 2_000;
 
-/** What the model got for one question. */
-interface Sent {
-  content: string;
-  usual: OwnLanguage;
-  memories: readonly Recalled[];
+export type ConversationRefusal =
+  | 'already_answering'
+  | 'archived'
+  | 'contains_secret'
+  | 'not_found'
+  | 'outdated'
+  | 'storage_full';
+
+/** An answer that is waited for or written. */
+interface Active {
+  conversationId: string;
+  /** As the pages see it now. The database is a little behind. */
+  turn: ChatTurn;
+  controller: AbortController;
+  /** The CEO has deleted the conversation meanwhile. */
+  deleted: boolean;
 }
 
-interface Kept {
-  turns: ChatTurn[];
-  readFrom: number;
-  /**
-   * By turn. It must stay the same later, or the model has to read everything
-   * again. Only a memory that was changed or taken away disappears.
-   */
-  sent: Map<number, Sent>;
-  /** English or Portuguese, as the CEO last wrote to this employee. */
-  usual?: OwnLanguage;
-  /** Stops the request that is waiting or being answered. */
-  running?: AbortController;
+interface ConversationsOptions {
+  storage: Storage;
+  ai: Pick<Ai, 'generate' | 'status'>;
+  roster: Pick<Roster, 'find'>;
+  live: Pick<Live, 'publish' | 'record'>;
+  memories?: Pick<Memories, 'recall' | 'stillValid'> | undefined;
+  now?: () => number;
+  saveEvery?: number;
+  onProblem?: ((problem: string) => void) | undefined;
+}
+
+/** Only what a page may know. The rest is for the model. */
+function shown(turn: StoredTurn): ChatTurn {
+  const { id, question, answer, state, createdAt } = turn;
+  const { memories, model, simulated } = turn;
+  return {
+    id,
+    question,
+    answer,
+    state,
+    createdAt,
+    ...(memories !== undefined && { memories }),
+    ...(model !== undefined && { model }),
+    ...(simulated !== undefined && { simulated }),
+  };
+}
+
+function summaryOf(conversation: StoredConversation): ConversationSummary {
+  const { id, agentId, title, hasContext, archivedAt } = conversation;
+  const { messages, createdAt, updatedAt, version } = conversation;
+  return {
+    id,
+    agentId,
+    title,
+    hasContext,
+    archivedAt,
+    messages,
+    createdAt,
+    updatedAt,
+    version,
+  };
 }
 
 /**
- * The CEO's conversations, one for each employee. They are kept in memory
- * only, until the CEO signs out or the backend stops. Nothing is logged.
+ * The CEO's conversations, as many as wanted with each employee. They are
+ * saved encrypted and never mixed: a model gets only the messages and the
+ * project of the one that is asked in. Nothing is logged.
  */
-export function createConversations(
-  ai: Pick<Ai, 'generate' | 'status'>,
-  live: Pick<Live, 'publish' | 'record'>,
-  memories?: Pick<Memories, 'recall' | 'stillValid'>,
-) {
-  const conversations = new Map<string, Kept>();
-  // Higher than before a restart, so that pages don't mix up messages.
-  let nextId = Date.now();
+export function createConversations({
+  storage,
+  ai,
+  roster,
+  live,
+  memories,
+  now = Date.now,
+  saveEvery = SAVE_EVERY,
+  onProblem = () => {},
+}: ConversationsOptions) {
+  const store = createConversationStore(storage, { onProblem });
+  /** By employee, because each of them answers one message at a time. */
+  const active = new Map<string, Active>();
+  const working = new Set<Promise<void>>();
+  /** The office is ending, so stopped answers are interrupted ones. */
+  let closing = false;
 
-  function open(agentId: string): Kept {
-    const found = conversations.get(agentId);
-    if (found) return found;
-    const added: Kept = { turns: [], readFrom: 0, sent: new Map() };
-    conversations.set(agentId, added);
-    return added;
-  }
+  const send = (conversationId: string, event: ChatEvent) => {
+    live.publish({ type: 'chat', conversationId, event });
+  };
+  const changed = () => {
+    live.publish({ type: 'conversations' });
+  };
+
+  const activeIn = (conversationId: string) =>
+    [...active.values()].find((one) => one.conversationId === conversationId);
 
   /** A question as the model gets it now. */
-  function textOf(
-    agentId: string,
-    { sent }: Kept,
-    { id, question }: ChatTurn,
-  ): string {
-    const known = sent.get(id);
-    if (!known) return question;
-    const valid = memories?.stillValid(agentId, known.memories) ?? [];
-    return withMemories(known.content, valid, known.usual);
-  }
+  const textOf = (agentId: string, { sent, given, usual }: StoredTurn) =>
+    withMemories(sent, memories?.stillValid(agentId, given) ?? [], usual);
 
-  /** Earlier messages for the model. Moves `readFrom` when they get long. */
+  /** The earlier messages that the model still reads, and from where. */
   function history(
-    agentId: string,
-    conversation: Kept,
-    turn: ChatTurn,
-  ): AiMessage[] {
-    let read = conversation.turns.filter(
-      (one) => one.id >= conversation.readFrom && one.answer && one !== turn,
-    );
-    const texts = new Map(
-      [...read, turn].map((one) => [
-        one.id,
-        textOf(agentId, conversation, one),
-      ]),
-    );
-    const sent = ({ id, question }: ChatTurn) => texts.get(id) ?? question;
-    const total = (turns: readonly ChatTurn[]) =>
-      turns.reduce((sum, one) => sum + sent(one).length + one.answer.length, 0);
-    if (total(read) + sent(turn).length > LONGEST_HISTORY) {
-      while (total(read) > KEPT_HISTORY) read = read.slice(1);
-      conversation.readFrom = read[0]?.id ?? turn.id;
+    { id, agentId, context, readFrom }: StoredConversation,
+    turn: StoredTurn,
+    replaced?: number,
+  ): { messages: AiMessage[]; readFrom: number } {
+    let read = store
+      .turnsFrom(id, readFrom)
+      .filter((one) => one.answer && one.id !== replaced)
+      .map((one) => ({ ...one, text: textOf(agentId, one) }));
+    const own = context.length + textOf(agentId, turn).length;
+    const total = () =>
+      read.reduce(
+        (sum, { text, answer }) => sum + text.length + answer.length,
+        0,
+      );
+    let from = readFrom;
+    if (total() + own > LONGEST_HISTORY) {
+      const kept = Math.max(KEPT_HISTORY - context.length, LEAST_HISTORY);
+      while (total() > kept) read = read.slice(1);
+      from = read[0]?.id ?? turn.id;
     }
-    return read.flatMap((one) => [
-      { role: 'user', content: sent(one) },
-      { role: 'assistant', content: one.answer },
-    ]);
+    return {
+      readFrom: from,
+      messages: read.flatMap(({ text, answer }) => [
+        { role: 'user', content: text },
+        { role: 'assistant', content: answer },
+      ]),
+    };
   }
 
-  const send = (agentId: string, event: ChatEvent) => {
-    live.publish({ type: 'chat', agentId, event });
-  };
-
-  const stop = (agentId: string) => {
-    conversations.get(agentId)?.running?.abort();
-  };
-  const clear = (agentId: string) => {
-    stop(agentId);
-    if (conversations.delete(agentId)) send(agentId, { type: 'cleared' });
-  };
+  /** What can't be saved is still shown, and the owner is told. */
+  function save(work: () => void): void {
+    try {
+      work();
+    } catch {
+      onProblem('A part of a conversation could not be saved');
+    }
+  }
 
   /** Asks the model. Never rejects: a problem becomes the state of the turn. */
   async function answer(
-    { id: agentId }: Employee,
-    conversation: Kept,
-    turn: ChatTurn,
+    agentId: string,
+    own: Active,
     messages: readonly AiMessage[],
-    signal: AbortSignal,
+    readFrom: number,
   ): Promise<void> {
+    const { conversationId, turn, controller } = own;
     /** A deleted conversation says nothing more. */
     const report = (event: ChatEvent) => {
-      if (conversations.get(agentId) === conversation) send(agentId, event);
+      if (!own.deleted) send(conversationId, event);
     };
     const change = (state: ChatTurn['state']) => {
       turn.state = state;
-      const { readFrom } = conversation;
       report({ type: 'turn', turn: { ...turn }, readFrom });
     };
+    let savedAt = now();
+    let outcome: Omit<Outcome, 'answer' | 'state'> = {};
     change('waiting');
     try {
-      const { complete } = await ai.generate({
+      const { complete, provider, model, simulated } = await ai.generate({
         agentId,
+        conversationId,
         messages,
         maxTokens: ANSWER_TOKENS,
-        signal,
+        signal: controller.signal,
         onQueued: () => {
           live.record(agentId, 'request-queued');
         },
@@ -159,100 +222,260 @@ export function createConversations(
           turn.answer += text;
           turn.state = 'writing';
           report({ type: 'text', turnId: turn.id, at, text });
+          if (own.deleted || now() - savedAt < saveEvery) return;
+          savedAt = now();
+          save(() => {
+            store.saveAnswer(conversationId, turn.id, turn.answer, savedAt);
+          });
         },
       });
+      outcome = { provider, model, simulated };
       turn.state = complete ? 'complete' : 'cut_off';
       if (!turn.answer.trim()) turn.state = 'failed';
+      if (model) turn.model = model;
+      if (simulated) turn.simulated = true;
     } catch (error) {
       turn.state = error instanceof AiError ? error.problem : 'failed';
+      if (closing && turn.state === 'cancelled') turn.state = 'interrupted';
     }
-    delete conversation.running;
+    active.delete(agentId);
+    if (!own.deleted) {
+      save(() => {
+        const { answer: text, state } = turn;
+        store.end(
+          conversationId,
+          turn.id,
+          { answer: text, state, ...outcome },
+          now(),
+        );
+      });
+    }
     change(turn.state);
+    changed();
     if (turn.state === 'complete' || turn.state === 'cut_off') {
       live.record(agentId, 'request-answered');
-    } else if (turn.state === 'cancelled' || turn.state === 'paused') {
-      live.record(agentId, 'request-cancelled');
     } else if (isAiProblem(turn.state)) {
-      live.record(agentId, 'request-failed', turn.state);
+      if (turn.state === 'cancelled' || turn.state === 'paused') {
+        live.record(agentId, 'request-cancelled');
+      } else live.record(agentId, 'request-failed', turn.state);
     }
   }
 
+  const stop = (id: string) => activeIn(id)?.controller.abort();
+  const stopAll = () => {
+    for (const { controller } of active.values()) controller.abort();
+  };
+  /** Before its rows are gone, so that nothing more is written about it. */
+  const giveUp = (own: Active) => {
+    own.deleted = true;
+    own.controller.abort();
+  };
+
   return {
-    async view({ id }: Employee): Promise<Conversation> {
-      const status = await ai.status(id);
-      const { turns = [], readFrom = 0 } = conversations.get(id) ?? {};
-      return { turns, readFrom, ai: status };
+    list: (): ConversationSummary[] => store.all().map(summaryOf),
+
+    /** The latest messages, or those before a certain one. */
+    async view(
+      id: string,
+      before?: number,
+    ): Promise<Conversation | 'not_found'> {
+      const known = store.find(id);
+      if (!known) return 'not_found';
+      const status = await ai.status(known.agentId);
+      // It can have changed while the AI was asked.
+      const conversation = store.find(id);
+      if (!conversation) return 'not_found';
+      const turns = store.turns(id, PAGE, before);
+      const running = activeIn(id)?.turn;
+      const { readFrom, context } = conversation;
+      return {
+        ...summaryOf(conversation),
+        context,
+        readFrom,
+        earlier: turns[0] !== undefined && store.hasBefore(id, turns[0].id),
+        turns: turns.map((one) =>
+          one.id === running?.id ? { ...running } : shown(one),
+        ),
+        ai: status,
+      };
+    },
+
+    create(given: NewConversation): ConversationSummary | ConversationRefusal {
+      const { id, agentId, context } = given;
+      const known = store.find(id);
+      // Sent twice. The first one counts.
+      if (known) {
+        return known.agentId === agentId ? summaryOf(known) : 'outdated';
+      }
+      if (!roster.find(agentId)) return 'not_found';
+      if (context && looksLikeSecret(context)) return 'contains_secret';
+      if (store.count() >= MOST_CONVERSATIONS) return 'storage_full';
+      store.add(given, now());
+      changed();
+      const added = store.find(id);
+      return added ? summaryOf(added) : 'not_found';
+    },
+
+    /** Its name, its project, and whether it is put aside. */
+    change(
+      id: string,
+      change: ConversationChange,
+    ): ConversationSummary | ConversationRefusal {
+      if (change.archived && activeIn(id)) return 'already_answering';
+      if (change.context && looksLikeSecret(change.context)) {
+        return 'contains_secret';
+      }
+      const result = store.change(id, change, now());
+      if (typeof result === 'string') return result;
+      changed();
+      return summaryOf(result);
+    },
+
+    /** For good, with every message, also while it is being answered. */
+    remove(id: string): boolean {
+      const own = activeIn(id);
+      if (own) giveUp(own);
+      if (!store.remove(id)) return false;
+      send(id, { type: 'deleted' });
+      changed();
+      return true;
+    },
+    removeAll(): void {
+      for (const own of active.values()) giveUp(own);
+      const ids = store.all().map(({ id }) => id);
+      store.removeAll();
+      for (const id of ids) send(id, { type: 'deleted' });
+      changed();
     },
 
     /**
-     * Takes a message and puts it in the queue. Everything that happens then
-     * is published, and `done` resolves at the end. Returns undefined if the
-     * employee still has an unfinished request, so none runs twice. The text
-     * is only shown. It never reaches the gateway or a tool. The language is
-     * the one of the interface, and only used while the CEO's own is not
-     * known. The employee can prefer another one.
+     * Takes a message, saves it and puts it in the queue. Everything that
+     * happens then is published, and `done` resolves at the end. An employee
+     * answers one message at a time, so none runs twice. The text is only
+     * shown. It never reaches the gateway or a tool. The language is the one
+     * of the interface, and only used while the CEO's own is not known. The
+     * employee can prefer another one.
      */
     ask(
-      employee: Employee & { preferredLanguage?: PreferredLanguage },
+      id: string,
       question: string,
       language: ChatLanguage,
-    ): { done: Promise<void> } | undefined {
-      const conversation = open(employee.id);
-      if (conversation.running) return undefined;
-      const { turns } = conversation;
-      const last = turns.at(-1);
+    ): { done: Promise<void> } | ConversationRefusal {
+      const conversation = store.find(id);
+      const employee = conversation && roster.find(conversation.agentId);
+      if (!employee) return 'not_found';
+      if (conversation.archivedAt !== null) return 'archived';
+      if (active.has(employee.id)) return 'already_answering';
+      const last = store.turns(id, 1)[0];
       // Trying again replaces the attempt that had no answer.
-      if (last?.question === question && last.answer === '') {
-        turns.pop();
-        conversation.sent.delete(last.id);
-      }
-      const turn: ChatTurn = {
-        id: nextId++,
-        question,
-        answer: '',
-        state: 'waiting',
-      };
-      turns.push(turn);
-      const forgotten = turns.length > MOST_TURNS ? turns.shift() : undefined;
-      if (forgotten) conversation.sent.delete(forgotten.id);
-      const { preferredLanguage = 'auto' } = employee;
+      const replaces =
+        last?.question === question && last.answer === '' ? last.id : undefined;
+      const { preferredLanguage } = employee;
       const first = preferredLanguage === 'auto' ? language : preferredLanguage;
       const { content, usual } = withReminders(
         question,
         employee,
-        conversation.usual ?? (first === 'pt-BR' ? 'pt' : 'en'),
+        last?.usual ?? (first === 'pt-BR' ? 'pt' : 'en'),
       );
-      conversation.usual = usual;
       // What was given before is still there to read.
-      const given = turns
-        .filter((one) => one.id >= conversation.readFrom && one.answer)
-        .flatMap(({ id }) => conversation.sent.get(id)?.memories ?? []);
-      const recalled = memories?.recall(employee.id, question, given) ?? [];
-      conversation.sent.set(turn.id, { content, usual, memories: recalled });
-      if (recalled.length > 0) turn.memories = recalled.length;
+      const before = store
+        .turnsFrom(id, conversation.readFrom)
+        .filter((one) => one.answer)
+        .flatMap(({ given }) => given);
+      const recalled = memories?.recall(employee.id, question, before) ?? [];
+      const turn: StoredTurn = {
+        // Higher than every earlier one, also after the clock was changed.
+        id: Math.max(now(), store.lastTurnId() + 1),
+        question,
+        answer: '',
+        state: 'waiting',
+        createdAt: now(),
+        ...(recalled.length > 0 && { memories: recalled.length }),
+        sent: content,
+        usual,
+        given: recalled,
+      };
+      const { messages: earlier, readFrom } = history(
+        conversation,
+        turn,
+        replaces,
+      );
+      store.addTurn(id, turn, {
+        readFrom,
+        ...(replaces !== undefined && { replaces }),
+      });
+      const own: Active = {
+        conversationId: id,
+        turn: shown(turn),
+        controller: new AbortController(),
+        deleted: false,
+      };
+      active.set(employee.id, own);
+      changed();
       const messages: AiMessage[] = [
-        { role: 'system', content: instructionsFor(employee) },
-        ...history(employee.id, conversation, turn),
-        { role: 'user', content: textOf(employee.id, conversation, turn) },
+        {
+          role: 'system',
+          content: withProject(instructionsFor(employee), conversation.context),
+        },
+        ...earlier,
+        { role: 'user', content: textOf(employee.id, turn) },
       ];
-      const controller = new AbortController();
-      conversation.running = controller;
-      const { signal } = controller;
-      return { done: answer(employee, conversation, turn, messages, signal) };
+      const done = answer(employee.id, own, messages, readFrom);
+      working.add(done);
+      void done.finally(() => working.delete(done));
+      return { done };
     },
 
-    /** What the CEO has written to this employee. The oldest comes first. */
-    questionsTo: (agentId: string): readonly string[] =>
-      conversations.get(agentId)?.turns.map(({ question }) => question) ?? [],
+    /**
+     * What the CEO has written there. The oldest comes first. Undefined if
+     * it is not a conversation with this employee.
+     */
+    questionsIn(id: string, agentId: string): readonly string[] | undefined {
+      return store.find(id)?.agentId === agentId
+        ? store.turns(id, PAGE).map(({ question }) => question)
+        : undefined;
+    },
+
+    /** For the search, with the latest first. Opened only when asked for. */
+    *texts(): Generator<{
+      conversation: ConversationSummary;
+      context: string;
+      turns: () => Generator<ChatTurn>;
+    }> {
+      for (const conversation of store.all()) {
+        yield {
+          conversation: summaryOf(conversation),
+          context: conversation.context,
+          *turns() {
+            let before: number | undefined;
+            for (;;) {
+              const page = store.turns(conversation.id, PAGE, before);
+              yield* page.toReversed();
+              before = page[0]?.id;
+              if (before === undefined) return;
+            }
+          },
+        };
+      }
+    },
 
     stop,
-    stopAll: () => {
-      for (const agentId of conversations.keys()) stop(agentId);
+    stopAll,
+
+    /** Only once this is certainly the only backend. */
+    start() {
+      save(() => {
+        if (store.recover(now()) > 0) changed();
+      });
     },
-    /** Forgets everything said with this employee. */
-    clear,
-    clearAll() {
-      for (const agentId of [...conversations.keys()]) clear(agentId);
+    /** Ends every answer. What was written so far is kept. */
+    close() {
+      closing = true;
+      stopAll();
+    },
+    /** Resolves when nothing is saved any more. */
+    async settled() {
+      await Promise.all(working);
     },
   };
 }

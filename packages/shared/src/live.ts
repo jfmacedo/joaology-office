@@ -19,8 +19,10 @@ export type QueueState = (typeof QUEUE_STATES)[number];
 export interface QueueEntry {
   agentId: string;
   state: QueueState;
-  /** Missing for a message in a conversation. */
+  /** If it is a task. */
   taskId?: string;
+  /** If it is a message in a conversation. */
+  conversationId?: string;
   /** The employee looks for something to remember. */
   memory?: true;
 }
@@ -183,7 +185,9 @@ export type LiveEvent =
   | { type: 'backups' }
   /** The figures of the AI have to be loaded again. */
   | { type: 'figures' }
-  | { type: 'chat'; agentId: string; event: ChatEvent };
+  /** The list of conversations has to be loaded again. */
+  | { type: 'conversations' }
+  | { type: 'chat'; conversationId: string; event: ChatEvent };
 
 type Unknown = Record<string, unknown>;
 
@@ -200,6 +204,8 @@ function isQueue(value: unknown): value is Queue {
         typeof entry.agentId === 'string' &&
         QUEUE_STATES.some((state) => state === entry.state) &&
         (entry.taskId === undefined || typeof entry.taskId === 'string') &&
+        (entry.conversationId === undefined ||
+          typeof entry.conversationId === 'string') &&
         (entry.memory === undefined || entry.memory === true),
     )
   );
@@ -270,9 +276,12 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
     case 'memories':
     case 'backups':
     case 'figures':
+    case 'conversations':
       return true;
     case 'chat':
-      return typeof value.agentId === 'string' && isChatEvent(value.event);
+      return (
+        typeof value.conversationId === 'string' && isChatEvent(value.event)
+      );
     default:
       return false;
   }

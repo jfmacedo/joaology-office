@@ -48,6 +48,8 @@ export interface BackupContents {
   tasks: number;
   memories: number;
   files: number;
+  /** Missing in backups from before conversations were saved. */
+  conversations?: number;
 }
 
 export interface Backup {
@@ -164,7 +166,8 @@ export const isBackupContents = (value: unknown): value is BackupContents =>
   isWhole(value.employees) &&
   isWhole(value.tasks) &&
   isWhole(value.memories) &&
-  isWhole(value.files);
+  isWhole(value.files) &&
+  (value.conversations === undefined || isWhole(value.conversations));
 
 export const isBackupEvent = (value: unknown): value is BackupEvent =>
   isObject(value) &&

@@ -1,0 +1,71 @@
+import {
+  LONGEST_CONTEXT,
+  LONGEST_CONVERSATION_TITLE,
+  type ConversationChange,
+  type NewConversation,
+} from '@office/shared';
+import { asObject, isId } from '../tasks/input.ts';
+
+/** One line without control characters. Empty means the usual title. */
+function readTitle(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.normalize('NFC').trim();
+  return text.length <= LONGEST_CONVERSATION_TITLE &&
+    !/[\p{Cc}\u2028\u2029]/u.test(text)
+    ? text
+    : undefined;
+}
+
+/** A tab and a new line are the only controls allowed. */
+function readContext(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.normalize('NFC').replaceAll('\r\n', '\n').trim();
+  return text.length <= LONGEST_CONTEXT && !/[^\P{Cc}\t\n]/u.test(text)
+    ? text
+    : undefined;
+}
+
+type Texts = Pick<ConversationChange, 'title' | 'context'>;
+
+/** The checked texts that were given, or undefined if anything is wrong. */
+function readTexts(given: Record<string, unknown>): Texts | undefined {
+  const texts: Texts = {};
+  for (const [name, value] of Object.entries(given)) {
+    if (name !== 'title' && name !== 'context') return undefined;
+    const text = name === 'title' ? readTitle(value) : readContext(value);
+    if (text === undefined) return undefined;
+    texts[name] = text;
+  }
+  return texts;
+}
+
+/** Whether the employee exists is checked with the stored team. */
+export function readNewConversation(
+  value: unknown,
+): NewConversation | undefined {
+  const { id, agentId, ...others } = asObject(value);
+  const texts = readTexts(others);
+  return isId(id) &&
+    typeof agentId === 'string' &&
+    agentId.length <= 40 &&
+    texts
+    ? { id, agentId, ...texts }
+    : undefined;
+}
+
+export function readConversationChange(
+  value: unknown,
+): ConversationChange | undefined {
+  const { version, archived, ...others } = asObject(value);
+  const texts = readTexts(others);
+  if (
+    typeof version !== 'number' ||
+    !Number.isSafeInteger(version) ||
+    !texts ||
+    (archived !== undefined && typeof archived !== 'boolean') ||
+    (archived === undefined && Object.keys(texts).length === 0)
+  ) {
+    return undefined;
+  }
+  return { version, ...texts, ...(archived !== undefined && { archived }) };
+}

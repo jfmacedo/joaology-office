@@ -3,7 +3,6 @@ import {
   isAudience,
   isMemoryKind,
   isMemoryMode,
-  isMemorySource,
   LONGEST_MEMORY,
   type Audience,
   type MemoryChange,
@@ -107,15 +106,16 @@ export function readSuggestionRequest(
   const { source, language, ...others } = asObject(value);
   const agentId = readAgentId(others);
   const spoken = CHAT_LANGUAGES.find((one) => one === language);
-  if (agentId === undefined || !spoken || !isMemorySource(source)) {
-    return undefined;
-  }
-  if (source.type === 'conversation') {
-    return hasOnly(source, ['type'])
-      ? { agentId, source, language: spoken }
+  const { type, ...where } = asObject(source);
+  if (agentId === undefined || !spoken) return undefined;
+  if (type === 'conversation') {
+    const { conversationId } = where;
+    return hasOnly(where, ['conversationId']) && isId(conversationId)
+      ? { agentId, source: { type, conversationId }, language: spoken }
       : undefined;
   }
-  return hasOnly(source, ['type', 'taskId']) && isId(source.taskId)
-    ? { agentId, source, language: spoken }
+  const { taskId } = where;
+  return type === 'task' && hasOnly(where, ['taskId']) && isId(taskId)
+    ? { agentId, source: { type, taskId }, language: spoken }
     : undefined;
 }

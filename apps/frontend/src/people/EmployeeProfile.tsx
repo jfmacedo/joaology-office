@@ -175,7 +175,6 @@ export function EmployeeProfile({
     return (
       <article className="profile-chat" aria-label={name}>
         {views}
-        {/* Starts at the end of each conversation. */}
         <ChatPanel
           key={person.id}
           person={person}

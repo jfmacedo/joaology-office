@@ -79,7 +79,7 @@ export function QueueBar() {
                             (answer) => answer === true,
                           )
                         : chatStore
-                            .stop(agentId, csrfToken)
+                            .stop(work?.conversationId ?? '', csrfToken)
                             .then((failure) => failure === undefined),
                   );
                 }}

@@ -26,8 +26,66 @@ export const enGB = {
   },
 
   topBar: {
-    search: 'Search, planned',
-    searchHint: 'Search people, tasks and files (planned)',
+    search: 'Search',
+    searchHint: 'Search people, tasks, conversations and files',
+  },
+
+  search: {
+    results: 'Search results',
+    searching: 'Searching…',
+    nothing: 'Nothing found. Try other words.',
+    failed: 'The backend did not answer. Try again.',
+    more: 'There is more. Add a word to see less.',
+    kinds: {
+      person: 'People',
+      task: 'Tasks',
+      conversation: 'Conversations',
+      file: 'Files',
+    },
+  },
+
+  conversations: {
+    title: 'Conversations',
+    search: 'Search conversations',
+    choose: 'Conversation to show',
+    create: 'New conversation',
+    untitled: 'Untitled conversation',
+    details: 'Name and project',
+    name: 'Name',
+    nameHint: 'The first message is used if this is empty',
+    context: 'Project context',
+    contextHelp: (most: string) =>
+      `Background that the employee gets with every message, only in this conversation. Up to ${most} characters. No passwords.`,
+    hasContext: 'With project context',
+    save: 'Save',
+    archive: 'Archive',
+    unarchive: 'Take out of the archive',
+    archiveHelp:
+      'Archived conversations are kept, but you can’t write in them.',
+    archived: 'Archived',
+    archivedShort: 'archived',
+    archivedNote: 'This conversation is archived.',
+    none: 'No conversations yet. Write to an employee to start one.',
+    noneArchived: 'No archived conversations.',
+    shown: (shown: string, all: string) => `Shown: ${shown} of ${all}`,
+    removeAll: 'Delete all…',
+    removeAllTitle: 'Delete all conversations?',
+    removeAllHelp: (count: string) =>
+      `All conversations (${count}) are deleted for good, also the archived ones. This cannot be undone.`,
+    backupHelp:
+      'Memories that you confirmed stay. Earlier backups still contain the conversations until those backups are deleted.',
+    confirmRemoveAll: 'Yes, delete all',
+    failures: {
+      signed_out: 'You are signed out.',
+      unreachable: 'The backend did not answer. It is checked again.',
+      already_answering: 'An answer is being written. Stop it or wait for it.',
+      paused: 'The office is paused. Resume it to send messages.',
+      archived: 'This conversation is archived.',
+      outdated: 'It was changed in another window. Close this and try again.',
+      secret:
+        'This looks like a password or key. Remove it: employees must not get any.',
+      storage_full: 'There are too many conversations. Delete some first.',
+    },
   },
 
   backend: {
@@ -139,7 +197,11 @@ export const enGB = {
     conversation: 'Conversation',
     list: (name: string) => `Conversation with ${name}`,
     empty: (name: string) => `Write to ${name} to start a conversation.`,
-    kept: 'Messages are kept only until you sign out or the backend stops.',
+    kept: 'Messages are saved encrypted on this computer until you delete them.',
+    earlier: 'Show earlier messages',
+    elsewhere: (name: string) =>
+      `${name} is answering in another conversation. You can write when that is finished.`,
+    interrupted: 'The office stopped before the answer was finished.',
     practice: 'Languages to practise:',
     practise: (language: string) =>
       `Let's practise ${language}. I am a beginner.`,
@@ -160,7 +222,6 @@ export const enGB = {
     simulated: 'invented test answers',
     disclaimer:
       'AI can make mistakes, including with facts, numbers and languages. Check anything important.',
-    unreachable: 'The backend did not answer. It is checked again.',
     cutOff: 'The answer reached its length limit. Ask to continue.',
     unavailable: (service: string) =>
       `${service} does not answer. Check that it is running.`,
@@ -401,8 +462,10 @@ export const enGB = {
       tasks: string,
       memories: string,
       files: string,
+      /** Not known for older backups. */
+      conversations?: string,
     ) =>
-      `Employees: ${employees} · Tasks: ${tasks} · Memories: ${memories} · Files: ${files}`,
+      `Employees: ${employees} · Tasks: ${tasks} · Memories: ${memories} · Files: ${files}${conversations === undefined ? '' : ` · Conversations: ${conversations}`}`,
     opens: 'Opens',
     withRecoveryKey: 'On this Mac, and elsewhere with your recovery key',
     onlyHere: 'Only on this Mac, because it has no recovery key',
@@ -423,7 +486,7 @@ export const enGB = {
     restorePassword:
       'The office restarts. You sign in with the password from the time of the backup.',
     restoreTasks:
-      'Open conversations end. Tasks that were waiting then start only when you start them.',
+      'Conversations are then as they were in the backup. Tasks that were waiting then start only when you start them.',
     password: 'Your present password',
     confirmRestore: 'Replace everything',
     restarting:

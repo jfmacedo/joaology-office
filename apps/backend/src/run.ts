@@ -82,6 +82,9 @@ export function runOffice({ port, trustedOrigins }: RunOptions) {
       onMemoryProblem: (problem) => {
         console.error(`Memories: ${problem}`);
       },
+      onChatProblem: (problem) => {
+        console.error(`Conversations: ${problem}`);
+      },
       onBackupProblem: (problem) => {
         console.error(`Backups: ${problem}`);
       },

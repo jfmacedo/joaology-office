@@ -8,6 +8,7 @@ import {
   RESUME_PATH,
   type LiveEvent,
 } from '@office/shared';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -41,11 +42,15 @@ async function snapshot() {
 
 const send = (path: string, body: unknown = {}) =>
   office.post(path, body, session);
-const ask = (agentId: string) =>
-  send(`/api/conversations/${agentId}/messages`, {
+/** In a new conversation. */
+const ask = async (agentId: string) => {
+  const id = randomUUID();
+  await send('/api/conversations', { id, agentId });
+  return send(`/api/conversations/${id}/messages`, {
     text: 'Hello',
     language: 'en-GB',
   });
+};
 
 beforeEach(async () => {
   office = await startTestOffice();

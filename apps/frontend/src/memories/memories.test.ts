@@ -96,7 +96,7 @@ describe('memory requests', () => {
   it('take only a valid result of a suggestion', async () => {
     const request = {
       agentId: 'agent-01',
-      source: { type: 'conversation' },
+      source: { type: 'conversation', conversationId: 'one' },
       language: 'en-GB',
     } as const;
     reply({ count: 1, withheld: false });

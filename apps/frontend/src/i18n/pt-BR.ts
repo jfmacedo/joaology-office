@@ -27,8 +27,67 @@ export const ptBR: Messages = {
   },
 
   topBar: {
-    search: 'Pesquisa, planejada',
-    searchHint: 'Pesquisar pessoas, tarefas e arquivos (planejado)',
+    search: 'Pesquisar',
+    searchHint: 'Pesquisar pessoas, tarefas, conversas e arquivos',
+  },
+
+  search: {
+    results: 'Resultados da pesquisa',
+    searching: 'Pesquisando…',
+    nothing: 'Nada encontrado. Tente outras palavras.',
+    failed: 'O backend não respondeu. Tente novamente.',
+    more: 'Há mais resultados. Acrescente uma palavra para ver menos.',
+    kinds: {
+      person: 'Pessoas',
+      task: 'Tarefas',
+      conversation: 'Conversas',
+      file: 'Arquivos',
+    },
+  },
+
+  conversations: {
+    title: 'Conversas',
+    search: 'Pesquisar conversas',
+    choose: 'Conversa mostrada',
+    create: 'Nova conversa',
+    untitled: 'Conversa sem nome',
+    details: 'Nome e projeto',
+    name: 'Nome',
+    nameHint: 'Se ficar vazio, vale a primeira mensagem',
+    context: 'Contexto do projeto',
+    contextHelp: (most) =>
+      `Informações que o funcionário recebe com cada mensagem, só nesta conversa. Até ${most} caracteres. Sem senhas.`,
+    hasContext: 'Com contexto do projeto',
+    save: 'Salvar',
+    archive: 'Arquivar',
+    unarchive: 'Tirar do arquivo',
+    archiveHelp:
+      'As conversas arquivadas continuam guardadas, mas não é possível escrever nelas.',
+    archived: 'Arquivadas',
+    archivedShort: 'arquivada',
+    archivedNote: 'Esta conversa está arquivada.',
+    none: 'Ainda não há conversas. Escreva para um funcionário para começar.',
+    noneArchived: 'Nenhuma conversa arquivada.',
+    shown: (shown, all) => `Mostradas: ${shown} de ${all}`,
+    removeAll: 'Excluir todas…',
+    removeAllTitle: 'Excluir todas as conversas?',
+    removeAllHelp: (count) =>
+      `Todas as conversas (${count}) serão excluídas para sempre, também as arquivadas. Não é possível desfazer.`,
+    backupHelp:
+      'As memórias que você confirmou continuam. Os backups anteriores ainda contêm as conversas até serem excluídos.',
+    confirmRemoveAll: 'Sim, excluir todas',
+    failures: {
+      signed_out: 'Você saiu.',
+      unreachable: 'O backend não respondeu. Uma nova verificação será feita.',
+      already_answering:
+        'Uma resposta está sendo escrita. Interrompa ou aguarde.',
+      paused: 'O escritório está pausado. Retome para enviar mensagens.',
+      archived: 'Esta conversa está arquivada.',
+      outdated: 'Ela mudou em outra janela. Feche isto e tente novamente.',
+      secret:
+        'Isto parece uma senha ou chave. Remova: os funcionários não devem receber nenhuma.',
+      storage_full: 'Há conversas demais. Exclua algumas primeiro.',
+    },
   },
 
   backend: {
@@ -140,7 +199,11 @@ export const ptBR: Messages = {
     conversation: 'Conversa',
     list: (name) => `Conversa com ${name}`,
     empty: (name) => `Escreva para ${name} para começar uma conversa.`,
-    kept: 'As mensagens só ficam guardadas até você sair ou o backend parar.',
+    kept: 'As mensagens ficam salvas e criptografadas neste computador até você as excluir.',
+    earlier: 'Mostrar mensagens anteriores',
+    elsewhere: (name) =>
+      `${name} está respondendo em outra conversa. Você pode escrever quando terminar.`,
+    interrupted: 'O escritório parou antes de a resposta terminar.',
     practice: 'Idiomas para praticar:',
     practise: (language) => `Vamos praticar ${language}. Sou iniciante.`,
     message: (name) => `Mensagem para ${name}`,
@@ -160,7 +223,6 @@ export const ptBR: Messages = {
     simulated: 'respostas de teste inventadas',
     disclaimer:
       'A IA pode errar, inclusive em fatos, números e idiomas. Confira o que for importante.',
-    unreachable: 'O backend não respondeu. Uma nova verificação será feita.',
     cutOff: 'A resposta atingiu o limite de tamanho. Peça para continuar.',
     unavailable: (service) =>
       `${service} não responde. Verifique se está em execução.`,
@@ -399,8 +461,9 @@ export const ptBR: Messages = {
       tasks: string,
       memories: string,
       files: string,
+      conversations?: string,
     ) =>
-      `Funcionários: ${employees} · Tarefas: ${tasks} · Memórias: ${memories} · Arquivos: ${files}`,
+      `Funcionários: ${employees} · Tarefas: ${tasks} · Memórias: ${memories} · Arquivos: ${files}${conversations === undefined ? '' : ` · Conversas: ${conversations}`}`,
     opens: 'Abre',
     withRecoveryKey:
       'Neste Mac e, com a sua chave de recuperação, em outros lugares',
@@ -423,7 +486,7 @@ export const ptBR: Messages = {
     restorePassword:
       'O escritório reinicia. Você entra com a senha da época do backup.',
     restoreTasks:
-      'As conversas abertas terminam. As tarefas que esperavam na época só começam quando você as iniciar.',
+      'As conversas voltam a ser as do backup. As tarefas que esperavam na época só começam quando você as iniciar.',
     password: 'Sua senha atual',
     confirmRestore: 'Substituir tudo',
     restarting:

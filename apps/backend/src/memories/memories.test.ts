@@ -23,7 +23,10 @@ const [SOPHIE, WILL, JULIA] = INITIAL_TEAM.employees as [
   (typeof INITIAL_TEAM.employees)[0],
 ];
 const PRIVATE: Audience = { type: 'private', agentId: SOPHIE.id };
-const CONVERSATION = { type: 'conversation' } as const;
+const CONVERSATION = {
+  type: 'conversation',
+  conversationId: '00000000-0000-4000-8000-000000000001',
+} as const;
 
 function openOffice({
   storage = openTestStorage(),
@@ -304,7 +307,8 @@ describe('a suggestion', () => {
     expect(memory).toMatchObject({
       suggested: {
         agentId: SOPHIE.id,
-        source: CONVERSATION,
+        // Which conversation it was is not kept.
+        source: { type: 'conversation' },
         model: 'test:1',
         simulated: true,
         edited: true,
@@ -436,8 +440,10 @@ describe('a conversation', () => {
   function talk() {
     const office = openOffice();
     const asked: AiJob[] = [];
-    const conversations = createConversations(
-      {
+    const conversations = createConversations({
+      storage: office.storage,
+      roster: office.roster,
+      ai: {
         status: () => Promise.resolve({ status: 'disabled' }),
         generate: (job) => {
           asked.push(job);
@@ -445,17 +451,26 @@ describe('a conversation', () => {
           return Promise.resolve({ complete: true } as AiResult);
         },
       },
-      { publish: () => {}, record: () => {} },
-      office.memories,
-    );
+      live: { publish: () => {}, record: () => {} },
+      memories: office.memories,
+    });
+    const idOf = ({ id }: { id: string }) =>
+      `00000000-0000-4000-8000-0000000000${id.slice(-2)}`;
+    for (const one of [SOPHIE, WILL]) {
+      conversations.create({ id: idOf(one), agentId: one.id });
+    }
     return {
       ...office,
       conversations,
       ask: async (text: string, employee = SOPHIE) => {
-        await conversations.ask(employee, text, 'en-GB')?.done;
+        const answer = conversations.ask(idOf(employee), text, 'en-GB');
+        if (typeof answer !== 'string') await answer.done;
         return asked.at(-1)!.messages;
       },
-      turns: async () => (await conversations.view(SOPHIE)).turns,
+      turns: async () => {
+        const found = await conversations.view(idOf(SOPHIE));
+        return typeof found === 'string' ? [] : found.turns;
+      },
     };
   }
 

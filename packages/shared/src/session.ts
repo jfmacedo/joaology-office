@@ -19,6 +19,8 @@ export type SessionState =
 
 export const API_ERRORS = [
   'already_answering',
+  /** The CEO has put this conversation aside. */
+  'archived',
   'already_set_up',
   'backup_damaged',
   /** Another backup or restore is not finished yet. */

@@ -1,3 +1,4 @@
+import { INITIAL_TEAM } from '@office/shared';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SignInPage } from './auth/SignInPage.tsx';
 import { SessionContext, useSession } from './auth/useSession.ts';
@@ -10,6 +11,7 @@ import { usePreference } from './config/usePreference.ts';
 import { useSettingsCopy } from './config/useSettingsCopy.ts';
 import { useLive } from './live/useLive.ts';
 import { I18N, I18nContext, useI18n } from './i18n/I18n.ts';
+import { ConversationsPage } from './pages/ConversationsPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import { OfficePage } from './pages/OfficePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
@@ -70,6 +72,10 @@ function Office() {
   const [theme] = usePreference('theme');
   const [brand] = usePreference('brand');
   const [focusMode, setFocusMode] = useState(false);
+  /** In the office. It starts with the CEO. */
+  const [selectedId, setSelectedId] = useState<string | null>(
+    INITIAL_TEAM.ceo.id,
+  );
   // Other pages need the navigation, and leaving ends Focus Mode.
   if (focusMode && page !== 'office') setFocusMode(false);
   const mainRef = useRef<HTMLElement>(null);
@@ -112,13 +118,15 @@ function Office() {
       >
         {t.skipToContent}
       </button>
-      <TopBar page={page} />
+      <TopBar page={page} onSelectPerson={setSelectedId} />
       <Sidebar page={page} />
       <main ref={mainRef} tabIndex={-1} aria-label={t.navigation[page]}>
         {/* Stays in place while hidden, so João keeps his position and the 3D
             view doesn't load again. */}
         <OfficePage
           active={page === 'office'}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
           backdrop={BACKDROP[theme]}
           focusMode={focusMode}
           onFocusModeChange={setFocusMode}
@@ -127,6 +135,7 @@ function Office() {
           <div className="page" data-active="true">
             {page === 'dashboard' && <DashboardPage />}
             {page === 'tasks' && <TasksPage />}
+            {page === 'conversations' && <ConversationsPage />}
             {page === 'files' && <FilesPage />}
             {page === 'team' && <TeamPage />}
             {page === 'settings' && <SettingsPage />}
