@@ -110,7 +110,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET /api/conversations/:id` | One with its latest 100 messages, and the state of the AI. `?before=` with the ID of a message gives the ones before it |
 | `PATCH /api/conversations/:id` | Change `title`, `context` or `archived`, with the `version` that was seen |
 | `DELETE /api/conversations/:id` | Delete it with every message |
-| `POST /api/conversations/:id/messages` | Ask. The answer follows through `/api/events`. Refused with 409 while the employee has an unfinished request, or if it is archived |
+| `POST /api/conversations/:id/messages` | Ask, with the ID of the last message that the page has seen. The answer follows through `/api/events`. A [message sent again](#messages-sent-again) is confirmed, but not asked again. Refused with 409 while the employee has an unfinished request, if the page has missed a newer message, or if the conversation is archived |
 | `POST /api/conversations/:id/stop` | Cancel the request, waiting or running |
 | `POST /api/search` | Find words in tasks, conversations and files. The words are in the body, so they are in no address |
 | `GET /api/tasks` | All open tasks, and the latest 500 finished ones |
@@ -329,6 +329,24 @@ conversations ─┬─ conversation_turns ─┬─ messages ─── message_
 - **Who may take part or read** in a conversation of several employees is not stored yet. That is a matter of permissions and belongs to P17.
 - **Upgrade from version 9:** all texts are opened and encrypted again for their new place, in one transaction and after the encrypted copy. An entry that was already damaged is carried over as it is, so that it neither gets lost nor keeps the office from starting. The time of an old answer is the time when it ended, because its beginning was not saved. On the target Mac, 20,000 messages with answers took about three seconds.
 
+### Messages sent again
+
+A connection can break after a message was saved and before the page hears of it. So each message says which one it follows: `after` is the ID of the last message that the page has seen, or 0. The IDs in a conversation only ever grow, also when the clock is put back. The backend looks at the first readable message after that one:
+
+| What follows there | Result |
+|---|---|
+| Nothing | It is a new message |
+| The same text | It has already arrived. It is confirmed with 202 and not asked again |
+| Another text | The page is behind. Refused with 409 `outdated`, or with `already_answering` while an answer is unfinished |
+
+- **At once:** Node handles one such request after the other, and nothing in between waits. So of several equal requests, only the first one is asked.
+- **Meant:** the same words again are a new message as soon as the page has seen the first one.
+- **In the page:** as long as nothing newer is known, sending the same text again repeats the same request. The page also remembers a message without a confirmation. If the message turns up through a live event or when the conversation is loaded, the field is emptied and the problem disappears. The page never sends anything by itself.
+- **Behind:** the page loads what is newer, keeps the text in the field and says why. The CEO then decides whether it still fits.
+- **Two windows:** the same text after the same message counts as one, also if it was typed in both.
+
+Nothing about this is stored besides the messages themselves, so it also holds after a restart and a restore, and needs no new version of the database.
+
 ### Search
 
 Built in P15 C, in `search` of the backend.
@@ -484,7 +502,7 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 | Emergency pause | Stays | Not part of a backup. The present one stays |
 | Suggested memories, requests for approval, activity feed | Gone. They are only in the backend's memory | Gone |
 
-**Nothing twice:** the page chooses the ID of every task, file, memory and conversation. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message has no such ID. While an answer is unfinished, a second one is refused. After that, the same words count as a new message.
+**Nothing twice:** the page chooses the ID of every task, file, memory and conversation. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message names the one that it follows instead, see [Messages sent again](#messages-sent-again).
 
 **How it is tested:** the tests start the office as a real process through `run.ts`, end it in order or kill it, and start it again on the same data. They compare everything that the CEO can find, and what a model was asked. The data is synthetic, in a temporary folder. `testKeys.ts` stands in for the Keychain, so the tests also run on Linux and never reach a real key. `runOffice` accepts another kind of key store only from code: no setting and no environment variable can replace the Keychain of macOS with it. The test process refuses every folder that is not temporary.
 

@@ -77,7 +77,11 @@ describe('requests to the backend', () => {
       Response.json({ error: 'office_paused' }, { status: 423 }),
     );
     expect(
-      await sendMessage('one', { text: 'Hi', language: 'en-GB' }, 'token'),
+      await sendMessage(
+        'one',
+        { text: 'Hi', language: 'en-GB', after: 0 },
+        'token',
+      ),
     ).toBe('paused');
   });
 });

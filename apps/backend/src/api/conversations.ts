@@ -1,8 +1,4 @@
-import {
-  CHAT_LANGUAGES,
-  LONGEST_QUESTION,
-  type ConversationSummary,
-} from '@office/shared';
+import type { ConversationSummary } from '@office/shared';
 import { Router, type Response } from 'express';
 import type {
   ConversationRefusal,
@@ -11,8 +7,9 @@ import type {
 import {
   readConversationChange,
   readNewConversation,
+  readNewMessage,
 } from '../conversations/input.ts';
-import { fail, readTexts } from './http.ts';
+import { fail } from './http.ts';
 
 /** Talking to the employees. Only for use below the session check. */
 export function createChatRoutes(
@@ -81,10 +78,8 @@ export function createChatRoutes(
   });
 
   router.post('/:conversationId/messages', (request, response) => {
-    const texts = readTexts(request, ['text', 'language'], LONGEST_QUESTION);
-    const language = CHAT_LANGUAGES.find((one) => one === texts?.language);
-    const question = texts?.text.trim();
-    if (!question || !language) {
+    const message = readNewMessage(request.body);
+    if (!message) {
       fail(response, { error: 'invalid_request' });
       return;
     }
@@ -94,12 +89,13 @@ export function createChatRoutes(
       return;
     }
     const { conversationId } = request.params;
-    const result = conversations.ask(conversationId, question, language);
+    const result = conversations.ask(conversationId, message);
     if (typeof result === 'string') {
       fail(response, { error: result });
       return;
     }
-    // The answer follows through the live events.
+    // The answer follows through the live events. A message that was already
+    // saved is confirmed in the same way.
     response.status(202).end();
   });
 

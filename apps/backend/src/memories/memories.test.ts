@@ -463,7 +463,12 @@ describe('a conversation', () => {
       ...office,
       conversations,
       ask: async (text: string, employee = SOPHIE) => {
-        const answer = conversations.ask(idOf(employee), text, 'en-GB');
+        const id = idOf(employee);
+        const seen = await conversations.view(id);
+        const after =
+          typeof seen === 'string' ? 0 : (seen.turns.at(-1)?.id ?? 0);
+        const message = { text, language: 'en-GB', after } as const;
+        const answer = conversations.ask(id, message);
         if (typeof answer !== 'string') await answer.done;
         return asked.at(-1)!.messages;
       },

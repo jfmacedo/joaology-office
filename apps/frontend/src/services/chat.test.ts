@@ -25,7 +25,7 @@ const summary = {
   updatedAt: 1,
   version: 1,
 };
-const QUESTION = { text: 'Olá?', language: 'pt-BR' } as const;
+const QUESTION = { text: 'Olá?', language: 'pt-BR', after: 7 } as const;
 
 function mockFetch(answer: () => Promise<Response>) {
   const mock = vi.fn<typeof fetch>(answer);
@@ -54,7 +54,7 @@ describe('asking an employee', () => {
     expect(failure).toBeUndefined();
     const [url, init] = mock.mock.calls[0]!;
     expect(url).toBe('/api/conversations/one/messages');
-    expect(init?.body).toBe('{"text":"Olá?","language":"pt-BR"}');
+    expect(init?.body).toBe('{"text":"Olá?","language":"pt-BR","after":7}');
     expect(new Headers(init?.headers).get('x-csrf-token')).toBe('token');
   });
 
@@ -64,6 +64,7 @@ describe('asking an employee', () => {
     [404, 'not_found', 'outdated'],
     [409, 'already_answering', 'already_answering'],
     [409, 'archived', 'archived'],
+    [409, 'outdated', 'outdated'],
     [423, 'office_paused', 'paused'],
     [502, undefined, 'unreachable'],
   ])('reports status %i, %s, as %s', async (status, error, expected) => {

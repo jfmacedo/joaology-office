@@ -94,7 +94,7 @@ describe('the search in the API', () => {
     await office.post(CHAT_PATH, { id, agentId: 'agent-01', title: 'A' }, ceo);
     await office.post(
       `${CHAT_PATH}/${id}/messages`,
-      { text: 'What is new at Horizon?', language: 'en-GB' },
+      { text: 'What is new at Horizon?', language: 'en-GB', after: 0 },
       ceo,
     );
     const { hits, more } = await search('horizon');

@@ -185,17 +185,106 @@ describe('chat store', () => {
 
   it('shows the message of another page instead of asking twice', async () => {
     const { store, chat } = await open();
-    store.setDraft(ID, 'Question 1');
+    store.setDraft(ID, 'Question 2');
     vi.mocked(sendMessage).mockResolvedValue('already_answering');
     vi.mocked(loadConversation).mockResolvedValue(
       withTurns([turnOf('reading')]),
     );
-    await store.ask(ID, ...question);
+    await store.ask(ID, 'Question 2', 'en-GB', 'token');
     expect(chat()).toMatchObject({
-      draft: 'Question 1',
+      draft: 'Question 2',
       failure: undefined,
       conversation: { turns: [{ state: 'reading' }] },
     });
+  });
+
+  describe('when the confirmation is lost', () => {
+    const old = turnOf('complete', 'Yes', 5);
+    const arrived = { ...turnOf('complete', 'Yes', 6), question: 'Go on' };
+    const lose = async () => {
+      const page = await open([old]);
+      page.store.setDraft(ID, 'Go on');
+      vi.mocked(sendMessage).mockResolvedValueOnce('unreachable');
+      const ask = (text = 'Go on') =>
+        page.store.ask(ID, text, 'en-GB', 'token');
+      expect(await ask()).toBe('unreachable');
+      expect(page.chat().draft).toBe('Go on');
+      return { ...page, ask };
+    };
+    const sent = () =>
+      vi.mocked(sendMessage).mock.calls.map(([, one]) => [one.text, one.after]);
+
+    it('sends the same message again, not a second one', async () => {
+      const { ask, chat } = await lose();
+      vi.mocked(loadConversation).mockResolvedValue(withTurns([old, arrived]));
+      expect(await ask()).toBeUndefined();
+      expect(chat()).toMatchObject({ draft: '', sent: undefined });
+      // Meant this time.
+      await ask();
+      expect(sent()).toEqual([
+        ['Go on', 5],
+        ['Go on', 5],
+        ['Go on', 6],
+      ]);
+    });
+
+    it('notices by itself that the message has arrived', async () => {
+      const heard = await lose();
+      heard.send(turnEvent(arrived));
+      const loaded = await lose();
+      vi.mocked(loadConversation).mockResolvedValue(withTurns([old, arrived]));
+      await loaded.store.load(ID);
+      for (const { chat } of [heard, loaded]) {
+        expect(chat()).toMatchObject({ draft: '', failure: undefined });
+        expect(chat().sent).toBeUndefined();
+      }
+    });
+
+    it('believes a live event more than a broken connection', async () => {
+      const { store, chat, send } = await open([old]);
+      store.setDraft(ID, 'Go on');
+      vi.mocked(loadConversation).mockResolvedValue(withTurns([old, arrived]));
+      vi.mocked(sendMessage).mockImplementationOnce(() => {
+        send(turnEvent(arrived));
+        return Promise.resolve('unreachable');
+      });
+      expect(await store.ask(ID, 'Go on', 'en-GB', 'token')).toBeUndefined();
+      expect(chat()).toMatchObject({ draft: '', failure: undefined });
+    });
+
+    it('keeps what was typed since, and what did not arrive', async () => {
+      const changed = await lose();
+      changed.store.setDraft(ID, 'Go on, please');
+      changed.send(turnEvent(arrived));
+      expect(changed.chat().draft).toBe('Go on, please');
+      const { chat, send, ask } = await lose();
+      send(turnEvent({ ...arrived, question: 'From another window' }));
+      expect(chat()).toMatchObject({ draft: 'Go on', failure: 'unreachable' });
+      await ask();
+      expect(sent().at(-1)).toEqual(['Go on', 6]);
+    });
+  });
+
+  it('shows what is newer instead of sending into the unknown', async () => {
+    const { store, chat } = await open();
+    store.setDraft(ID, 'Mine');
+    const other = turnOf('complete', 'Yes', 3);
+    vi.mocked(sendMessage).mockResolvedValueOnce('outdated');
+    vi.mocked(loadConversation).mockResolvedValue(withTurns([other]));
+    expect(await store.ask(ID, 'Mine', 'en-GB', 'token')).toBe('outdated');
+    expect(chat()).toMatchObject({
+      draft: 'Mine',
+      failure: 'outdated',
+      conversation: { turns: [other] },
+    });
+    await store.ask(ID, 'Mine', 'en-GB', 'token');
+    expect(vi.mocked(sendMessage).mock.lastCall?.[1].after).toBe(3);
+    // The whole conversation is gone.
+    vi.mocked(sendMessage).mockResolvedValueOnce('outdated');
+    vi.mocked(loadConversation).mockResolvedValue('outdated');
+    vi.mocked(loadConversations).mockResolvedValue([]);
+    await store.ask(ID, 'Mine', 'en-GB', 'token');
+    expect(store.getState().chats.has(ID)).toBe(false);
   });
 
   it('replaces an attempt without an answer', async () => {

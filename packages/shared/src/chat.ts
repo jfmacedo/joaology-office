@@ -106,6 +106,18 @@ export interface ConversationChange {
   archived?: boolean;
 }
 
+/**
+ * A message to an employee. `after` is the ID of the last one that the page
+ * has seen, or 0. The same text after the same one is the same message, sent
+ * again because its confirmation was lost. After a newer one it is a new
+ * message, so the CEO can repeat words on purpose.
+ */
+export interface NewMessage {
+  text: string;
+  language: ChatLanguage;
+  after: number;
+}
+
 /** A change in one conversation, sent as it happens. */
 export type ChatEvent =
   /** A new message, or one whose state has changed. */

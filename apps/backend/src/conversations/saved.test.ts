@@ -74,7 +74,8 @@ function run(
   };
   const ask = async (id: string, text: string) => {
     clock.now += 1_000;
-    const asked = conversations.ask(id, text, 'en-GB');
+    const after = (await view(id)).turns.at(-1)?.id ?? 0;
+    const asked = conversations.ask(id, { text, language: 'en-GB', after });
     if (typeof asked === 'string') return asked;
     await asked.done;
     return jobs.at(-1)!.messages;
@@ -127,6 +128,10 @@ const untilStopped: Answer = ({ signal, onText }) => {
   });
 };
 
+/** The first message of a conversation. */
+const first = (text: string) =>
+  ({ text, language: 'en-GB', after: 0 }) as const;
+
 describe('several conversations with one employee', () => {
   it('stay separate, with a project of their own', async () => {
     const { create, ask, jobs } = run();
@@ -154,12 +159,10 @@ describe('several conversations with one employee', () => {
     const one = create();
     const other = create();
     const will = create(WILL);
-    const asked = conversations.ask(one, 'First', 'en-GB');
-    expect(conversations.ask(other, 'Second', 'en-GB')).toBe(
-      'already_answering',
-    );
+    const asked = conversations.ask(one, first('First'));
+    expect(conversations.ask(other, first('Second'))).toBe('already_answering');
     expect((await view(other)).turns).toEqual([]);
-    expect(conversations.ask(will, 'Third', 'en-GB')).toBeTypeOf('object');
+    expect(conversations.ask(will, first('Third'))).toBeTypeOf('object');
     // Stopping another conversation doesn't stop this one.
     conversations.stop(other);
     expect((await view(one)).turns[0]?.state).toBe('writing');
@@ -235,7 +238,7 @@ describe('several conversations with one employee', () => {
       untilStopped,
     );
     const id = create();
-    const asked = conversations.ask(id, 'Hello', 'en-GB');
+    const asked = conversations.ask(id, first('Hello'));
     conversations.remove(id);
     if (typeof asked !== 'string') await asked.done;
     expect(
@@ -348,7 +351,7 @@ describe('after a restart', () => {
       return new Promise(() => {});
     });
     const id = before.create();
-    before.conversations.ask(id, 'Count', 'en-GB');
+    before.conversations.ask(id, first('Count'));
     // The process is gone without a word.
     const after = run(before.storage);
     expect((await after.view(id)).turns).toMatchObject([
@@ -362,7 +365,7 @@ describe('after a restart', () => {
   it('one that ended in order is marked in the same way', async () => {
     const before = run(undefined, untilStopped);
     const id = before.create();
-    before.conversations.ask(id, 'Count', 'en-GB');
+    before.conversations.ask(id, first('Count'));
     before.conversations.close();
     await before.conversations.settled();
     expect((await before.view(id)).turns[0]).toMatchObject({
@@ -419,5 +422,106 @@ describe('saved conversations', () => {
       .run(id, other);
     expect(one(id).title).toBe('For Sophie');
     expect(one(other)).toBeUndefined();
+  });
+});
+
+describe('messages sent again', () => {
+  const texts = (turns: readonly { question: string }[]) =>
+    turns.map(({ question }) => question);
+  const send = (
+    { conversations }: ReturnType<typeof run>,
+    id: string,
+    text: string,
+    after: number,
+  ) => {
+    const asked = conversations.ask(id, { text, language: 'en-GB', after });
+    return typeof asked === 'string' ? asked : 'taken';
+  };
+
+  it('are not asked twice, however late they arrive', async () => {
+    const office = run();
+    const id = office.create();
+    await office.ask(id, 'One');
+    const after = (await office.view(id)).turns.at(-1)!.id;
+    await office.ask(id, 'Two');
+    expect(send(office, id, 'Two', after)).toBe('taken');
+    await office.ask(id, 'Three');
+    expect(send(office, id, 'Two', after)).toBe('taken');
+    // Also when the clock was put back, and after a restart.
+    office.clock.now -= 1_000_000;
+    await office.ask(id, 'Four');
+    const later = run(office.storage);
+    expect(send(later, id, 'Two', after)).toBe('taken');
+    expect(texts((await later.view(id)).turns)).toEqual([
+      'One',
+      'Two',
+      'Three',
+      'Four',
+    ]);
+    expect(office.jobs).toHaveLength(4);
+    expect(later.jobs).toEqual([]);
+  });
+
+  it('can be meant, once the page has seen the first one', async () => {
+    const office = run();
+    const id = office.create();
+    for (let i = 0; i < 3; i++) await office.ask(id, 'Go on');
+    expect(texts((await office.view(id)).turns)).toEqual([
+      'Go on',
+      'Go on',
+      'Go on',
+    ]);
+    expect(office.jobs).toHaveLength(3);
+  });
+
+  it('replace an attempt without an answer only once', async () => {
+    const office = run(undefined, () => Promise.reject(new Error('Broken')));
+    const id = office.create();
+    await office.ask(id, 'Hello');
+    const { id: failed } = (await office.view(id)).turns[0]!;
+    await office.ask(id, 'Hello');
+    expect(office.jobs).toHaveLength(2);
+    // The first attempt is gone, but the page has seen nothing newer.
+    expect(send(office, id, 'Hello', failed)).toBe('taken');
+    expect(send(office, id, 'Hello', 0)).toBe('taken');
+    expect(office.jobs).toHaveLength(2);
+    expect((await office.view(id)).turns).toHaveLength(1);
+  });
+
+  it('are refused as something else if the page is behind', async () => {
+    const office = run();
+    const id = office.create();
+    const other = office.create();
+    await office.ask(id, 'One');
+    expect(send(office, id, 'Two', 0)).toBe('outdated');
+    // The same words in another conversation are another message.
+    expect(send(office, other, 'One', 0)).toBe('taken');
+    expect(texts((await office.view(id)).turns)).toEqual(['One']);
+    // One that has arrived is confirmed also in the archive, others are not.
+    const { version } = office.one(id);
+    office.conversations.change(id, { version, archived: true });
+    expect(send(office, id, 'One', 0)).toBe('taken');
+    expect(send(office, id, 'Two', 0)).toBe('archived');
+    await office.conversations.settled();
+  });
+
+  it('are not held up by a message that is damaged', async () => {
+    const office = run();
+    const id = office.create();
+    await office.ask(id, 'One');
+    const { id: seen } = (await office.view(id)).turns[0]!;
+    await office.ask(id, 'Two');
+    office.storage.database
+      .prepare(
+        `UPDATE message_parts SET content = zeroblob(40) WHERE message_id IN
+           (SELECT id FROM messages WHERE turn_id > ?)`,
+      )
+      .run(seen);
+    const { turns } = await office.view(id);
+    expect(texts(turns)).toEqual(['One']);
+    await office.ask(id, 'Three');
+    expect(send(office, id, 'Three', seen)).toBe('taken');
+    expect(texts((await office.view(id)).turns)).toEqual(['One', 'Three']);
+    expect(office.jobs).toHaveLength(3);
   });
 });

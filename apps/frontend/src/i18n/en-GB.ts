@@ -202,6 +202,8 @@ export const enGB = {
     elsewhere: (name: string) =>
       `${name} is answering in another conversation. You can write when that is finished.`,
     interrupted: 'The office stopped before the answer was finished.',
+    outdated:
+      'There is something newer in this conversation. Read it, and send your message again if it still fits.',
     practice: 'Languages to practise:',
     practise: (language: string) =>
       `Let's practise ${language}. I am a beginner.`,

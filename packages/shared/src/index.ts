@@ -62,6 +62,7 @@ export {
   type ConversationChange,
   type ConversationSummary,
   type NewConversation,
+  type NewMessage,
   type TurnState,
 } from './chat.ts';
 export {

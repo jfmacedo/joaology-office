@@ -1,8 +1,11 @@
 import {
+  CHAT_LANGUAGES,
   LONGEST_CONTEXT,
   LONGEST_CONVERSATION_TITLE,
+  LONGEST_QUESTION,
   type ConversationChange,
   type NewConversation,
+  type NewMessage,
 } from '@office/shared';
 import { asObject, isId } from '../tasks/input.ts';
 
@@ -68,4 +71,22 @@ export function readConversationChange(
     return undefined;
   }
   return { version, ...texts, ...(archived !== undefined && { archived }) };
+}
+
+export function readNewMessage(value: unknown): NewMessage | undefined {
+  const { text: given, language: wanted, after, ...others } = asObject(value);
+  const language = CHAT_LANGUAGES.find((one) => one === wanted);
+  if (
+    typeof given !== 'string' ||
+    given.length > LONGEST_QUESTION ||
+    !language ||
+    typeof after !== 'number' ||
+    !Number.isSafeInteger(after) ||
+    after < 0 ||
+    Object.keys(others).length > 0
+  ) {
+    return undefined;
+  }
+  const text = given.trim();
+  return text ? { text, language, after } : undefined;
 }

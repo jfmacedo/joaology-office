@@ -1,12 +1,12 @@
 import {
   isAiProblem,
   type ChatEvent,
-  type ChatLanguage,
   type ChatTurn,
   type Conversation,
   type ConversationChange,
   type ConversationSummary,
   type NewConversation,
+  type NewMessage,
 } from '@office/shared';
 import {
   instructionsFor,
@@ -354,18 +354,23 @@ export function createConversations({
      * answers one message at a time, so none runs twice. The text is only
      * shown. It never reaches the gateway or a tool. The language is the one
      * of the interface, and only used while the CEO's own is not known. The
-     * employee can prefer another one.
+     * employee can prefer another one. The same message again asks nothing,
+     * and one from a page that has missed something is refused.
      */
     ask(
       id: string,
-      question: string,
-      language: ChatLanguage,
+      { text: question, language, after }: NewMessage,
     ): { done: Promise<void> } | ConversationRefusal {
       const conversation = store.find(id);
       const employee = conversation && roster.find(conversation.agentId);
       if (!employee) return 'not_found';
+      // Only what the page can see too, so a damaged message blocks nothing.
+      const unseen = store.nextTurn(id, after);
+      // It was saved, and only the confirmation was lost.
+      if (unseen?.question === question) return { done: Promise.resolve() };
       if (conversation.archivedAt !== null) return 'archived';
       if (active.has(employee.id)) return 'already_answering';
+      if (unseen) return 'outdated';
       const last = store.turns(id, 1)[0];
       // Trying again replaces the attempt that had no answer.
       const replaces =

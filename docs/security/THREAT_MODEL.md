@@ -201,6 +201,8 @@ P15 D added tests and no new control. The whole office is stopped, killed, resto
 | T09 | A sign-out and the password survive a forced stop. A restore ends every session, and needs the password. |
 | T10 | The emergency pause survives a forced stop. A restore starts no work by itself, and a second backend on the same data changes nothing. |
 
+After P15, a message that is sent again is recognised by its text and the message it follows (T10). This happens after the checks of the session, the origin and the CSRF token, and only within the named conversation. The answer says no more than that the message has arrived, and nothing about it is logged.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -230,7 +232,7 @@ These remain even if every planned control works:
 - Conversations are kept until the CEO deletes them. Before P15 C they were gone at every sign-out, so more private text now stays on this Mac, encrypted. Backups made before a deletion still contain it.
 - With whom, when and how often the CEO talked, the length and order of the messages, and later the kinds of their parts, stay readable in the database.
 - After a forced stop, up to about two seconds of an answer can be missing.
-- If the connection breaks while a message is sent, it can already be saved although the page shows a problem. Sending it again after its answer has ended asks it a second time. The page never does that by itself.
+- If the connection breaks while a message is sent, it can already be saved although the page shows a problem. Sending it again from the same page doesn't ask it twice. After the page was reloaded, the message can be seen in the conversation, and typing it again counts as a new one.
 - The tests end the process, not the power. What a disk loses in a power cut depends on the Mac and the disk.
 - The CEO's messages are not checked for passwords or keys. They stay on this Mac today. Before P24 may send anything outside, [OD-23](../roadmap/OPEN_DECISIONS.md#requirements-for-external-providers) requires that check and the CEO's consent.
 - The number of messages in a conversation is not limited, so the database can grow with use.

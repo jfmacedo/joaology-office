@@ -204,6 +204,8 @@ export const ptBR: Messages = {
     elsewhere: (name) =>
       `${name} está respondendo em outra conversa. Você pode escrever quando terminar.`,
     interrupted: 'O escritório parou antes de a resposta terminar.',
+    outdated:
+      'Há algo mais novo nesta conversa. Leia e envie sua mensagem de novo, se ainda fizer sentido.',
     practice: 'Idiomas para praticar:',
     practise: (language) => `Vamos praticar ${language}. Sou iniciante.`,
     message: (name) => `Mensagem para ${name}`,

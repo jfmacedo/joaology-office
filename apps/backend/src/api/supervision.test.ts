@@ -49,6 +49,7 @@ const ask = async (agentId: string) => {
   return send(`/api/conversations/${id}/messages`, {
     text: 'Hello',
     language: 'en-GB',
+    after: 0,
   });
 };
 

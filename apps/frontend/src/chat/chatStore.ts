@@ -5,6 +5,7 @@ import {
   type ChatTurn,
   type Conversation,
   type ConversationSummary,
+  type NewMessage,
 } from '@office/shared';
 import { useSyncExternalStore } from 'react';
 import { hrefOf } from '../app/navigation.ts';
@@ -20,6 +21,8 @@ import {
   type ChatFailure,
 } from '../services/chat.ts';
 
+type Sent = Pick<NewMessage, 'text' | 'after'>;
+
 /** What the interface knows about one conversation. */
 export interface Chat {
   /** Missing until the backend has answered. */
@@ -28,6 +31,8 @@ export interface Chat {
   draft: string;
   /** A message is on its way to the backend. */
   asking: boolean;
+  /** A message whose arrival is not confirmed, and the one it follows. */
+  sent?: Sent | undefined;
   /** Why the latest request did not work. */
   failure?: ChatFailure | undefined;
 }
@@ -80,6 +85,36 @@ function withTurn(turns: readonly ChatTurn[], turn: ChatTurn) {
   // The backend replaces an attempt that had no answer.
   const retried = last?.question === turn.question && last.answer === '';
   return [...turns.slice(0, retried ? -1 : undefined), turn];
+}
+
+/**
+ * Whether a message has arrived. Unknown while nothing follows the one that
+ * the page had seen. The backend decides in the same way.
+ */
+function hasArrived(
+  conversation: Conversation | undefined,
+  { text, after }: Sent,
+): boolean | undefined {
+  const next = conversation?.turns.find(({ id }) => id > after);
+  return next && next.question === text;
+}
+
+const withoutText = (draft: string, text: string) =>
+  draft.trim() === text ? '' : draft;
+
+/** Takes over a conversation, and with it what became of the message. */
+function withConversation(
+  { sent, draft, failure }: Chat,
+  conversation: Conversation,
+): Partial<Chat> {
+  const arrived = sent && hasArrived(conversation, sent);
+  if (!sent || arrived === undefined) return { conversation };
+  return {
+    conversation,
+    sent: undefined,
+    draft: arrived ? withoutText(draft, sent.text) : draft,
+    failure: arrived ? undefined : failure,
+  };
 }
 
 /** What was loaded, with what the page already knows beyond it. */
@@ -217,8 +252,8 @@ export function createChatStore() {
       change(id, () => ({ failure: answer }));
       return answer;
     }
-    change(id, ({ conversation }) => ({
-      conversation: merged(conversation, answer),
+    change(id, (chat) => ({
+      ...withConversation(chat, merged(chat.conversation, answer)),
       failure: undefined,
     }));
     return undefined;
@@ -290,13 +325,13 @@ export function createChatStore() {
       const { turns } = conversation;
       if (event.type === 'turn') {
         const { turn, readFrom } = event;
-        change(id, () => ({
-          conversation: {
+        change(id, (chat) =>
+          withConversation(chat, {
             ...conversation,
             readFrom,
             turns: withTurn(turns, turn),
-          },
-        }));
+          }),
+        );
         return;
       }
       const turn = turns.find((one) => one.id === event.turnId);
@@ -352,7 +387,8 @@ export function createChatStore() {
 
     /**
      * The text stays in the draft until the backend has it. The first message
-     * saves a new conversation.
+     * saves a new conversation. If the confirmation is lost, sending the same
+     * text again asks for the same message, so it is never asked twice.
      */
     async ask(
       from: string,
@@ -367,19 +403,35 @@ export function createChatStore() {
       const saved = await save(from, {}, csrfToken);
       if (before !== version) return undefined;
       const id = typeof saved === 'string' ? from : saved.id;
-      const failure =
-        typeof saved === 'string'
-          ? saved
-          : await sendMessage(id, { text, language }, csrfToken);
-      if (before !== version) return undefined;
-      change(id, ({ draft }) => ({
+      const { conversation } = chatOf(state, id);
+      const sent = { text, after: conversation?.turns.at(-1)?.id ?? 0 };
+      let failure: ChatFailure | undefined;
+      if (typeof saved === 'string') failure = saved;
+      else {
+        change(id, () => ({ sent }));
+        failure = await sendMessage(id, { language, ...sent }, csrfToken);
+        if (before !== version) return undefined;
+        // A live event can arrive although the confirmation is lost.
+        if (hasArrived(chatOf(state, id).conversation, sent)) {
+          failure = undefined;
+        }
+      }
+      change(id, (chat) => ({
         asking: false,
-        draft: !failure && draft.trim() === text ? '' : draft,
+        draft: failure ? chat.draft : withoutText(chat.draft, text),
         failure,
+        // Otherwise it may have arrived, or can still do so.
+        ...((!failure || failure === 'outdated') && { sent: undefined }),
       }));
       // Shows the message even without live events, or the one that another
       // page has sent.
       if (!failure || failure === 'already_answering') return load(id);
+      if (failure === 'outdated') {
+        const problem = await load(id);
+        if (before !== version || problem) return problem;
+        // Unless the whole conversation is gone.
+        if (chatOf(state, id).conversation) change(id, () => ({ failure }));
+      }
       return failure;
     },
 

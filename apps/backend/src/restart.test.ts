@@ -407,10 +407,12 @@ const additions = (mac: Mac, things: Things) => {
   ];
 };
 
-const say = (mac: Mac, id: string, text: string) =>
+/** From a page that has seen everything, unless it says something else. */
+const say = async (mac: Mac, id: string, text: string, after?: number) =>
   mac.call('POST', `/api/conversations/${id}/messages`, {
     text: `${MARK} ${text}`,
     language: 'en-GB',
+    after: after ?? (await mac.turnOf(id))?.id ?? 0,
   });
 const untilAnswered = (mac: Mac, id: string, state = 'complete') =>
   vi.waitFor(async () => {
@@ -499,6 +501,16 @@ describe.concurrent('an ordinary restart', () => {
       // The same ID with something else is refused.
       expect((await add(other)).status).toBe(409);
     }
+    // Messages too, also one that was followed by another one since.
+    for (const [{ id }, text] of [
+      [things.garden, 'Which flowers fit the budget?'],
+      [things.money, 'What is the budget?'],
+    ] as const) {
+      const again = () => say(mac, id, text, 0);
+      const answers = await Promise.all([again(), again(), again()]);
+      expect(answers.map(({ status }) => status)).toEqual([202, 202, 202]);
+      expect((await say(mac, id, 'Something else', 0)).status).toBe(409);
+    }
     expect(await mac.look()).toEqual(before);
     expect(model.requests).toHaveLength(asked);
 
@@ -573,11 +585,14 @@ describe.concurrent('a forced stop in the middle of the work', () => {
     const before = await mac.look();
     model.hold();
     const { garden } = things;
+    const seen = (await mac.turnOf(garden.id))!.id;
     await say(mac, garden.id, 'Count the trees');
     const waiting = { ...things.draft, id: randomUUID(), start: true };
     await mac.send('POST', '/api/tasks', waiting);
     await untilSaved(mac, garden.id);
     // Sent twice while it is answered.
+    const repeat = () => say(mac, garden.id, 'Count the trees', seen);
+    expect((await repeat()).status).toBe(202);
     expect((await say(mac, garden.id, 'Count the trees')).status).toBe(409);
     const page = await listen(mac);
     let asked = model.requests.length;
@@ -594,6 +609,8 @@ describe.concurrent('a forced stop in the middle of the work', () => {
       answer: `${MARK} begin middle `,
       state: 'interrupted',
     });
+    // The page never got its confirmation, and sends it once more.
+    expect((await repeat()).status).toBe(202);
     await untilTask(mac, waiting.id, 'running');
     await vi.waitFor(() => {
       expect(model.requests).toHaveLength(asked + 1);

@@ -101,10 +101,15 @@ function setUp(
       conversations.create({ id: IDS[id]!, agentId: id });
     }
   }
+  const selectLast = storage.database.prepare(
+    'SELECT max(id) AS id FROM conversation_turns WHERE conversation_id = ?',
+  );
   /** What was published about one employee, until the end of the answer. */
-  const ask = async (question: string, employee = SOPHIE) => {
+  const ask = async (text: string, employee = SOPHIE) => {
     const from = events.length;
-    const asked = conversations.ask(IDS[employee.id]!, question, 'en-GB');
+    const id = IDS[employee.id]!;
+    const after = Number(selectLast.get(id)?.id ?? 0);
+    const asked = conversations.ask(id, { text, language: 'en-GB', after });
     if (typeof asked !== 'string') await asked.done;
     return events
       .slice(from)
@@ -158,7 +163,11 @@ describe('conversations', () => {
       roster.change(SOPHIE.id, { version: 1, preferredLanguage });
       const id = randomUUID();
       conversations.create({ id, agentId: SOPHIE.id });
-      const asked = conversations.ask(id, 'Ok', 'en-GB');
+      const asked = conversations.ask(id, {
+        text: 'Ok',
+        language: 'en-GB',
+        after: 0,
+      });
       if (typeof asked === 'string') throw new Error(asked);
       await asked.done;
       expect(ai.jobs.at(-1)!.messages.at(-1)!.content).toContain(words);
@@ -192,9 +201,9 @@ describe('conversations', () => {
   it('take no second message before the answer', async () => {
     const { ai, conversations, view, ask } = setUp(never);
     const running = ask('Twice?');
-    expect(conversations.ask(IDS[SOPHIE.id]!, 'Twice?', 'en-GB')).toBe(
-      'already_answering',
-    );
+    const { id: after } = (await view()).turns[0]!;
+    const again = { text: 'Twice?', language: 'en-GB', after } as const;
+    expect(conversations.ask(IDS[SOPHIE.id]!, again)).toBe('already_answering');
     expect((await view()).turns).toHaveLength(1);
     conversations.stopAll();
     await running;
@@ -334,7 +343,7 @@ describe('conversations in the API', () => {
   afterEach(() => office.stop());
 
   const sophie = `${CHAT_PATH}/${IDS[SOPHIE.id]!}`;
-  const question = { text: 'Private question?', language: 'pt-BR' };
+  const question = { text: 'Private question?', language: 'pt-BR', after: 0 };
 
   async function start(
     answer?: (job: AiJob) => Promise<string | undefined>,
@@ -461,9 +470,14 @@ describe('conversations in the API', () => {
     }
     for (const body of [
       {},
-      { text: ' ', language: 'pt-BR' },
-      { text: 'x', language: 'xx' },
-      { text: 'x'.repeat(LONGEST_QUESTION + 1), language: 'pt-BR' },
+      { text: 'x', language: 'pt-BR' },
+      { ...question, text: ' ' },
+      { ...question, text: 'x'.repeat(LONGEST_QUESTION + 1) },
+      { ...question, language: 'xx' },
+      ...['0', null, -1, 0.5, 2 ** 53].map((after) => ({
+        ...question,
+        after,
+      })),
       { ...question, model: 'other' },
     ]) {
       await expectError(
@@ -476,11 +490,11 @@ describe('conversations in the API', () => {
 
   it('can be stopped and forgotten, but not asked twice', async () => {
     const { ai, headers, send, view } = await start(never);
-    const ask = () => office.post(`${sophie}/messages`, question, headers);
+    const ask = (change = {}) =>
+      office.post(`${sophie}/messages`, { ...question, ...change }, headers);
     const answers = await Promise.all([ask(), ask(), ask()]);
-    expect(answers.map(({ status }) => status).toSorted()).toEqual([
-      202, 409, 409,
-    ]);
+    expect(answers.map(({ status }) => status)).toEqual([202, 202, 202]);
+    await expectError(await ask({ text: 'Other' }), 409, 'already_answering');
     expect(ai!.jobs).toHaveLength(1);
     expect((await send('POST', `${sophie}/stop`)).status).toBe(204);
     await vi.waitFor(async () => {
@@ -488,6 +502,11 @@ describe('conversations in the API', () => {
         'cancelled',
       ]);
     });
+    // Also after its end. Something else needs a page that has seen it.
+    expect((await ask()).status).toBe(202);
+    await expectError(await ask({ text: 'Other' }), 409, 'outdated');
+    expect((await view()).turns).toHaveLength(1);
+    expect(ai!.jobs).toHaveLength(1);
     expect((await send('DELETE', sophie)).status).toBe(204);
     await expectError(await send('GET', sophie), 404, 'not_found');
     await expectError(await send('DELETE', sophie), 404, 'not_found');

@@ -371,7 +371,9 @@ export function ChatPanel({
               ? t.chat.elsewhere(name)
               : // Refused because of a pause that is over now.
                 failure && failure !== 'paused'
-                ? t.conversations.failures[failure]
+                ? failure === 'outdated'
+                  ? t.chat.outdated
+                  : t.conversations.failures[failure]
                 : conversation?.ai.status === 'problem' &&
                   // Otherwise the last answer already says it.
                   (!last || last.state === 'complete') &&

@@ -320,6 +320,14 @@ export function createConversationStore(
     /** Those that the employee still reads. */
     turnsFrom: (id: string, readFrom: number) =>
       readRows(selectRead.all(id, readFrom), readTurn),
+    /** The first message after this one that can be read. */
+    nextTurn(id: string, after: number): StoredTurn | undefined {
+      for (const row of selectRead.iterate(id, after + 1)) {
+        const [turn] = readRows([row], readTurn);
+        if (turn) return turn;
+      }
+      return undefined;
+    },
     lastTurnId: () => Number(selectLastId.get()?.id ?? 0),
 
     add(

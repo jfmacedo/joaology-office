@@ -9,11 +9,11 @@ import {
   isConversationSummary,
   type AiStatus,
   type ApiErrorCode,
-  type ChatLanguage,
   type Conversation,
   type ConversationChange,
   type ConversationSummary,
   type NewConversation,
+  type NewMessage,
 } from '@office/shared';
 
 /** The backend didn't do it: there is no session, or no usable answer. */
@@ -139,6 +139,6 @@ export const stopAnswer = (id: string, csrfToken: string) =>
 /** Sends a message. The answer follows through the live events. */
 export const sendMessage = (
   id: string,
-  message: { text: string; language: ChatLanguage },
+  message: NewMessage,
   csrfToken: string,
 ) => change(`${CHAT_PATH}/${id}/messages`, sending('POST', message, csrfToken));
