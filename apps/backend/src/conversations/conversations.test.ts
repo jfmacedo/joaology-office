@@ -389,7 +389,9 @@ describe('conversations in the API', () => {
     );
     const events: LiveEvent[] = [];
     socket.on('message', (data: Buffer) => {
-      events.push(JSON.parse(data.toString()) as LiveEvent);
+      const event = JSON.parse(data.toString()) as LiveEvent;
+      // Comes a second after the password was set, so only if this is slow.
+      if (event.type !== 'security') events.push(event);
     });
     await once(socket, 'message');
     return { socket, events };

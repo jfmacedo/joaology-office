@@ -17,6 +17,9 @@ import {
   startTestOffice,
 } from '../testing.ts';
 
+// Up to ten real password hashes in one test, one after another.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 });
+
 const NEW = 'another synthetic phrase';
 
 let office: Awaited<ReturnType<typeof startTestOffice>>;

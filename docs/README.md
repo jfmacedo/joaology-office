@@ -21,6 +21,7 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 | [Hardware benchmark](architecture/HARDWARE_BENCHMARK.md) | Measured local AI and 3D performance on the target Mac |
 | [Asset origins and licences](ASSETS.md) | Where every visual asset comes from |
 | [Threat model](security/THREAT_MODEL.md) | Risks, planned controls, tests and residual risk |
+| [Security acceptance of P19](security/P19_ACCEPTANCE.md) | What was checked for approvals, audit log and Security Center |
 | [Repository boundaries](security/REPOSITORY_BOUNDARIES.md) | What may be public and where private data belongs |
 | [Open decisions](roadmap/OPEN_DECISIONS.md) | Discrepancies and findings, with the owner's decisions |
 

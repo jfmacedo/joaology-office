@@ -20,7 +20,7 @@ A single-owner application running on the owner's Mac and reachable only through
 
 ## Risks and planned controls
 
-SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. The full SEC01 to SEC14 regression run is P20 checkpoint B.
+SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. SEC02, SEC04, SEC08, SEC09 and SEC11 were checked together in [P19 F](#controls-checked-in-p19-f). The full SEC01 to SEC14 regression run is P20 checkpoint B.
 
 | ID | Risk | Planned control | Tests | Delivered in |
 |---|---|---|---|---|
@@ -500,6 +500,21 @@ The [Security Center](../architecture/ARCHITECTURE.md#security-center) shows wha
 - "Set up" for the recovery key only means that one was made. Nobody can check whether the CEO still has it.
 - Alerts are seen only by looking at the page. There are no messages outside the office.
 - The checks of the page are only as good as the program itself. Malware in the owner's account can show anything.
+
+## Controls checked in P19 F
+
+P19 F added tests and no new control. The office runs as a real process, and is used through the same addresses as by a browser. What was done for each scenario is in the [security acceptance](P19_ACCEPTANCE.md).
+
+| Risk | What was checked |
+|---|---|
+| T01, T02 (SEC02, SEC04) | A file and a model that order an e-mail, a command, new permissions or an approval cause nothing. |
+| T07 (SEC09) | Ten decisions at once count as one. An earlier or changed decision opens nothing, also after a forced stop, a new password or a restore. |
+| T08 | No password, session, setup code or private text can be read in the data folder, a backup, the terminal or the Security Center. |
+| T09 (SEC11) | Every known address and the live events are closed without the session, from another origin and without the CSRF token. |
+| T10 (SEC08) | The pause ends the request to the model and survives a forced stop. Resuming starts nothing by itself. |
+| Hidden damage | Entries, requests and permissions that were changed while the office was closed are shown as critical after the start. |
+
+**Not covered:** these tests use a stand-in for the model, so they show what the office does with a harmful answer, not how often a real model gives one.
 
 ## Residual risks
 

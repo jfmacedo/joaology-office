@@ -600,6 +600,7 @@ Checkpoint E — feat: add Security Center
 
 Checkpoint F — test: verify approval and audit security
 - S07-05–S07-07: test the whole. Checks: SEC02, SEC04, SEC08, SEC09 and SEC11 with a real process, forced stops, threat model
+- Checked, see [Security acceptance of P19](../security/P19_ACCEPTANCE.md). No change of the office itself, only of its tests.
 - Proposed owner commit: test: verify approval and audit security
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
