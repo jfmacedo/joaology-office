@@ -213,7 +213,7 @@ describe('several conversations with one employee', () => {
     memories.add({
       id: randomUUID(),
       kind: 'project',
-      text: 'Aurora ends in May',
+      text: 'Aurora ends in Kyoto',
       audience: { type: 'everyone' },
     });
     const id = create(SOPHIE, { context: 'Notes' });
@@ -301,7 +301,7 @@ describe('after a restart', () => {
     before.memories.add({
       id: randomUUID(),
       kind: 'project',
-      text: 'Aurora ends in May',
+      text: 'Aurora ends in Kyoto',
       audience: { type: 'private', agentId: SOPHIE },
     });
     const id = before.create(SOPHIE, { context: 'Only for tests' });
@@ -319,17 +319,18 @@ describe('after a restart', () => {
     const next = await after.ask(id, 'ok');
     // Exactly what the model got before, with the memory and the language.
     expect(next.slice(0, 2)).toEqual(first);
-    expect(JSON.stringify(first)).toContain('Aurora ends in May');
+    expect(JSON.stringify(first)).toContain('Aurora ends in Kyoto');
     expect((next.at(-1) as { content: string }).content).toContain('português');
   });
 
+  // A place and no month, because every request also holds today's date.
   it('a memory that was deleted meanwhile is not given again', async () => {
     const before = run();
     const memoryId = randomUUID();
     before.memories.add({
       id: memoryId,
       kind: 'project',
-      text: 'Aurora ends in May',
+      text: 'Aurora ends in Kyoto',
       audience: { type: 'everyone' },
     });
     const id = before.create();
@@ -338,7 +339,7 @@ describe('after a restart', () => {
     after.memories.remove(memoryId);
     after.clock.now += 60_000;
     expect(JSON.stringify(await after.ask(id, 'And now?'))).not.toContain(
-      'May',
+      'Kyoto',
     );
   });
 

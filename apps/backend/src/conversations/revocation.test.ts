@@ -1,5 +1,7 @@
 // A memory that is taken away while messages wait, run or are in the history.
 // Synthetic data only.
+// Places stand for what must not be given: every request also holds the date,
+// so the name of a month could be in it by chance.
 import { randomUUID } from 'node:crypto';
 import type { Audience } from '@office/shared';
 import { describe, expect, it } from 'vitest';
@@ -95,7 +97,7 @@ function open() {
     await done;
     return asked.at(-1)!.text;
   };
-  const remember = (text = 'Aurora ends in May') => {
+  const remember = (text = 'Aurora ends in Kyoto') => {
     const id = randomUUID();
     memories.add({ id, kind: 'project', text, audience: EVERYONE });
     return id;
@@ -104,7 +106,7 @@ function open() {
     memories.change(id, {
       version: 1,
       kind: 'project',
-      text: 'Aurora ends in May',
+      text: 'Aurora ends in Kyoto',
       audience: ONLY_WILL,
     });
   return {
@@ -150,7 +152,7 @@ describe('a message that waits', () => {
       await new Promise((resolve) => setImmediate(resolve));
       expect(office.asked).toHaveLength(2);
       expect(office.asked[1]!.text).toContain('How is Aurora?');
-      expect(office.asked[1]!.text).not.toContain('May');
+      expect(office.asked[1]!.text).not.toContain('Kyoto');
       office.asked[1]!.say('I do not know');
       await second;
       // The CEO sees that none was given.
@@ -173,14 +175,14 @@ describe('an answer that is being written', () => {
       const id = office.create(SOPHIE);
       const memory = office.remember();
       const { done } = await office.ask(id, 'How is Aurora?');
-      office.asked[0]!.say('It ends in May', false);
+      office.asked[0]!.say('It ends in Kyoto', false);
       revoke(office, memory);
       office.conversations.revalidate();
       await done;
       const [turn] = (await office.view(id)).turns;
       expect(turn?.state).toBe('access_revoked');
       const text = await office.talk(id, 'And now?', 'No idea');
-      expect(text).not.toContain('May');
+      expect(text).not.toContain('Kyoto');
     },
   );
 
@@ -206,22 +208,22 @@ describe('the history of a conversation', () => {
       const office = open();
       const id = office.create(SOPHIE);
       const memory = office.remember();
-      await office.talk(id, 'How is Aurora?', 'It ends in May');
+      await office.talk(id, 'How is Aurora?', 'It ends in Kyoto');
       // Repeats it without having been given it again.
-      await office.talk(id, 'Say it once more', 'In May, as I said');
-      expect(await office.talk(id, 'Thanks', 'Welcome')).toContain('May');
+      await office.talk(id, 'Say it once more', 'In Kyoto, as I said');
+      expect(await office.talk(id, 'Thanks', 'Welcome')).toContain('Kyoto');
       revoke(office, memory);
       office.conversations.revalidate();
       const after = await office.talk(id, 'And now?', 'I do not know');
-      expect(after).not.toContain('May');
+      expect(after).not.toContain('Kyoto');
       expect(after).toContain('And now?');
       // It goes on from there, and the CEO still sees everything.
       const next = await office.talk(id, 'Really?', 'Yes');
       expect(next).toContain('I do not know');
-      expect(next).not.toContain('May');
+      expect(next).not.toContain('Kyoto');
       const { turns } = await office.view(id);
       expect(turns).toHaveLength(5);
-      expect(JSON.stringify(turns)).toContain('It ends in May');
+      expect(JSON.stringify(turns)).toContain('It ends in Kyoto');
     },
   );
 
@@ -229,13 +231,13 @@ describe('the history of a conversation', () => {
     const office = open();
     const id = office.create(SOPHIE);
     const memory = office.remember();
-    await office.talk(id, 'How is Aurora?', 'It ends in May, he said');
+    await office.talk(id, 'How is Aurora?', 'It ends in Kyoto, he said');
     office.take(memory);
     await office.talk(id, 'And now?', 'I do not know');
     office.memories.change(memory, {
       version: 2,
       kind: 'project',
-      text: 'Aurora ends in May',
+      text: 'Aurora ends in Kyoto',
       audience: EVERYONE,
     });
     const text = await office.talk(id, 'Which flowers?', 'Roses');
@@ -248,10 +250,10 @@ describe('the history of a conversation', () => {
     const id = office.create(SOPHIE);
     office.remember();
     const other = office.remember('The garden has roses');
-    await office.talk(id, 'How is Aurora?', 'It ends in May');
+    await office.talk(id, 'How is Aurora?', 'It ends in Kyoto');
     office.memories.remove(other);
     expect(await office.talk(id, 'And now?', 'Same')).toContain(
-      'It ends in May',
+      'It ends in Kyoto',
     );
   });
 });

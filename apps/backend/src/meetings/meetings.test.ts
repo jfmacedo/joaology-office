@@ -380,13 +380,21 @@ describe('supervision', () => {
     ]);
     await discuss(office, 6);
     await office.answer(minutes());
-    const activity = office.events.filter(({ type }) => type === 'activity');
-    expect(JSON.stringify(activity)).not.toMatch(/Idea|Lisbon|900/);
-    expect(office.happened().slice(0, 3)).toEqual([
-      'meeting-created',
-      'meeting-started',
-      'meeting-spoke',
-    ]);
+    const spoke = (agentId: string) => ({ agentId, event: 'meeting-spoke' });
+    // Every field, so that no word can hide in one. Searching for the words in
+    // all of it would also find a number in an ID.
+    expect(
+      office.events.flatMap((event) =>
+        event.type === 'activity' ? [event.activity] : [],
+      ),
+    ).toStrictEqual(
+      [
+        { agentId: SOPHIE, event: 'meeting-created' },
+        { agentId: SOPHIE, event: 'meeting-started' },
+        ...[SOPHIE, WILL, SOPHIE, WILL, SOPHIE, WILL].map(spoke),
+        { agentId: SOPHIE, event: 'meeting-completed' },
+      ].map((one) => ({ ...one, meetingId: meeting.id })),
+    );
   });
 });
 

@@ -418,8 +418,33 @@ describe('when permissions change after the plan was accepted', () => {
     const [first, second] = partsOf(office, id);
     expect(first.problem).toBe('not_allowed');
     expect(second.problem).toBe('dependency');
+    // Every field, so that no text can hide in one. Searching for the number
+    // in all of it would also find it in a time or an ID.
+    expect(office.of(first.id).executions).toStrictEqual([
+      {
+        attempt: 1,
+        agentId: WILL,
+        state: 'cancelled',
+        startedAt: expect.any(Number) as number,
+        endedAt: expect.any(Number) as number,
+        problem: 'not_allowed',
+      },
+    ]);
+    expect(
+      office.storage.database
+        .prepare('SELECT result FROM task_executions WHERE task_id = ?')
+        .all(first.id),
+    ).toEqual([{ result: null }]);
+    // Nobody else was given it, and no later request or event holds it.
+    expect(office.of(second.id).executions).toEqual([]);
+    expect(count(office, 'agent_messages')).toBe(0);
     expect(office.requests).toHaveLength(2);
-    expect(JSON.stringify(office.of(first.id).executions)).not.toContain('850');
+    for (const event of office.events) {
+      if (event.type !== 'task') continue;
+      const { title, description } = event.task;
+      expect(`${title} ${description}`).not.toContain('850');
+      expect(event.task).not.toHaveProperty('result');
+    }
   });
 
   it('also counts for a text that was made from such a result', async () => {
