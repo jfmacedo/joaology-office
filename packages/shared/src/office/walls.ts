@@ -147,30 +147,30 @@ export function isLowered(run: WallRun, viewedFrom: Side): boolean {
   return roomBeside(run, OPPOSITE[viewedFrom]) !== undefined;
 }
 
-const EXTERIOR: readonly {
-  side: Side;
-  axis: 'x' | 'z';
-  at: number;
-  length: number;
-}[] = [
-  { side: 'north', axis: 'x', at: 0, length: OFFICE_WIDTH },
-  { side: 'south', axis: 'x', at: OFFICE_DEPTH, length: OFFICE_WIDTH },
-  { side: 'west', axis: 'z', at: 0, length: OFFICE_DEPTH },
-  { side: 'east', axis: 'z', at: OFFICE_WIDTH, length: OFFICE_DEPTH },
-];
-
 /** The outer walls and windows, open only at the main entrance. */
-function exteriorRuns(): WallRun[] {
-  return EXTERIOR.flatMap(({ side, axis, at, length }) => {
+function exteriorRuns(
+  allRooms: readonly Room[],
+  width: number,
+  depth: number,
+): WallRun[] {
+  const exterior = [
+    { side: 'north', axis: 'x', at: 0, length: width },
+    { side: 'south', axis: 'x', at: depth, length: width },
+    { side: 'west', axis: 'z', at: 0, length: depth },
+    { side: 'east', axis: 'z', at: width, length: depth },
+  ] as const;
+  return exterior.flatMap(({ side, axis, at, length }) => {
     const alongX = axis === 'x';
-    const rooms = ROOMS.filter((room) => {
-      const near = alongX ? room.z : room.x;
-      const far = near + (alongX ? room.depth : room.width);
-      return side === 'north' || side === 'west' ? near === at : far === at;
-    }).map((room) => {
-      const from = alongX ? room.x : room.z;
-      return { room, from, to: from + (alongX ? room.width : room.depth) };
-    });
+    const rooms = allRooms
+      .filter((room) => {
+        const near = alongX ? room.z : room.x;
+        const far = near + (alongX ? room.depth : room.width);
+        return side === 'north' || side === 'west' ? near === at : far === at;
+      })
+      .map((room) => {
+        const from = alongX ? room.x : room.z;
+        return { room, from, to: from + (alongX ? room.width : room.depth) };
+      });
     const windows = rooms.flatMap(({ room, from }) =>
       (room.windows?.[side] ?? []).map(
         ([start, end]) => [from + start, from + end] as const,
@@ -204,14 +204,24 @@ function exteriorRuns(): WallRun[] {
   });
 }
 
-/** Every wall in the office. These boundaries never depend on the camera. */
-export const WALLS: readonly WallRun[] = [
-  ...buildRuns(ROOMS.filter((room) => room.enclosed)).filter(
-    ({ axis, at }) =>
-      at !== 0 && at !== (axis === 'x' ? OFFICE_DEPTH : OFFICE_WIDTH),
+/** Every wall of a floor plan: between its rooms, and around the building. */
+export const buildWalls = (
+  rooms: readonly Room[],
+  width: number,
+  depth: number,
+): WallRun[] => [
+  ...buildRuns(rooms.filter((room) => room.enclosed)).filter(
+    ({ axis, at }) => at !== 0 && at !== (axis === 'x' ? depth : width),
   ),
-  ...exteriorRuns(),
+  ...exteriorRuns(rooms, width, depth),
 ];
+
+/** Every wall in the office. These boundaries never depend on the camera. */
+export const WALLS: readonly WallRun[] = buildWalls(
+  ROOMS,
+  OFFICE_WIDTH,
+  OFFICE_DEPTH,
+);
 
 /** Floor area blocked by a run, for collision checks. */
 export function footprint(

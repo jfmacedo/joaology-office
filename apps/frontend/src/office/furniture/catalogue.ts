@@ -1,4 +1,10 @@
 import {
+  FURNITURE,
+  isAssetId,
+  MISSING_FURNITURE,
+  type AssetId,
+} from '@office/shared/office/furniture.ts';
+import {
   ACCENT,
   PALETTE as P,
   books,
@@ -29,6 +35,7 @@ import {
   standFeet,
   wheelBase,
   type Asset,
+  type Drawing,
 } from './common.ts';
 import { EXECUTIVE } from './executive.ts';
 import { STUDIO } from './studio.ts';
@@ -126,14 +133,13 @@ const foosballRods: Part[] = repeat(6, (i) => {
   ];
 });
 
-export const CATALOGUE = {
+const DRAWINGS = {
   ...EXECUTIVE,
   ...STUDIO,
 
   // Work
   desk: {
     name: 'Desk with two monitors',
-    footprint: { width: 1.8, depth: 0.85 },
     parts: [
       ...woodTop([0, 0.7, 0], [1.8, 0.06, 0.85]),
       box([-0.8, 0, 0], [0.06, 0.7, 0.72], P.ink, 0.02),
@@ -153,8 +159,6 @@ export const CATALOGUE = {
   },
   'office-chair': {
     name: 'Office chair',
-    footprint: { width: 0.6, depth: 0.6 },
-    seat: true,
     parts: [
       ...wheelBase,
       ...seatShell(ACCENT),
@@ -166,7 +170,6 @@ export const CATALOGUE = {
   },
   workbench: {
     name: 'Workbench',
-    footprint: { width: 2.4, depth: 0.95 },
     parts: [
       ...woodTop([0, 0.84, 0], [2.4, 0.1, 0.95]),
       ...fourLegs(2.2, 0.76, 0.84, P.graphite, 0.045),
@@ -196,7 +199,6 @@ export const CATALOGUE = {
   },
   'standing-console': {
     name: 'Standing console',
-    footprint: { width: 1.4, depth: 0.7 },
     parts: [
       box([0, 0, -0.05], [1.2, 0.95, 0.42], P.white, 0.05),
       box([0, 0.12, 0.17], [1, 0.05, 0.02], ACCENT, 0.008),
@@ -208,7 +210,6 @@ export const CATALOGUE = {
 
   'shared-workstation': {
     name: 'Shared workstation for six',
-    footprint: { width: 4.4, depth: 1.7 },
     parts: [
       ...woodTop([0, 0.69, 0], [4.4, 0.07, 1.7]),
       ...[-2, 2].flatMap((x) => [
@@ -232,7 +233,6 @@ export const CATALOGUE = {
   },
   'library-bench': {
     name: 'Library workbench with two computers',
-    footprint: { width: 2.8, depth: 0.8 },
     parts: [
       ...woodTop([0, 0.69, 0], [2.8, 0.07, 0.8]),
       box([-1.32, 0, 0], [0.07, 0.69, 0.7], P.walnut, 0.015),
@@ -254,8 +254,6 @@ export const CATALOGUE = {
   // Seating
   'guest-chair': {
     name: 'Guest chair',
-    footprint: { width: 0.62, depth: 0.62 },
-    seat: true,
     parts: [
       ...fourLegs(0.44, 0.42, 0.42, P.oak, 0.022),
       ...seatShell(P.cream),
@@ -264,8 +262,6 @@ export const CATALOGUE = {
   },
   'cafe-chair': {
     name: 'Café chair',
-    footprint: { width: 0.5, depth: 0.5 },
-    seat: true,
     parts: [
       ...fourLegs(0.36, 0.36, 0.44, P.oak, 0.02),
       box([0, 0.43, 0], [0.44, 0.06, 0.44], ACCENT, 0.025),
@@ -277,8 +273,6 @@ export const CATALOGUE = {
   },
   stool: {
     name: 'Stool',
-    footprint: { width: 0.42, depth: 0.42 },
-    seat: true,
     parts: [
       ...fourLegs(0.26, 0.26, 0.6, P.graphite, 0.018),
       cylinder([0, 0.22, 0], 0.17, 0.02, P.graphite, 0.005),
@@ -287,8 +281,6 @@ export const CATALOGUE = {
   },
   banquette: {
     name: 'Upholstered bench',
-    footprint: { width: 3, depth: 0.75 },
-    seat: true,
     parts: [
       box([0, 0, -0.32], [3, 1.15, 0.1], P.walnut, 0.02),
       box([0, 0, 0.02], [3, 0.3, 0.62], P.walnut, 0.02),
@@ -314,14 +306,10 @@ export const CATALOGUE = {
   },
   sofa: {
     name: 'Three-seat sofa',
-    footprint: { width: 2.1, depth: 0.9 },
-    seat: true,
     parts: sofaParts(2.1, 3),
   },
   'bean-bag': {
     name: 'Bean bag',
-    footprint: { width: 0.85, depth: 0.85 },
-    seat: true,
     parts: [
       sphere([0, -0.04, 0], [0.86, 0.5, 0.84], ACCENT),
       sphere([0, 0.1, -0.13], [0.76, 0.56, 0.54], ACCENT, [-0.2, 0, 0]),
@@ -331,7 +319,6 @@ export const CATALOGUE = {
   // Tables
   'round-table': {
     name: 'Round table',
-    footprint: { width: 0.9, depth: 0.9 },
     parts: [
       cylinder([0, 0, 0], 0.26, 0.03, P.ink),
       cylinder([0, 0.02, 0], 0.04, 0.68, P.ink, 0.005),
@@ -350,7 +337,6 @@ export const CATALOGUE = {
   },
   'library-table': {
     name: 'Large round table',
-    footprint: { width: 1.5, depth: 1.5 },
     parts: [
       cylinder([0, 0, 0], 0.42, 0.04, P.walnutDark),
       cylinder([0, 0.03, 0], 0.09, 0.67, P.walnut, 0.01),
@@ -385,7 +371,6 @@ export const CATALOGUE = {
   // Storage and boards
   bookshelf: {
     name: 'Bookshelf',
-    footprint: { width: 1.8, depth: 0.4 },
     parts: [
       ...shelfFrame(1.8, 1.95, 5),
       ...repeat(5, (i) => books([-0.84, 0.09 + i * 0.37, 0.02], 1.68, i + 1)),
@@ -393,7 +378,6 @@ export const CATALOGUE = {
   },
   'language-shelf': {
     name: 'Bookshelf for one language',
-    footprint: { width: 0.7, depth: 0.4 },
     parts: [
       ...shelfFrame(0.7, 1.8, 4),
       ...repeat(4, (level) => {
@@ -414,7 +398,6 @@ export const CATALOGUE = {
   },
   'low-cabinet': {
     name: 'Low cabinet',
-    footprint: { width: 1.6, depth: 0.45 },
     parts: [
       box([0, 0.06, 0], [1.6, 0.68, 0.42], P.white, 0.03),
       box([0, 0, 0], [1.5, 0.08, 0.36], P.ink, 0.01),
@@ -432,7 +415,6 @@ export const CATALOGUE = {
   },
   'filing-cabinet': {
     name: 'Filing cabinet',
-    footprint: { width: 0.55, depth: 0.6 },
     parts: [
       box([0, 0, 0], [0.55, 1.2, 0.58], ACCENT, 0.03),
       ...repeat(3, (i) => [
@@ -448,7 +430,6 @@ export const CATALOGUE = {
   },
   safe: {
     name: 'Safe',
-    footprint: { width: 0.7, depth: 0.7 },
     parts: [
       box([0, 0, 0], [0.7, 0.9, 0.62], P.graphite, 0.05),
       box([0, 0.08, 0.29], [0.56, 0.74, 0.06], P.steel, 0.03),
@@ -458,7 +439,6 @@ export const CATALOGUE = {
   },
   printer: {
     name: 'Office printer',
-    footprint: { width: 0.6, depth: 0.45 },
     parts: [
       box([0, 0, 0], [0.58, 0.26, 0.42], P.white, 0.04),
       box([0, 0.26, -0.03], [0.5, 0.06, 0.32], P.graphite, 0.02),
@@ -468,7 +448,6 @@ export const CATALOGUE = {
   },
   'material-rack': {
     name: 'Material rack',
-    footprint: { width: 2, depth: 0.55 },
     parts: [
       ...fourLegs(1.9, 0.42, 1.3, P.graphite, 0.025),
       ...[0.12, 0.62, 1.12].map((y) =>
@@ -492,7 +471,6 @@ export const CATALOGUE = {
   },
   'tool-board': {
     name: 'Tool board',
-    footprint: { width: 2.4, depth: 0.4 },
     parts: [
       ...standFeet(2.2, 1.7),
       box([0, 0.6, 0], [2.4, 1.15, 0.06], P.oak, 0.02),
@@ -521,7 +499,6 @@ export const CATALOGUE = {
   // Reception and café
   'feature-wall': {
     name: 'Reception wall with moss world map',
-    footprint: { width: 5.2, depth: 0.5 },
     parts: [
       box([0, 0, -0.02], [5.2, 2.75, 0.24], P.navy, 0.03),
       box([0, 0, 0.02], [5.2, 0.14, 0.4], P.walnut, 0.02),
@@ -559,7 +536,6 @@ export const CATALOGUE = {
   },
   'reception-desk': {
     name: 'Reception desk with wooden slats',
-    footprint: { width: 3.4, depth: 1 },
     overhang: 0.35,
     parts: [
       box([0, 0.06, 0.12], [3.3, 0.96, 0.58], P.walnutDark, 0.03),
@@ -584,7 +560,6 @@ export const CATALOGUE = {
   },
   'kitchen-run': {
     name: 'Kitchen worktop with sink and cabinets',
-    footprint: { width: 4.4, depth: 0.7 },
     parts: [
       box([0, 0, -0.32], [4.4, 2.15, 0.06], ACCENT, 0),
       box([0, 0, -0.02], [4.3, 0.1, 0.52], P.ink, 0),
@@ -636,7 +611,6 @@ export const CATALOGUE = {
   },
   fridge: {
     name: 'Refrigerator',
-    footprint: { width: 0.75, depth: 0.7 },
     parts: [
       box([0, 0.03, 0], [0.75, 2, 0.64], P.steel, 0.04),
       box([0, 0.08, 0.31], [0.7, 0.62, 0.04], '#bcc3ca', 0.015),
@@ -649,7 +623,6 @@ export const CATALOGUE = {
   },
   microwave: {
     name: 'Microwave',
-    footprint: { width: 0.55, depth: 0.42 },
     parts: [
       box([0, 0, 0], [0.55, 0.32, 0.38], P.graphite, 0.02),
       box([-0.07, 0.05, 0.185], [0.34, 0.22, 0.02], P.screen, 0),
@@ -659,7 +632,6 @@ export const CATALOGUE = {
   },
   'kitchen-island': {
     name: 'Kitchen island with hanging lamps',
-    footprint: { width: 2.8, depth: 1 },
     parts: [
       ...woodTop([0, 0.95, 0], [2.8, 0.09, 1]),
       box([-1.34, 0, 0], [0.11, 0.96, 0.98], P.oak, 0.02),
@@ -702,7 +674,6 @@ export const CATALOGUE = {
   },
   'espresso-machine': {
     name: 'Espresso machine',
-    footprint: { width: 0.9, depth: 0.6 },
     parts: [
       ...fourLegs(0.74, 0.4, 0.06, P.ink, 0.025),
       box([0, 0.05, 0], [0.86, 0.1, 0.54], P.steel, 0.03),
@@ -722,7 +693,6 @@ export const CATALOGUE = {
   // Games
   'table-tennis': {
     name: 'Table tennis table',
-    footprint: { width: 2.74, depth: 1.53 },
     parts: [
       box([0, 0.71, 0], [2.74, 0.05, 1.525], P.blue, 0.015),
       ...[-0.75, 0.75].map((z) =>
@@ -752,7 +722,6 @@ export const CATALOGUE = {
   },
   foosball: {
     name: 'Table football',
-    footprint: { width: 1.5, depth: 1.1 },
     parts: [
       ...fourLegs(1.24, 0.56, 0.62, P.walnutDark, 0.05),
       box([0, 0.58, 0], [1.5, 0.2, 0.8], P.walnut, 0.03),
@@ -767,7 +736,6 @@ export const CATALOGUE = {
   },
   ball: {
     name: 'Basketball',
-    footprint: { width: 0.3, depth: 0.3 },
     parts: [
       sphere([0, 0, 0], [0.3, 0.3, 0.3], P.terracotta),
       cylinder([0, 0.146, 0], 0.152, 0.008, P.ink, 0),
@@ -776,7 +744,6 @@ export const CATALOGUE = {
 
   'media-wall': {
     name: 'Television (off) with game console',
-    footprint: { width: 2.4, depth: 0.5 },
     parts: [
       box([0, 0, -0.2], [2.4, 2, 0.06], P.walnut, 0.01),
       ...repeat(15, (i) => [
@@ -804,7 +771,6 @@ export const CATALOGUE = {
   },
   'glass-partition': {
     name: 'Glass partition with yellow frame',
-    footprint: { width: 3.6, depth: 0.12 },
     parts: [
       ...[-1.78, -0.6, 0.6, 1.78].map((x) =>
         box([x, 0, 0], [0.045, 1.9, 0.05], P.mustard, 0),
@@ -817,7 +783,6 @@ export const CATALOGUE = {
   },
   'game-carpet': {
     name: 'Soft carpet area',
-    footprint: null,
     parts: [
       box([0, 0.02, 0], [4.2, 0.018, 3.2], ACCENT, 0),
       box([0, 0.02, 0], [3.9, 0.021, 2.9], P.sand, 0),
@@ -826,7 +791,6 @@ export const CATALOGUE = {
   },
   'sports-floor': {
     name: 'Wooden sports floor',
-    footprint: null,
     parts: [
       box([0, 0.02, 0], [5.2, 0.014, 4.4], P.oakDark, 0),
       ...repeat(11, (i) => [
@@ -847,7 +811,6 @@ export const CATALOGUE = {
   // Wall decoration. The back is at Z = 0 and nothing blocks the way.
   'wall-mural': {
     name: 'Geometric mural',
-    footprint: null,
     parts: [
       ...[
         [-1.2, 0.95, 0.9, P.blue, 0.7],
@@ -877,7 +840,6 @@ export const CATALOGUE = {
   },
   'world-map': {
     name: 'World map',
-    footprint: null,
     parts: [
       box([0, 0, 0.02], [2, 0.95, 0.04], P.walnut, 0),
       box([0, 0.04, 0.035], [1.92, 0.87, 0.02], '#cfe0e6', 0),
@@ -899,7 +861,6 @@ export const CATALOGUE = {
   },
   'clock-panel': {
     name: 'Five world clocks',
-    footprint: null,
     parts: [
       box([0, 0, 0.02], [2, 0.52, 0.04], P.walnut, 0),
       ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) =>
@@ -909,7 +870,6 @@ export const CATALOGUE = {
   },
   'art-circuit': {
     name: 'AI Core emblem: circuit lines (decorative)',
-    footprint: null,
     parts: [
       ...repeat(5, (i) => {
         const y = 0.15 + i * 0.25;
@@ -925,7 +885,6 @@ export const CATALOGUE = {
   },
   'art-code': {
     name: 'Development emblem: code brackets',
-    footprint: null,
     parts: [
       ...[-1, 1].flatMap((side) =>
         [-1, 1].map((half) =>
@@ -948,7 +907,6 @@ export const CATALOGUE = {
   // AI Core
   'cooling-unit': {
     name: 'Cooling unit',
-    footprint: { width: 1, depth: 0.9 },
     parts: [
       box([0, 0, 0], [1, 1.9, 0.85], P.white, 0.05),
       ...repeat(9, (i) => [
@@ -966,7 +924,6 @@ export const CATALOGUE = {
   // Greenery and finishing touches
   vase: {
     name: 'Vase of flowers',
-    footprint: { width: 0.3, depth: 0.3 },
     parts: [
       cylinder([0, 0, 0], 0.08, 0.2, P.white, 0.03),
       ...repeat(6, (i) => [
@@ -984,7 +941,6 @@ export const CATALOGUE = {
   },
   globe: {
     name: 'Globe',
-    footprint: { width: 0.55, depth: 0.55 },
     parts: [
       cylinder([0, 0, 0], 0.22, 0.05, P.walnut, 0.02),
       cylinder([0, 0.04, 0], 0.03, 0.55, P.walnut, 0.005),
@@ -1006,7 +962,6 @@ export const CATALOGUE = {
   },
   'floor-lamp': {
     name: 'Floor lamp',
-    footprint: { width: 0.45, depth: 0.45 },
     parts: [
       cylinder([0, 0, 0], 0.17, 0.03, P.ink),
       cylinder([0, 0.02, 0], 0.016, 1.45, P.ink, 0.003),
@@ -1016,20 +971,24 @@ export const CATALOGUE = {
   },
   rug: {
     name: 'Rug',
-    footprint: null,
     parts: [
       box([0, 0.02, 0], [3.4, 0.02, 2.6], ACCENT, 0.008),
       box([0, 0.022, 0], [3.1, 0.022, 2.3], P.cream, 0.008),
     ],
   },
-} as const satisfies Record<string, Asset>;
+} as const satisfies Record<AssetId, Drawing>;
 
-export type AssetId = keyof typeof CATALOGUE;
+export const CATALOGUE = Object.fromEntries(
+  Object.entries(DRAWINGS).map(([id, drawing]) => [
+    id,
+    { ...drawing, ...FURNITURE[id as AssetId] },
+  ]),
+) as Readonly<Record<AssetId, Asset>>;
 
 /** A plain crate shown in place of an asset that no longer exists. */
 export const MISSING_ASSET: Asset = {
   name: 'Missing item',
-  footprint: { width: 0.8, depth: 0.8 },
+  ...MISSING_FURNITURE,
   parts: [
     box([0, 0, 0], [0.8, 0.8, 0.8], P.sand, 0.04),
     box([0, 0.36, 0], [0.82, 0.08, 0.82], P.terracotta, 0.02),
@@ -1037,7 +996,5 @@ export const MISSING_ASSET: Asset = {
 };
 
 export function assetFor(id: string): Asset {
-  return Object.hasOwn(CATALOGUE, id)
-    ? CATALOGUE[id as AssetId]
-    : MISSING_ASSET;
+  return isAssetId(id) ? CATALOGUE[id] : MISSING_ASSET;
 }

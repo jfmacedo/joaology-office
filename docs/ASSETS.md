@@ -1,6 +1,6 @@
 # Asset origins and licences
 
-Every visual asset in the office is original to this project. The furniture is described in code, in `apps/frontend/src/office/furniture`, and drawn from simple shapes. The characters are modelled in Blender, and a simpler earlier version of them is sculpted by the scripts in `scripts/characters`. **There are no downloaded models, textures, fonts, images or sounds.**
+Every visual asset in the office is original to this project. The furniture is described in code, in `apps/frontend/src/office/furniture`, and drawn from simple shapes. Its sizes are in `packages/shared/src/office/furniture.ts`. The characters are modelled in Blender, and a simpler earlier version of them is sculpted by the scripts in `scripts/characters`. **There are no downloaded models, textures, fonts, images or sounds.**
 
 The approved 2D plan, 3D reference images and photographs of real offices guided the design. The owner supplied them. They are not included in this repository, and no photograph, logo or product design was copied from them.
 

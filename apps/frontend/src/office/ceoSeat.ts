@@ -10,7 +10,7 @@ import {
   type Trip,
 } from './people/trips.ts';
 import { OFFICE_SPACE, isRouteClear } from './walkable.ts';
-import type { StandingPlace } from './workstations.ts';
+import type { StandingPlace } from '@office/shared/office/workstations.ts';
 
 /** Metres per second onto the chair or off it. */
 const SEAT_PACE = 1.2;

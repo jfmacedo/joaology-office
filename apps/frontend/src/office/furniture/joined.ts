@@ -9,7 +9,7 @@ import {
   type Finish,
   type MeshData,
 } from './geometry.ts';
-import type { Placement } from './placements.ts';
+import type { Placement } from '@office/shared/office/placements.ts';
 
 export type JoinedFinish = Exclude<Finish, 'accent'>;
 

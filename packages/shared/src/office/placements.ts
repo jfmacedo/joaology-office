@@ -1,11 +1,13 @@
-import { ROOMS, type Rect, type Room, type Side } from '../layout.ts';
-import { WALL_THICKNESS } from '../walls.ts';
-import { assetFor, type AssetId } from './catalogue.ts';
+import { ROOMS, type Rect, type Room, type Side } from './layout.ts';
+import { WALL_THICKNESS } from './walls.ts';
+import { factsOf, type AssetId, type Size } from './furniture.ts';
 
 /** Quarter turns to the left, seen from above. At 0 the front faces south. */
 export type Turn = 0 | 1 | 2 | 3;
 
 export interface Placement {
+  /** Stable ID, such as `cafe-bar-stool-2`. */
+  id: string;
   asset: AssetId;
   roomId: string;
   /** Middle of the item, in office coordinates. */
@@ -446,7 +448,9 @@ const FACING_INWARDS: Record<Side, Turn> = {
   east: 3,
 };
 
-function hang(room: Room, [asset, wall, along, y]: Mounted): Placement {
+type Unnamed = Omit<Placement, 'id'>;
+
+function hang(room: Room, [asset, wall, along, y]: Mounted): Unnamed {
   // Wall faces, skirting and slats are up to 2.5 cm thick.
   const inset = WALL_THICKNESS / 2 + 0.025;
   const place = { asset, roomId: room.id, y, wall, accent: room.accent };
@@ -473,26 +477,46 @@ function hang(room: Room, [asset, wall, along, y]: Mounted): Placement {
   }
 }
 
-export const PLACEMENTS: readonly Placement[] = ROOMS.flatMap((room) => [
-  ...(ARRANGEMENTS[room.id] ?? []).map(
-    ([asset, x, z, turn = 0, options]): Placement => ({
-      asset,
-      roomId: room.id,
-      x: room.x + x,
-      z: room.z + z,
-      y: options?.y ?? 0,
-      turn,
-      ...(options?.wall && { wall: options.wall }),
-      accent: options?.accent ?? ACCENTS[room.id] ?? room.accent,
-    }),
-  ),
-  ...(DECORATION[room.id] ?? []).map((item) => hang(room, item)),
-]);
+/** Counts the copies in each room, so a change elsewhere renames nothing. */
+function named(items: readonly Unnamed[]): Placement[] {
+  const copies = new Map<string, number>();
+  return items.map((item) => {
+    const kind = `${item.roomId}-${item.asset}`;
+    const copy = (copies.get(kind) ?? 0) + 1;
+    copies.set(kind, copy);
+    return { id: `${kind}-${copy}`, ...item };
+  });
+}
+
+/** The approved furniture, as the office looks before anyone changes it. */
+export const PLACEMENTS: readonly Placement[] = named(
+  ROOMS.flatMap((room) => [
+    ...(ARRANGEMENTS[room.id] ?? []).map(
+      ([asset, x, z, turn = 0, options]): Unnamed => ({
+        asset,
+        roomId: room.id,
+        x: room.x + x,
+        z: room.z + z,
+        y: options?.y ?? 0,
+        turn,
+        ...(options?.wall && { wall: options.wall }),
+        accent: options?.accent ?? ACCENTS[room.id] ?? room.accent,
+      }),
+    ),
+    ...(DECORATION[room.id] ?? []).map((item) => hang(room, item)),
+  ]),
+);
+
+type Placed = Pick<Placement, 'asset' | 'x' | 'z' | 'turn'>;
 
 /** The area a placed item occupies, or null if it does not block the way. */
-export function placedFootprint(placement: Placement): Rect | null {
-  const size = assetFor(placement.asset).footprint;
-  if (!size) return null;
+export function placedFootprint(placement: Placed): Rect | null {
+  const size = factsOf(placement.asset).footprint;
+  return size && placedArea(placement, size);
+}
+
+/** The floor below an item of a certain size, turned as it stands. */
+export function placedArea(placement: Placed, size: Size): Rect {
   const sideways = placement.turn % 2 === 1;
   const width = sideways ? size.depth : size.width;
   const depth = sideways ? size.width : size.depth;

@@ -5,8 +5,8 @@ import { useAgentStates, useQueue } from '../live/liveStore.ts';
 import { MeetingRemark } from '../meetings/MeetingRemark.tsx';
 import { openMeetings, useMeetingState } from '../meetings/meetingStore.ts';
 import { progressOf } from '../meetings/meetingText.ts';
-import { freeSeats } from './meetingSeats.ts';
-import type { StandingPlace } from './workstations.ts';
+import { freeSeats } from '@office/shared/office/meetingSeats.ts';
+import type { StandingPlace } from '@office/shared/office/workstations.ts';
 
 /** The meeting whose participants are in the conference room. */
 export const meetingInRoom = (states: readonly AgentStatus[] | undefined) =>

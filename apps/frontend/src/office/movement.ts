@@ -1,11 +1,10 @@
-import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
+import { EDGE_MARGIN } from '@office/shared/office/floor.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 import type { MovementInput } from './movementKeys.ts';
-import type { StandingPlace } from './workstations.ts';
+import type { StandingPlace } from '@office/shared/office/workstations.ts';
 
 /** Metres per second: a brisk walk, crossing the office in 13 seconds. */
 export const WALK_SPEED = 3;
-/** Keeps the whole body on the floor and out of the outer walls, in metres. */
-export const EDGE_MARGIN = 0.45;
 /** A longer pause between two frames counts as this many seconds. */
 const LONGEST_STEP = 0.25;
 /** How quickly the CEO turns: 90% of any turn takes about 0.2 seconds. */

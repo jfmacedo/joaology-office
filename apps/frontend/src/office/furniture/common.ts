@@ -1,3 +1,4 @@
+import type { FurnitureFacts } from '@office/shared/office/furniture.ts';
 import {
   ACCENT,
   PALETTE as P,
@@ -13,20 +14,16 @@ import {
  * Original furniture, modelled in code for this project. The front of every
  * asset faces +Z: the open side of a seat, or the side a person uses.
  */
-export interface Asset {
+export interface Drawing {
   name: string;
   /** What is drawn. */
   parts: readonly Part[];
-  /**
-   * The floor area people cannot walk through, set separately from the drawing.
-   * Null for rugs and other things that do not block the way.
-   */
-  footprint: { width: number; depth: number } | null;
   /** How far leaves or a lamp arm may reach over the blocked area, in metres. */
   overhang?: number;
-  /** Seats must stay reachable on foot. */
-  seat?: true;
 }
+
+/** A drawing with what the rules know about the same piece of furniture. */
+export type Asset = Drawing & FurnitureFacts;
 
 export const seatShell = (color: string): Part[] => [
   box([0, 0.42, 0.02], [0.52, 0.09, 0.5], color, 0.04),

@@ -3,9 +3,13 @@ import { useLayoutEffect, useMemo, type RefObject } from 'react';
 import { Boxes } from './Boxes.tsx';
 import { Furniture } from './furniture/Furniture.tsx';
 import { createFurnitureBuilder } from './furniture/joined.ts';
-import { PLACEMENTS } from './furniture/placements.ts';
+import { PLACEMENTS } from '@office/shared/office/placements.ts';
 import { Signs } from './furniture/Signs.tsx';
-import { OFFICE_DEPTH, OFFICE_WIDTH, type Side } from './layout.ts';
+import {
+  OFFICE_DEPTH,
+  OFFICE_WIDTH,
+  type Side,
+} from '@office/shared/office/layout.ts';
 import {
   floorBoxes,
   glassBoxes,
@@ -23,7 +27,7 @@ import { Characters, type CharactersProps } from './people/Characters.tsx';
 import type { QualitySettings } from './quality.ts';
 import { ViewedFrom } from './ViewedFrom.tsx';
 import { Views } from './Views.tsx';
-import { OPPOSITE } from './walls.ts';
+import { OPPOSITE } from '@office/shared/office/walls.ts';
 
 const SIDES: readonly Side[] = ['north', 'south', 'east', 'west'];
 const FLOOR = floorBoxes();

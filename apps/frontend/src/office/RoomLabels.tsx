@@ -3,7 +3,11 @@ import type { RefObject } from 'react';
 import { Vector3 } from 'three';
 import { roomName } from '../i18n/content.ts';
 import { useI18n } from '../i18n/I18n.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH, ROOMS } from './layout.ts';
+import {
+  OFFICE_DEPTH,
+  OFFICE_WIDTH,
+  ROOMS,
+} from '@office/shared/office/layout.ts';
 
 /** Below this many pixels per metre the labels would cover the office. */
 const MIN_LABEL_ZOOM = 12;

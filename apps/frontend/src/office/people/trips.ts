@@ -3,7 +3,7 @@
 
 import type { Point } from '../movement.ts';
 import { canStandAt, planRoute } from '../walkable.ts';
-import type { StandingPlace } from '../workstations.ts';
+import type { StandingPlace } from '@office/shared/office/workstations.ts';
 
 /** How far from a chair to look for free floor beside it, in metres. */
 const NEAREST = 0.5;

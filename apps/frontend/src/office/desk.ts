@@ -1,8 +1,8 @@
 import { INITIAL_TEAM } from '@office/shared';
 import { roomName } from '../i18n/content.ts';
 import type { Locale } from '../i18n/locales.ts';
-import { ROOMS } from './layout.ts';
-import { WORKSTATIONS } from './workstations.ts';
+import { ROOMS } from '@office/shared/office/layout.ts';
+import { WORKSTATIONS } from '@office/shared/office/workstations.ts';
 
 /** Where an employee works, as text. Needs no 3D view. */
 export function deskOf(

@@ -1,5 +1,5 @@
 import { INITIAL_TEAM, type Team } from '@office/shared';
-import type { Room } from '../office/layout.ts';
+import type { Room } from '@office/shared/office/layout.ts';
 import type { Locale } from './locales.ts';
 import { ptBRContent } from './pt-BR.content.ts';
 

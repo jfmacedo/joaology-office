@@ -6,7 +6,7 @@ import {
   type Raycaster,
   type SkinnedMesh,
 } from 'three';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 import type { Point } from './movement.ts';
 
 const FLOOR = new Plane(new Vector3(0, 1, 0), 0);

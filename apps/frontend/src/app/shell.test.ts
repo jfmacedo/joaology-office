@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { enGB } from '../i18n/en-GB.ts';
-import { ROOMS } from '../office/layout.ts';
+import { ROOMS } from '@office/shared/office/layout.ts';
 import { TeamPage } from '../pages/TeamPage.tsx';
 import { Indicators } from './Indicators.tsx';
 import { NAVIGATION } from './navigation.ts';

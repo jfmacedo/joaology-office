@@ -1,9 +1,18 @@
+import { BODY_RADIUS, EDGE_MARGIN } from '@office/shared/office/floor.ts';
 import { describe, expect, it } from 'vitest';
-import { PLACEMENTS, placedFootprint } from './furniture/placements.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH, ROOMS, ROUTES } from './layout.ts';
-import { EDGE_MARGIN } from './movement.ts';
+import {
+  PLACEMENTS,
+  placedFootprint,
+} from '@office/shared/office/placements.ts';
+import {
+  OFFICE_DEPTH,
+  OFFICE_WIDTH,
+  ROOMS,
+  ROUTES,
+} from '@office/shared/office/layout.ts';
+
 import { AVATARS } from './people/avatars.ts';
-import { BODY_RADIUS, canStandAt, planRoute } from './walkable.ts';
+import { canStandAt, planRoute } from './walkable.ts';
 
 const FREE = { x: 16, z: 8 };
 

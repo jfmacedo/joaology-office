@@ -1,9 +1,9 @@
+import { EDGE_MARGIN } from '@office/shared/office/floor.ts';
 import { OrthographicCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyCameraAction, resetCamera } from './camera.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 import {
-  EDGE_MARGIN,
   followRoute,
   isActive,
   walk,

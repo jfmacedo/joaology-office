@@ -1,6 +1,11 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { OFFICE_DEPTH, OFFICE_WIDTH, ROOMS, type Side } from './layout.ts';
+import {
+  OFFICE_DEPTH,
+  OFFICE_WIDTH,
+  ROOMS,
+  type Side,
+} from '@office/shared/office/layout.ts';
 import { glassBoxes, wallBoxes } from './officeBoxes.ts';
 import { looksFrom } from './ViewedFrom.tsx';
 import {
@@ -11,7 +16,7 @@ import {
   isLowered,
   roomBeside,
   sidesOf,
-} from './walls.ts';
+} from '@office/shared/office/walls.ts';
 
 const SIDES: readonly Side[] = ['north', 'south', 'east', 'west'];
 const CORNERS = [

@@ -2,7 +2,7 @@ import type { Team } from '@office/shared';
 import { roomName, teamIn } from '../i18n/content.ts';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
-import { ROOMS, type Room } from './layout.ts';
+import { ROOMS, type Room } from '@office/shared/office/layout.ts';
 
 function usedBy(
   { kind, departmentId }: Room,

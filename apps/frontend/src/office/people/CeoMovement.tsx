@@ -15,7 +15,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CeoSeat } from '../ceoSeat.ts';
 import { coveringPoint, floorPoint } from '../floorPick.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
 import {
   followRoute,
@@ -33,7 +33,7 @@ import {
   planRoute,
   preparePathfinding,
 } from '../walkable.ts';
-import type { StandingPlace } from '../workstations.ts';
+import type { StandingPlace } from '@office/shared/office/workstations.ts';
 import { tinted } from './tinted.ts';
 
 export type MoveHandler = (input: MovementInput) => void;

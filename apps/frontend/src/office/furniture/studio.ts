@@ -1,4 +1,5 @@
-import type { Asset } from './common.ts';
+import type { AssetId } from '@office/shared/office/furniture.ts';
+import type { Drawing } from './common.ts';
 import { standFeet, stoolLegs } from './common.ts';
 import { DISPLAY_SIZES, type DisplayId } from './displays.ts';
 import {
@@ -35,12 +36,11 @@ function display(
   name: string,
   frame: string,
   light?: string,
-): Asset {
+): Drawing {
   const [width, height] = DISPLAY_SIZES[id];
   const edge = 0.04;
   return {
     name,
-    footprint: null,
     parts: [
       box(
         [0, -edge, 0.045],
@@ -64,11 +64,10 @@ function display(
 }
 
 /** A display on wheels. Its picture is added by Signs.tsx. */
-function mobileDisplay(id: DisplayId, name: string, frame: string): Asset {
+function mobileDisplay(id: DisplayId, name: string, frame: string): Drawing {
   const [width, height] = DISPLAY_SIZES[id];
   return {
     name,
-    footprint: { width: width + 0.1, depth: 0.55 },
     parts: [
       ...[-1, 1].flatMap((side) => {
         const x = side * (width / 2 - 0.25);
@@ -286,7 +285,6 @@ export const STUDIO = {
   // Development and Research
   'developer-table': {
     name: 'Shared developer table with four stations',
-    footprint: { width: 4.2, depth: 1.6 },
     parts: [
       ...woodTop([0, 0.69, 0], [4.2, 0.07, 1.6]),
       ...[-1.95, 0, 1.95].flatMap((x) => [
@@ -302,7 +300,6 @@ export const STUDIO = {
   },
   'research-table': {
     name: 'High collaborative research table',
-    footprint: { width: 2.3, depth: 1.2 },
     parts: [
       ...woodTop([0, 0.93, 0], [2.3, 0.07, 1.2]),
       ...[-1.02, 1.02].flatMap((x) => [
@@ -331,7 +328,6 @@ export const STUDIO = {
   },
   'research-desk': {
     name: 'Research desk with warm lamp',
-    footprint: { width: 1.5, depth: 0.75 },
     parts: [
       ...woodTop([0, 0.7, 0], [1.5, 0.06, 0.75]),
       box([0.5, 0, 0], [0.4, 0.7, 0.64], P.charcoal, 0),
@@ -350,7 +346,6 @@ export const STUDIO = {
   },
   'coffee-cabinet': {
     name: 'Refreshment cabinet with coffee machine',
-    footprint: { width: 1.8, depth: 0.45 },
     overhang: 0.2,
     parts: [
       box([0, 0, -0.02], [1.7, 0.07, 0.36], P.ink, 0),
@@ -384,8 +379,6 @@ export const STUDIO = {
   },
   pouf: {
     name: 'Upholstered pouf',
-    footprint: { width: 0.72, depth: 0.72 },
-    seat: true,
     parts: [
       cylinder([0, 0, 0], 0.35, 0.4, ACCENT, 0.13),
       cylinder([0, 0.2, 0], 0.352, 0.012, P.ink, 0),
@@ -393,7 +386,6 @@ export const STUDIO = {
   },
   'side-table': {
     name: 'Small side table',
-    footprint: { width: 0.5, depth: 0.5 },
     parts: [
       cylinder([0, 0, 0], 0.17, 0.045, P.ink, 0),
       cylinder([0, 0.01, 0], 0.02, 0.48, P.ink, 0),
@@ -406,7 +398,6 @@ export const STUDIO = {
   // Operations
   'operations-desk': {
     name: 'Operations desk with three monitors',
-    footprint: { width: 2.1, depth: 0.85 },
     parts: [
       ...woodTop([0, 0.7, 0], [2.1, 0.06, 0.85]),
       box([-0.98, 0, 0], [0.06, 0.7, 0.72], P.white, 0),
@@ -433,7 +424,6 @@ export const STUDIO = {
   // Cybersecurity and AI Core
   'security-desk': {
     name: 'Curved security desk with three stations',
-    footprint: { width: 4.8, depth: 1.2 },
     parts: [
       ...securityStation(-1.56, 0.02, 0.24),
       ...securityStation(0, -0.17, 0),
@@ -443,8 +433,6 @@ export const STUDIO = {
   },
   'security-chair': {
     name: 'Black mesh office chair',
-    footprint: { width: 0.6, depth: 0.6 },
-    seat: true,
     parts: [
       ...repeat(5, (i) => {
         const angle = (i * Math.PI * 2) / 5;
@@ -470,12 +458,10 @@ export const STUDIO = {
   },
   'server-rack': {
     name: 'Server rack with decorative lights',
-    footprint: { width: 0.8, depth: 1 },
     parts: rack([P.blueGlow, P.cyanGlow, P.blueGlow, '#8ec5ff']),
   },
   'dark-shelf': {
     name: 'Charcoal storage shelf',
-    footprint: { width: 1.7, depth: 0.42 },
     overhang: 0.2,
     parts: [
       box([0, 0, 0], [1.7, 0.45, 0.4], P.charcoal, 0),
@@ -506,7 +492,6 @@ export const STUDIO = {
   },
   'light-strip': {
     name: 'Blue light strip for a wall',
-    footprint: null,
     parts: [
       glow(box([0, 0, 0.02], [1.6, 0.03, 0.02], P.blueGlow, 0)),
       halo([0, -0.02, 0.012], [1.4, 0.04], 0.32, P.blueGlow, true),
@@ -514,7 +499,6 @@ export const STUDIO = {
   },
   'cable-channels': {
     name: 'Lit cable channels in the floor',
-    footprint: null,
     parts: [
       ...repeat(5, (i) => {
         const x = -1.7 + i * 0.85;
@@ -531,7 +515,6 @@ export const STUDIO = {
   },
   'core-column': {
     name: 'AI Core sculpture (decorative)',
-    footprint: { width: 1.3, depth: 1.3 },
     parts: [
       cylinder([0, 0, 0], 0.64, 0.1, P.charcoal, 0),
       glow(cylinder([0, 0.1, 0], 0.58, 0.015, P.cyanGlow, 0)),
@@ -562,8 +545,6 @@ export const STUDIO = {
   // Collaboration lounge
   'long-sofa': {
     name: 'Long sofa with cushions',
-    footprint: { width: 2.8, depth: 0.95 },
-    seat: true,
     parts: [
       ...fourLegs(2.5, 0.7, 0.14, P.walnut, 0.028),
       box([0, 0.13, 0], [2.8, 0.2, 0.92], P.linen, 0.05),
@@ -587,7 +568,6 @@ export const STUDIO = {
   },
   'coffee-table-books': {
     name: 'Coffee table with books',
-    footprint: { width: 0.8, depth: 0.8 },
     parts: [
       ...repeat(3, (i) => [
         cylinder(
@@ -606,7 +586,6 @@ export const STUDIO = {
   },
   'drum-table': {
     name: 'Large round coffee table',
-    footprint: { width: 1.1, depth: 1.1 },
     parts: [
       cylinder([0, 0.02, 0], 0.46, 0.3, P.oak, 0),
       ...repeat(24, (i) => {
@@ -629,7 +608,6 @@ export const STUDIO = {
   },
   'high-table': {
     name: 'High collaborative table with outlets',
-    footprint: { width: 3.2, depth: 1.05 },
     parts: [
       ...woodTop([0, 0.94, 0], [3.2, 0.07, 1.05]),
       ...[-1.5, 1.5].flatMap((x) => [
@@ -654,13 +632,10 @@ export const STUDIO = {
   },
   'phone-booth': {
     name: 'Acoustic phone booth',
-    footprint: { width: 1.12, depth: 1.08 },
-    seat: true,
     parts: phoneBooth,
   },
   'string-lights': {
     name: 'Decorative string lights',
-    footprint: null,
     parts: [
       ...lightString([0.5, 2.25, -0.3], [2.05, 1.95, -3.12], 11),
       ...lightString([3.8, 1.95, -3.12], [4.5, 1.95, -3.12], 4),
@@ -671,7 +646,6 @@ export const STUDIO = {
   // Creative rooms
   'prototype-printer': {
     name: 'Model making machine (prop)',
-    footprint: { width: 0.6, depth: 0.45 },
     parts: [
       box([0, 0, 0], [0.56, 0.07, 0.42], P.charcoal, 0),
       ...[-0.26, 0.26].flatMap((x) =>
@@ -689,7 +663,6 @@ export const STUDIO = {
   },
   'planter-low': {
     name: 'Low leafy planter',
-    footprint: { width: 0.55, depth: 0.55 },
     overhang: 0.35,
     parts: [
       box([0, 0, 0], [0.5, 0.36, 0.5], ACCENT, 0.02),
@@ -699,7 +672,6 @@ export const STUDIO = {
   },
   'rug-large': {
     name: 'Large rug',
-    footprint: null,
     parts: [
       box([0, 0.02, 0], [4.4, 0.016, 3.4], ACCENT, 0),
       box([0, 0.02, 0], [4.24, 0.02, 3.24], P.cream, 0),
@@ -708,7 +680,6 @@ export const STUDIO = {
   },
   'rug-round': {
     name: 'Round woven rug',
-    footprint: null,
     parts: [
       cylinder([0, 0.02, 0], 1.05, 0.016, ACCENT, 0),
       cylinder([0, 0.02, 0], 0.98, 0.02, P.linen, 0),
@@ -718,8 +689,6 @@ export const STUDIO = {
   },
   'bar-stool': {
     name: 'High stool',
-    footprint: { width: 0.44, depth: 0.44 },
-    seat: true,
     parts: [
       ...stoolLegs(0.68),
       box([0, 0.67, 0], [0.42, 0.06, 0.4], ACCENT, 0.025),
@@ -728,7 +697,6 @@ export const STUDIO = {
   },
   'idea-board': {
     name: 'Idea board with blank cards',
-    footprint: { width: 1.9, depth: 0.4 },
     parts: [
       ...standFeet(1.7, 1.7),
       box([0, 0.55, 0], [1.9, 1.15, 0.06], P.oak, 0),
@@ -744,4 +712,4 @@ export const STUDIO = {
       ]),
     ],
   },
-} as const satisfies Record<string, Asset>;
+} as const satisfies Partial<Record<AssetId, Drawing>>;

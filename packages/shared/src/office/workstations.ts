@@ -1,4 +1,4 @@
-import type { Turn } from './furniture/placements.ts';
+import type { Turn } from './placements.ts';
 import { ROOMS } from './layout.ts';
 
 /** A place where one person works. Employee profiles refer to it by ID. */

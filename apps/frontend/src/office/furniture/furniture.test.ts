@@ -1,6 +1,7 @@
 import { Box3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../../../../docs/ASSETS.md?raw';
+import type { AssetId } from '@office/shared/office/furniture.ts';
 import {
   OFFICE_DEPTH,
   OFFICE_WIDTH,
@@ -8,14 +9,15 @@ import {
   ROUTES,
   sideZ,
   type Rect,
-} from '../layout.ts';
-import { OPPOSITE, WALLS, footprint, isLowered, roomBeside } from '../walls.ts';
+} from '@office/shared/office/layout.ts';
 import {
-  CATALOGUE,
-  MISSING_ASSET,
-  assetFor,
-  type AssetId,
-} from './catalogue.ts';
+  OPPOSITE,
+  WALLS,
+  footprint,
+  isLowered,
+  roomBeside,
+} from '@office/shared/office/walls.ts';
+import { CATALOGUE, MISSING_ASSET, assetFor } from './catalogue.ts';
 import type { Asset } from './common.ts';
 import {
   canBeSeen,
@@ -24,7 +26,11 @@ import {
   type Finish,
 } from './geometry.ts';
 import { CLOCKS, clockHands } from './clocks.ts';
-import { PLACEMENTS, placedFootprint, type Placement } from './placements.ts';
+import {
+  PLACEMENTS,
+  placedFootprint,
+  type Placement,
+} from '@office/shared/office/placements.ts';
 import { WALL_HEIGHT } from '../officeBoxes.ts';
 import { DISPLAY_SIZES } from './displays.ts';
 import { createFurnitureBuilder } from './joined.ts';
@@ -69,6 +75,10 @@ describe('furniture catalogue', () => {
       const bounds = boundsOf(asset, ['body', 'accent', 'glass', 'glow']);
       expect(bounds.min.y).toBeGreaterThan(-0.08);
       expect(bounds.max.y).toBeLessThan(3);
+      if (asset.rug) {
+        expect(bounds.max.x - bounds.min.x).toBeCloseTo(asset.rug.width);
+        expect(bounds.max.z - bounds.min.z).toBeCloseTo(asset.rug.depth);
+      }
       if (!asset.footprint) return;
       const { width, depth } = asset.footprint;
       // Leaves and lamp arms may reach over the blocked area.

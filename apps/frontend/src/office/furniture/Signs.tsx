@@ -9,13 +9,17 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { usePreference } from '../../config/usePreference.ts';
-import type { Side } from '../layout.ts';
+import type { Side } from '@office/shared/office/layout.ts';
 import { ViewedFrom } from '../ViewedFrom.tsx';
-import { OPPOSITE } from '../walls.ts';
-import { DUBLIN_ON_WALL, type AssetId } from './catalogue.ts';
+import { OPPOSITE } from '@office/shared/office/walls.ts';
+import type { AssetId } from '@office/shared/office/furniture.ts';
+import { DUBLIN_ON_WALL } from './catalogue.ts';
 import { CLOCKS, clockHands } from './clocks.ts';
 import { DISPLAY_DRAWINGS, DISPLAY_SIZES, type DisplayId } from './displays.ts';
-import { PLACEMENTS, type Placement } from './placements.ts';
+import {
+  PLACEMENTS,
+  type Placement,
+} from '@office/shared/office/placements.ts';
 import { SHEET_MARGIN, arrangeSheet } from './signSheet.ts';
 import { DISPLAY_FACE, MOBILE_FACE } from './studio.ts';
 

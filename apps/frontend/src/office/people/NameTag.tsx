@@ -5,7 +5,7 @@ import { useAgentStates } from '../../live/liveStore.ts';
 import { signOf, signText, StateSign } from '../../live/WorkStatus.tsx';
 import { teamIn } from '../../i18n/content.ts';
 import { useI18n } from '../../i18n/I18n.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 import type { Walker } from '../movement.ts';
 import { AVATARS } from './avatars.ts';
 import type { Staff } from './staff.ts';
