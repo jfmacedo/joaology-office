@@ -5,7 +5,8 @@ import {
   EMPTY_AUDIT,
   type AuditState,
 } from '../storage/migrations.ts';
-import { readAuditEvent, type AuditEvent } from './events.ts';
+import { isRepeatable, readAuditEvent, type AuditEvent } from './events.ts';
+import type { Recorder } from './recorder.ts';
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -13,6 +14,14 @@ const DAY = 24 * HOUR;
 export const AUDIT_RETENTION = 90 * DAY;
 /** All entries get a multiple of this length, which says less about them. */
 const BLOCK = 128;
+/** For so long the same refusals become one entry with their number. */
+const REPEATED_FOR = 10 * 60_000;
+/** More different ones at once lose their details. */
+const MOST_REPEATED = 200;
+/** After a failure. Until then nothing has to wait for a blocked database. */
+const RETRY_AFTER = 60_000;
+/** So many entries wait in memory if they can't be saved. */
+const MOST_WAITING = 500;
 
 export interface AuditEntry {
   sequence: number;
@@ -100,6 +109,21 @@ export function createAudit({
   now = Date.now,
   onProblem,
 }: AuditOptions) {
+  /** Saved as soon as possible, in this order. */
+  let waiting: { event: AuditEvent; at: number }[] = [];
+  let lost = 0;
+  /** When it is tried again. Undefined while saving works. */
+  let failedUntil: number | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  /** Before the start, this may not be the only backend. */
+  let started = false;
+  /** Nobody would save the numbers after the end. */
+  let counting = false;
+  const repeated = new Map<
+    string,
+    { event: AuditEvent; count: number; timer: ReturnType<typeof setTimeout> }
+  >();
+
   // A number that JavaScript can't hold would stop the reading.
   const select = database.prepare(
     `SELECT sequence, iif(at BETWEEN 0 AND ${String(Number.MAX_SAFE_INTEGER)}, at, -1) AS at,
@@ -131,8 +155,21 @@ export function createAudit({
   let timer: ReturnType<typeof setInterval> | undefined;
 
   /** Also as a part of something larger, which then needs the entry too. */
-  const together = <Result>(work: () => Result): Result =>
-    database.isTransaction ? work() : inTransaction(database, work);
+  function together<Result>(work: () => Result): Result {
+    if (!database.isTransaction) return inTransaction(database, work);
+    database.exec('SAVEPOINT audit');
+    try {
+      const result = work();
+      database.exec('RELEASE audit');
+      return result;
+    } catch (error) {
+      // SQLite has already undone everything after some errors.
+      if (database.isTransaction) {
+        database.exec('ROLLBACK TO audit; RELEASE audit');
+      }
+      throw error;
+    }
+  }
 
   function loadState(): AuditState | undefined {
     try {
@@ -261,7 +298,7 @@ export function createAudit({
    * Saves an entry. Inside a transaction, both are saved or neither. Throws if
    * it holds anything that is not allowed, and never says what that was.
    */
-  function append(event: AuditEvent): void {
+  function append(event: AuditEvent, at = now()): void {
     const checked = readAuditEvent(event);
     if (!checked) throw new Error('This can not be an entry of the audit log');
     const text = JSON.stringify(checked);
@@ -270,7 +307,6 @@ export function createAudit({
       let state = loadState();
       if (!state || selectOne.get(state.last + 1)) ({ state } = settle());
       const sequence = state.last + 1;
-      const at = now();
       insert.run(sequence, at, cipher.seal(auditPlace(sequence, at), padded));
       keepState({ ...state, last: sequence });
     });
@@ -299,6 +335,108 @@ export function createAudit({
     return removed;
   }
 
+  /** Everything that waits, or nothing of it. */
+  function save(): void {
+    if (waiting.length + lost === 0) return;
+    if (database.isOpen && database.isTransaction) {
+      // It would be undone together with something else.
+      setImmediate(save);
+      return;
+    }
+    try {
+      together(() => {
+        if (failedUntil !== undefined) {
+          append({ type: 'audit-interrupted', count: lost });
+        }
+        for (const { event, at } of waiting) append(event, at);
+      });
+      if (failedUntil !== undefined) onProblem?.('Entries are saved again');
+      waiting = [];
+      lost = 0;
+      failedUntil = undefined;
+    } catch {
+      if (failedUntil === undefined) {
+        onProblem?.('Entries can not be saved. It is tried again every minute');
+      }
+      failedUntil = now() + RETRY_AFTER;
+      clearTimeout(retry);
+      retry = setTimeout(save, RETRY_AFTER).unref();
+    }
+  }
+
+  function keep(given: AuditEvent): void {
+    const event = readAuditEvent(given);
+    if (event && waiting.length < MOST_WAITING) {
+      waiting.push({ event, at: now() });
+    } else {
+      lost += 1;
+      // A mistake in the office, which must not stay unnoticed.
+      if (!event) {
+        failedUntil ??= 0;
+        onProblem?.('An entry was not valid');
+      }
+    }
+    // Also if the clock was set back.
+    const isLate =
+      failedUntil === undefined ||
+      Math.abs(failedUntil - now()) > RETRY_AFTER ||
+      now() >= failedUntil;
+    if (started && isLate) save();
+  }
+
+  /** What was counted until now. Then the next one is an entry again. */
+  function endRepeated(key?: string): void {
+    for (const [one, { event, count, timer }] of repeated) {
+      if (key !== undefined && one !== key) continue;
+      clearTimeout(timer);
+      repeated.delete(one);
+      if (count > 0) keep({ ...event, count } as AuditEvent);
+    }
+  }
+
+  /** The first one is an entry at once, and the others are counted. */
+  function keepRepeated(given: AuditEvent): void {
+    let event = given;
+    let key = JSON.stringify(event);
+    if (!repeated.has(key) && repeated.size >= MOST_REPEATED) {
+      // Too many different ones, so only who and why.
+      const { type, agentId, reason } = given as Partial<
+        Extract<AuditEvent, { type: 'tool-refused' }>
+      >;
+      event = { type, ...(agentId && { agentId }), reason } as AuditEvent;
+      key = JSON.stringify(event);
+    }
+    const known = repeated.get(key);
+    if (known) {
+      known.count += 1;
+      return;
+    }
+    const timer = setTimeout(() => {
+      endRepeated(key);
+    }, REPEATED_FOR).unref();
+    repeated.set(key, { event, count: 0, timer });
+    keep(event);
+  }
+
+  const recorder: Recorder = {
+    record(event) {
+      if (counting && isRepeatable(event)) keepRepeated(event);
+      else {
+        // How often it was tried comes before the success.
+        if (event.type === 'signed-in') endRepeated();
+        keep(event);
+      }
+    },
+    demand(event) {
+      try {
+        append(event);
+      } catch (error) {
+        onProblem?.('An entry can not be saved, so nothing was changed');
+        throw error;
+      }
+    },
+  };
+
   /** The office also works without it. */
   function tryCheck(): void {
     try {
@@ -310,6 +448,8 @@ export function createAudit({
   }
 
   return {
+    ...recorder,
+    /** Like `demand`. With a time if it has happened before. */
     append,
     damage,
     /** Records damage and deletes what is too old. Returns how many. */
@@ -323,9 +463,13 @@ export function createAudit({
         return event ? [{ sequence, at, event }] : [];
       }),
 
-    /** Checks now and once a day. Looks every hour, because a Mac sleeps. */
+    /** Checks now and once a day, and saves what was recorded until now.
+     * Looks every hour, because a Mac sleeps. */
     start(): void {
       tryCheck();
+      started = true;
+      counting = true;
+      save();
       timer = setInterval(() => {
         // Also if the clock was set back.
         if (Math.abs(now() - checkedAt) >= DAY) tryCheck();
@@ -334,6 +478,16 @@ export function createAudit({
     },
     stop(): void {
       clearInterval(timer);
+      if (!started) return;
+      counting = false;
+      endRepeated();
+      if (waiting.length + lost > 0) save();
+      clearTimeout(retry);
+      if (waiting.length + lost > 0) {
+        onProblem?.(
+          `${String(waiting.length + lost)} entries could not be saved`,
+        );
+      }
     },
   };
 }

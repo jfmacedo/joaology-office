@@ -92,7 +92,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Every control needs the CEO's session, a trusted origin and the CSRF token. Resuming and approving need a confirmation. |
 | T08 | The activity says who asked and what was decided, never the details. |
 
-**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 C and D, and everything that needs one stays off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
+**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 C and D, and everything that needs one stays off until then. Decisions and refusals are in the audit log since P19 B.
 
 ## Controls built in P13 B
 
@@ -219,7 +219,7 @@ Employees can now suggest how to divide a task ([Missions](../architecture/ARCHI
 | T08 | Plans and parts are encrypted, each bound to its place. The activity shows that there is a plan, never its words. |
 | T13 | Plans are shown as text only. |
 
-**Not covered yet:** acceptance and refusals of the gateway are not kept as an audit record (P19). Results of one employee reach another since P16 B, see below.
+**Since P19 B** refusals are in the audit log. Who accepted a plan is kept with the plan. Results of one employee reach another since P16 B, see below.
 
 ## Controls built in P16 B
 
@@ -235,7 +235,7 @@ A finished part can now be given to a colleague who needs it ([What employees gi
 | T10 | A waiting part holds nothing. Failures and cancellations stop everything after them, and nothing is tried again by itself. The pause holds waiting parts too. |
 | T10 | A part starts only from the queue, once, with everything it needs completed. A restart repeats at most the interrupted attempt. |
 
-**Not covered yet:** refused deliveries are shown in the task and the activity, but not kept as an audit record (P19).
+**Since P19 B** a refused delivery is in the audit log, as work that had to stop.
 
 ## Controls built in P17 A
 
@@ -251,7 +251,7 @@ Employees can now discuss something in a [meeting](../architecture/ARCHITECTURE.
 | T10 | The pause, a restart and *Cancel all* let a meeting wait. It never goes on by itself, and the limit of contributions doesn't start again. |
 | T10 | Unique indexes refuse a second text for the same contribution and a second task for the same action item. |
 
-**Not covered yet:** who chose which action item is visible in the meeting and the activity, but not kept as an audit record (P19).
+**Not in the audit log:** which action item the CEO has chosen. The meeting keeps it.
 
 ## Controls built in P17 B
 
@@ -387,7 +387,7 @@ Employees read text files that the CEO attaches. See [Files that employees read]
 
 ## Controls built in P19 A
 
-The [audit log](../architecture/ARCHITECTURE.md#audit-log). It records only its own start and damage until P19 B.
+The [audit log](../architecture/ARCHITECTURE.md#audit-log). What it records came with [P19 B](#controls-built-in-p19-b).
 
 | Risk | Control |
 |---|---|
@@ -405,8 +405,31 @@ The [audit log](../architecture/ARCHITECTURE.md#audit-log). It records only its 
 - If the clock of the Mac is far ahead during a check, entries are deleted too early. If it was ahead when an entry was written, that entry can stay longer than 90 days.
 - Nothing is deleted while the office doesn't run.
 - Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. P20 decides about cleaning them up. Entries that are too old are deleted at the next start after a restore.
-- Until P19 B, restoring a backup also brings back the log of that time.
 - An ID can't be told from a secret that looks exactly like one.
+
+## Controls built in P19 B
+
+[What is recorded](../architecture/ARCHITECTURE.md#what-is-recorded), and what happens if that fails.
+
+| Risk | Control |
+|---|---|
+| T01, T02 | Refused files and plans are recorded with the employee, the task and the reason, and so is work that had to stop. |
+| T07 | Nothing is approved and no permission changes without an entry in the same step. |
+| T08 | Passwords, recovery keys, setup codes, messages, memories, and the names and contents of files have no field in an entry. Wrong passwords are only counted. |
+| T09 | Refused origins, sessions and CSRF tokens are recorded for the API and the WebSocket. |
+| T10 | The same refusal becomes at most two entries in ten minutes, and details that always change are left out. A log that can't be written to stops neither the pause nor signing in or out. |
+| T13 | Restoring a backup keeps the present log, so it removes no entries. Damage in it stays visible. |
+
+**Checked** with synthetic data: every area, the absence of words and secrets, 5,000 changing refusals, a log that can't be written to, restoring twice, logs that don't fit together, forced stops during a restore with real processes, and the commands in the terminal.
+
+**Residual risks:**
+
+- A crash loses refusals that were only counted until then, for up to ten minutes, and entries that could not be saved yet.
+- If only the log fails, employees go on reading files that they are permitted to read. Those entries follow later, or are counted as lost. The task itself keeps which files it has used.
+- Going back to a copy from before version 19 with `restore-copy` starts a new log. The earlier one stays in the encrypted database that is kept beside it.
+- After a restore with the key of another office, the log of that office counts. The present one stays in the backup *Before a restore*.
+- A wrong recovery key in `use-recovery-key` is not recorded, because nothing can be opened at that moment.
+- The end of a session by time is not recorded.
 
 ## Residual risks
 

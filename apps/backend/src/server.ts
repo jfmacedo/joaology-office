@@ -1,8 +1,10 @@
 import { createServer } from 'node:http';
+import type { ApprovalEvent, ApprovalRequest } from '@office/shared';
 import type { Ai } from './ai/ai.ts';
 import { createModelSettings } from './ai/modelSettings.ts';
 import { createSettingsMemory, type SettingsStore } from './ai/settingsFile.ts';
-import { createAudit } from './audit/audit.ts';
+import type { Audit } from './audit/audit.ts';
+import type { AuditEvent } from './audit/events.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createBackups, type BackupPlace } from './backups/backups.ts';
@@ -43,6 +45,7 @@ export interface OfficeOptions
   aiSettings?: SettingsStore;
   pauseStore: PauseStore;
   storage: Storage;
+  audit: Audit;
   /** The contents of the files. */
   vault: Vault;
   /** Something stored is not used or not saved, and why. */
@@ -53,17 +56,28 @@ export interface OfficeOptions
   onMemoryProblem?: (problem: string) => void;
   onChatProblem?: (problem: string) => void;
   onBackupProblem?: (problem: string) => void;
-  onAuditProblem?: (problem: string) => void;
   /** Where backups go. Without it there are none. */
   backups?: BackupPlace;
   /** Milliseconds for which the end of a request is shown. */
   showOutcome?: number;
 }
 
+/** Without the details of the operation, such as an address or a text. */
+const approvalEntry = (
+  { id: approvalId, agentId, tool, scope, test }: ApprovalRequest,
+  type: ApprovalEvent,
+): AuditEvent => ({
+  type,
+  approvalId,
+  agentId,
+  tool,
+  scope,
+  ...(test && { test: 1 }),
+});
+
 /** The API and its live events, without starting them. */
 export function createOfficeServer(options: OfficeOptions) {
-  const { auth, pauseStore, roster, storage } = options;
-  const audit = createAudit({ storage, onProblem: options.onAuditProblem });
+  const { audit, auth, pauseStore, roster, storage } = options;
   const figures = createFigures({
     storage,
     roster,
@@ -91,6 +105,7 @@ export function createOfficeServer(options: OfficeOptions) {
     isEmployee: (agentId) => roster.find(agentId) !== undefined,
     onChange: () => {
       live.publish({ type: 'ai' });
+      audit.record({ type: 'models-changed' });
     },
   });
   const gateway = createGateway({
@@ -103,8 +118,15 @@ export function createOfficeServer(options: OfficeOptions) {
     onChange: (pending) => {
       live.publish({ type: 'approvals', approvals: pending });
     },
-    onEvent: ({ agentId, test }, event) => {
+    onEvent: (request, event) => {
+      const { agentId, test } = request;
       live.add({ agentId, event, test });
+      if (event !== 'approval-approved') {
+        audit.record(approvalEntry(request, event));
+      }
+    },
+    beforeApproval: (request) => {
+      audit.demand(approvalEntry(request, 'approval-approved'));
     },
   });
   const control = createControl({
@@ -118,6 +140,8 @@ export function createOfficeServer(options: OfficeOptions) {
         meetings.hold();
         approvals.cancelAll();
       }
+      // Last, so that nothing has to wait for it before it stops.
+      audit.record({ type: state.paused ? 'office-paused' : 'office-resumed' });
     },
   });
   const files = createFiles({
@@ -131,6 +155,7 @@ export function createOfficeServer(options: OfficeOptions) {
     files,
     gateway,
     mayUseMemories: (agentId, ids) => memories.mayUseAll(agentId, ids),
+    audit,
   });
   const memories = createMemories({
     storage,
@@ -148,6 +173,7 @@ export function createOfficeServer(options: OfficeOptions) {
     ai,
     roster,
     gateway,
+    audit,
     live,
     memories,
     reader,
@@ -159,6 +185,7 @@ export function createOfficeServer(options: OfficeOptions) {
     ai,
     roster,
     gateway,
+    audit,
     live,
     memories,
     tasks,
@@ -171,6 +198,7 @@ export function createOfficeServer(options: OfficeOptions) {
       ...options.backups,
       storage,
       live,
+      audit,
       isSetUp: () => !auth.needsSetup(),
       ...(options.onBackupProblem && { onProblem: options.onBackupProblem }),
     });
@@ -231,6 +259,7 @@ export function createOfficeServer(options: OfficeOptions) {
     live,
     memories,
     reader,
+    audit,
     onProblem: options.onChatProblem,
   });
   const search = createSearch({ conversations, tasks, files });
@@ -292,8 +321,8 @@ export function createOfficeServer(options: OfficeOptions) {
       tasks.stop();
       meetings.stop();
       figures.stop();
-      audit.stop();
       events.close();
+      audit.stop();
       server.close();
       server.closeIdleConnections();
       // Connections that don't end by themselves must not block the exit.

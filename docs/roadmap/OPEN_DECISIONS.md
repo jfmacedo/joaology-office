@@ -440,6 +440,7 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Effect:** where earlier entries say that approvals can be used from P19 A, it is now P19 D.
 - **Before P19 A,** the owner also asked for new password rules (8 characters at least, 12 recommended) and a place to change the password in the settings. See the [threat model](../security/THREAT_MODEL.md#controls-for-the-password-before-p19).
 - **Built in P19 A:** see [Audit log](../architecture/ARCHITECTURE.md#audit-log).
+- **Built in P19 B:** see [What is recorded](../architecture/ARCHITECTURE.md#what-is-recorded).
 
 ## Requests for later interface checkpoints
 

@@ -160,7 +160,7 @@ describe('a backup with an audit log', () => {
     const day = 24 * 60 * 60_000;
     for (const age of [60, 10]) {
       auditOf(storage, NOW - age * day).append({
-        type: 'permissions-changed',
+        type: 'profile-changed',
         agentId: 'agent-02',
         version: age,
       });

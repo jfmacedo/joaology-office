@@ -13,6 +13,7 @@ import {
   type ProfileVersion,
   type Team,
 } from '@office/shared';
+import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
 import {
   canBecome,
   createGrantStore,
@@ -318,6 +319,7 @@ function readProfile(protectedRow: Row, cipher: Cipher): AgentProfile {
 
 interface RosterOptions {
   now?: () => number;
+  audit?: Recorder;
   /** Something stored is not used, and why. */
   onProblem?: (problem: string) => void;
 }
@@ -328,7 +330,7 @@ interface RosterOptions {
  */
 export function createRoster(
   { database, cipher }: Storage,
-  { now = Date.now, onProblem }: RosterOptions = {},
+  { now = Date.now, audit = NO_AUDIT, onProblem }: RosterOptions = {},
 ) {
   inTransaction(database, () => {
     addMissing(database, cipher, INITIAL_TEAM, now());
@@ -365,6 +367,7 @@ export function createRoster(
     const stored = grantStore.read(agentId);
     if (stored.damaged && !reported.has(agentId)) {
       reported.add(agentId);
+      audit.record({ type: 'permissions-damaged', agentId });
       onProblem?.(
         `The stored permissions of ${agentId} are missing or were changed from outside, so this employee has none`,
       );
@@ -393,9 +396,20 @@ export function createRoster(
   }
 
   /** Tells the pages, once it is saved. */
-  function announce<Result>(before: number, result: Result): Result {
-    if (typeof result === 'object' && result && 'version' in result) {
-      if (result.version !== before) {
+  function announce<Result extends AgentProfile | string>(
+    before: number,
+    result: Result,
+    restoredFrom?: number,
+  ): Result {
+    if (typeof result === 'object') {
+      const { id: agentId, version } = result;
+      if (version !== before) {
+        audit.record({
+          type: 'profile-changed',
+          agentId,
+          version,
+          ...(restoredFrom !== undefined && { restoredFrom }),
+        });
         for (const listener of profileListeners) listener();
       }
     }
@@ -479,7 +493,8 @@ export function createRoster(
      * and counts at once, also for work that is waiting or running. Refused if
      * it has changed since the CEO has seen it, or goes beyond the limits. More
      * than before needs a confirmation that names exactly what is added. A set
-     * that can't be trusted counts as none, so it can be written anew.
+     * that can't be trusted counts as none, so it can be written anew. Without
+     * an entry in the audit log, nothing changes.
      */
     setPermissions(
       agentId: string,
@@ -507,8 +522,18 @@ export function createRoster(
           return 'unchanged';
         }
         grantStore.add(agentId, version + 1, permissions, 'ceo', now());
+        audit.demand({
+          type: 'permissions-changed',
+          agentId,
+          version: version + 1,
+          added: added.length,
+          removed: increasesTo(permissions, before.grants).length,
+        });
         return 'changed';
       });
+      if (result === 'not_available' || result === 'not_confirmed') {
+        audit.record({ type: 'permissions-refused', agentId, reason: result });
+      }
       if (result !== 'changed' && result !== 'unchanged') return result;
       if (result === 'changed') {
         reported.delete(agentId);
@@ -610,7 +635,7 @@ export function createRoster(
         }
         return renew(before, content, from);
       });
-      return announce(version, result);
+      return announce(version, result, from);
     },
   };
 }

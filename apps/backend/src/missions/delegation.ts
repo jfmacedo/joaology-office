@@ -1,6 +1,6 @@
 import type { Delegates, PlanPart, Task } from '@office/shared';
 import type { Roster } from '../agents/roster.ts';
-import type { Gateway } from '../security/gateway.ts';
+import type { DenialReason, Gateway } from '../security/gateway.ts';
 import type { DelegationRules } from './rules.ts';
 
 /** Somebody who divides a task, or has done so above it. */
@@ -13,6 +13,13 @@ interface DelegationOptions {
 }
 
 type Work = Pick<PlanPart, 'assigneeId' | 'title' | 'description'>;
+
+export interface DelegationRefusal {
+  reason: DenialReason | 'approval_required';
+  /** Missing if there is no such employee. */
+  agentId?: string;
+  scope?: string;
+}
 
 /** Only for asking whom somebody may choose. It is never saved. */
 const ANY_WORK = { title: 'Part', description: '' };
@@ -32,20 +39,30 @@ export function createDelegation({
    * part never reaches further than the task it came from. A permission that
    * asks for approval doesn't count, because approvals can't be used yet.
    */
-  function isAllowed(line: readonly Coordinator[], work: Work): boolean {
+  function refusalOf(
+    line: readonly Coordinator[],
+    work: Work,
+  ): DelegationRefusal | undefined {
     const { assigneeId, title, description } = work;
     const assignee = roster.find(assigneeId);
-    if (!assignee || line.length === 0) return false;
+    if (!assignee || line.length === 0) return { reason: 'unknown_agent' };
     const { departmentId } = assignee;
     const proposal = JSON.stringify({
       tool: 'task.create',
       parameters: { departmentId, assigneeId, title, description },
     });
-    return line.every(
-      ({ id, assigneeId: agentId }) =>
-        gateway.decide({ agentId, taskId: id }, proposal).outcome === 'allowed',
-    );
+    for (const { id, assigneeId: agentId } of line) {
+      const decision = gateway.decide({ agentId, taskId: id }, proposal);
+      if (decision.outcome === 'allowed') continue;
+      const reason =
+        decision.outcome === 'denied' ? decision.reason : 'approval_required';
+      return { reason, agentId, scope: departmentId };
+    }
+    return undefined;
   }
+
+  const isAllowed = (line: readonly Coordinator[], work: Work) =>
+    !refusalOf(line, work);
 
   /** Everyone who could get a part, also the coordinator. */
   const candidates = (line: readonly Coordinator[]) =>
@@ -56,6 +73,8 @@ export function createDelegation({
   return {
     rules,
     isAllowed,
+    /** Who in the line may not give this work, and why. */
+    refusalOf,
 
     /**
      * Whether everyone in the line may give work to this employee now. The

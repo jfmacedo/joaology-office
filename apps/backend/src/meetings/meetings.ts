@@ -25,6 +25,8 @@ import type { Memories } from '../memories/memories.ts';
 import { createDelegation } from '../missions/delegation.ts';
 import { shareable } from '../missions/messages.ts';
 import { DELEGATION_RULES } from '../missions/rules.ts';
+import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
+import { isStopReason } from '../audit/events.ts';
 import type { Gateway } from '../security/gateway.ts';
 import { looksLikeSecret } from '../security/secrets.ts';
 import type { Storage } from '../storage/database.ts';
@@ -67,6 +69,7 @@ interface MeetingsOptions {
   roster: Pick<Roster, 'find' | 'all'>;
   /** Decides whom an employee may propose, and who may get a task. */
   gateway: Gateway;
+  audit?: Recorder;
   rules?: MeetingRules;
   live: Pick<Live, 'publish' | 'add'>;
   /** What the employees remember. Nothing without it. */
@@ -123,6 +126,7 @@ export function createMeetings({
   ai,
   roster,
   gateway,
+  audit = NO_AUDIT,
   rules = MEETING_RULES,
   live,
   memories,
@@ -184,6 +188,14 @@ export function createMeetings({
     try {
       const meeting = store.fail(id, problem);
       if (meeting) report(meeting, 'meeting-blocked', { problem, agentId });
+      if (meeting && isStopReason(problem)) {
+        audit.record({
+          type: 'work-stopped',
+          agentId,
+          meetingId: id,
+          reason: problem,
+        });
+      }
     } catch {
       stuck.add(id);
       onProblem('The end of a contribution could not be saved');

@@ -40,13 +40,15 @@ const change = (
   newPassword = NEW,
 ) => office.post(PASSWORD_PATH, { password, newPassword }, session);
 
-/** Everything stored except the password and the sessions. */
+/** These change with a password. The audit log has its own tests. */
+const CHANGING = ['users', 'sessions', 'audit_events', 'audit_state'];
+/** Everything else that is stored. */
 const everythingElse = () =>
   office.database
     .prepare(`SELECT name FROM sqlite_schema WHERE type = 'table'`)
     .all()
     .map(({ name }) => String(name))
-    .filter((name) => name !== 'users' && name !== 'sessions')
+    .filter((name) => !CHANGING.includes(name))
     .map((name) => [
       name,
       office.database.prepare(`SELECT * FROM ${name}`).all(),

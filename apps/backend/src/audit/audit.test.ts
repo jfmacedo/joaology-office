@@ -36,7 +36,7 @@ const open = () =>
 /** One entry each day, numbered by its version. */
 const fill = (count: number) => {
   for (let version = 1; version <= count; version++) {
-    audit.append({ type: 'permissions-changed', agentId: 'agent-02', version });
+    audit.append({ type: 'profile-changed', agentId: 'agent-02', version });
     clock += DAY;
   }
 };
@@ -74,12 +74,12 @@ describe('an entry', () => {
 
   it('shows only its number and time, and not what kind it is', () => {
     audit.append(REFUSED);
-    audit.append({ type: 'permissions-changed', agentId: ID, version: 2 });
+    audit.append({ type: 'profile-changed', agentId: ID, version: 2 });
     const rows = storage.database.prepare('SELECT * FROM audit_events').all();
     expect(Object.keys(rows[0]!)).toEqual(['sequence', 'at', 'content']);
     const contents = rows.map((row) => Buffer.from(row.content as Uint8Array));
     expect(contents[0]).toHaveLength(contents[1]!.length);
-    for (const words of ['permissions', 'sign-in', ID, 'no_task']) {
+    for (const words of ['profile', 'sign-in', ID, 'no_task']) {
       expect(contents.some((one) => one.includes(words))).toBe(false);
     }
   });
@@ -119,8 +119,8 @@ describe('private information', () => {
     { type: 'sign-in-refused', reason: 'no_task', count: 1.5 },
     { type: 'sign-in-refused', reason: 'no_task', count: -1 },
     { type: 'sign-in-refused' },
-    { type: 'permissions-changed', agentId: 'Synthetic Person', version: 1 },
-    { type: 'permissions-changed', agentId: 'agent-02', version: 1, note: 'x' },
+    { type: 'profile-changed', agentId: 'Synthetic Person', version: 1 },
+    { type: 'profile-changed', agentId: 'agent-02', version: 1, note: 'x' },
     { type: 'tool-refused', agentId: 'agent-02', reason: 'no_task', tool: 'x' },
     {
       type: 'tool-refused',

@@ -760,6 +760,7 @@ A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` 
 1. The CEO chooses a backup, reads what it holds and gives the password again.
 2. Everything is decrypted and checked in a folder of its own: every hash, the database, its version and each file. An older version is upgraded there. A damaged backup, one with another key or one from a newer version is refused, and nothing has changed. If one of two copies is damaged, the other is tried.
 3. The office closes, and its present state becomes a backup of its own (*Before a restore*). If that fails, nothing is replaced.
+   Then the present [audit log](#audit-log) goes into the prepared data, with an entry about the restore. The usual 90 days still count. If the backup has entries that the present log doesn't know, both are kept. With the key of another office, or if the present log can't be read, the one of the backup counts, and the entry says so.
 4. `restore.json` records the exchange, and the folders are exchanged by renaming them. If the Mac stops in between, the next start completes it before anything is opened.
 5. The office opens again in the same process. Everyone is signed out. The password is the one from the time of the backup. Tasks that were queued or running then wait for the CEO.
 
@@ -788,7 +789,7 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 | Meetings | A running one waits for the CEO, with everything said until then | Ended ones and drafts as then. A running one waits for the CEO |
 | Sign-in | Stays, for as long as the session lasts | Everyone is signed out |
 | Emergency pause | Stays | Not part of a backup. The present one stays |
-| Audit log | The same | As at the time of the backup. Keeping the present one follows in P19 B |
+| Audit log | The same. After a crash, refusals that were only counted until then are missing | The present one goes on |
 | Suggested memories, requests for approval, activity feed | Gone. They are only in the backend's memory | Gone |
 
 **Nothing twice:** the page chooses the ID of every task, file, memory, conversation and meeting. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message names the one that it follows instead, see [Messages sent again](#messages-sent-again).
@@ -866,7 +867,7 @@ The code is in `apps/backend/src/supervision`. Only the CEO's session with its C
 
 ## Audit log
 
-Built in P19 A, in `audit` of the backend. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). Today it only records its own start and damage. The events of the office follow in P19 B, and the page for the CEO in P19 E.
+Built in P19 A, in `audit` of the backend. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). Since P19 B it records what happens in the office, see [below](#what-is-recorded). The page for the CEO follows in P19 E. Until then nothing shows the entries.
 
 - **What an entry can hold:** `events.ts` lists every kind of entry with its fields. A field is an ID, a small whole number or a word from a fixed list. There is no field for a text, name, path, address or password, so none has to be found and removed. Anything unknown, missing or extra is refused, and the error doesn't repeat it. Entries are checked again when they are read.
 - **Protected:** each entry is encrypted and bound to its number and time. Only these two are readable. All entries get a multiple of 128 characters, so their length says little about them.
@@ -877,6 +878,29 @@ Built in P19 A, in `audit` of the backend. The choices are in [OD-27](../roadmap
 - **All or nothing:** inside a transaction, an entry is saved together with what it belongs to, or neither is.
 - **The office works without it:** if the log can't be checked at the start, the terminal says so and the office opens.
 - **Upgrade to version 19:** two new tables. Nothing stored before is written again.
+
+### What is recorded
+
+Built in P19 B. Each part of the office gets a small `Recorder` and uses it where something is really decided. The gateway itself records nothing, because the interface also asks it harmless questions, such as who could get a part of a task.
+
+| Area | Entries |
+|---|---|
+| Sign-in | Password set, changed or reset, signed in and out, wrong passwords and codes, too many attempts |
+| Requests | Refused because of another origin, a missing session or a missing CSRF token, for the API and the WebSocket |
+| Employees | Permissions changed (how many were added and removed), refused, or changed from outside. Profile changed or brought back. Choice of AI models changed |
+| Work | A file was read, with its version and area. A file or a part of a plan was refused, and why. Work had to stop because something was taken away |
+| Approvals | Requested, approved, denied, expired and withdrawn, by ID |
+| Office | Emergency pause and its end |
+| Backups | Made, failed, deleted, damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
+
+- **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
+- **Repeated refusals:** the first one is an entry at once. The same one again is only counted, and after ten minutes an entry says how often. This also happens before a successful sign-in and at the end. With more than 200 different ones at the same time, further ones are counted without their details. So nobody can fill the log.
+- **If nothing can be saved,** there are two rules:
+  - `demand` is for changes of permissions and for approving. Without an entry they are refused, and nothing changes. Denying always works.
+  - `record` is for everything else, such as the pause, signing in and out, passwords, tasks and restoring. It never fails. Up to 500 entries wait in memory and keep their time. It is tried again every minute, so a blocked database delays only the first one. The terminal says so, and later an entry says how many were lost.
+- **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
+- **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.
+
 
 ## Security gateway
 

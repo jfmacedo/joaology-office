@@ -11,6 +11,7 @@ import {
   sameRecoveryKey,
   saveRecoveryKey,
 } from '../storage/keys.ts';
+import { recordCommandIn } from './record.ts';
 import { ask, runCommand, showOnce } from './terminal.ts';
 
 await runCommand(async () => {
@@ -24,6 +25,10 @@ await runCommand(async () => {
   }
   const password = await ask('Your office password: ', { secret: true });
   if (!(await verifyPassword(password, hash))) {
+    recordCommandIn(folder, store, {
+      type: 'password-refused',
+      reason: 'invalid_password',
+    });
     throw new Error('That is not the password. Nothing was changed');
   }
   if (hasRecoveryKey(folder)) {
@@ -53,6 +58,7 @@ await runCommand(async () => {
     });
     if (sameRecoveryKey(typed, recoveryKey)) {
       saveRecoveryKey(folder, store, recoveryKey);
+      recordCommandIn(folder, store, { type: 'recovery-key-changed' });
       console.log('Your recovery key works now. Keep it somewhere safe.');
       return;
     }

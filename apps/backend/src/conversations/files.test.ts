@@ -64,6 +64,7 @@ function open(office = openOffice()) {
     },
     memories: office.memories,
     reader: office.reader,
+    audit: office.audit,
   });
   conversations.start();
   const turns = async (id: string): Promise<readonly ChatTurn[]> => {
@@ -307,6 +308,36 @@ describe('an answer about a file', () => {
     await say('It is 812.');
     expect(conversations.questionsIn(id, WILL)).toEqual([
       'How much is the rent?',
+    ]);
+  });
+});
+
+describe('the audit log', () => {
+  it('knows who has read what, and why an answer had to stop', async () => {
+    const { office, tell, create, say, last } = open();
+    const fileId = office.keep(WORDS);
+    const conversationId = create();
+    await tell(conversationId, 'How much?', [fileId]);
+    await say('812');
+    close(office);
+    await tell(conversationId, 'And now?', [fileId]);
+    const about = { agentId: WILL, conversationId };
+    const file = { fileId, scope: 'finance-documents' };
+    expect((await last(conversationId)).question).toBe('How much?');
+    expect(
+      office.audit
+        .entries()
+        .slice(1)
+        .map(({ event }) => event),
+    ).toEqual([
+      { type: 'file-read', ...about, ...file, version: 1 },
+      {
+        type: 'tool-refused',
+        ...about,
+        ...file,
+        tool: 'file.read',
+        reason: 'out_of_scope',
+      },
     ]);
   });
 });

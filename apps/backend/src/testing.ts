@@ -9,6 +9,7 @@ import { CSRF_HEADER, SETUP_PATH, type SessionState } from '@office/shared';
 import { expect } from 'vitest';
 import { createRoster } from './agents/roster.ts';
 import { createAi } from './ai/ai.ts';
+import { createAudit } from './audit/audit.ts';
 import { readSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
 import { HOST } from './config.ts';
@@ -68,11 +69,18 @@ export async function startTestOffice({
     onSetupCode: (code) => codes.push(code),
     now: () => clock.now,
   });
-  const roster = createRoster(storage, { now: () => clock.now });
+  const problems: string[] = [];
+  const audit = createAudit({
+    storage,
+    now: () => clock.now,
+    onProblem: (problem) => problems.push(problem),
+  });
+  const roster = createRoster(storage, { now: () => clock.now, audit });
   const office = createOfficeServer({
     auth,
     roster,
     storage,
+    audit,
     vault: createVault(filesFolder, storage.cipher),
     ai,
     trustedOrigins: [ORIGIN],
@@ -103,6 +111,8 @@ export async function startTestOffice({
 
   return {
     auth,
+    audit,
+    auditProblems: problems,
     roster,
     database,
     filesFolder,

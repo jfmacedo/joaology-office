@@ -1,21 +1,27 @@
 // Restores a backup in the terminal: on another Mac, or when the office itself
 // no longer starts. Only here is the recovery key ever asked for.
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { BackupProblem } from '@office/shared';
 import { createBackup } from '../backups/create.ts';
 import { backupFolder } from '../backups/backups.ts';
 import {
   backupNames,
+  isBackupName,
   BackupError,
   openManifest,
   problemOf,
   readHeader,
 } from '../backups/format.ts';
 import { createRecords } from '../backups/records.ts';
-import { findKeys, prepareRestore, replaceData } from '../backups/restore.ts';
+import {
+  findKeys,
+  keepAudit,
+  prepareRestore,
+  replaceData,
+} from '../backups/restore.ts';
 import { closeForRestore } from '../storage/copies.ts';
-import { openDatabase } from '../storage/database.ts';
+import { openDatabase, type Storage } from '../storage/database.ts';
 import { officeFolder, openDatabaseFolder } from '../storage/dataDirectory.ts';
 import { createKeychain } from '../storage/keychain.ts';
 import { ask, runCommand } from './terminal.ts';
@@ -38,11 +44,34 @@ const plainPath = (typed: string) =>
     .replace(/^(['"])(.*)\1$/, '$2')
     .replaceAll(/\\(.)/g, '$1');
 
-/** Keeps the present data, or says that it can't be opened. */
-async function keepPresent(base: string, folder: string): Promise<boolean> {
-  if (!existsSync(join(folder, 'office.db'))) return true;
+/**
+ * Keeps the present data, or says that it can't be opened. Then the audit log
+ * goes on in the restored data.
+ */
+async function keepPresent(
+  base: string,
+  folder: string,
+  path: string,
+): Promise<boolean> {
+  const store = createKeychain();
+  const name = basename(path);
+  const keep = (present?: Storage) =>
+    keepAudit({
+      base,
+      store,
+      present,
+      backupId: isBackupName(name) ? name : undefined,
+      onProblem: (problem) => {
+        console.error(problem);
+      },
+    });
+  let isKept = false;
+  if (!existsSync(join(folder, 'office.db'))) {
+    await keep();
+    return true;
+  }
   try {
-    const storage = openDatabase(folder, createKeychain());
+    const storage = openDatabase(folder, store);
     try {
       await createBackup({
         base,
@@ -51,11 +80,16 @@ async function keepPresent(base: string, folder: string): Promise<boolean> {
         kind: 'before-restore',
         now: Date.now(),
       });
+      isKept = true;
+      await keep(storage);
     } finally {
       storage.database.close();
     }
     return true;
-  } catch {
+  } catch (error) {
+    // Nothing was replaced yet.
+    if (isKept) throw error;
+    await keep();
     return false;
   }
 }
@@ -118,7 +152,7 @@ await runCommand(async () => {
       if ((await ask('Type "yes" to restore it: ')).trim() !== 'yes') {
         throw new Error('Nothing was changed');
       }
-      const kept = await keepPresent(base, folder);
+      const kept = await keepPresent(base, folder, path);
       replaceData(base, prepared, { keepAside: !kept });
       if (!kept) {
         console.log(

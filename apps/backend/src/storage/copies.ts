@@ -92,6 +92,8 @@ export function restoreCopy(
   name: string,
   cipher: Cipher,
   now = new Date(),
+  /** With both files, just before the copy takes the place of the other. */
+  beforeReplacing?: (present: string, copy: string) => void,
 ): string | undefined {
   if (!listCopies(folder).includes(name)) throw new Error('No such copy');
   const content = cipher.openFile(
@@ -110,6 +112,7 @@ export function restoreCopy(
       check.close();
     }
     closeForRestore(path);
+    if (existsSync(path)) beforeReplacing?.(path, restored);
     let aside: string | undefined;
     if (existsSync(path)) {
       aside = `office-replaced-${now.toISOString().replaceAll(/\D/g, '')}.db`;

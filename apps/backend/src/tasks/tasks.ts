@@ -18,13 +18,16 @@ import {
 } from '../agents/instructions.ts';
 import type { Roster } from '../agents/roster.ts';
 import { withFiles, weightOf } from '../files/prompt.ts';
-import { NO_FILES, type Reading } from '../files/reading.ts';
+import { NO_FILES, type ReadFile, type Reading } from '../files/reading.ts';
 import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
 import { AiError, type Origin } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
 import type { Memories, Recalled } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
-import { createDelegation } from '../missions/delegation.ts';
+import {
+  createDelegation,
+  type DelegationRefusal,
+} from '../missions/delegation.ts';
 import { shareable, withContributions } from '../missions/messages.ts';
 import { noteFor, reportRequest, shareRoom } from '../missions/report.ts';
 import {
@@ -34,6 +37,8 @@ import {
   readPlan,
 } from '../missions/planning.ts';
 import { DELEGATION_RULES, type DelegationRules } from '../missions/rules.ts';
+import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
+import { isStopReason } from '../audit/events.ts';
 import type { Gateway } from '../security/gateway.ts';
 import type { Storage } from '../storage/database.ts';
 import {
@@ -89,6 +94,7 @@ interface TasksOptions {
     | undefined;
   /** Opens the files that the CEO has attached. None without it. */
   reader?: Reading;
+  audit?: Recorder;
   isPaused: () => boolean;
   now?: (() => number) | undefined;
   onProblem?: ((problem: string) => void) | undefined;
@@ -100,6 +106,8 @@ interface Active {
   controller: AbortController;
   /** What goes into it from colleagues and memories. */
   given: Given;
+  /** Files that are opened for it, as they were then. */
+  read: readonly ReadFile[];
   /** Memories whose words are in the request. */
   recalled: readonly Recalled[];
   /** Missing while it only waits for its turn. */
@@ -141,6 +149,7 @@ export function createTasks({
   live,
   memories,
   reader = NO_FILES,
+  audit = NO_AUDIT,
   isPaused,
   now = Date.now,
   onProblem = () => {},
@@ -152,11 +161,40 @@ export function createTasks({
   let open = false;
   let planned = false;
 
+  /** For the audit log: what an entry belongs to. */
+  const workOf = ({ id: taskId, part }: Pick<Task, 'id' | 'part'>) => ({
+    taskId,
+    ...(part && { missionId: part.missionId }),
+  });
+
+  /** Somebody would give work to whom they may not, or in no valid way. */
+  const recordRefusal = (
+    task: Task,
+    { agentId = task.assigneeId, ...refusal }: DelegationRefusal,
+  ) => {
+    audit.record({
+      type: 'tool-refused',
+      agentId,
+      ...workOf(task),
+      tool: 'task.create',
+      ...refusal,
+    });
+  };
+
   const report = (task: Task, event?: TaskEvent, problem?: Task['problem']) => {
     live.publish({ type: 'task', task });
     const { id: taskId, assigneeId: agentId } = task;
     if (event)
       live.add({ agentId, taskId, event, ...(problem && { problem }) });
+    if (isStopReason(problem)) {
+      const work = workOf(task);
+      audit.record({
+        type: 'work-stopped',
+        agentId,
+        ...work,
+        reason: problem,
+      });
+    }
     // What waits for this task, or was divided into it, may have changed too.
     for (const { task: other, event } of store.takeTouched()) {
       report(
@@ -182,6 +220,16 @@ export function createTasks({
       if (attempt) {
         own.attempt = attempt;
         report(attempt.task, 'task-started');
+        for (const { id: fileId, version, area } of own.read) {
+          audit.record({
+            type: 'file-read',
+            agentId: attempt.task.assigneeId,
+            ...workOf(attempt.task),
+            fileId,
+            version,
+            scope: area,
+          });
+        }
         return;
       }
     } catch (error) {
@@ -305,7 +353,7 @@ export function createTasks({
   function readFilesOf(task: Task, others: string, language: OwnLanguage) {
     const { id: workId, assigneeId: agentId, files = [] } = task;
     const result = reader.read(
-      { agentId, workId },
+      { agentId, workId, missionId: task.part?.missionId },
       files,
       language,
       LONGEST_WITH_FILES - weightOf(others),
@@ -402,6 +450,7 @@ export function createTasks({
 
   type Asked = Pick<AiJob, 'messages' | 'schema'> & {
     given: Given;
+    read?: readonly ReadFile[];
     recalled: readonly Recalled[];
   };
 
@@ -436,7 +485,11 @@ export function createTasks({
     const planning = planningFor(task);
     const plan = readPlan(text, planning, planning.known);
     const line = lineOf(task);
-    if (!plan?.parts.every((part) => delegation.isAllowed(line, part))) {
+    const refused = plan
+      ? plan.parts.flatMap((part) => delegation.refusalOf(line, part) ?? [])[0]
+      : { reason: 'invalid_proposal' as const };
+    if (!plan || refused) {
+      if (refused) recordRefusal(task, refused);
       fail(attempt, { ...origin, problem: 'invalid_plan' });
       return;
     }
@@ -617,6 +670,7 @@ export function createTasks({
     check(task, given);
     return {
       given,
+      read: files,
       recalled,
       messages: [
         { role: 'system', content: instructionsFor(employee) },
@@ -627,8 +681,9 @@ export function createTasks({
 
   async function work(task: Task, own: Active): Promise<void> {
     try {
-      const { given, recalled, note, ...asked } = jobFor(task);
+      const { given, read = [], recalled, note, ...asked } = jobFor(task);
       own.given = given;
+      own.read = read;
       own.recalled = recalled;
       const answer = await ai.generate({
         agentId: task.assigneeId,
@@ -704,6 +759,7 @@ export function createTasks({
       taskId: task.id,
       controller: new AbortController(),
       given: NOTHING,
+      read: [],
       recalled: [],
     };
     active = own;
@@ -933,7 +989,11 @@ export function createTasks({
         return (
           parts.length <= roomIn(mission) &&
           (task.part?.depth ?? 0) < rules.mostDepth &&
-          parts.every((part) => delegation.isAllowed(line, part))
+          parts.every((part) => {
+            const refused = delegation.refusalOf(line, part);
+            if (refused) recordRefusal(task, refused);
+            return !refused;
+          })
         );
       });
       if (typeof result === 'string') return result;

@@ -34,8 +34,10 @@ import {
 } from '@office/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import { createAudit } from './audit/audit.ts';
 import { prepareRestore, replaceData } from './backups/restore.ts';
 import { HOST } from './config.ts';
+import { openDatabase } from './storage/database.ts';
 import { createRecoveryKey, saveRecoveryKey } from './storage/keys.ts';
 import { createKeyFile } from './testKeys.ts';
 import { credentials, ORIGIN, PASSWORD } from './testing.ts';
@@ -344,6 +346,27 @@ async function createMac(model: Model) {
   };
 }
 type Mac = Awaited<ReturnType<typeof createMac>>;
+
+/** The audit log of an office that is not running. It must be complete. */
+function auditOf(mac: Mac) {
+  const store = createKeyFile(mac.keys);
+  const storage = openDatabase(join(mac.base, 'database'), store);
+  try {
+    const audit = createAudit({ storage });
+    expect(audit.damage()).toEqual({
+      changed: 0,
+      missing: 0,
+      foreign: 0,
+      marker: false,
+    });
+    const entries = audit.entries();
+    expect(JSON.stringify(entries)).not.toContain(MARK);
+    expect(JSON.stringify(entries)).not.toContain(PASSWORD);
+    return entries.map(({ event }) => event.type);
+  } finally {
+    storage.database.close();
+  }
+}
 
 /** What a page sends for each kind of thing, so it can be sent again. */
 const createThings = () => {
@@ -919,6 +942,16 @@ describe.concurrent('restoring a backup', () => {
     expect((await mac.look()).tasks).toHaveLength(then.tasks.length);
     expectNothingReadable(mac);
     await mac.stop();
+    // What happened after the backup is still known.
+    expect(auditOf(mac)).toEqual(
+      expect.arrayContaining([
+        'password-set',
+        'profile-changed',
+        'password-refused',
+        'backup-restored',
+        'signed-in',
+      ]),
+    );
   });
 
   it('happens completely or not at all, whenever the office is killed', async () => {
@@ -956,6 +989,10 @@ describe.concurrent('restoring a backup', () => {
         },
       );
       await mac.stop();
+      const log = auditOf(mac);
+      // The profile was changed a second time after the backup.
+      expect(log.filter((type) => type === 'profile-changed')).toHaveLength(2);
+      expect(log.includes('backup-restored')).toBe(isRestored);
       expect(readdirSync(mac.base)).not.toContain('restore.json');
     }
     // The last one was finished before.

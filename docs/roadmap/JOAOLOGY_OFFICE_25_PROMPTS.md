@@ -576,6 +576,7 @@ Checkpoint A — feat: add sealed audit log with 90-day retention
 
 Checkpoint B — feat: record permission and security events
 - S07-06, second part: record what happens. Checks: sign-in, permissions, real refusals, files that were read, pause, backups and terminal commands; entries linked by task; many refusals combined; the pause never waits for the log; the present log survives a restore
+- Built, see [What is recorded](../architecture/ARCHITECTURE.md#what-is-recorded).
 - Proposed owner commit: feat: record permission and security events
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

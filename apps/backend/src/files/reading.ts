@@ -2,10 +2,12 @@ import {
   fileNameOf,
   isTextType,
   LONGEST_ATTACHED,
+  type FileArea,
   type OfficeFile,
 } from '@office/shared';
 import type { OwnLanguage } from '../agents/instructions.ts';
-import type { Gateway } from '../security/gateway.ts';
+import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
+import type { DenialReason, Gateway } from '../security/gateway.ts';
 import { looksLikeSecret } from '../security/secrets.ts';
 import type { Files } from './files.ts';
 import { decode, readableTexts, type FileText } from './prompt.ts';
@@ -16,19 +18,32 @@ export type FileProblem = 'file_revoked' | 'file_unusable';
 export interface ReadFile extends FileText {
   id: string;
   version: number;
+  area: FileArea;
 }
 
 /** Who reads, and for which task or conversation. Set by the backend. */
 export interface Reader {
   agentId: string;
   workId: string;
+  /** Otherwise it is a task. */
+  isConversation?: boolean;
+  /** For a part of another task. */
+  missionId?: string | undefined;
 }
+
+interface Refusal {
+  reason:
+    DenialReason | 'approval_required' | 'file_revoked' | 'memory_revoked';
+  scope?: FileArea;
+}
+const GONE: Refusal = { reason: 'file_revoked' };
 
 interface ReadingOptions {
   files: Pick<Files, 'find' | 'content' | 'sourcesOf'>;
   gateway: Gateway;
   /** Whether somebody may know these memories now. */
   mayUseMemories: (agentId: string, ids: readonly string[]) => boolean;
+  audit?: Recorder;
 }
 
 /** Less would say nothing, so a long message gets a little more room. */
@@ -43,49 +58,57 @@ export function createReading({
   files,
   gateway,
   mayUseMemories,
+  audit = NO_AUDIT,
 }: ReadingOptions) {
-  function isAllowed(
-    { agentId, workId }: Reader,
-    file: OfficeFile,
-    seen: readonly string[],
-  ): boolean {
-    const { id, area, path } = file;
-    const decision = gateway.decide(
-      { agentId, taskId: workId },
-      JSON.stringify({ tool: 'file.read', parameters: { area, path } }),
-    );
-    // What needs an approval each time stays closed until there are approvals.
-    if (decision.outcome !== 'allowed') return false;
-    if (area !== 'own-workspace') return true;
-    if (file.agentId !== agentId) return false;
-    // A kept result can repeat what it was made of. Only the CEO releases it,
-    // by moving it to an area that others share.
-    const { fileIds, memoryIds } = files.sourcesOf(id);
-    return (
-      fileIds.every((one) =>
-        mayRead({ agentId, workId }, one, [...seen, id]),
-      ) &&
-      (memoryIds.length === 0 || mayUseMemories(agentId, memoryIds))
-    );
-  }
-
-  function mayRead(
+  /** Undefined if it may be read now. */
+  function refusalOf(
     reader: Reader,
     id: string | null,
     seen: readonly string[] = [],
-  ): boolean {
+  ): Pick<Refusal, 'reason' | 'scope'> | undefined {
     // Nobody can say who might read what was deleted.
-    if (id === null || seen.includes(id)) return false;
+    if (id === null || seen.includes(id)) return GONE;
     try {
       const file = files.find(id);
-      return file !== undefined && isAllowed(reader, file, seen);
+      return file ? refusalFor(reader, file, seen) : GONE;
     } catch {
-      return false;
+      return GONE;
     }
   }
 
+  function refusalFor(
+    reader: Reader,
+    file: OfficeFile,
+    seen: readonly string[],
+  ): Pick<Refusal, 'reason' | 'scope'> | undefined {
+    const { agentId, workId } = reader;
+    const { id, area: scope, path } = file;
+    const decision = gateway.decide(
+      { agentId, taskId: workId },
+      JSON.stringify({ tool: 'file.read', parameters: { area: scope, path } }),
+    );
+    if (decision.outcome === 'denied') {
+      return { reason: decision.reason, scope };
+    }
+    // What needs an approval each time stays closed until there are approvals.
+    if (decision.outcome !== 'allowed') {
+      return { reason: 'approval_required', scope };
+    }
+    if (scope !== 'own-workspace') return undefined;
+    if (file.agentId !== agentId) return { reason: 'out_of_scope', scope };
+    // A kept result can repeat what it was made of. Only the CEO releases it,
+    // by moving it to an area that others share.
+    const { fileIds, memoryIds } = files.sourcesOf(id);
+    if (fileIds.some((one) => refusalOf(reader, one, [...seen, id]))) {
+      return { reason: 'file_revoked', scope };
+    }
+    return memoryIds.length === 0 || mayUseMemories(agentId, memoryIds)
+      ? undefined
+      : { reason: 'memory_revoked', scope };
+  }
+
   const mayReadAll = (reader: Reader, ids: readonly (string | null)[]) =>
-    ids.every((id) => mayRead(reader, id));
+    ids.every((id) => !refusalOf(reader, id));
 
   /** In this order, and all or nothing. `room` is for all of them together. */
   function read(
@@ -96,10 +119,25 @@ export function createReading({
   ): readonly ReadFile[] | FileProblem {
     if (ids.length === 0) return [];
     // First all permissions, so that nothing is opened in vain.
-    if (!mayReadAll(reader, ids)) return 'file_revoked';
+    for (const fileId of ids) {
+      const refusal = refusalOf(reader, fileId);
+      if (!refusal) continue;
+      const { agentId, workId, isConversation, missionId } = reader;
+      audit.record({
+        type: 'tool-refused',
+        agentId,
+        ...(isConversation ? { conversationId: workId } : { taskId: workId }),
+        ...(missionId !== undefined && { missionId }),
+        tool: 'file.read',
+        ...(fileId !== null && { fileId }),
+        ...refusal,
+      });
+      return 'file_revoked';
+    }
     const opened: {
       id: string;
       version: number;
+      area: FileArea;
       name: string;
       text: string;
     }[] = [];
@@ -113,6 +151,7 @@ export function createReading({
       opened.push({
         id: file.id,
         version: file.version,
+        area: file.area,
         name: looksLikeSecret(name) ? String(opened.length + 1) : name,
         text: decode(content),
       });
@@ -123,9 +162,10 @@ export function createReading({
       language,
     );
     if (!texts) return 'file_unusable';
-    return opened.map(({ id, version }, index) => ({
+    return opened.map(({ id, version, area }, index) => ({
       id,
       version,
+      area,
       ...(texts[index] as FileText),
     }));
   }

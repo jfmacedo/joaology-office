@@ -7,6 +7,7 @@ import {
   hasTrustedOrigin,
   sessionToken,
 } from '../security/requests.ts';
+import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
 import type { Auth } from '../auth/auth.ts';
 import type { Live } from '../live/live.ts';
 
@@ -25,6 +26,7 @@ function refuse(socket: Duplex, status: number) {
 
 export interface EventsOptions {
   auth: Auth;
+  audit?: Recorder;
   live: Pick<Live, 'snapshot' | 'subscribe'>;
   /** Pages that may listen. */
   trustedOrigins: readonly string[];
@@ -42,6 +44,7 @@ export function attachEvents(
   server: Server,
   {
     auth,
+    audit = NO_AUDIT,
     live,
     trustedOrigins,
     onAbandoned,
@@ -63,12 +66,14 @@ export function attachEvents(
       !hasLocalHost(headers) ||
       !hasTrustedOrigin(headers, trustedOrigins, true)
     ) {
+      audit.record({ type: 'request-refused', reason: 'forbidden_origin' });
       refuse(socket, 403);
       return;
     }
     const token = sessionToken(headers);
     const session = auth.findSession(token);
     if (!session || token === undefined) {
+      audit.record({ type: 'request-refused', reason: 'not_authenticated' });
       refuse(socket, 401);
       return;
     }

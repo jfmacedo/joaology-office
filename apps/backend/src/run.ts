@@ -1,5 +1,6 @@
 import { createRoster } from './agents/roster.ts';
 import { createAi } from './ai/ai.ts';
+import { createAudit } from './audit/audit.ts';
 import { DEFAULT_SETTINGS, parseSettings } from './ai/settings.ts';
 import { createSettingsFile } from './ai/settingsFile.ts';
 import { createAuth } from './auth/auth.ts';
@@ -55,7 +56,14 @@ export function runOffice({ port, trustedOrigins, store: given }: RunOptions) {
     const { database } = storage;
     /** What happens between closing the office and opening it again. */
     let between: (() => Promise<void>) | undefined;
+    const audit = createAudit({
+      storage,
+      onProblem: (problem) => {
+        console.error(`Audit log: ${problem}`);
+      },
+    });
     const roster = createRoster(storage, {
+      audit,
       onProblem: (problem) => {
         console.error(`Employees: ${problem}`);
       },
@@ -72,6 +80,7 @@ export function runOffice({ port, trustedOrigins, store: given }: RunOptions) {
       auth,
       roster,
       storage,
+      audit,
       vault: createVault(openFilesFolder(), storage.cipher),
       onTaskProblem: (problem) => {
         console.error(`Tasks: ${problem}`);
@@ -90,9 +99,6 @@ export function runOffice({ port, trustedOrigins, store: given }: RunOptions) {
       },
       onChatProblem: (problem) => {
         console.error(`Conversations: ${problem}`);
-      },
-      onAuditProblem: (problem) => {
-        console.error(`Audit log: ${problem}`);
       },
       onBackupProblem: (problem) => {
         console.error(`Backups: ${problem}`);

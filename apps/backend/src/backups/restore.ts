@@ -1,8 +1,10 @@
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { carryAudit } from '../audit/carry.ts';
+import type { KeptLog } from '../audit/events.ts';
 import type { Cipher } from '../storage/cipher.ts';
 import { closeForRestore } from '../storage/copies.ts';
-import { openDatabase } from '../storage/database.ts';
+import { openDatabase, type Storage } from '../storage/database.ts';
 import type { KeyStore } from '../storage/keychain.ts';
 import {
   openKeyFile,
@@ -223,6 +225,50 @@ export async function prepareRestore(
     await discard();
     throw error;
   }
+}
+
+/**
+ * The last step before the data are replaced: the audit log goes on. The
+ * office is closed, so nothing is added to the present one any more. Until the
+ * data are replaced, this changes only what was prepared.
+ */
+export async function keepAudit({
+  base,
+  store,
+  present,
+  backupId,
+  now,
+  onProblem,
+}: {
+  base: string;
+  store: KeyStore;
+  /** Undefined if it can't be opened. */
+  present: Storage | undefined;
+  /** Undefined if the folder has another name. */
+  backupId?: string | undefined;
+  now?: () => number;
+  onProblem?: (problem: string) => void;
+}): Promise<KeptLog> {
+  const folder = join(base, STAGING, 'database');
+  const prepared = openDatabase(folder, store);
+  let log: KeptLog;
+  try {
+    log = carryAudit(
+      present,
+      prepared,
+      (kept) => ({
+        type: 'backup-restored',
+        log: kept,
+        ...(backupId !== undefined && { backupId }),
+      }),
+      { ...(now && { now }), ...(onProblem && { onProblem }) },
+    );
+  } finally {
+    prepared.database.close();
+  }
+  closeForRestore(join(folder, 'office.db'));
+  await syncFolder(folder);
+  return log;
 }
 
 /**

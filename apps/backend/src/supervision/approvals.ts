@@ -26,6 +26,8 @@ interface ApprovalsOptions {
   /** Everything that waits, after every change. */
   onChange: (pending: readonly ApprovalRequest[]) => void;
   onEvent: (request: ApprovalRequest, event: ApprovalEvent) => void;
+  /** Just before one is approved. If it throws, the request still waits. */
+  beforeApproval?: (request: ApprovalRequest) => void;
   gateway?: Gateway;
   now?: () => number;
 }
@@ -54,6 +56,7 @@ export function createApprovals({
   isPaused,
   onChange,
   onEvent,
+  beforeApproval,
   gateway = createGateway(),
   now = Date.now,
 }: ApprovalsOptions) {
@@ -151,6 +154,7 @@ export function createApprovals({
       recheck();
       const request = pending.find((one) => one.id === id);
       if (!request || request.digest !== digest || isPaused()) return false;
+      if (decision === 'approve') beforeApproval?.(request);
       settle(
         request,
         decision === 'approve' ? 'approval-approved' : 'approval-denied',

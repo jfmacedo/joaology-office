@@ -9,6 +9,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { afterEach } from 'vitest';
 import { createRoster } from './agents/roster.ts';
+import { createAudit } from './audit/audit.ts';
 import type { AiJob, AiResult } from './ai/ai.ts';
 import type { AiError } from './ai/provider.ts';
 import { createQueue } from './ai/queue.ts';
@@ -109,7 +110,12 @@ export function openOffice({
   const control = { paused };
   const events: LiveEvent[] = [];
   const problems: string[] = [];
-  const roster = createRoster(storage);
+  const audit = createAudit({
+    storage,
+    onProblem: (problem) => problems.push(problem),
+  });
+  audit.start();
+  const roster = createRoster(storage, { audit });
   const live = {
     publish: (event: LiveEvent) => events.push(event),
     add: (activity: object) => {
@@ -132,6 +138,7 @@ export function openOffice({
     files,
     gateway,
     mayUseMemories: (agentId, ids) => memories.mayUseAll(agentId, ids),
+    audit,
   });
   const tasks = createTasks({
     storage,
@@ -139,6 +146,7 @@ export function openOffice({
     roster,
     gateway,
     rules,
+    audit,
     live,
     memories,
     reader,
@@ -151,6 +159,7 @@ export function openOffice({
     roster,
     gateway,
     rules: meetingRules,
+    audit,
     live,
     memories,
     tasks,
@@ -219,6 +228,7 @@ export function openOffice({
   };
   return {
     storage,
+    audit,
     kept,
     files,
     reader,

@@ -1,28 +1,78 @@
-import { INITIAL_TEAM, type ApiErrorCode } from '@office/shared';
+import {
+  FILE_AREAS,
+  INITIAL_TEAM,
+  type ApiErrorCode,
+  type BackupKind,
+  type BackupProblem,
+} from '@office/shared';
 import type { DenialReason } from '../security/gateway.ts';
 import { fixedScopes } from '../security/grants.ts';
 import { isToolName, TOOLS, type ToolName } from '../security/tools.ts';
 
+/** Why work had to stop that was allowed before, or is no longer safe. */
+const STOPS = [
+  'access_revoked',
+  'file_revoked',
+  'memory_revoked',
+  'not_allowed',
+  'not_shared',
+] as const;
+export type StopReason = (typeof STOPS)[number];
+
+/** Not for other ends, such as a model that doesn't answer. */
+export const isStopReason = (problem: unknown): problem is StopReason =>
+  STOPS.some((one) => one === problem);
+
 /** Why something was refused. Only codes, never the text of an error. */
 const REASONS: readonly string[] = [
-  'forbidden_tool',
-  'invalid_parameters',
-  'invalid_proposal',
-  'no_task',
-  'out_of_scope',
-  'tool_disabled',
-  'tool_not_granted',
-  'unknown_agent',
-  'unknown_tool',
-  'invalid_password',
-  'invalid_setup_code',
-  'too_many_attempts',
-] satisfies (DenialReason | ApiErrorCode)[];
+  ...STOPS,
+  'approval_required',
+  ...([
+    'forbidden_tool',
+    'invalid_parameters',
+    'invalid_proposal',
+    'no_task',
+    'out_of_scope',
+    'tool_disabled',
+    'tool_not_granted',
+    'unknown_agent',
+    'unknown_tool',
+    'invalid_password',
+    'invalid_setup_code',
+    'too_many_attempts',
+    'forbidden_origin',
+    'not_authenticated',
+    'csrf_failed',
+    'not_available',
+    'not_confirmed',
+  ] satisfies (DenialReason | ApiErrorCode)[]),
+  ...([
+    'damaged',
+    'other_key',
+    'too_new',
+    'no_space',
+    'no_access',
+    'unreachable',
+    'in_use',
+    'failed',
+  ] satisfies BackupProblem[]),
+];
 
 const SCOPES: ReadonlySet<string> = new Set([
   ...(Object.keys(TOOLS) as ToolName[]).flatMap(fixedScopes),
+  // Also the one that nobody can be given, because that is refused.
+  ...FILE_AREAS,
   ...INITIAL_TEAM.departments.map(({ id }) => id),
 ]);
+
+const BACKUP_KINDS = [
+  'automatic',
+  'manual',
+  'before-restore',
+] satisfies BackupKind[];
+/** The present one, both, or the one from the backup. */
+const KEPT_LOGS = ['present', 'joined', 'restored'] as const;
+export type KeptLog = (typeof KEPT_LOGS)[number];
 
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
 const isId = (text: string) => UUID.test(text);
@@ -34,8 +84,17 @@ const isId = (text: string) => UUID.test(text);
 const TEXTS = {
   agentId: (text: string) => /^agent-\d{2,4}$/.test(text) || isId(text),
   taskId: isId,
+  /** The task of the CEO to which a part belongs. */
+  missionId: isId,
   conversationId: isId,
+  meetingId: isId,
   fileId: isId,
+  approvalId: isId,
+  backupId: (text: string) =>
+    /^office-backup-\d{8}-\d{6}-[\da-f]{8}$/.test(text),
+  kind: (text: string) => BACKUP_KINDS.some((one) => one === text),
+  /** Which audit log counts after a restore. */
+  log: (text: string) => KEPT_LOGS.some((one) => one === text),
   tool: isToolName,
   scope: (text: string) => SCOPES.has(text),
   reason: (text: string) => REASONS.includes(text),
@@ -50,6 +109,11 @@ const NUMBERS = [
   'missing',
   'foreign',
   'marker',
+  'added',
+  'removed',
+  'restoredFrom',
+  /** 1 if the CEO only tried the controls. */
+  'test',
 ] as const;
 
 type TextField = keyof typeof TEXTS;
@@ -61,9 +125,16 @@ interface Shape {
   may: readonly Field[];
 }
 
+/** What a piece of work belongs to, so that its entries can be found. */
+const WORK = ['taskId', 'missionId', 'conversationId', 'meetingId'] as const;
+const APPROVAL: {
+  needs: readonly ['approvalId', 'agentId', 'tool', 'scope'];
+  may: readonly ['test'];
+} = { needs: ['approvalId', 'agentId', 'tool', 'scope'], may: ['test'] };
+
 /**
- * What can be recorded. The first two are about the log itself. The others set
- * the form for the events of the office, which follow in P19 B.
+ * What can be recorded. The first three are about the log itself. In the
+ * others, `count` says how often the same has happened again.
  */
 export const AUDIT_EVENTS = {
   'audit-started': { needs: [], may: [] },
@@ -71,17 +142,65 @@ export const AUDIT_EVENTS = {
     needs: ['changed', 'missing', 'foreign', 'marker'],
     may: [],
   },
+  /** For a while nothing could be saved. So many entries were lost by it. */
+  'audit-interrupted': { needs: ['count'], may: [] },
+
+  'password-set': { needs: [], may: [] },
+  'password-changed': { needs: [], may: [] },
+  'password-reset': { needs: [], may: [] },
+  'signed-in': { needs: [], may: [] },
+  'signed-out': { needs: [], may: [] },
   'sign-in-refused': { needs: ['reason'], may: ['count'] },
-  'permissions-changed': { needs: ['agentId', 'version'], may: [] },
+  /** Asked for again before something important. */
+  'password-refused': { needs: ['reason'], may: ['count'] },
+  /** From another page or program, or without a session. */
+  'request-refused': { needs: ['reason'], may: ['count'] },
+
+  'permissions-changed': {
+    needs: ['agentId', 'version', 'added', 'removed'],
+    may: [],
+  },
+  'permissions-refused': { needs: ['agentId', 'reason'], may: ['count'] },
+  'permissions-damaged': { needs: ['agentId'], may: [] },
+  'profile-changed': { needs: ['agentId', 'version'], may: ['restoredFrom'] },
+  'models-changed': { needs: [], may: [] },
+
   'tool-refused': {
     needs: ['agentId', 'reason'],
-    may: ['taskId', 'conversationId', 'tool', 'scope', 'count'],
+    may: [...WORK, 'tool', 'scope', 'fileId', 'count'],
+  },
+  'work-stopped': {
+    needs: ['agentId', 'reason'],
+    may: [...WORK, 'count'],
   },
   'file-read': {
     needs: ['agentId', 'fileId', 'version'],
-    may: ['taskId', 'conversationId', 'scope'],
+    may: [...WORK, 'scope'],
   },
+
+  'approval-requested': APPROVAL,
+  'approval-approved': APPROVAL,
+  'approval-denied': APPROVAL,
+  'approval-expired': APPROVAL,
+  'approval-cancelled': APPROVAL,
+
+  'office-paused': { needs: [], may: [] },
+  'office-resumed': { needs: [], may: [] },
+
+  'backup-created': { needs: ['backupId', 'kind'], may: [] },
+  'backup-failed': { needs: ['kind', 'reason'], may: [] },
+  'backup-refused': { needs: ['backupId', 'reason'], may: ['count'] },
+  'backup-deleted': { needs: ['backupId'], may: [] },
+  'backup-restored': { needs: ['log'], may: ['backupId'] },
+  'restore-failed': { needs: [], may: ['backupId', 'reason'] },
+  'copy-restored': { needs: ['log'], may: [] },
+  'recovery-key-changed': { needs: [], may: [] },
+  'keychain-renewed': { needs: [], may: [] },
 } as const satisfies Record<string, Shape>;
+
+/** What can happen very often, and is then counted. */
+export const isRepeatable = ({ type }: AuditEvent): boolean =>
+  (AUDIT_EVENTS[type] as Shape).may.includes('count');
 
 type Events = typeof AUDIT_EVENTS;
 type Value<One> = One extends NumberField ? number : string;
