@@ -41,6 +41,26 @@ export const resultPlace = (executionId: string) => [
   'result',
 ];
 
+/** The same for an entry of the audit log, which can't get another time. */
+export const auditPlace = (sequence: number, at: number) => [
+  'audit_events',
+  String(sequence),
+  String(at),
+  'content',
+];
+/** The same for its marker. */
+export const auditStatePlace = ['audit_state', 'content'];
+
+/** What the marker of the audit log knows. */
+export interface AuditState {
+  first: number;
+  /** One less than `first` if there are no entries. */
+  last: number;
+  /** Numbers, from and to, whose damage is already recorded. */
+  known: readonly (readonly [number, number])[];
+}
+export const EMPTY_AUDIT: AuditState = { first: 1, last: 0, known: [] };
+
 /** The same for the parts and questions of a plan. */
 export const planPlace = (planId: string) => ['task_plans', planId, 'content'];
 
@@ -601,6 +621,28 @@ const ATTACHMENTS = `
     CHECK (shortened IN (0, 1) AND
       (shortened IS NULL) = (file_version IS NULL));
 `;
+
+/**
+ * The audit log (P19). Only the number and the time of an entry are readable.
+ * The marker exists from the beginning, so an empty log can't be a deleted one.
+ */
+function addAudit(database: DatabaseSync, cipher: Cipher): void {
+  database.exec(`
+    CREATE TABLE audit_events (
+      sequence INTEGER PRIMARY KEY CHECK (sequence > 0),
+      at INTEGER NOT NULL CHECK (at >= 0),
+      content BLOB NOT NULL CHECK (length(content) > 29)
+    ) STRICT;
+
+    CREATE TABLE audit_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      content BLOB NOT NULL CHECK (length(content) > 29)
+    ) STRICT;
+  `);
+  database
+    .prepare('INSERT INTO audit_state (id, content) VALUES (1, ?)')
+    .run(cipher.seal(auditStatePlace, JSON.stringify(EMPTY_AUDIT)));
+}
 
 /**
  * Changes to the database, in order. Never edit one that has been released:
@@ -1256,4 +1298,6 @@ export const MIGRATIONS: readonly Migration[] = [
   addProfilesAndModels,
   // Files that employees read (P18 D).
   ATTACHMENTS,
+  // The audit log (P19 A).
+  addAudit,
 ];

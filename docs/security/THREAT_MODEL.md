@@ -92,7 +92,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Every control needs the CEO's session, a trusted origin and the CSRF token. Resuming and approving need a confirmation. |
 | T08 | The activity says who asked and what was decided, never the details. |
 
-**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 A, and all tools stay off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
+**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 C and D, and everything that needs one stays off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
 
 ## Controls built in P13 B
 
@@ -384,6 +384,29 @@ Employees read text files that the CEO attaches. See [Files that employees read]
 | T08 | Passwords are never logged, saved in the browser or stored as text. Changing or removing one touches no key and no other data. |
 
 **Residual risks:** the list of common passwords is short and knows patterns, not every leaked password. A single ordinary word of 8 letters can pass. Somebody with a copy of the database can try passwords without the limit of attempts, slowed down only by scrypt, so 12 or more characters are safer. Restoring a backup brings back the password of its time.
+
+## Controls built in P19 A
+
+The [audit log](../architecture/ARCHITECTURE.md#audit-log). It records only its own start and damage until P19 B.
+
+| Risk | Control |
+|---|---|
+| T08 | An entry can hold only IDs, small numbers and words from fixed lists. Everything else is refused before it is saved, without repeating it. |
+| T08 | Entries are encrypted. Only their number and time are readable. They are deleted after 90 days. |
+| T07 | Changed, moved, invented and missing entries are noticed, also at the beginning and the end. Damage is recorded before anything is deleted. |
+| T13 | The upgrade to version 19 is one transaction with an encrypted copy before it. |
+
+**Checked** with synthetic data: twelve kinds of manipulation, the exact limit of 90 days, clocks that were wrong, failed writes, the upgrade with its copy and with a backup of version 18, a restore on another Mac, and forced stops during the upgrade, writing and deleting.
+
+**Residual risks:**
+
+- The log shows manipulation, but can't prevent it. Somebody with the owner's account can reach the key and write valid entries.
+- Somebody without the key can put back an older marker together with exactly the entries of that time, or a whole older database. Later entries are then gone without a trace.
+- If the clock of the Mac is far ahead during a check, entries are deleted too early. If it was ahead when an entry was written, that entry can stay longer than 90 days.
+- Nothing is deleted while the office doesn't run.
+- Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. P20 decides about cleaning them up. Entries that are too old are deleted at the next start after a restore.
+- Until P19 B, restoring a backup also brings back the log of that time.
+- An ID can't be told from a secret that looks exactly like one.
 
 ## Residual risks
 

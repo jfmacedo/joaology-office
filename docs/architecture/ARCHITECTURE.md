@@ -215,6 +215,8 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `message_parts` | What was said, encrypted, in one or more parts |
 | `turn_memories` | Which memories came with which turn, by ID and version. Never their words |
 | `interface_settings` | The encrypted copy of the browser's settings |
+| `audit_events` | The [audit log](#audit-log): number, time and the encrypted entry |
+| `audit_state` | The encrypted marker for the first and last number of the audit log |
 | `encryption` | Which key belongs to this database |
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
@@ -229,7 +231,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
 - **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
-- **Protected:** personalities and responsibilities, the permissions of each employee, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the titles, projects, messages and answers of conversations, the copy of the browser's settings, backups, the copies made before an upgrade, and `credentials`.
+- **Protected:** personalities and responsibilities, the permissions of each employee, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the titles, projects, messages and answers of conversations, the copy of the browser's settings, the entries of the audit log, backups, the copies made before an upgrade, and `credentials`.
 - **Readable:** names, roles, IDs, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
 
 | Key | Where it is |
@@ -499,7 +501,7 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 | `failed`, `cancelled` | `queued`, `waiting_dependency` |
 | `completed` | Nothing |
 
-`waiting_dependency` is a task whose parts are not finished, or a part that needs others. `awaiting_approval` follows with P19, and until then nothing sets it. In the interface, `waiting_input` is called *Waiting for you*.
+`waiting_dependency` is a task whose parts are not finished, or a part that needs others. `awaiting_approval` follows with P19 D, and until then nothing sets it. In the interface, `waiting_input` is called *Waiting for you*.
 
 ### Missions
 
@@ -702,7 +704,7 @@ Built in P18 D, in `files/reading.ts` and `files/prompt.ts`. The choices are rec
 - **Kinds:** text, Markdown, CSV and JSON. PDF, Office files and pictures can't be attached.
 - **Limits:** 3 files and 5,000 characters for all of them together. The local models have room for 4,096 tokens, and need more of it for digits, signs and other scripts. So these count three times, and a table with many numbers is cut earlier. Short files leave their room to the longer ones. With files, a task has less room for its description and for texts of colleagues, and a conversation for earlier messages.
 - **Marks:** where a text was cut or a line left out, a mark in the text says so, and the interface says *not complete*.
-- **Every read asks the gateway,** with the stored permissions of that moment, for each file. All permissions are checked before the first file is opened, and if one is missing, nothing is read. Areas that need an approval each time stay closed until P19 A.
+- **Every read asks the gateway,** with the stored permissions of that moment, for each file. All permissions are checked before the first file is opened, and if one is missing, nothing is read. Areas that need an approval each time stay closed until P19 D.
 - **Checked again:** when it is attached, when it is this request's turn, at every change of permissions or files while the model works, and before the result is saved. A task then waits for the CEO with the reason, and a message is stopped.
 - **Untrusted:** files are never part of the instructions. They come before the words of the CEO, with `>` in front of every line, so a file can't pretend to end and go on as the CEO. Nothing that a file says can use a tool.
 - **Secrets:** lines that look like a password, key, token or card number are left out.
@@ -786,6 +788,7 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 | Meetings | A running one waits for the CEO, with everything said until then | Ended ones and drafts as then. A running one waits for the CEO |
 | Sign-in | Stays, for as long as the session lasts | Everyone is signed out |
 | Emergency pause | Stays | Not part of a backup. The present one stays |
+| Audit log | The same | As at the time of the backup. Keeping the present one follows in P19 B |
 | Suggested memories, requests for approval, activity feed | Gone. They are only in the backend's memory | Gone |
 
 **Nothing twice:** the page chooses the ID of every task, file, memory, conversation and meeting. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message names the one that it follows instead, see [Messages sent again](#messages-sent-again).
@@ -857,9 +860,23 @@ The code is in `apps/backend/src/supervision`. Only the CEO's session with its C
 - **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
 - **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
 - **Approvals:** `approvals.ts` asks the [gateway](#security-gateway) first. A denied operation never becomes a request. Each request has every detail, a digest, and 60 minutes. A decision counts once.
-- **Nothing is carried out:** an approval is only recorded in the activity. Using one to run an operation, with a new check of the permissions, comes in P19 A. Until then only `task.create` is on, which needs no approval of this kind.
+- **Nothing is carried out:** an approval is only recorded in the activity. Using one to run an operation, with a new check of the permissions, comes in P19 C and D. Until then only `task.create` and `file.read` are on, and what needs an approval each time is refused.
 - **Test request:** because no tool that needs approval is on, no employee can ask for approval yet. The owner can create a labelled test request, which goes through the same checks and can never do anything.
 - **Memory only:** open requests and the activity end with the backend. Signing out withdraws open requests.
+
+## Audit log
+
+Built in P19 A, in `audit` of the backend. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). Today it only records its own start and damage. The events of the office follow in P19 B, and the page for the CEO in P19 E.
+
+- **What an entry can hold:** `events.ts` lists every kind of entry with its fields. A field is an ID, a small whole number or a word from a fixed list. There is no field for a text, name, path, address or password, so none has to be found and removed. Anything unknown, missing or extra is refused, and the error doesn't repeat it. Entries are checked again when they are read.
+- **Protected:** each entry is encrypted and bound to its number and time. Only these two are readable. All entries get a multiple of 128 characters, so their length says little about them.
+- **Complete:** entries have consecutive numbers, which are never used again. An encrypted marker knows the first and the last one. So a changed, moved, exchanged, invented or missing entry is noticed, also at the beginning and the end, and so is a lost or older marker.
+- **Damage** is recorded once, as an entry of its own with four numbers. Changed entries stay as they are, and the log goes on. The terminal shows the number of damaged entries at each check.
+- **90 days:** an entry is deleted when it is exactly that old. This happens at the start, and then once a day while the office runs. Damage is looked for first, so deleting can't hide it. Entries are only deleted from the beginning, together with the change of the marker.
+- **Wrong clock:** only times with an unbroken seal count. An entry from the future goes with the ones after it. One that seems too old waits for the younger ones before it.
+- **All or nothing:** inside a transaction, an entry is saved together with what it belongs to, or neither is.
+- **The office works without it:** if the log can't be checked at the start, the terminal says so and the office opens.
+- **Upgrade to version 19:** two new tables. Nothing stored before is written again.
 
 ## Security gateway
 
@@ -869,7 +886,7 @@ The code is in `apps/backend/src/security`. The gateway answers one question: ma
 2. The text must be one JSON object with exactly `tool` and `parameters`. Text around it, or claims such as `approved`, make it invalid.
 3. The tool must be in `tools.ts`, and every parameter must pass its check. Hiring, changing permissions, deciding approvals, reading secrets and shell commands are always refused.
 4. The [stored permissions](#permissions-of-employees) must grant the tool to this agent for this scope, such as `finance-documents`, and the limits in `grants.ts` must allow it. The stricter one counts. Whatever is missing or can't be trusted is denied.
-5. The tool must be enabled. Only `task.create` is, since P16 A, for the parts of a [plan](#missions). It creates nothing by itself: the CEO accepts first.
+5. The tool must be enabled. `task.create` is, since P16 A, for the parts of a [plan](#missions). It creates nothing by itself: the CEO accepts first. `file.read` is, since P18 D, for [files that the CEO attaches](#files-that-employees-read).
 6. Sensitive operations need the CEO's approval of the exact details, identified by a digest.
 
 The first permissions, in `policy.ts`, follow section 9.2 of the specification, with these differences:

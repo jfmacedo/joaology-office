@@ -108,7 +108,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Meetings in the conference room, and the CEO taking part | P17 C (S06-09, S06-10), built |
 | Employee settings with profile, permissions and AI models, in the profile; the model of the office in Settings; a model for one task | P18 C (S07-11, S07-12), built |
 | *Files to read* in a task and in a conversation, and which files were read | P18 D (S07-13), built |
-| Security Center, in Settings | P19 B |
+| Security Center, with its own entry in the sidebar (OD-27) | P19 E |
 | Build Mode | P21 |
 | Recruitment: candidates with CV and portrait, interviews and tests, hiring, custom employees, office expansion | P22 |
 | Calendar (local schedules, with the Automation Center), Reports, system indicators | P23 |

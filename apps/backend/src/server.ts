@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { Ai } from './ai/ai.ts';
 import { createModelSettings } from './ai/modelSettings.ts';
 import { createSettingsMemory, type SettingsStore } from './ai/settingsFile.ts';
+import { createAudit } from './audit/audit.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createBackups, type BackupPlace } from './backups/backups.ts';
@@ -52,6 +53,7 @@ export interface OfficeOptions
   onMemoryProblem?: (problem: string) => void;
   onChatProblem?: (problem: string) => void;
   onBackupProblem?: (problem: string) => void;
+  onAuditProblem?: (problem: string) => void;
   /** Where backups go. Without it there are none. */
   backups?: BackupPlace;
   /** Milliseconds for which the end of a request is shown. */
@@ -61,6 +63,7 @@ export interface OfficeOptions
 /** The API and its live events, without starting them. */
 export function createOfficeServer(options: OfficeOptions) {
   const { auth, pauseStore, roster, storage } = options;
+  const audit = createAudit({ storage, onProblem: options.onAuditProblem });
   const figures = createFigures({
     storage,
     roster,
@@ -267,6 +270,7 @@ export function createOfficeServer(options: OfficeOptions) {
   });
   // Not before: listening proves that no other backend is running.
   server.once('listening', () => {
+    audit.start();
     files.start();
     figures.start();
     conversations.start();
@@ -288,6 +292,7 @@ export function createOfficeServer(options: OfficeOptions) {
       tasks.stop();
       meetings.stop();
       figures.stop();
+      audit.stop();
       events.close();
       server.close();
       server.closeIdleConnections();
