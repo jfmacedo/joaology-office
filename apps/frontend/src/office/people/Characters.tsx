@@ -12,7 +12,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Detail } from '../furniture/geometry.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
-import { WALK_SPEED } from '../movement.ts';
+import { WALK_SPEED, type Walker } from '../movement.ts';
 import type { StandingPlace } from '../workstations.ts';
 import { Animator } from './animation/animator.ts';
 import { currentState } from './animation/states.ts';
@@ -23,7 +23,7 @@ import {
   type CharacterModel,
 } from './models.ts';
 import { createShadowGeometry } from './shadow.ts';
-import type { Staff } from './staff.ts';
+import { SIT_FROM, type Staff } from './staff.ts';
 import { tinted } from './tinted.ts';
 
 /** Screen pixels per metre from which the detailed bodies are worth it. */
@@ -56,7 +56,7 @@ export interface CharactersProps {
   detail: Detail;
   selectedId: string | null;
   /** Where the CEO is now. */
-  ceoRef: RefObject<StandingPlace>;
+  ceoRef: RefObject<Walker>;
   /** Where the employees are, and what they show. */
   staff: Staff;
   /** Whether people move while they stay in place. */
@@ -130,7 +130,7 @@ interface CharacterProps {
   model: CharacterModel;
   detail: Detail;
   selected: boolean;
-  ceoRef: RefObject<StandingPlace>;
+  ceoRef: RefObject<Walker>;
   staff: Staff;
   lively: boolean;
   /** Between 0 and 1, different for everyone. */
@@ -199,7 +199,11 @@ function Character({
       const jumped = view?.jumped ?? covered > JUMP;
       const seconds = Math.min(delta, LONGEST_STEP);
       const moving = covered > SLOWEST_WALK * seconds && !jumped;
-      const shown = view?.animation ?? currentState(moving);
+      const shown =
+        view?.animation ??
+        ((ceoRef.current.seated ?? 0) >= SIT_FROM
+          ? 'sitting'
+          : currentState(moving));
       // In the preview people walk without getting anywhere.
       const onTheSpot = shown === 'walking' && !moving && lively;
       animator.play(shown, jumped);

@@ -17,11 +17,35 @@ export const AGENT_STATES = [
 ] as const;
 export type AgentState = (typeof AGENT_STATES)[number];
 
+/**
+ * What a participant does in the meeting that is held now. Decided only by the
+ * backend. Nobody speaks while somebody is thinking, so the others wait.
+ * `minutes` writes them, and `busy` does other work meanwhile.
+ */
+export const MEETING_ROLES = [
+  'speaking',
+  'thinking',
+  'listening',
+  'waiting',
+  'minutes',
+  'busy',
+] as const;
+export type MeetingRole = (typeof MEETING_ROLES)[number];
+
+export interface MeetingPresence {
+  id: string;
+  role: MeetingRole;
+  /** From 0, in the order of the speakers. It decides the seat. */
+  position: number;
+}
+
 export interface AgentStatus {
   agentId: string;
   state: AgentState;
   /** Only for `error`. */
   problem?: AiProblem;
+  /** Only while the meeting is held, or shortly paused by the CEO. */
+  meeting?: MeetingPresence;
 }
 
 /** Always everyone, so nothing depends on an earlier message. */
@@ -30,6 +54,17 @@ export interface AgentStates {
   revision: number;
   agents: readonly AgentStatus[];
 }
+
+const isMeetingPresence = (value: unknown): value is MeetingPresence => {
+  if (typeof value !== 'object' || value === null) return false;
+  const { id, role, position } = value as Record<string, unknown>;
+  return (
+    typeof id === 'string' &&
+    MEETING_ROLES.some((one) => one === role) &&
+    Number.isSafeInteger(position) &&
+    Number(position) >= 0
+  );
+};
 
 /** Validates an untrusted value before it is used. */
 export function isAgentStates(value: unknown): value is AgentStates {
@@ -40,11 +75,15 @@ export function isAgentStates(value: unknown): value is AgentStates {
     Array.isArray(agents) &&
     agents.every((agent: unknown) => {
       if (typeof agent !== 'object' || agent === null) return false;
-      const { agentId, state, problem } = agent as Record<string, unknown>;
+      const { agentId, state, problem, meeting } = agent as Record<
+        string,
+        unknown
+      >;
       return (
         typeof agentId === 'string' &&
         AGENT_STATES.some((one) => one === state) &&
-        (problem === undefined || isAiProblem(problem))
+        (problem === undefined || isAiProblem(problem)) &&
+        (meeting === undefined || isMeetingPresence(meeting))
       );
     })
   );

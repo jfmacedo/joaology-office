@@ -28,7 +28,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-22 | Where backups are and how they are restored | P15 checkpoint B | Resolved |
 | OD-23 | How conversations are saved and searched | P15 checkpoint C | Resolved |
 | OD-24 | How employees plan and delegate | P16 checkpoint A | Resolved |
-| OD-25 | How meetings and mission results work | P17 checkpoint A | Resolved, with approved requirements for checkpoint C. Open: a later review of which tasks a meeting can be about |
+| OD-25 | How meetings and mission results work | P17 checkpoint A | Resolved. Open: a later review of which tasks a meeting can be about |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -314,7 +314,7 @@ Decided by the owner on 31 December 2026, for P24. They apply to Claude, OpenAI 
 
 ### Checkpoint C: the conference room
 
-The owner asked for a review of whether this is possible without a redesign and without new dependencies. **Result: yes.** Nothing of it is built. The review read the code and calculated ways with the real pathfinder on 31 December 2026.
+The owner asked for a review of whether this is possible without a redesign and without new dependencies. **Result: yes.** The review read the code and calculated ways with the real pathfinder on 31 December 2026.
 
 | Wish | What exists | What is missing |
 |---|---|---|
@@ -330,7 +330,7 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Risks:** employees who meet in a door need a clear rule, or they block each other. Ways to a chair took up to 36 ms to calculate in the test, so they must be calculated one after another. Seven moving people at once must be measured on the Intel Mac before it is accepted.
 - **Not changed by it:** the office, its furniture and the characters. No new asset and no new library.
 
-**Requirements approved by the owner on 31 December 2026.** They replace the open questions of the review. None of them is built.
+**Requirements approved by the owner on 31 December 2026.** They replace the open questions of the review. They were built in P17 C.
 
 | Topic | Requirement |
 |---|---|
@@ -343,6 +343,18 @@ The owner asked for a review of whether this is possible without a redesign and 
 | States | Speaking, thinking, listening, waiting and walking are clearly different, and show what really happens |
 | Appearance | The layout and the design of the office stay as they are |
 | Performance | Light enough for the owner's Intel Mac, and measured there |
+
+**Approved with the plan of P17 C on 31 December 2026:**
+
+1. If the CEO attends, the meeting waits after the last contribution until the CEO asks for the minutes. If the CEO observes, they follow by themselves.
+2. In an ordinary pause the employees stay seated. They go back after the emergency pause, a restart, a failure, a cancellation or the minutes. If one of them gets other work in the pause, this is done at the own desk.
+3. The CEO observes unless something else is chosen.
+4. *Ask for an answer* is on by default. Without it a remark uses none of the 6 answers.
+5. The database gets version 15. The two tables with the texts and memory links of meetings are copied into new ones, because SQLite can't change their rules. An encrypted copy of version 14 is made and checked first.
+
+**Changed while building:** the first limit for one request was too high. With every limit reached, dense Portuguese left only 356 tokens for the minutes. The limit is now 8,000 characters, and older texts can become shorter. The worst case then leaves 1,109 tokens, and the minutes can have 1,024.
+
+- **Built in P17 C:** see [The CEO in a meeting](../architecture/ARCHITECTURE.md#the-ceo-in-a-meeting) and [The conference room](../architecture/ARCHITECTURE.md#the-conference-room).
 | Protection | All security, encryption and permission controls stay |
 
 - **What follows for the AI:** a meeting can need up to 13 requests in place of 7: 6 contributions, 6 answers and the minutes. They still run one after another.

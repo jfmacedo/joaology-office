@@ -1,11 +1,14 @@
 import {
+  CEO_MODES,
   CHAT_LANGUAGES,
   LONGEST_AGENDA_POINT,
   LONGEST_MEETING_TITLE,
   LONGEST_PURPOSE,
+  type CeoMode,
   type MeetingChange,
   type MeetingContent,
   type NewMeeting,
+  type NewRemark,
   type ProposalRequest,
 } from '@office/shared';
 import { line } from '../security/tools.ts';
@@ -114,6 +117,46 @@ export function readProposalRequest(
     language &&
     Object.keys(others).length === 0
     ? { id, taskId, language }
+    : undefined;
+}
+
+/** Only against absurd requests, like the limit above. */
+const MOST_CHARACTERS = 5_000;
+
+export function readRemark(value: unknown): NewRemark | undefined {
+  const { id, to, text: said, answer, ...others } = asObject(value);
+  if (
+    !isId(id) ||
+    typeof said !== 'string' ||
+    typeof answer !== 'boolean' ||
+    !(to === null || (typeof to === 'string' && to.length <= 40)) ||
+    Object.keys(others).length > 0
+  ) {
+    return undefined;
+  }
+  const text = said.normalize('NFC').replaceAll('\r\n', '\n').trim();
+  return text && text.length <= MOST_CHARACTERS && !HIDDEN.test(text)
+    ? { id, to, text, answer }
+    : undefined;
+}
+
+/** Who else answers which remark. */
+export function readAnother(
+  value: unknown,
+): { remarkId: string; agentId: string } | undefined {
+  const { remarkId, agentId, ...others } = asObject(value);
+  return isId(remarkId) &&
+    typeof agentId === 'string' &&
+    agentId.length <= 40 &&
+    Object.keys(others).length === 0
+    ? { remarkId, agentId }
+    : undefined;
+}
+
+export function readMode(value: unknown): CeoMode | undefined {
+  const { mode, ...others } = asObject(value);
+  return Object.keys(others).length === 0
+    ? CEO_MODES.find((one) => one === mode)
     : undefined;
 }
 

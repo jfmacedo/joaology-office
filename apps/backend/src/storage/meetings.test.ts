@@ -111,6 +111,7 @@ function addMeeting(storage: Storage) {
     shortened: false,
     model: 'test:1',
     simulated: true,
+    condensed: false,
   });
   store.begin(MEETING, { ...step, number: 2, agentId: 'agent-01' }, []);
   return store;

@@ -1,4 +1,4 @@
-import type { AgentStatus } from '@office/shared';
+import type { AgentStatus, MeetingRole } from '@office/shared';
 import { Icon, type IconName } from '../app/Icon.tsx';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import type { Messages } from '../i18n/en-GB.ts';
@@ -16,6 +16,9 @@ export function Dots() {
   );
 }
 
+/** What a sign can show: a state, or the part somebody has in a meeting. */
+export type Sign = AgentStatus['state'] | Exclude<MeetingRole, 'busy'>;
+
 const ICONS = {
   queued: 'clock',
   working: 'activity',
@@ -23,10 +26,28 @@ const ICONS = {
   paused: 'pause',
   cancelled: 'close',
   error: 'alert',
-} as const satisfies Partial<Record<AgentStatus['state'], IconName>>;
+  speaking: 'chat',
+  listening: 'ear',
+  waiting: 'hourglass',
+  minutes: 'pencil',
+} as const satisfies Partial<Record<Sign, IconName>>;
+
+/** In a meeting its part comes first, unless there is other work to do. */
+export function signOf({ state, meeting }: AgentStatus): Sign {
+  return meeting && meeting.role !== 'busy' ? meeting.role : state;
+}
+
+/** The sign in words. Thinking means the same with and without a meeting. */
+export const signText = (
+  { agentStates, meetingRoles }: Messages,
+  sign: Sign,
+) =>
+  sign in meetingRoles
+    ? meetingRoles[sign as keyof typeof meetingRoles]
+    : agentStates[sign as AgentStatus['state']];
 
 /** The state in one sign. Its words must be beside it or in a label. */
-export function StateSign({ state }: { state: AgentStatus['state'] }) {
+export function StateSign({ state }: { state: Sign }) {
   return (
     <span className="state-sign" data-state={state} aria-hidden="true">
       {state === 'available' ? (
@@ -55,6 +76,8 @@ export function useStateText(status: AgentStatus | undefined): string {
   const position = workOf(useQueue(), status?.agentId ?? '')?.position;
   if (!status) return t.notAvailable;
   const { state, problem } = status;
+  const sign = signOf(status);
+  if (sign !== state) return signText(t, sign);
   if (state === 'queued' && position !== undefined) {
     return t.queue.waiting(format.number(position));
   }
@@ -68,8 +91,8 @@ export function WorkStatus({ personId }: { personId: string }) {
   const text = useStateText(status);
   if (!status) return null;
   return (
-    <span className="work-status" data-state={status.state} title={text}>
-      <StateSign state={status.state} />
+    <span className="work-status" data-state={signOf(status)} title={text}>
+      <StateSign state={signOf(status)} />
       <span className="visually-hidden">{text}</span>
     </span>
   );
@@ -88,10 +111,15 @@ export function StateLabel({ personId }: { personId: string }) {
       </>
     );
   }
+  return <SignLabel sign={signOf(status)} title={text} />;
+}
+
+export function SignLabel({ sign, title }: { sign: Sign; title?: string }) {
+  const { t } = useI18n();
   return (
-    <span className="state-label" title={text}>
-      <StateSign state={status.state} />
-      {t.agentStates[status.state]}
+    <span className="state-label" title={title}>
+      <StateSign state={sign} />
+      {signText(t, sign)}
     </span>
   );
 }

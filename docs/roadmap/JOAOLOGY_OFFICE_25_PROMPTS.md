@@ -505,6 +505,7 @@ Checkpoint B — feat: consolidate and test multi-agent workflows
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 Checkpoint C — feat: hold meetings in the conference room (added by the owner on 31 December 2026, see [OD-25](OPEN_DECISIONS.md#checkpoint-c-the-conference-room))
+- Built, see [The CEO in a meeting](../architecture/ARCHITECTURE.md#the-ceo-in-a-meeting) and [The conference room](../architecture/ARCHITECTURE.md#the-conference-room).
 - Approved requirements, limits and states: see [OD-25](OPEN_DECISIONS.md#checkpoint-c-the-conference-room).
 - S06-09: show meetings in the existing conference room. Checks: Seats without collisions, walks there and back, speaking, thinking, listening, waiting and walking clearly different and only from real states; a whole meeting with minutes while the browser is closed; cancellation, emergency pause, lost connection, reduced motion and the page without 3D; measured on the Intel Mac.
 - S06-10: let the CEO take part in a meeting. Checks: Attending or observing, at most 10 saved remarks to all or one employee, given to the speakers as material and counted apart from the contributions; at most 6 additional answers; both limits configurable and separate from the contributions; pause, resume, end and minutes; permissions, duplicates and restart.

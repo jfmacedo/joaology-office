@@ -46,7 +46,12 @@ function CurrentActivity({ personId }: { personId: string }) {
   if (task && (status.state === 'thinking' || status.state === 'working')) {
     return t.tasks.worksOn(task.title);
   }
-  if (work?.meetingId && status.state !== 'queued') return t.meetings.inOne;
+  if (
+    (status.meeting && status.meeting.role !== 'busy') ||
+    (work?.meetingId && status.state !== 'queued')
+  ) {
+    return t.meetings.inOne;
+  }
   if (work?.memory && status.state !== 'queued') return t.memories.lookingNow;
   switch (status.state) {
     case 'available':

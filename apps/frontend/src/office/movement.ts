@@ -21,6 +21,8 @@ export type Point = Pick<StandingPlace, 'x' | 'z'>;
 export interface Walker extends StandingPlace {
   /** The heading being turned towards, in degrees. */
   facing: number;
+  /** From 0 for standing to 1 for sitting. Missing while standing. */
+  seated?: number;
 }
 
 /** The direction the camera looks in. Its height is ignored. */
@@ -49,7 +51,7 @@ function turnBetween(from: number, to: number): number {
 }
 
 /** Puts the walker somewhere, turning a little further towards a heading. */
-function place(
+export function place(
   walker: Walker,
   { x, z }: Point,
   facing: number,

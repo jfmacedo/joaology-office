@@ -3,8 +3,8 @@ import type { ChatLanguage } from './chat.ts';
 
 /**
  * `GET` lists the meetings with their limits, `POST` adds one. Below one of
- * them: `GET`, `PATCH`, and `POST` on /start, /stop, /finish, /cancel and
- * /tasks. All need a session.
+ * them: `GET`, `PATCH`, and `POST` on /start, /stop, /finish, /cancel, /tasks,
+ * /attendance, /remarks, /answers and /skip. All need a session.
  */
 export const MEETINGS_PATH = '/api/meetings';
 
@@ -30,6 +30,13 @@ export const LONGEST_PURPOSE = 1_000;
 export const LONGEST_AGENDA_POINT = 200;
 
 /**
+ * Whether the CEO takes part in the discussion. An observing CEO makes no
+ * remarks, and the meeting ends by itself.
+ */
+export const CEO_MODES = ['observe', 'attend'] as const;
+export type CeoMode = (typeof CEO_MODES)[number];
+
+/**
  * Every limit that a page has to know. The backend decides about them, so that
  * they can differ for a more capable AI provider.
  */
@@ -41,6 +48,12 @@ export interface MeetingLimits {
   mostAgendaPoints: number;
   /** Meetings that go on at the same time. */
   mostRunning: number;
+  /** Remarks of the CEO. They don't use up any contribution. */
+  mostRemarks: number;
+  /** Answers to the CEO, on top of the contributions. */
+  mostAnswers: number;
+  /** Characters of one remark. */
+  longestRemark: number;
 }
 
 /** Everyone speaks equally often, and at least once. */
@@ -57,6 +70,7 @@ export const turnsFor = (
  * Somebody can't take part any more (`not_allowed`), a memory that was used was
  * deleted or taken away from a participant (`memory_revoked`), a text looks
  * like a secret (`not_shared`), or an earlier one is damaged (`unreadable`).
+ * `your_turn` is no fault: everyone has spoken, and the CEO attends.
  */
 const OWN_PROBLEMS = [
   'cut_off',
@@ -66,6 +80,7 @@ const OWN_PROBLEMS = [
   'memory_revoked',
   'not_shared',
   'unreadable',
+  'your_turn',
 ] as const;
 export type MeetingProblem = AiProblem | (typeof OWN_PROBLEMS)[number];
 
@@ -99,6 +114,12 @@ export interface ProposalRequest {
   language: ChatLanguage;
 }
 
+export interface PendingAnswer {
+  /** From 1, counted apart from the contributions. */
+  number: number;
+  agentId: string;
+}
+
 export interface Meeting extends MeetingContent {
   id: string;
   state: MeetingState;
@@ -111,6 +132,13 @@ export interface Meeting extends MeetingContent {
   turns: number;
   /** Nobody speaks any more, and only the minutes are missing. */
   closing: boolean;
+  ceoMode: CeoMode;
+  /** Remarks of the CEO until now. */
+  remarks: number;
+  /** Answers to them, given or still to come. */
+  answers: number;
+  /** Who still has to answer the CEO, in this order. */
+  asked: readonly PendingAnswer[];
   createdAt: number;
   updatedAt: number;
   startedAt?: number;
@@ -119,7 +147,10 @@ export interface Meeting extends MeetingContent {
 
 /** Said by one participant. Untrusted text of a model. */
 export interface Contribution {
-  /** From 1. The minutes refer to it. */
+  /**
+   * From 1, in the order of the discussion. Remarks of the CEO are counted in
+   * the same row, so the minutes can refer to both.
+   */
   number: number;
   agentId: string;
   /** Exactly what the others are given. */
@@ -129,7 +160,37 @@ export interface Contribution {
   model: string;
   /** Invented by the mock for tests. Must always be labelled. */
   simulated: boolean;
+  /** The number of the remark that it answers. */
+  answers?: number;
+  /** Longer texts from before were shortened to fit into the request. */
+  condensed: boolean;
   at: number;
+}
+
+/** What came of the wish for an answer. */
+export const ANSWER_STATES = ['open', 'answered', 'skipped'] as const;
+export type AnswerState = (typeof ANSWER_STATES)[number];
+
+/** Said by the CEO. It is never shortened, for no request. */
+export interface Remark {
+  id: string;
+  /** In the same row as the contributions. */
+  number: number;
+  /** Null for everyone. */
+  to: string | null;
+  text: string;
+  /** Whoever was asked for an answer. */
+  asked: readonly { agentId: string; state: AnswerState }[];
+  at: number;
+}
+
+/** `id` comes from the page, so that sending it twice adds one remark. */
+export interface NewRemark {
+  id: string;
+  to: string | null;
+  text: string;
+  /** Without it, the next speakers only read the remark. */
+  answer: boolean;
 }
 
 /** With the numbers of the contributions that it is based on. */
@@ -160,12 +221,15 @@ export interface Minutes {
   agentId: string;
   model: string;
   simulated: boolean;
+  /** Longer texts were shortened to fit into the request. */
+  condensed: boolean;
   at: number;
 }
 
 export interface MeetingDetails {
   meeting: Meeting;
   contributions: readonly Contribution[];
+  remarks: readonly Remark[];
   minutes?: Minutes;
 }
 
@@ -197,6 +261,21 @@ export const canFinishMeeting = ({
   spoken,
 }: Pick<Meeting, 'state' | 'closing' | 'spoken'>) =>
   (state === 'running' || state === 'waiting') && !closing && spoken > 0;
+/** Whether the CEO can choose to attend or to observe. */
+export const canAttendMeeting = ({
+  state,
+  closing,
+}: Pick<Meeting, 'state' | 'closing'>) =>
+  state === 'draft' ||
+  ((state === 'running' || state === 'waiting') && !closing);
+export const canRemark = (
+  meeting: Pick<Meeting, 'state' | 'closing' | 'ceoMode' | 'remarks'>,
+  { mostRemarks }: Pick<MeetingLimits, 'mostRemarks'>,
+) =>
+  canAttendMeeting(meeting) &&
+  meeting.state !== 'draft' &&
+  meeting.ceoMode === 'attend' &&
+  meeting.remarks < mostRemarks;
 
 type Unknown = Record<string, unknown>;
 
@@ -231,6 +310,16 @@ export const isMeeting = (value: unknown): value is Meeting =>
   typeof value.spoken === 'number' &&
   typeof value.turns === 'number' &&
   typeof value.closing === 'boolean' &&
+  CEO_MODES.some((one) => one === value.ceoMode) &&
+  typeof value.remarks === 'number' &&
+  typeof value.answers === 'number' &&
+  Array.isArray(value.asked) &&
+  value.asked.every(
+    (one: unknown) =>
+      isObject(one) &&
+      typeof one.number === 'number' &&
+      typeof one.agentId === 'string',
+  ) &&
   typeof value.createdAt === 'number' &&
   typeof value.updatedAt === 'number' &&
   isMaybe(value.startedAt, 'number') &&
@@ -244,6 +333,23 @@ const isContribution = (value: unknown): value is Contribution =>
   typeof value.shortened === 'boolean' &&
   typeof value.model === 'string' &&
   typeof value.simulated === 'boolean' &&
+  typeof value.condensed === 'boolean' &&
+  isMaybe(value.answers, 'number') &&
+  typeof value.at === 'number';
+
+const isRemark = (value: unknown): value is Remark =>
+  isObject(value) &&
+  typeof value.id === 'string' &&
+  typeof value.number === 'number' &&
+  (value.to === null || typeof value.to === 'string') &&
+  typeof value.text === 'string' &&
+  Array.isArray(value.asked) &&
+  value.asked.every(
+    (one: unknown) =>
+      isObject(one) &&
+      typeof one.agentId === 'string' &&
+      ANSWER_STATES.some((state) => state === one.state),
+  ) &&
   typeof value.at === 'number';
 
 const isEntry = (value: unknown): value is MinuteEntry =>
@@ -270,6 +376,7 @@ const isMinutes = (value: unknown): value is Minutes =>
   typeof value.agentId === 'string' &&
   typeof value.model === 'string' &&
   typeof value.simulated === 'boolean' &&
+  typeof value.condensed === 'boolean' &&
   typeof value.at === 'number';
 
 export const isMeetingDetails = (value: unknown): value is MeetingDetails =>
@@ -277,6 +384,8 @@ export const isMeetingDetails = (value: unknown): value is MeetingDetails =>
   isMeeting(value.meeting) &&
   Array.isArray(value.contributions) &&
   value.contributions.every(isContribution) &&
+  Array.isArray(value.remarks) &&
+  value.remarks.every(isRemark) &&
   (value.minutes === undefined || isMinutes(value.minutes));
 
 const LIMITS = [
@@ -285,6 +394,9 @@ const LIMITS = [
   'mostTurns',
   'mostAgendaPoints',
   'mostRunning',
+  'mostRemarks',
+  'mostAnswers',
+  'longestRemark',
 ] as const satisfies readonly (keyof MeetingLimits)[];
 
 export const isMeetingList = (value: unknown): value is MeetingList => {

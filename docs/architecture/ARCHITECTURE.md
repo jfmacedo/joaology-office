@@ -43,7 +43,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Encryption | AES-256-GCM, key in the macOS Keychain | Protects sensitive fields, credentials, copies and backups | P14 B |
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
 | [Orchestrator](#missions) | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 A (plans and delegation), P16 B (dependencies, passing on results), P17 B (final reports) |
-| [Meetings](#meetings) | Custom deterministic code | Agenda, order of speakers, minutes and action items | P17 A, in the conference room from P17 C |
+| [Meetings](#meetings) | Custom deterministic code | Agenda, order of speakers, remarks of the CEO, minutes and action items | P17 A, in the conference room from P17 C |
 | Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
 | External connectors | Undecided | Opt-in and individually verified | P24 |
@@ -132,6 +132,10 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `POST /api/meetings/:meetingId/stop` | Let it wait. Also stops an employee who thinks about a proposal |
 | `POST /api/meetings/:meetingId/finish` | No more contributions, only the minutes |
 | `POST /api/meetings/:meetingId/cancel` | End it for good. What was said stays |
+| `POST /api/meetings/:meetingId/attendance` | Take part or only observe, until the minutes are written |
+| `POST /api/meetings/:meetingId/remarks` | Say something to everyone or to one participant, with or without the wish for an answer. The page chooses the ID, so sending it twice adds one |
+| `POST /api/meetings/:meetingId/answers` | Ask one more participant about a remark. Asking twice adds nothing |
+| `POST /api/meetings/:meetingId/skip` | Go on without the answer at which the meeting has stopped, with the `version` that was seen |
 | `POST /api/meetings/:meetingId/tasks` | Make drafts of tasks of the chosen action items, all or none. Sending it again adds nothing |
 | `POST /api/meetings/propose` | Ask the employee of a task whether a meeting would help. Answered when the model has finished |
 | `GET /api/files` | What is known about all files, and which employees may read each area |
@@ -182,9 +186,11 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `task_reports`, `task_report_parts` | What a final report is based on: each part with its author and state at that moment, the attempt whose text was used, and the CEO's approval if something was missing |
 | `task_executions` | Every attempt to carry out a task, with what it was for, its state, times, problem code, result and model |
 | `ai_requests` | Every request to the AI: employee, whether for a task, a conversation, suggested memories or a meeting, times, state and length. Never a word of it |
-| `meetings` | Each meeting: encrypted title, purpose, agenda and reason of a proposal, its task, state, limit of contributions and version |
+| `meetings` | Each meeting: encrypted title, purpose, agenda and reason of a proposal, its task, state, limit of contributions, whether the CEO attends, and version |
 | `meeting_participants` | Who takes part, in which order. The first one leads |
-| `meeting_executions` | Every request to the AI for a meeting: who, which contribution or the minutes, state, times, model and the encrypted text |
+| `meeting_executions` | Every request to the AI for a meeting: who, which contribution or answer or the minutes, state, times, model, the encrypted text, its place in the discussion and whether older texts were shortened for it |
+| `meeting_remarks` | What the CEO said in a meeting: encrypted text, to whom, and its place in the discussion |
+| `meeting_answers` | Who was asked for an answer to which remark, and whether it is open, given or skipped |
 | `meeting_memories` | Which memories have gone into a contribution, by ID and version. Never their words |
 | `meeting_tasks` | Which action item has become which task |
 | `files` | What is known about each file: name, area, employee, kind, size, origin and version |
@@ -494,12 +500,12 @@ Permissions and memories are checked when the request is prepared, and again at 
 
 ### Meetings
 
-Built in P17 A, in `meetings` of the backend and of the interface. The choices are recorded in [OD-25](../roadmap/OPEN_DECISIONS.md#od-25-how-meetings-and-mission-results-work). A meeting is a discussion in writing. Nobody moves in the 3D office for it before P17 C.
+Built in P17 A, in `meetings` of the backend and of the interface. The choices are recorded in [OD-25](../roadmap/OPEN_DECISIONS.md#od-25-how-meetings-and-mission-results-work). A meeting is a discussion in writing. Since P17 C it can be seen in the [conference room](#the-conference-room), and the CEO can take part.
 
 1. The CEO writes the topic, the purpose and the agenda, chooses the participants and who leads, and can name a task. Or an employee proposes all this when the CEO asks in a task. Both are drafts that the CEO can change.
 2. The CEO starts it. No route, model or employee can do that instead.
 3. Ordinary code decides who speaks: everyone in the same order, equally often. Each contribution is one request in the normal [queue](#queue). If an employee is busy, the meeting waits for its turn and holds nothing.
-4. After the last contribution, or when the CEO ends it early, the leader writes the minutes. `meetings/readAnswer.ts` accepts them only in the expected form.
+4. After the last contribution, or when the CEO ends it early, the leader writes the minutes. If the CEO attends, the meeting waits after the last contribution (`your_turn`) until the CEO asks for them. `meetings/readAnswer.ts` accepts them only in the expected form.
 5. The CEO chooses action items. Each becomes a draft of a task.
 
 | State | Meaning |
@@ -520,6 +526,34 @@ Built in P17 A, in `meetings` of the backend and of the interface. The choices a
 - **Stopping:** the emergency pause, a restart, a restored backup and *Cancel all* let a running meeting wait. The unfinished contribution is dropped, finished ones stay, and the number of contributions doesn't start again. Signing out doesn't stop it, as for tasks.
 - **Once:** the database refuses a second text with the same number, a second running request for a meeting and a second task for an action item.
 - **Any provider, any employee:** the code names nobody. All limits are in `meetings/rules.ts`, and the page gets them from the backend. The number of contributions is fixed when a meeting starts, so a later change doesn't affect it.
+
+#### The CEO in a meeting
+
+Built in P17 C. The CEO observes unless *I take part* is chosen, before or during the meeting. An observed meeting works as before.
+
+- **Remarks:** up to 300 characters, to everyone or to one participant. Whoever speaks at that moment finishes. A request that is still waiting for the model is made again, so that it holds the remark.
+- **Answers** come before the next contribution. A question to everyone is answered by the leader, and the CEO can ask others as well. Without *Ask for an answer* the next speakers only read the remark.
+- **Three separate limits:** contributions, remarks and answers. None uses up another. When no answers are left, a remark is still saved and read.
+- **One row of numbers:** contributions, answers and remarks are counted together in the order of the discussion, so the minutes can refer to each of them. The database refuses a number that is taken.
+- **A remark is material**, marked like the words of the employees. It allows nothing, and a question of the CEO is no decision.
+- **If the model can't take it all in:** older texts of the employees are shortened for this request, the oldest first, each with a mark. The full texts stay saved, and the page says it. **Remarks of the CEO are never shortened or left out.** If the request is still too long, the meeting waits with `too_long`.
+- **An answer that fails** lets the meeting wait. The CEO tries again or goes on without it.
+- **Pauses:** in an ordinary pause of the meeting the CEO can still make remarks. In the emergency pause this is refused.
+
+#### The conference room
+
+Built in P17 C. **The backend never waits for the 3D office.** It holds a whole meeting without any page. The page only shows what `live/presence.ts` reports.
+
+- **Who is there:** the state of each employee holds the meeting, the part in it and the position. The parts come only from the queue and the meeting: `thinking` while the model reads, `speaking` while it writes, `listening` while somebody else speaks, `minutes`, `waiting`, and `busy` for other work.
+- **When they are there:** while a meeting runs, waits for the CEO or was paused by the CEO. After the emergency pause, a restart, a failure, a cancellation or the minutes they go back. This is kept in memory only, so the room is empty after a restart until the CEO goes on.
+- **Other work in a pause** is done at the own desk. Who has other work while the meeting runs stays seated, and the sign shows the real work.
+- **Chairs:** `meetingSeats.ts` takes the 12 chairs that are in the room. The participants get them from the middle outwards in their order, the CEO gets one from the other end. So nothing has to be stored, and two people can never get the same one.
+- **Ways:** `people/trips.ts` finds a way from any chair or place to any other. At most one way is calculated for each picture.
+- **Meeting each other:** nobody comes closer than 0.6 m. Whoever comes later in the team gives way: this person stops at 1 m and looks for a way around after 0.5 seconds, everyone else after 3.
+- **Last resort:** somebody is placed at once only after 15 seconds without a step, after 180 seconds in all, with reduced motion, or when a page opens.
+- **Lost connection:** they stay for 60 seconds, because the way is long.
+- **The CEO** can take a free chair with *Take a seat*. A movement key, a click on the floor or *Stand up* ends it. Sitting is not needed to take part.
+- **Without 3D** the same signs and words are in the directory, the profile and the meeting itself.
 
 ### Never twice
 
@@ -786,7 +820,7 @@ The code is in `apps/frontend/src/office/people`. The models are made in Blender
 - **Own files:** each person has a standard binary glTF file with a detailed and a simple body, and two pictures, for colour and fine relief. The simple body is used at Low quality and whenever the view is zoomed out. The relief is loaded only when a detailed body is first needed.
 - **Fallback:** the earlier, simpler models of all eight are in one shared file, made by the scripts in `scripts/characters`. It is loaded only if someone's own file can't be, and only that person falls back.
 - **Joints:** everyone has the same 24 joints with the same names, so later animations can be shared. They include a jaw, fingers, thumbs and toes. The detailed faces can blink, smile and raise their eyebrows. The animations use the joints, but not yet the faces. The fallback models have only the 17 main joints and use the same animations. The approved stance is only a set of joint rotations.
-- **Animation states:** `idle`, `walking`, `sitting`, `typing` and `talking`, in `people/animation/states.ts`. They describe a body, not work. They are separate from the agent states below. `people/staff.ts` connects the two. Whoever moves is `walking`.
+- **Animation states:** `idle`, `walking`, `sitting`, `typing`, `talking` and `speaking`, in `people/animation/states.ts`. They describe a body, not work. They are separate from the agent states below. `people/staff.ts` connects the two. Whoever moves is `walking`. `speaking` is for real meetings only, so the preview doesn't offer it.
 - **Movements:** `clips.ts` describes each movement in code, and `rig.ts` turns it into joint rotations using each person's own measurements, so feet reach the floor and hands the keyboard. Each loop is calculated once, when it is first needed.
 - **Playback:** `animator.ts` changes between states in 0.22 seconds. The walk follows the distance covered, not the time, so planted feet stay in place at any speed.
 - **Idle movement:** everyone breathes, shifts a little and looks around, out of step with each other. "Idle movement" under View options turns it off. It starts off if the system asks for reduced motion. Walking is always animated.
@@ -797,6 +831,7 @@ The code is in `apps/frontend/src/office/people`. The models are made in Blender
   - Everyone has one fixed way of about 1.2 m, found once with the pathfinder. A position on this way is the only thing that changes, so a new state in the middle of a walk just turns the person round. Two movements can't run at once.
   - A page that opens shows everyone in place at once. After a lost connection people stay for 5 seconds and then go back, and the next snapshot corrects them.
   - With reduced motion in the system, people change places without walking.
+  - A [meeting](#the-conference-room) comes before the desk. The way back always ends at the usual place.
 - **Shadows:** each character has a soft shadow lying on the floor. All eight are drawn together and can move without redrawing the office's own shadows.
 - **Selection:** by clicking a person or in the employee directory, which also works by keyboard. Screen readers are told who is selected. A thin purple ring with a light edge marks the place. An invisible cylinder around each person receives the clicks. Selecting only shows information.
 - **Names:** the selected person's name and title float above them. The toolbar can show everyone's name.
@@ -832,8 +867,8 @@ The code is in `apps/frontend/src/office/navigation`, and `walkable.ts` applies 
 - **Collisions:** `space.ts` checks a movement at least every 5 cm, so a slow frame can't carry anyone through a wall. Whoever walks into something at an angle slides along it and looks in that direction. Whoever is stopped stands still, without walking on the spot.
 - **Routes:** `pathfinder.ts` uses A* on a 10 cm grid that is made once. It prefers to keep 0.55 m from obstacles, and squeezes past only where that is much shorter. The route is then straightened and its corners rounded. Every piece is checked against the exact obstacles, not only the grid.
 - **When routes are calculated:** once per click. During a walk, a new route is calculated only if someone has moved into the way.
-- **People:** the seven employees keep their standing places reserved, also while they sit at their desks. While walking they are obstacles themselves. They wait for the CEO instead of walking through. After 3 seconds without room they change places at once, so nobody is stuck at a desk.
-- **Targets for later:** `targets.ts` lists every workstation, and places to stand in the CEO office, meeting room, café, collaboration lounge, games lounge, reception and innovation lab. All shared rooms have at least seven, one per employee. Any person can be given a route, but so far the employees only walk to their own desk.
+- **People:** the seven employees keep their standing places reserved, also while they sit at their desks. While walking they are obstacles themselves. They wait for the CEO instead of walking through. On the way to the desk, after 3 seconds without room they change places at once, so nobody is stuck at a desk.
+- **Targets for later:** `targets.ts` lists every workstation, and places to stand in the CEO office, meeting room, café, collaboration lounge, games lounge, reception and innovation lab. All shared rooms have at least seven, one per employee. So far the employees walk to their own desk and to a [meeting](#the-conference-room).
 - **Closed off:** about 1.2 m² behind the developer table in Development. The chairs there are about 0.57 m from the bookshelves, and a body needs 0.60 m. A few gaps of up to 0.25 m² behind furniture are too narrow for a body. Every room and every workstation can be reached, apart from the spots where employees already stand.
 
 ## 3D performance
@@ -926,6 +961,9 @@ These are proposed values, to be validated by tests.
 | Contributions to a meeting | 6 together, in equal rounds: 6 for two or three participants, 4 for four, 5 for five and 6 for six. The minutes come on top |
 | Agenda | 5 points of 200 characters |
 | One contribution, as given to the others | 1,000 characters |
+| Remarks of the CEO in a meeting | 10 of 300 characters |
+| Answers to the CEO in a meeting | 6 of 600 characters |
+| One request for a meeting | 8,000 characters, before older texts of the employees are shortened |
 | Minutes | 6 decisions, 5 questions, 6 action items |
 | Meetings that run, that are open | 1, 50 |
 

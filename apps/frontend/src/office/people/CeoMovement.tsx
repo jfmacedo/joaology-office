@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   CircleGeometry,
   Raycaster,
@@ -13,6 +13,7 @@ import {
   PlaneGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CeoSeat } from '../ceoSeat.ts';
 import { coveringPoint, floorPoint } from '../floorPick.ts';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
@@ -32,9 +33,12 @@ import {
   planRoute,
   preparePathfinding,
 } from '../walkable.ts';
+import type { StandingPlace } from '../workstations.ts';
 import { tinted } from './tinted.ts';
 
 export type MoveHandler = (input: MovementInput) => void;
+/** Without a chair, the CEO gets up. */
+export type SeatHandler = (seat: StandingPlace | undefined) => void;
 export type ClickHandler = (event: MouseEvent) => void;
 
 /** A click on a place nobody can walk to, marked for a moment. */
@@ -54,6 +58,9 @@ const CLICK_TOLERANCE = 4;
 
 interface CeoMovementProps {
   moveRef: RefObject<MoveHandler | null>;
+  seatRef: RefObject<SeatHandler | null>;
+  /** Whether the CEO is on a chair, or on the way to it. */
+  onSeated: (seated: boolean) => void;
   /** Receives clicks that hit nobody. */
   clickRef: RefObject<ClickHandler | null>;
   ceoRef: RefObject<Walker>;
@@ -73,6 +80,8 @@ const view = new Vector3();
  */
 export function CeoMovement({
   moveRef,
+  seatRef,
+  onSeated,
   clickRef,
   ceoRef,
   routeRef,
@@ -82,6 +91,7 @@ export function CeoMovement({
   const get = useThree((state) => state.get);
   const element = useThree((state) => state.gl.domElement);
   const invalidate = useThree((state) => state.invalidate);
+  const [seat] = useState(() => new CeoSeat());
   const inputRef = useRef(NO_MOVEMENT);
   const activeRef = useRef(false);
   /** The state of the office for which the current route was checked. */
@@ -108,6 +118,21 @@ export function CeoMovement({
       moveRef.current = null;
     };
   }, [moveRef, routeRef, onDestination, invalidate]);
+
+  useEffect(() => {
+    seatRef.current = (to) => {
+      routeRef.current = [];
+      const reachable = to
+        ? seat.sit(ceoRef.current, to)
+        : seat.leave(ceoRef.current);
+      onDestination(reachable);
+      if (reachable) onSeated(to !== undefined);
+      invalidate();
+    };
+    return () => {
+      seatRef.current = null;
+    };
+  }, [seat, seatRef, ceoRef, routeRef, onDestination, onSeated, invalidate]);
 
   useEffect(() => {
     const start = new Vector2();
@@ -144,8 +169,18 @@ export function CeoMovement({
       const { x, z } = destination;
       const outside = x < 0 || z < 0 || x > OFFICE_WIDTH || z > OFFICE_DEPTH;
       if (outside && !covered) return;
-      const route = covered ? null : planRoute(ceoRef.current, destination);
+      const { seated } = ceoRef.current;
+      // From a chair, getting up is a part of the way.
+      const route = covered
+        ? null
+        : seated
+          ? seat.leave(ceoRef.current, destination)
+            ? []
+            : null
+          : planRoute(ceoRef.current, destination);
       if (route) {
+        if (!seated) seat.leave(ceoRef.current);
+        onSeated(false);
         routeRef.current = route;
         revisionRef.current = OFFICE_SPACE.revision;
       }
@@ -172,6 +207,8 @@ export function CeoMovement({
     routeRef,
     rejectionRef,
     onDestination,
+    onSeated,
+    seat,
     element,
     get,
     invalidate,
@@ -180,7 +217,21 @@ export function CeoMovement({
   useFrame(({ camera }, delta) => {
     const input = inputRef.current;
     // Keys always win, also when they were held before the click.
-    if (isMoving(input)) routeRef.current = [];
+    if (isMoving(input)) {
+      routeRef.current = [];
+      if (seat.active || seat.sits) {
+        if (seat.leave(ceoRef.current)) onSeated(false);
+      }
+    }
+    if (seat.active) {
+      const elapsed = activeRef.current ? delta : 0;
+      activeRef.current = true;
+      ceoRef.current = seat.update(ceoRef.current, elapsed);
+      // Somebody has blocked the way for too long.
+      if (!seat.active && !seat.sits) onSeated(false);
+      invalidate();
+      return;
+    }
     if (!isActive(ceoRef.current, input, routeRef.current)) {
       activeRef.current = false;
       return;

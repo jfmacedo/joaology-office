@@ -31,6 +31,10 @@ const meeting = (change: Partial<Meeting> = {}): Meeting => ({
   spoken: 0,
   turns: 6,
   closing: false,
+  ceoMode: 'observe',
+  remarks: 0,
+  answers: 0,
+  asked: [],
   createdAt: 1,
   updatedAt: 1,
   ...change,
@@ -41,6 +45,9 @@ const limits = {
   mostTurns: 6,
   mostAgendaPoints: 5,
   mostRunning: 1,
+  mostRemarks: 10,
+  mostAnswers: 6,
+  longestRemark: 300,
 };
 const minutes: Minutes = {
   summary: 'They <i>agreed</i>.',
@@ -66,6 +73,7 @@ const minutes: Minutes = {
   agentId: 'agent-01',
   model: 'test:1',
   simulated: true,
+  condensed: false,
   at: 1,
 };
 

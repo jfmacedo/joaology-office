@@ -58,6 +58,23 @@ export const meetingTextPlace = (one: {
   String(one.number),
 ];
 
+/**
+ * The same for a remark of the CEO. It includes whom it was for and its place
+ * in the discussion, so neither can be changed unnoticed.
+ */
+export const remarkPlace = (one: {
+  id: string;
+  meetingId: string;
+  to: string | null;
+  number: number;
+}) => [
+  'meeting_remarks',
+  one.meetingId,
+  one.id,
+  one.to ?? '',
+  String(one.number),
+];
+
 /** The same for a file. Its content is not in the database. */
 export const filePlace = (fileId: string, column: 'path' | 'checksum') => [
   'files',
@@ -940,5 +957,105 @@ export const MIGRATIONS: readonly Migration[] = [
     CHECK (source_id IS NOT NULL OR status <> 'completed'
       OR problem IS NOT NULL)
   ) STRICT;
+  `,
+  // The CEO takes part in meetings (P17). Remarks and what the employees say get
+  // their numbers from one row, `entry`, so the minutes can refer to both. What
+  // was said before keeps its number. The rebuilt tables get every row as it
+  // was, because a memory that was used must stay known.
+  `
+  ALTER TABLE meetings ADD COLUMN ceo_mode TEXT NOT NULL DEFAULT 'observe'
+    CHECK (ceo_mode IN ('observe', 'attend'));
+
+  CREATE TABLE next_executions (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    meeting_id TEXT NOT NULL REFERENCES meetings (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('contribution', 'answer', 'minutes')),
+    -- Counted for each kind on its own, or 0 for the minutes.
+    number INTEGER NOT NULL CHECK (number >= 0),
+    entry INTEGER CHECK (entry > 0),
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    status TEXT NOT NULL CHECK (status IN
+      ('running', 'completed', 'failed', 'cancelled', 'interrupted')),
+    problem TEXT,
+    content BLOB CHECK (length(content) > 29),
+    shortened INTEGER CHECK (shortened IN (0, 1)),
+    -- Longer texts from before were shortened to fit into the request.
+    condensed INTEGER NOT NULL DEFAULT 0 CHECK (condensed IN (0, 1)),
+    model TEXT,
+    simulated INTEGER CHECK (simulated IN (0, 1)),
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    CHECK ((kind = 'minutes') = (number = 0)),
+    CHECK ((entry IS NOT NULL) = (kind <> 'minutes' AND status = 'completed')),
+    CHECK ((status = 'running') = (ended_at IS NULL)),
+    CHECK ((status = 'completed') = (content IS NOT NULL)),
+    CHECK ((content IS NULL) = (shortened IS NULL)),
+    CHECK (content IS NULL OR (model IS NOT NULL AND simulated IS NOT NULL))
+  ) STRICT;
+
+  INSERT INTO next_executions (id, meeting_id, kind, number, entry, agent_id,
+    status, problem, content, shortened, model, simulated, started_at, ended_at)
+  SELECT id, meeting_id, kind, number,
+    iif(kind = 'contribution' AND status = 'completed', number, NULL),
+    agent_id, status, problem, content, shortened, model, simulated,
+    started_at, ended_at
+  FROM meeting_executions ORDER BY rowid;
+
+  CREATE TABLE next_memories (
+    execution_id TEXT NOT NULL
+      REFERENCES next_executions (id) ON DELETE CASCADE,
+    memory_id TEXT NOT NULL CHECK (length(memory_id) = 36),
+    version INTEGER NOT NULL CHECK (version > 0),
+    PRIMARY KEY (execution_id, memory_id)
+  ) STRICT;
+  INSERT INTO next_memories SELECT * FROM meeting_memories;
+
+  -- In this order. Otherwise the first would take the second with it.
+  DROP TABLE meeting_memories;
+  DROP TABLE meeting_executions;
+  ALTER TABLE next_executions RENAME TO meeting_executions;
+  ALTER TABLE next_memories RENAME TO meeting_memories;
+
+  CREATE UNIQUE INDEX one_text_per_number
+    ON meeting_executions (meeting_id, kind, number)
+    WHERE status = 'completed';
+  CREATE UNIQUE INDEX one_text_per_entry
+    ON meeting_executions (meeting_id, entry) WHERE entry IS NOT NULL;
+  CREATE UNIQUE INDEX one_execution_per_meeting
+    ON meeting_executions (meeting_id) WHERE status = 'running';
+
+  CREATE TABLE meeting_remarks (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    meeting_id TEXT NOT NULL REFERENCES meetings (id) ON DELETE CASCADE,
+    entry INTEGER NOT NULL CHECK (entry > 0),
+    -- Missing if it is for everyone.
+    to_agent_id TEXT REFERENCES agents (id),
+    content BLOB NOT NULL CHECK (length(content) > 29),
+    created_at INTEGER NOT NULL,
+    UNIQUE (meeting_id, entry)
+  ) STRICT;
+
+  -- Whoever was asked to answer a remark, each only once.
+  CREATE TABLE meeting_answers (
+    meeting_id TEXT NOT NULL REFERENCES meetings (id) ON DELETE CASCADE,
+    number INTEGER NOT NULL CHECK (number > 0),
+    remark_id TEXT NOT NULL REFERENCES meeting_remarks (id) ON DELETE CASCADE,
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    status TEXT NOT NULL CHECK (status IN ('open', 'answered', 'skipped')),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (meeting_id, number),
+    UNIQUE (remark_id, agent_id)
+  ) STRICT;
+
+  -- An index can't look into two tables.
+  CREATE TRIGGER remark_has_own_entry BEFORE INSERT ON meeting_remarks
+  WHEN EXISTS (SELECT 1 FROM meeting_executions
+    WHERE meeting_id = NEW.meeting_id AND entry = NEW.entry)
+  BEGIN SELECT RAISE(ABORT, 'constraint failed: entry is taken'); END;
+  CREATE TRIGGER text_has_own_entry BEFORE UPDATE OF entry
+    ON meeting_executions
+  WHEN EXISTS (SELECT 1 FROM meeting_remarks
+    WHERE meeting_id = NEW.meeting_id AND entry = NEW.entry)
+  BEGIN SELECT RAISE(ABORT, 'constraint failed: entry is taken'); END;
   `,
 ];

@@ -7,6 +7,8 @@ export const ANIMATION_STATES = [
   'sitting',
   'typing',
   'talking',
+  /** Talking on a chair, in a meeting. */
+  'speaking',
 ] as const;
 export type AnimationState = (typeof ANIMATION_STATES)[number];
 
@@ -14,9 +16,16 @@ export function isAnimationState(value: unknown): value is AnimationState {
   return ANIMATION_STATES.some((state) => state === value);
 }
 
+/** What the preview offers. Speaking belongs to real meetings only. */
+export const PREVIEW_STATES = ANIMATION_STATES.filter(
+  (state) => state !== 'speaking',
+);
+
 /** Whether the state only makes sense on a chair. */
-export function isSeated(state: AnimationState): state is 'sitting' | 'typing' {
-  return state === 'sitting' || state === 'typing';
+export function isSeated(
+  state: AnimationState,
+): state is 'sitting' | 'typing' | 'speaking' {
+  return state === 'sitting' || state === 'typing' || state === 'speaking';
 }
 
 /** Whoever moves is walking, whatever else they were doing. */

@@ -368,6 +368,22 @@ So the page asks the CEO to compare important figures with the parts, which are 
 
 **Length:** a first limit of 7,000 characters left only 474 tokens for the report in the worst case, which was dense Portuguese text with many numbers. With 5,500 characters at least 1,048 tokens remain, and a report can have 1,024.
 
+## Meetings in the conference room
+
+Measured on 31 December 2026 for P17 C in headless Chrome, 1440 × 900 pixels at normal density, Medium quality, with invented data. Six employees and the CEO moved at once.
+
+| Situation | Intel UHD 630 | Radeon Pro 5300M |
+|---|---|---|
+| Everyone walking, whole office | 60 FPS, 99% of frames within 18 ms | 59 FPS, 19 ms |
+| Everyone walking, following one employee | 60 FPS, 18 ms | 60 FPS, 18 ms |
+| All seated, one speaking, following one employee | 60 FPS, 19 ms | 60 FPS, 18 ms |
+
+On the Intel chip the closest zoom had 60 FPS too, seated and while leaving, with the local model writing at the same time. The longest single frame was 119 ms, once, on the Radeon. A real screen with double density draws more pixels, and Low and High quality were not measured for this.
+
+**A complete interactive meeting** in Portuguese with `qwen3:4b-instruct`, one run, took 601 seconds: three employees, six contributions, two answers to the CEO, three remarks and the minutes. Other tests ran during it. Will calculated the amount that the CEO asked for correctly. The speakers followed the CEO's decision for October, and the minutes gave the right remark as its source. The employees also invented things, such as an average price of 320 euros and more rain in October, and repeated them until they sounded certain.
+
+**Length:** with every limit reached, in dense Portuguese, the request for the minutes had 2,987 tokens, so 1,109 remained for up to 1,024. It took 87 seconds until the model began to write.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

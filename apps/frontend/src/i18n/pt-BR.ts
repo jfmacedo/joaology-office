@@ -331,6 +331,13 @@ export const ptBR: Messages = {
     error: 'Erro',
   },
 
+  meetingRoles: {
+    speaking: 'Falando',
+    listening: 'Ouvindo',
+    waiting: 'Na reunião',
+    minutes: 'Escrevendo a ata',
+  },
+
   team: {
     note: 'Apenas perfis. Para conversar com um funcionário, selecione-o na visualização do escritório. Lá também aparece quem está livre agora.',
     rooms: 'Salas',
@@ -596,6 +603,7 @@ export const ptBR: Messages = {
     sitting: 'Sentar',
     typing: 'Digitar',
     talking: 'Conversa',
+    speaking: 'Falar em uma reunião',
   },
 
   help: {
@@ -722,6 +730,13 @@ export const ptBR: Messages = {
     'meeting-started': (name, meeting) =>
       `Você iniciou ${meeting}, conduzida por ${name}`,
     'meeting-spoke': (name, meeting) => `${name} falou. Onde: ${meeting}`,
+    'meeting-remarked': (_name, meeting) => `Você disse algo. Onde: ${meeting}`,
+    'meeting-answered': (name, meeting) =>
+      `${name} respondeu a você. Onde: ${meeting}`,
+    'meeting-answer-skipped': (_name, meeting) =>
+      `Você continuou sem uma resposta: ${meeting}`,
+    'meeting-your-turn': (_name, meeting) =>
+      `Todos já falaram e é a sua vez: ${meeting}`,
     'meeting-stopped': (_name, meeting) => `Você pausou ${meeting}`,
     'meeting-held': (_name, meeting) => `A pausa interrompeu ${meeting}`,
     'meeting-interrupted': (_name, meeting) =>
@@ -984,6 +999,33 @@ export const ptBR: Messages = {
     speaks: (name) => `${name} está falando…`,
     writesMinutes: (name) => `${name} está escrevendo a ata…`,
     waitsForAi: 'Aguardando a IA…',
+    thinks: (name) => `${name} está pensando…`,
+    answersYou: (name) => `${name} está respondendo a você…`,
+    open: 'Abrir reunião',
+    sit: 'Sentar-se',
+    standUp: 'Levantar-se',
+    attend: 'Eu participo',
+    attendHelp:
+      'Você pode dizer algo e fazer perguntas. Depois da última contribuição, a reunião espera por você.',
+    observeHelp: 'Você só observa. A ata é escrita sem esperar por você.',
+    say: 'Dizer algo',
+    remark: 'Seu comentário ou pergunta',
+    remarkTo: 'Para',
+    everyone: 'Todos',
+    toEveryone: 'todos',
+    youTo: (name) => `Você para ${name}`,
+    wantAnswer: 'Pedir uma resposta',
+    sendRemark: 'Dizer',
+    remarksLeft: (remarks, answers) =>
+      `Restam nesta reunião: comentários ${remarks}, respostas ${answers}. Quem conduz responde às perguntas para todos.`,
+    noRemarksLeft: 'Você já usou todos os seus comentários nesta reunião.',
+    answersTo: (number) => `Responde a ${number}`,
+    answerOpen: (name) => `${name} ainda não respondeu.`,
+    answerSkipped: (name) => `Sem resposta de ${name}.`,
+    askAnother: 'Perguntar também a outra pessoa',
+    skipAnswer: 'Continuar sem a resposta',
+    condensed:
+      'Contribuições mais antigas foram encurtadas aqui para o modelo. Seus comentários, não.',
     inOne: 'Participa de uma reunião',
     discussion: 'Discussão',
     minutes: 'Ata',
@@ -1025,6 +1067,7 @@ export const ptBR: Messages = {
       not_shared:
         'Um texto parece um segredo, então não foi dado a mais ninguém.',
       unreadable: 'Algo que foi dito está danificado e não pode ser lido.',
+      your_turn: 'Todos já falaram. Pergunte mais alguma coisa ou peça a ata.',
       too_long: 'A reunião ficou longa demais para o modelo.',
     },
     failures: {

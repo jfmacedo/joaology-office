@@ -7,11 +7,13 @@ import {
   isProposalResult,
   MEETINGS_PATH,
   PROPOSE_PATH,
+  type CeoMode,
   type Meeting,
   type MeetingChange,
   type MeetingDetails,
   type MeetingList,
   type NewMeeting,
+  type NewRemark,
   type ProposalRequest,
   type ProposalResult,
 } from '@office/shared';
@@ -113,6 +115,30 @@ export const finishMeeting = (id: string, csrfToken: string) =>
 
 export const cancelMeeting = (id: string, csrfToken: string) =>
   ask(`/${id}/cancel`, isMeeting, sending('POST', {}, csrfToken));
+
+/** Whether the CEO takes part or only observes. */
+export const attendMeeting = (id: string, mode: CeoMode, csrfToken: string) =>
+  ask(`/${id}/attendance`, isMeeting, sending('POST', { mode }, csrfToken));
+
+export const sendRemark = (id: string, remark: NewRemark, csrfToken: string) =>
+  ask(`/${id}/remarks`, isMeeting, sending('POST', remark, csrfToken));
+
+/** One more employee answers the same remark. */
+export const askAnother = (
+  id: string,
+  remarkId: string,
+  agentId: string,
+  csrfToken: string,
+) =>
+  ask(
+    `/${id}/answers`,
+    isMeeting,
+    sending('POST', { remarkId, agentId }, csrfToken),
+  );
+
+/** The meeting goes on without the answer at which it has stopped. */
+export const skipAnswer = ({ id, version }: Meeting, csrfToken: string) =>
+  ask(`/${id}/skip`, isMeeting, sending('POST', { version }, csrfToken));
 
 /** Makes a draft of a task of each chosen action item. */
 export const addActionTasks = (

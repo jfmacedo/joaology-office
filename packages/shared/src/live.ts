@@ -110,6 +110,14 @@ export const MEETING_EVENTS = [
   'meeting-started',
   /** Somebody has said something. */
   'meeting-spoke',
+  /** The CEO has said something. */
+  'meeting-remarked',
+  /** Somebody has answered the CEO. */
+  'meeting-answered',
+  /** The CEO goes on without an answer. */
+  'meeting-answer-skipped',
+  /** Everyone has spoken, and the CEO can ask or end it. */
+  'meeting-your-turn',
   /** Stopped by the CEO. */
   'meeting-stopped',
   /** Stopped by the emergency pause. */

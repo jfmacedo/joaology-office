@@ -18,8 +18,19 @@ export interface MeetingRules extends MeetingLimits {
   mostDecisions: number;
   mostQuestions: number;
   mostActions: number;
+  /** The same for an answer to the CEO. */
+  longestReply: number;
+  wordsPerAnswer: number;
+  /**
+   * Characters of a whole request. If a discussion needs more, the older texts
+   * of the employees are shortened for it, down to `shortestText`. Remarks of
+   * the CEO never are.
+   */
+  longestRequest: number;
+  shortestText: number;
   /** The most that the AI may write for each. */
   contributionTokens: number;
+  answerTokens: number;
   minutesTokens: number;
   proposalTokens: number;
 }
@@ -36,14 +47,25 @@ export const MEETING_RULES: MeetingRules = {
   mostTurns: 6,
   mostAgendaPoints: 5,
   mostRunning: 1,
+  // Counted apart from the contributions and from each other.
+  mostRemarks: 10,
+  mostAnswers: 6,
+  longestRemark: 300,
   mostOpen: 50,
   longestContribution: 1_000,
   wordsPerContribution: 100,
+  longestReply: 600,
+  wordsPerAnswer: 60,
+  // Measured with dense Portuguese: about 2.7 characters for each token. With
+  // every limit reached there is still room for the whole minutes.
+  longestRequest: 8_000,
+  shortestText: 70,
   longestTask: 1_200,
   mostDecisions: 6,
   mostQuestions: 5,
   mostActions: 6,
   contributionTokens: 280,
+  answerTokens: 200,
   minutesTokens: 1_024,
   proposalTokens: 512,
 };

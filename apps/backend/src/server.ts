@@ -144,6 +144,7 @@ export function createOfficeServer(options: OfficeOptions) {
     });
   const presence = createPresence({
     hasQueuedTask: tasks.hasQueued,
+    room: () => meetings.inRoom(),
     queue: ai.queue,
     isPaused: () => control.state().paused,
     onChange: (states) => {

@@ -332,6 +332,14 @@ export const enGB = {
     error: 'Error',
   },
 
+  /** What somebody does in the conference room. */
+  meetingRoles: {
+    speaking: 'Speaking',
+    listening: 'Listening',
+    waiting: 'In the meeting',
+    minutes: 'Writing the minutes',
+  },
+
   team: {
     note: 'Profiles only. To talk to an employee, select one in the Office View. Who is free now is shown there too.',
     rooms: 'Rooms',
@@ -596,6 +604,7 @@ export const enGB = {
     sitting: 'Sitting',
     typing: 'Typing',
     talking: 'Conversation',
+    speaking: 'Speaking in a meeting',
   },
 
   help: {
@@ -738,6 +747,14 @@ export const enGB = {
       `You started ${meeting}, led by ${name}`,
     'meeting-spoke': (name: string, meeting: string) =>
       `${name} spoke in ${meeting}`,
+    'meeting-remarked': (_name: string, meeting: string) =>
+      `You said something in ${meeting}`,
+    'meeting-answered': (name: string, meeting: string) =>
+      `${name} answered you in ${meeting}`,
+    'meeting-answer-skipped': (_name: string, meeting: string) =>
+      `You let ${meeting} go on without an answer`,
+    'meeting-your-turn': (_name: string, meeting: string) =>
+      `Everyone has spoken in ${meeting}. It is your turn`,
     'meeting-stopped': (_name: string, meeting: string) =>
       `You paused ${meeting}`,
     'meeting-held': (_name: string, meeting: string) =>
@@ -1007,6 +1024,33 @@ export const enGB = {
     speaks: (name: string) => `${name} is speaking…`,
     writesMinutes: (name: string) => `${name} is writing the minutes…`,
     waitsForAi: 'Waiting for the AI…',
+    thinks: (name: string) => `${name} is thinking…`,
+    answersYou: (name: string) => `${name} is answering you…`,
+    open: 'Open meeting',
+    sit: 'Take a seat',
+    standUp: 'Stand up',
+    attend: 'I take part',
+    attendHelp:
+      'You can say something and ask questions. After the last contribution the meeting waits for you.',
+    observeHelp: 'You only observe. The minutes are written by themselves.',
+    say: 'Say something',
+    remark: 'Your remark or question',
+    remarkTo: 'To',
+    everyone: 'Everyone',
+    toEveryone: 'everyone',
+    youTo: (name: string) => `You to ${name}`,
+    wantAnswer: 'Ask for an answer',
+    sendRemark: 'Say it',
+    remarksLeft: (remarks: string, answers: string) =>
+      `Left in this meeting: remarks ${remarks}, answers ${answers}. A question to everyone is answered by the leader.`,
+    noRemarksLeft: 'You have used all your remarks in this meeting.',
+    answersTo: (number: string) => `Answers ${number}`,
+    answerOpen: (name: string) => `${name} has not answered yet.`,
+    answerSkipped: (name: string) => `Without an answer from ${name}.`,
+    askAnother: 'Ask somebody else as well',
+    skipAnswer: 'Go on without the answer',
+    condensed:
+      'Older contributions were shortened for the model here. Your remarks were not.',
     inOne: 'Takes part in a meeting',
     discussion: 'Discussion',
     minutes: 'Minutes',
@@ -1048,6 +1092,8 @@ export const enGB = {
         'A memory that was used was deleted or taken away from a participant.',
       not_shared: 'A text looks like a secret, so nobody else was given it.',
       unreadable: 'Something that was said is damaged and can’t be read.',
+      your_turn:
+        'Everyone has spoken. Ask something else, or have the minutes written.',
       too_long: 'The meeting has become too long for the model.',
     },
     /** Why the backend didn't do it. */

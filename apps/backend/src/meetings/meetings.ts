@@ -1,6 +1,7 @@
 import {
   turnsFor,
   type AgentProfile,
+  type CeoMode,
   type Meeting,
   type MeetingChange,
   type MeetingContent,
@@ -9,6 +10,7 @@ import {
   type MeetingList,
   type MeetingProblem,
   type NewMeeting,
+  type NewRemark,
   type NewTask,
   type ProposalRequest,
   type ProposalResult,
@@ -31,17 +33,21 @@ import type { TaskRefusal } from '../tasks/tasks.ts';
 import {
   createMeetingStore,
   nextStep,
+  type Attendance,
   type Execution,
   type Step,
 } from './meetingStore.ts';
 import {
+  answerMessages,
   contributionText,
+  fitted,
   minutesMessages,
   minutesSchema,
   proposalMessages,
   proposalSchema,
   spokenIn,
   turnMessages,
+  type Said,
 } from './prompts.ts';
 import { readMinutes, readProposal } from './readAnswer.ts';
 import { MEETING_RULES, type MeetingRules } from './rules.ts';
@@ -135,6 +141,12 @@ export function createMeetings({
   /** Nothing runs before `start`, and nothing is saved after `stop`. */
   let open = false;
   let planned = false;
+  /**
+   * The meeting that is in the conference room: the one that runs, or that the
+   * CEO has only just paused. After the emergency pause, a restart or a failure
+   * the room is empty until the CEO goes on.
+   */
+  let gathered: string | undefined;
 
   /** A draft shows what would happen if it started now. */
   const shown = (meeting: Meeting): Meeting =>
@@ -239,29 +251,47 @@ export function createMeetings({
     return shared.text;
   }
 
-  type Asked = Pick<AiJob, 'messages' | 'schema'> & {
+  /** Everything until now, by the employees and by the CEO, in its order. */
+  function discussionOf(id: string) {
+    try {
+      const contributions = store.contributions(id);
+      const remarks = store.remarks(id);
+      const said: Said[] = [
+        ...contributions.map(({ number, agentId, text }) => ({
+          number,
+          agentId,
+          text,
+        })),
+        ...remarks.map(({ number, to, text }) => ({ number, to, text })),
+      ].sort((one, other) => one.number - other.number);
+      return { said, remarks };
+    } catch {
+      onProblem("A contribution can't be read, so its meeting waits");
+      throw new Blocked('unreadable');
+    }
+  }
+
+  type Asked = Pick<AiJob, 'messages' | 'schema' | 'maxTokens'> & {
     memories: readonly UsedMemory[];
     /** Makes something of the answer, for the attempt that is running. */
     take: (execution: Execution, answer: AiResult) => void;
   };
 
   function prepare(meeting: Meeting, step: Step): Asked {
-    let said;
-    try {
-      said = store.contributions(meeting.id);
-    } catch {
-      onProblem("A contribution can't be read, so its meeting waits");
-      throw new Blocked('unreadable');
-    }
+    const { said, remarks } = discussionOf(meeting.id);
     const participants = everyone(meeting);
     const language = spokenIn(wordsOf(meeting), store.languageOf(meeting.id));
     const discussion = { meeting, participants, said, language };
     if (step.kind === 'minutes') {
       const leader = check(meeting, step.agentId);
+      const { messages, condensed } = fitted(discussion, rules, (shown) =>
+        minutesMessages({ ...discussion, said: shown, leader, rules }),
+      );
       return {
         memories: [],
+        maxTokens: rules.minutesTokens,
         schema: minutesSchema(discussion, rules),
-        messages: minutesMessages({ ...discussion, leader, rules }),
+        messages,
         take: (execution, { text, complete, model, simulated }) => {
           const minutes = complete
             ? readMinutes(text, { participants, said, rules })
@@ -274,26 +304,50 @@ export function createMeetings({
             );
             return;
           }
-          const done = store.complete(execution, minutes, { model, simulated });
+          const done = store.complete(execution, minutes, {
+            model,
+            simulated,
+            condensed,
+          });
           if (done) report(done, 'meeting-completed');
         },
       };
     }
+    const answered =
+      step.kind === 'answer'
+        ? remarks.find(
+            ({ id }) => id === store.remarkOf(meeting.id, step.number),
+          )
+        : undefined;
+    if (step.kind === 'answer' && !answered) throw new Blocked('failed');
     // Everyone hears it, so only what all of them may know.
     const recalled =
-      memories?.recallShared(meeting.participants, wordsOf(meeting)) ?? [];
+      memories?.recallShared(
+        meeting.participants,
+        [wordsOf(meeting), answered?.text].filter(Boolean).join('\n'),
+      ) ?? [];
     const speaker = check(meeting, step.agentId, recalled);
+    const about = {
+      ...discussion,
+      speaker,
+      task: taskText(meeting, language),
+      memories: recalled,
+      rules,
+    };
+    const { messages, condensed } = fitted(discussion, rules, (shown) =>
+      answered
+        ? answerMessages({ ...about, said: shown, remark: answered })
+        : turnMessages({
+            ...about,
+            said: shown,
+            number: step.number,
+            turns: meeting.turns,
+          }),
+    );
     return {
       memories: recalled.map(({ id, version }) => ({ id, version })),
-      messages: turnMessages({
-        ...discussion,
-        speaker,
-        number: step.number,
-        turns: meeting.turns,
-        task: taskText(meeting, language),
-        memories: recalled,
-        rules,
-      }),
+      maxTokens: answered ? rules.answerTokens : rules.contributionTokens,
+      messages,
       take: (execution, answer) => {
         const { model, simulated } = answer;
         const { agentId } = step;
@@ -301,14 +355,25 @@ export function createMeetings({
           fail(meeting.id, 'failed', agentId);
           return;
         }
-        const longest = rules.longestContribution;
+        const longest = answered
+          ? rules.longestReply
+          : rules.longestContribution;
         const shared = contributionText(answer, speaker, longest, language);
         if (!shared) {
           fail(meeting.id, 'not_shared', agentId);
           return;
         }
-        const spoken = store.speak(execution, { ...shared, model, simulated });
-        if (spoken) report(spoken, 'meeting-spoke', { agentId });
+        const spoken = store.speak(execution, {
+          ...shared,
+          model,
+          simulated,
+          condensed,
+        });
+        if (!spoken) return;
+        report(spoken, answered ? 'meeting-answered' : 'meeting-spoke', {
+          agentId,
+        });
+        if (spoken.problem === 'your_turn') report(spoken, 'meeting-your-turn');
       },
     };
   }
@@ -340,16 +405,13 @@ export function createMeetings({
     const { agentId } = step;
     try {
       const asked = prepare(meeting, step);
-      const { messages, schema, take } = asked;
+      const { messages, schema, maxTokens, take } = asked;
       const answer = await ai.generate({
         agentId,
         meetingId: id,
         messages,
         ...(schema && { schema }),
-        maxTokens:
-          step.kind === 'minutes'
-            ? rules.minutesTokens
-            : rules.contributionTokens,
+        ...(maxTokens !== undefined && { maxTokens }),
         signal: own.controller.signal,
         onStart: () => {
           begin(id, step, asked, own);
@@ -378,6 +440,7 @@ export function createMeetings({
       const { id } = meeting;
       if (active.has(id) || stuck.has(id)) continue;
       const step = nextStep(meeting);
+      if (!step) continue;
       if (ai.queue().some(({ agentId }) => agentId === step.agentId)) continue;
       const own: Active = { controller: new AbortController() };
       active.set(id, own);
@@ -407,6 +470,7 @@ export function createMeetings({
   /** Never throws, because nothing may delay the emergency pause. */
   function hold(): void {
     for (const controller of proposing.values()) controller.abort();
+    gathered = undefined;
     if (!open) return;
     try {
       for (const meeting of store.holdAll('paused')) {
@@ -426,6 +490,26 @@ export function createMeetings({
   const enough = (colleagues: readonly unknown[]) =>
     colleagues.length >= rules.fewestParticipants - 1;
 
+  /** The CEO lets it start or go on. */
+  const resume = (meeting: Meeting) => {
+    const { id, state } = meeting;
+    if (state === 'running') {
+      gathered = id;
+      stuck.delete(id);
+      plan();
+    }
+  };
+
+  /**
+   * After a remark. Whoever speaks now goes on. A request that only waits for
+   * its turn is made again, so that it knows the remark.
+   */
+  const heard = (meeting: Meeting) => {
+    const own = active.get(meeting.id);
+    if (own && !own.execution) own.controller.abort();
+    resume(meeting);
+  };
+
   const stop = (id: string): Meeting | MeetingRefusal => {
     const stopped = store.stop(id);
     if (typeof stopped === 'string') return stopped;
@@ -437,6 +521,7 @@ export function createMeetings({
     list: (): MeetingList => {
       const { fewestParticipants, mostParticipants } = rules;
       const { mostTurns, mostAgendaPoints, mostRunning } = rules;
+      const { mostRemarks, mostAnswers, longestRemark } = rules;
       return {
         meetings: store.list().map(shown),
         limits: {
@@ -445,6 +530,9 @@ export function createMeetings({
           mostTurns,
           mostAgendaPoints,
           mostRunning,
+          mostRemarks,
+          mostAnswers,
+          longestRemark,
         },
         proposers: roster
           .all()
@@ -488,8 +576,7 @@ export function createMeetings({
       const turns = turnsFor(before.participants.length, rules);
       const started = store.start(id, version, turns, rules.mostRunning);
       if (typeof started === 'string') return started;
-      stuck.delete(id);
-      plan();
+      resume(started);
       return report(started, 'meeting-started');
     },
 
@@ -501,10 +588,65 @@ export function createMeetings({
       if (isPaused()) return 'office_paused';
       const finishing = store.finish(id, rules.mostRunning);
       if (typeof finishing === 'string') return finishing;
-      stuck.delete(id);
       withdraw(id);
-      plan();
+      resume(finishing);
       return report(finishing);
+    },
+
+    /** Whether the CEO takes part in the discussion or only observes it. */
+    attend(id: string, mode: CeoMode): Meeting | MeetingRefusal {
+      const changed = store.attend(id, mode);
+      return typeof changed === 'string' ? changed : report(changed);
+    },
+
+    /** What the CEO says to everyone, or to one of the participants. */
+    remark(id: string, remark: NewRemark): Meeting | MeetingRefusal {
+      if (isPaused()) return 'office_paused';
+      if (remark.text.length > rules.longestRemark) return 'not_available';
+      // Several employees read it.
+      if (looksLikeSecret(remark.text)) return 'contains_secret';
+      const result = store.remark(id, remark, rules);
+      if (typeof result === 'string') return result;
+      const { meeting, added } = result;
+      if (!added) return shown(meeting);
+      heard(meeting);
+      return report(meeting, 'meeting-remarked');
+    },
+
+    askAnother(
+      id: string,
+      { remarkId, agentId }: { remarkId: string; agentId: string },
+    ): Meeting | MeetingRefusal {
+      if (isPaused()) return 'office_paused';
+      const asked = store.askAnother(id, remarkId, agentId, rules);
+      if (typeof asked === 'string') return asked;
+      heard(asked);
+      return report(asked);
+    },
+
+    /** The meeting has stopped at an answer, and goes on without it. */
+    skipAnswer(id: string, version: number): Meeting | MeetingRefusal {
+      if (isPaused()) return 'office_paused';
+      const skipped = store.skipAnswer(id, version, rules.mostRunning);
+      if (typeof skipped === 'string') return skipped;
+      resume(skipped);
+      return report(skipped, 'meeting-answer-skipped');
+    },
+
+    /** Who is in the conference room now. Never throws. */
+    inRoom(): Attendance | undefined {
+      if (!gathered || !open) return undefined;
+      try {
+        const there = store.attendance(gathered);
+        return there &&
+          (there.running ||
+            there.problem === 'cancelled' ||
+            there.problem === 'your_turn')
+          ? there
+          : undefined;
+      } catch {
+        return undefined;
+      }
     },
 
     cancel(id: string): Meeting | MeetingRefusal {
@@ -525,7 +667,7 @@ export function createMeetings({
     ): MeetingDetails | MeetingRefusal {
       const details = store.details(id);
       if (!details) return 'not_found';
-      const { meeting, minutes } = details;
+      const { minutes } = details;
       const chosen =
         minutes?.actions.filter(({ position }) =>
           positions.includes(position),
@@ -576,7 +718,7 @@ export function createMeetings({
       }
       const after = store.details(id);
       if (after) report(after.meeting, 'meeting-tasks-added');
-      return after ?? { meeting, contributions: [] };
+      return after ?? details;
     },
 
     /**

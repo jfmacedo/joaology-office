@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  canAttendMeeting,
   canCancelMeeting,
   canFinishMeeting,
   canStartMeeting,
   INITIAL_TEAM,
   isMeeting,
   isMeetingDetails,
+  type CeoMode,
   type ChatLanguage,
   type Contribution,
   type Meeting,
@@ -15,10 +17,17 @@ import {
   type MeetingProblem,
   type MeetingState,
   type Minutes,
+  type MeetingLimits,
   type NewMeeting,
+  type NewRemark,
+  type Remark,
 } from '@office/shared';
 import { inTransaction, type Storage } from '../storage/database.ts';
-import { meetingPlace, meetingTextPlace } from '../storage/migrations.ts';
+import {
+  meetingPlace,
+  meetingTextPlace,
+  remarkPlace,
+} from '../storage/migrations.ts';
 import type { UsedMemory } from '../tasks/taskStore.ts';
 import type { MinutesContent } from './readAnswer.ts';
 
@@ -30,8 +39,8 @@ type Row = Record<string, unknown>;
 
 /** What happens next in a meeting. */
 export interface Step {
-  kind: 'contribution' | 'minutes';
-  /** From 1, or 0 for the minutes. */
+  kind: 'contribution' | 'answer' | 'minutes';
+  /** From 1 for each kind, or 0 for the minutes. */
   number: number;
   agentId: string;
 }
@@ -44,24 +53,48 @@ export interface Execution extends Step {
 interface Origin {
   model: string;
   simulated: boolean;
+  /** Longer texts were shortened for the request. */
+  condensed: boolean;
 }
+
+/** Who is in the conference room, without a word of the meeting. */
+export interface Attendance {
+  id: string;
+  running: boolean;
+  problem: string | null;
+  closing: boolean;
+  participants: readonly string[];
+}
+
+type RemarkLimits = Pick<
+  MeetingLimits,
+  'mostRemarks' | 'mostAnswers' | 'mostRunning'
+>;
 
 interface MeetingStoreOptions {
   now: () => number;
   onProblem: (problem: string) => void;
 }
 
-/** In equal rounds, in the order of the CEO. Then the leader writes. */
+/**
+ * In equal rounds, in the order of the CEO. Then the leader writes. Whoever has
+ * to answer the CEO comes first. Undefined if only the CEO can go on.
+ */
 export function nextStep({
   participants,
   spoken,
+  turns,
   closing,
-}: Pick<Meeting, 'participants' | 'spoken' | 'closing'>): Step {
+  asked: [asked],
+}: Pick<Meeting, 'participants' | 'spoken' | 'turns' | 'closing' | 'asked'>):
+  Step | undefined {
   const speaker = participants[spoken % participants.length];
   const [leader] = participants;
   if (!speaker || !leader) throw new Error('A meeting without participants');
-  return closing
-    ? { kind: 'minutes', number: 0, agentId: leader }
+  if (closing) return { kind: 'minutes', number: 0, agentId: leader };
+  if (asked) return { kind: 'answer', ...asked };
+  return spoken >= turns
+    ? undefined
     : { kind: 'contribution', number: spoken + 1, agentId: speaker };
 }
 
@@ -79,7 +112,15 @@ export function createMeetingStore(
       (SELECT agent_id FROM meeting_participants
        WHERE meeting_id = meetings.id ORDER BY position)) AS participants,
     (SELECT count(*) FROM meeting_executions WHERE meeting_id = meetings.id
-       AND kind = 'contribution' AND status = 'completed') AS spoken
+       AND kind = 'contribution' AND status = 'completed') AS spoken,
+    (SELECT count(*) FROM meeting_remarks WHERE meeting_id = meetings.id)
+      AS remarks,
+    (SELECT count(*) FROM meeting_answers WHERE meeting_id = meetings.id
+       AND status <> 'skipped') AS answers,
+    (SELECT json_group_array(json_object('number', number, 'agentId', agent_id))
+     FROM (SELECT number, agent_id FROM meeting_answers
+       WHERE meeting_id = meetings.id AND status = 'open' ORDER BY number))
+      AS asked
     FROM meetings`;
   const select = {
     one: database.prepare(`${MEETINGS} WHERE id = ?`),
@@ -101,9 +142,35 @@ export function createMeetingStore(
       `${MEETINGS} WHERE task_id = ? AND proposed_by IS NOT NULL
          AND status = 'draft'`,
     ),
+    /** With the number of the remark, for an answer. */
     texts: database.prepare(
-      `SELECT * FROM meeting_executions
-       WHERE meeting_id = ? AND status = 'completed' ORDER BY number`,
+      `SELECT meeting_executions.*, (SELECT meeting_remarks.entry
+         FROM meeting_answers JOIN meeting_remarks
+           ON meeting_remarks.id = remark_id
+         WHERE kind = 'answer'
+           AND meeting_answers.meeting_id = meeting_executions.meeting_id
+           AND meeting_answers.number = meeting_executions.number) AS answers
+       FROM meeting_executions
+       WHERE meeting_id = ? AND status = 'completed' ORDER BY entry`,
+    ),
+    remarks: database.prepare(
+      'SELECT * FROM meeting_remarks WHERE meeting_id = ? ORDER BY entry',
+    ),
+    remark: database.prepare('SELECT * FROM meeting_remarks WHERE id = ?'),
+    answers: database.prepare(
+      'SELECT * FROM meeting_answers WHERE meeting_id = ? ORDER BY number',
+    ),
+    lastEntry: database.prepare(
+      `SELECT max(entry) AS entry FROM (
+         SELECT entry FROM meeting_executions WHERE meeting_id = :id
+         UNION ALL SELECT entry FROM meeting_remarks WHERE meeting_id = :id)`,
+    ),
+    attendance: database.prepare(
+      `SELECT status, problem, closing,
+         (SELECT json_group_array(agent_id) FROM
+           (SELECT agent_id FROM meeting_participants
+            WHERE meeting_id = meetings.id ORDER BY position)) AS participants
+       FROM meetings WHERE id = ?`,
     ),
     tasks: database.prepare(
       'SELECT position, task_id FROM meeting_tasks WHERE meeting_id = ?',
@@ -146,9 +213,34 @@ export function createMeetingStore(
      VALUES (?, ?, ?, ?, ?, 'running', ?)`,
   );
   const endExecution = database.prepare(
-    `UPDATE meeting_executions SET status = ?, problem = ?, content = ?,
-       shortened = ?, model = ?, simulated = ?, ended_at = ?
+    `UPDATE meeting_executions SET status = 'completed', content = ?,
+       entry = ?, shortened = ?, condensed = ?, model = ?, simulated = ?,
+       ended_at = ?
      WHERE id = ? AND status = 'running'`,
+  );
+  const addRemark = database.prepare(
+    `INSERT INTO meeting_remarks (id, meeting_id, entry, to_agent_id, content,
+       created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  const addAnswer = database.prepare(
+    `INSERT INTO meeting_answers (meeting_id, number, remark_id, agent_id,
+       status, created_at)
+     VALUES (:meeting, 1 + (SELECT coalesce(max(number), 0)
+       FROM meeting_answers WHERE meeting_id = :meeting), :remark, :agent,
+       'open', :at)`,
+  );
+  const endAnswer = database.prepare(
+    `UPDATE meeting_answers SET status = ?
+     WHERE meeting_id = ? AND number = ? AND status = 'open'`,
+  );
+  const skipAnswers = database.prepare(
+    `UPDATE meeting_answers SET status = 'skipped'
+     WHERE meeting_id = ? AND status = 'open'`,
+  );
+  const updateMode = database.prepare(
+    `UPDATE meetings SET ceo_mode = ?, version = version + 1, updated_at = ?
+     WHERE id = ?`,
   );
   const stopRunning = database.prepare(
     `UPDATE meeting_executions SET status = ?, problem = ?, ended_at = ?
@@ -183,6 +275,10 @@ export function createMeetingStore(
       spoken: row.spoken,
       turns: row.turns,
       closing: row.closing === 1,
+      ceoMode: row.ceo_mode,
+      remarks: row.remarks,
+      answers: row.answers,
+      asked: JSON.parse(String(row.asked)) as unknown,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       ...(row.started_at !== null && { startedAt: row.started_at }),
@@ -229,16 +325,46 @@ export function createMeetingStore(
   const contributions = (id: string): Contribution[] =>
     select.texts
       .all(id)
-      .filter(({ kind }) => kind === 'contribution')
+      .filter(({ kind }) => kind !== 'minutes')
       .map((row) => ({
-        number: Number(row.number),
+        number: Number(row.entry),
         agentId: String(row.agent_id),
         text: cipher.open(placeOf(row), row.content),
         shortened: row.shortened === 1,
         model: String(row.model),
         simulated: row.simulated === 1,
+        condensed: row.condensed === 1,
+        ...(row.answers !== null && { answers: Number(row.answers) }),
         at: Number(row.ended_at),
       }));
+
+  const readRemark = (row: Row): Omit<Remark, 'asked'> => {
+    const remark = {
+      id: String(row.id),
+      number: Number(row.entry),
+      to: row.to_agent_id === null ? null : (row.to_agent_id as string),
+    };
+    const place = remarkPlace({ ...remark, meetingId: String(row.meeting_id) });
+    return {
+      ...remark,
+      text: cipher.open(place, row.content),
+      at: Number(row.created_at),
+    };
+  };
+
+  /** What the CEO said. Throws if a text is damaged. */
+  const remarks = (id: string): Remark[] => {
+    const answers = select.answers.all(id);
+    return select.remarks.all(id).map((row) => ({
+      ...readRemark(row),
+      asked: answers
+        .filter(({ remark_id }) => remark_id === row.id)
+        .map(({ agent_id, status }) => ({
+          agentId: String(agent_id),
+          state: status as Remark['asked'][number]['state'],
+        })),
+    }));
+  };
 
   function minutes(id: string): Minutes | undefined {
     const row = select.texts.all(id).find(({ kind }) => kind === 'minutes');
@@ -260,6 +386,7 @@ export function createMeetingStore(
       agentId: String(row.agent_id),
       model: String(row.model),
       simulated: row.simulated === 1,
+      condensed: row.condensed === 1,
       at: Number(row.ended_at),
     };
   }
@@ -301,6 +428,51 @@ export function createMeetingStore(
     return moved;
   }
 
+  /** In one row for everything that is said, by the CEO or an employee. */
+  const nextEntry = (id: string) =>
+    Number(select.lastEntry.get({ id })?.entry ?? 0) + 1;
+
+  /** After something has been said or left out. */
+  function goOn(id: string): Meeting {
+    const meeting = find(id);
+    if (!meeting) throw new Error('The meeting is gone');
+    if (nextStep(meeting)) return move(meeting, 'running');
+    // An attending CEO may still have a question about the last contribution.
+    return meeting.ceoMode === 'attend'
+      ? move(meeting, 'waiting', { problem: 'your_turn' })
+      : move(meeting, 'running', { closing: true });
+  }
+
+  /** Pages must notice it, and nothing else about its state changes. */
+  const touch = (meeting: Meeting) =>
+    move(meeting, meeting.state, {
+      ...(meeting.problem && { problem: meeting.problem }),
+    });
+
+  /** When nothing is left to say, a new question lets the meeting go on. */
+  function ask(
+    meeting: Meeting,
+    remarkId: string,
+    agentId: string,
+    mostRunning: number,
+  ): Meeting {
+    addAnswer.run({
+      meeting: meeting.id,
+      remark: remarkId,
+      agent: agentId,
+      at: now(),
+    });
+    return meeting.problem === 'your_turn' &&
+      select.running.all().length < mostRunning
+      ? goOn(meeting.id)
+      : touch(meeting);
+  }
+
+  const mayTalk = (meeting: Meeting) =>
+    meeting.state !== 'draft' &&
+    canAttendMeeting(meeting) &&
+    meeting.ceoMode === 'attend';
+
   /** For one that runs. Whatever is being said now is dropped. */
   function wait(
     meeting: Meeting,
@@ -315,13 +487,13 @@ export function createMeetingStore(
     execution: Execution,
     content: string,
     shortened: boolean,
-    { model, simulated }: Origin,
+    { model, simulated, condensed }: Origin,
   ): boolean {
     const { changes } = endExecution.run(
-      'completed',
-      null,
       cipher.seal(meetingTextPlace(execution), content),
+      execution.kind === 'minutes' ? null : nextEntry(execution.meetingId),
       Number(shortened),
+      Number(condensed),
       model,
       Number(simulated),
       now(),
@@ -352,6 +524,7 @@ export function createMeetingStore(
   return {
     find,
     contributions,
+    remarks,
 
     list: (): Meeting[] => [
       ...readAll(select.open.all()),
@@ -366,6 +539,7 @@ export function createMeetingStore(
       const details = {
         meeting,
         contributions: contributions(id),
+        remarks: remarks(id),
         ...(written && { minutes: written }),
       };
       if (!isMeetingDetails(details)) {
@@ -472,11 +646,12 @@ export function createMeetingStore(
         if (select.running.all().length >= mostRunning) {
           return 'meeting_running';
         }
-        return move(
-          meeting,
-          'running',
-          meeting.state === 'draft' ? { turns } : {},
-        );
+        if (meeting.state === 'draft')
+          return move(meeting, 'running', { turns });
+        // If everything is said, going on means that the minutes are written.
+        return move(meeting, 'running', {
+          closing: meeting.closing || !nextStep(meeting),
+        });
       });
     },
 
@@ -494,7 +669,7 @@ export function createMeetingStore(
         if (meeting?.state !== 'running') return undefined;
         const next = nextStep(meeting);
         if (
-          next.kind !== step.kind ||
+          next?.kind !== step.kind ||
           next.number !== step.number ||
           next.agentId !== step.agentId
         ) {
@@ -530,8 +705,10 @@ export function createMeetingStore(
         if (!meeting || !end(execution, text, shortened, origin)) {
           return undefined;
         }
-        const closing = execution.number >= meeting.turns;
-        return move(meeting, 'running', { closing });
+        if (execution.kind === 'answer') {
+          endAnswer.run('answered', meeting.id, execution.number);
+        }
+        return goOn(meeting.id);
       });
     },
 
@@ -590,6 +767,7 @@ export function createMeetingStore(
           return 'meeting_running';
         }
         stopRunning.run('cancelled', 'cancelled', now(), id);
+        skipAnswers.run(id);
         return move(meeting, 'running', { closing: true });
       });
     },
@@ -601,7 +779,143 @@ export function createMeetingStore(
         if (!meeting) return 'not_found';
         if (!canCancelMeeting(meeting)) return 'outdated';
         stopRunning.run('cancelled', 'cancelled', now(), id);
+        skipAnswers.run(id);
         return move(meeting, 'cancelled');
+      });
+    },
+
+    /** Which remark an answer is for. */
+    remarkOf: (id: string, number: number) =>
+      select.answers.all(id).find((one) => one.number === number)?.remark_id,
+
+    /** Who is there, without decrypting anything. */
+    attendance(id: string): Attendance | undefined {
+      const row = select.attendance.get(id);
+      return (
+        row && {
+          id,
+          running: row.status === 'running',
+          problem: row.status === 'waiting' ? String(row.problem) : null,
+          closing: row.closing === 1,
+          participants: JSON.parse(String(row.participants)) as string[],
+        }
+      );
+    },
+
+    /** Whether the CEO attends or observes. */
+    attend(id: string, mode: CeoMode): Meeting | 'not_found' | 'outdated' {
+      return inTransaction(database, () => {
+        const meeting = find(id);
+        if (!meeting) return 'not_found';
+        if (!canAttendMeeting(meeting)) return 'outdated';
+        if (meeting.ceoMode === mode) return meeting;
+        updateMode.run(mode, now(), id);
+        return find(id) ?? 'not_found';
+      });
+    },
+
+    /**
+     * Saves what the CEO says. Sent twice, it is saved once. When there are no
+     * answers left it is saved as well, and the next speakers read it.
+     */
+    remark(
+      meetingId: string,
+      { id, to, text, answer }: NewRemark,
+      { mostRemarks, mostAnswers, mostRunning }: RemarkLimits,
+    ):
+      | { meeting: Meeting; added: boolean }
+      | 'not_found'
+      | 'outdated'
+      | 'not_available' {
+      return inTransaction(database, () => {
+        const meeting = find(meetingId);
+        if (!meeting) return 'not_found';
+        const row = select.remark.get(id);
+        if (row) {
+          if (row.meeting_id !== meetingId) return 'outdated';
+          const known = readRemark(row);
+          return known.text === text && known.to === to
+            ? { meeting, added: false }
+            : 'outdated';
+        }
+        if (!mayTalk(meeting)) return 'outdated';
+        const [leader] = meeting.participants;
+        const answering = to ?? leader;
+        if (
+          meeting.remarks >= mostRemarks ||
+          !answering ||
+          !meeting.participants.includes(answering)
+        ) {
+          return 'not_available';
+        }
+        const number = nextEntry(meetingId);
+        const place = remarkPlace({ id, meetingId, to, number });
+        addRemark.run(
+          id,
+          meetingId,
+          number,
+          to,
+          cipher.seal(place, text),
+          now(),
+        );
+        return {
+          added: true,
+          meeting:
+            answer && meeting.answers < mostAnswers
+              ? ask(meeting, id, answering, mostRunning)
+              : touch(meeting),
+        };
+      });
+    },
+
+    /** One more participant answers a remark. */
+    askAnother(
+      meetingId: string,
+      remarkId: string,
+      agentId: string,
+      { mostAnswers, mostRunning }: RemarkLimits,
+    ): Meeting | 'not_found' | 'outdated' | 'not_available' {
+      return inTransaction(database, () => {
+        const meeting = find(meetingId);
+        if (!meeting || select.remark.get(remarkId)?.meeting_id !== meetingId) {
+          return 'not_found';
+        }
+        const known = select.answers
+          .all(meetingId)
+          .some(
+            (one) => one.remark_id === remarkId && one.agent_id === agentId,
+          );
+        if (known) return meeting;
+        if (!mayTalk(meeting)) return 'outdated';
+        return meeting.answers < mostAnswers &&
+          meeting.participants.includes(agentId)
+          ? ask(meeting, remarkId, agentId, mostRunning)
+          : 'not_available';
+      });
+    },
+
+    /** Goes on without the answer that the meeting has stopped at. */
+    skipAnswer(
+      id: string,
+      version: number,
+      mostRunning: number,
+    ): Meeting | 'not_found' | 'outdated' | 'meeting_running' {
+      return inTransaction(database, () => {
+        const meeting = find(id);
+        if (!meeting) return 'not_found';
+        const [first] = meeting.asked;
+        if (
+          meeting.state !== 'waiting' ||
+          meeting.version !== version ||
+          !first
+        ) {
+          return 'outdated';
+        }
+        if (select.running.all().length >= mostRunning) {
+          return 'meeting_running';
+        }
+        endAnswer.run('skipped', id, first.number);
+        return goOn(id);
       });
     },
 

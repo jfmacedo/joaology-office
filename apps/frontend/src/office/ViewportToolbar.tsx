@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/I18n.ts';
 import { useTooltip } from '../app/Tooltip.tsx';
 import type { CameraAction } from './cameraActions.ts';
 import {
-  ANIMATION_STATES,
+  PREVIEW_STATES,
   isAnimationState,
   type AnimationState,
 } from './people/animation/states.ts';
@@ -252,7 +252,7 @@ export function ViewportToolbar({
                 if (isAnimationState(target.value)) onDemoChange(target.value);
               }}
             >
-              {ANIMATION_STATES.map((state) => (
+              {PREVIEW_STATES.map((state) => (
                 <option key={state} value={state}>
                   {t.animations[state]}
                 </option>

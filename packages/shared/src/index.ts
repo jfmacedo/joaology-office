@@ -139,9 +139,13 @@ export {
   type TaskEvent,
 } from './live.ts';
 export {
+  ANSWER_STATES,
+  canAttendMeeting,
   canCancelMeeting,
   canFinishMeeting,
+  canRemark,
   canStartMeeting,
+  CEO_MODES,
   isMeeting,
   isMeetingDetails,
   isMeetingList,
@@ -155,6 +159,8 @@ export {
   PROPOSE_PATH,
   turnsFor,
   type ActionItem,
+  type AnswerState,
+  type CeoMode,
   type Contribution,
   type Meeting,
   type MeetingChange,
@@ -167,8 +173,11 @@ export {
   type MinuteEntry,
   type Minutes,
   type NewMeeting,
+  type NewRemark,
+  type PendingAnswer,
   type ProposalRequest,
   type ProposalResult,
+  type Remark,
 } from './meetings.ts';
 export {
   isAudience,
@@ -225,9 +234,12 @@ export {
 export {
   AGENT_STATES,
   isAgentStates,
+  MEETING_ROLES,
   type AgentState,
   type AgentStates,
   type AgentStatus,
+  type MeetingPresence,
+  type MeetingRole,
 } from './agentStates.ts';
 export {
   APPROVAL_DECISIONS,

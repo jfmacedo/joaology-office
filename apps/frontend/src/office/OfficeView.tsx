@@ -25,7 +25,8 @@ import {
   type HeldKeys,
 } from './movementKeys.ts';
 import type { AnimationState } from './people/animation/states.ts';
-import type { MoveHandler } from './people/CeoMovement.tsx';
+import { MeetingNotice } from './MeetingNotice.tsx';
+import type { MoveHandler, SeatHandler } from './people/CeoMovement.tsx';
 import { actionForKey, type CameraAction } from './cameraActions.ts';
 import { ViewportToolbar } from './ViewportToolbar.tsx';
 import { isWebGLAvailable } from './webgl.ts';
@@ -107,6 +108,8 @@ export const OfficeView = memo(function OfficeView({
   const [fullscreen, setFullscreen] = useFullscreen(viewportRef);
   const actionRef = useRef<CameraActionHandler>(null);
   const moveRef = useRef<MoveHandler>(null);
+  const seatRef = useRef<SeatHandler>(null);
+  const [seated, setSeated] = useState(false);
   const heldKeysRef = useRef<HeldKeys>(new Map());
   const updateMovement = useCallback(() => {
     moveRef.current?.(movementInput(heldKeysRef.current));
@@ -210,6 +213,8 @@ export const OfficeView = memo(function OfficeView({
             backdrop={backdrop}
             actionRef={actionRef}
             moveRef={moveRef}
+            seatRef={seatRef}
+            onSeated={setSeated}
             showGuides={showGuides}
             showNames={showNames}
             quality={quality}
@@ -255,6 +260,12 @@ export const OfficeView = memo(function OfficeView({
           </button>
         )}
       </div>
+      <MeetingNotice
+        seated={seated}
+        onSeat={(seat) => {
+          seatRef.current?.(seat);
+        }}
+      />
       {focusMode && (
         <button
           type="button"

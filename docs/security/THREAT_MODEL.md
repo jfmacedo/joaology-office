@@ -270,6 +270,20 @@ The results of several employees now go to one of them, who writes the [final re
 
 **Residual risk:** a model can combine correct texts wrongly, leave something out or not notice that two texts contradict each other. The record shows which texts were used, but not whether the report says the same. The full texts of the parts stay available for comparison. Totals can be wrong, so later reports with numbers should be calculated by code. The titles of parts come from the plan. If a memory is deleted later, the title of an unfinished or used part can still contain words from it. Approvals of reports with gaps are stored with the report, but are not yet part of an audit record (P19).
 
+## Controls built in P17 C
+
+The CEO can take part in a [meeting](../architecture/ARCHITECTURE.md#the-ceo-in-a-meeting), and the 3D office shows it.
+
+| Risk | Control |
+|---|---|
+| T01 | Remarks are marked line by line as material and stay out of the instructions, although the CEO has written them. They allow nothing: every permission is checked by the backend, as without a remark. |
+| T02 | Remarks and answers have limits of their own, which the backend and the database enforce. The CEO alone starts a meeting, asks for an answer and, when attending, ends the discussion. |
+| T03 | An answer passes the same checks as a contribution: the employee still works here, and everyone may still use every memory behind the discussion. Only participants can be asked. |
+| T03, T08 | A remark that looks like a secret is refused, because several employees read it. Remarks are encrypted and bound to the meeting, the addressee and the number. The live states hold who takes part and in which part, never a word. |
+| T10 | The emergency pause, a restart and a failure stop a meeting with an open question. It never goes on by itself, the question is kept, and no limit starts again. The backend never waits for a page or a movement. |
+
+**Residual risk:** a remark can lead a model to agree with the CEO too easily. The minutes are written by the same model and can still misquote a remark. The full discussion stays beside them.
+
 ## Residual risks
 
 These remain even if every planned control works:

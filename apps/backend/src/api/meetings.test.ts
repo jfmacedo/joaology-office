@@ -66,6 +66,10 @@ describe('meetings in the API', () => {
       [`/${id}/finish`, {}],
       [`/${id}/cancel`, {}],
       [`/${id}/tasks`, { positions: [0] }],
+      [`/${id}/attendance`, { mode: 'attend' }],
+      [`/${id}/remarks`, { id, to: null, text: 'x', answer: true }],
+      [`/${id}/answers`, { remarkId: id, agentId: SOPHIE }],
+      [`/${id}/skip`, { version }],
     ] as const) {
       await expectError(
         await request('POST', path, body, { cookie }),
@@ -160,5 +164,51 @@ describe('meetings in the API', () => {
         .prepare(`SELECT status FROM meetings WHERE id = ?`)
         .get(id)?.status,
     ).toBe('waiting');
+  });
+
+  it('take remarks of an attending CEO, and only well-formed ones', async () => {
+    const { id } = await add();
+    const remark = { id: randomUUID(), to: null, text: 'Why?', answer: true };
+    for (const [path, body] of [
+      ['attendance', { mode: 'lead' }],
+      ['attendance', { mode: 'attend', extra: 1 }],
+      ['remarks', { ...remark, text: '  ' }],
+      ['remarks', { ...remark, text: 'a\u0000b' }],
+      ['remarks', { ...remark, id: 'one' }],
+      ['remarks', { ...remark, state: 'answered' }],
+      ['answers', { remarkId: 'one', agentId: SOPHIE }],
+      ['skip', {}],
+    ] as const) {
+      await expectError(
+        await request('POST', `/${id}/${path}`, body),
+        400,
+        'invalid_request',
+      );
+    }
+    // Not before it has started.
+    const attending = (await (
+      await request('POST', `/${id}/attendance`, { mode: 'attend' })
+    ).json()) as Meeting;
+    expect(attending.ceoMode).toBe('attend');
+    await expectError(
+      await request('POST', `/${id}/remarks`, remark),
+      409,
+      'outdated',
+    );
+    const { version } = attending;
+    await request('POST', `/${id}/start`, { version });
+    expect((await request('POST', `/${id}/remarks`, remark)).status).toBe(200);
+    // No page is connected, and it still goes on until it is the CEO's turn.
+    await vi.waitFor(async () => {
+      const details: unknown = await (await request('GET', `/${id}`)).json();
+      if (!isMeetingDetails(details)) throw new Error('Invalid');
+      expect(details.meeting).toMatchObject({
+        problem: 'your_turn',
+        spoken: 6,
+        answers: 1,
+        asked: [],
+      });
+      expect(details.remarks).toHaveLength(1);
+    });
   });
 });

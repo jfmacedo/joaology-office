@@ -14,6 +14,7 @@ import {
   type ClickHandler,
   type MoveHandler,
   type Rejection,
+  type SeatHandler,
 } from './people/CeoMovement.tsx';
 import { NameTags, NameTagTracker } from './people/NameTag.tsx';
 import { Staff } from './people/staff.ts';
@@ -28,6 +29,9 @@ interface OfficeCanvasProps {
   backdrop: string;
   actionRef: RefObject<CameraActionHandler | null>;
   moveRef: RefObject<MoveHandler | null>;
+  seatRef: RefObject<SeatHandler | null>;
+  /** Whether the CEO is on a chair, or on the way to it. */
+  onSeated: (seated: boolean) => void;
   showGuides: boolean;
   showNames: boolean;
   quality: Quality;
@@ -75,6 +79,8 @@ export default function OfficeCanvas({
   backdrop,
   actionRef,
   moveRef,
+  seatRef,
+  onSeated,
   showGuides,
   showNames,
   quality,
@@ -133,6 +139,8 @@ export default function OfficeCanvas({
         />
         <CeoMovement
           moveRef={moveRef}
+          seatRef={seatRef}
+          onSeated={onSeated}
           clickRef={clickRef}
           ceoRef={ceoRef}
           routeRef={routeRef}
