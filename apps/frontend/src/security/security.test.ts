@@ -53,6 +53,7 @@ const GOOD: SecurityOverview = {
   pending: 0,
   execution: false,
   backups: { hasRecoveryKey: true, lastSuccessAt: 1, failing: false },
+  recovery: { keyCheckedAt: 1, restoreTestedAt: 1 },
   problems: [],
   events: [EVENT],
   alerts: { unreviewed: 0, shown: [] },
@@ -118,17 +119,45 @@ describe('the overview', () => {
     expect(markup).not.toMatch(/Needs attention|score|%/i);
   });
 
+  it('says when recovering was tried, and what to do', () => {
+    for (const locale of ['en-GB', 'pt-BR'] as const) {
+      const { guide, status } = I18N[locale].t.security;
+      const tried = overview({}, locale);
+      expect(tried).not.toContain(status.keyUnchecked);
+      expect(tried).not.toContain(status.restoreTestNone);
+      const never = overview(
+        { recovery: { keyCheckedAt: null, restoreTestedAt: null } },
+        locale,
+      );
+      expect(never).toContain(status.keyUnchecked);
+      expect(never).toContain(status.restoreTestNone);
+      expect(guide.cases).toHaveLength(5);
+      const text = guide.cases.flatMap(({ steps }) => steps).join();
+      for (const command of [
+        'reset-password',
+        'restore-backup',
+        'restore-copy',
+        'recovery-key',
+        'check-recovery-key',
+      ]) {
+        expect(text).toContain(`npm run ${command}`);
+      }
+      for (const { title } of guide.cases) expect(never).toContain(title);
+    }
+  });
+
   it('never shows something unknown as good', () => {
     const markup = overview({
       audit: null,
       permissions: null,
       backups: null,
+      recovery: null,
       events: null,
       alerts: null,
     });
-    expect(markup.match(/Could not be checked/g)).toHaveLength(4);
+    expect(markup.match(/Could not be checked/g)).toHaveLength(5);
     expect(markup).toContain('can’t be read');
-    expect(markup).not.toMatch(/Complete|Unchanged|Set up/);
+    expect(markup).not.toMatch(/Complete<|Last checked|Unchanged|Set up/);
   });
 
   it('shows damage, a missing key and what needs attention', () => {

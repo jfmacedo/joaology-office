@@ -1426,6 +1426,7 @@ time {
 .approval-actions,
 .confirm-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   justify-content: flex-end;
   margin-top: 0.6rem;
@@ -2496,6 +2497,7 @@ time {
   font-size: 0.875rem;
 }
 
+.recovery-guide summary,
 .backup-history summary {
   cursor: pointer;
   font-weight: 600;

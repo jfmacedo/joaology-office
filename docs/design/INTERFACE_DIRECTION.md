@@ -123,6 +123,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Privacy in the Security Center, with a link in Settings, and older finished tasks (OD-28) | P20 A (S07-08), built |
 | Permanent deletion with a preview, for tasks, missions, meetings and earlier profile versions, and older ended meetings (OD-28) | P20 B (S07-08), built |
 | Automatic deletion by age and deletion of old upgrade copies, in Privacy (OD-28) | P20 C (S07-08), built |
+| Test restore of a backup, last recovery checks and a recovery guide (OD-28) | P20 D (S07-09), built |
 | Build Mode | P21 |
 | Recruitment: candidates with CV and portrait, interviews and tests, hiring, custom employees, office expansion | P22 |
 | Calendar (local schedules, with the Automation Center), Reports, system indicators | P23 |

@@ -100,6 +100,8 @@ export const enGB = {
   },
 
   signIn: {
+    forgotten:
+      'Forgotten your password? In a terminal in the project folder, run:',
     title: 'Sign in',
     password: 'Password',
     show: 'Show password',
@@ -529,9 +531,16 @@ export const enGB = {
       recovery: 'Recovery key',
       recoveryYes: 'Set up',
       recoveryNo: 'Missing',
-      recoveryYesHelp:
-        'The office can’t know whether you still have it. Keep it in a safe place.',
       recoveryNoHelp: 'Without one, everything opens only on this Mac.',
+      keyChecked: (time: string) => `Last checked with success: ${time}`,
+      keyUnchecked:
+        'Not checked in the last 90 days. In your own terminal, run: npm run check-recovery-key',
+      restoreTest: 'Last successful test restore',
+      restoreTestNone: 'None in the last 90 days',
+      restoreTestNoneHelp:
+        'In Settings, open a backup and choose “Test restore”.',
+      restoreTestHelp:
+        'A backup was restored completely in a folder of its own, which was then deleted.',
       backup: 'Last successful backup',
       backupNone: 'None yet',
       backupFailing: 'The latest attempt failed.',
@@ -540,6 +549,59 @@ export const enGB = {
       title: 'Recent security events',
       showAll: 'Open the audit log',
       none: 'No entries yet.',
+    },
+    guide: {
+      title: 'If something goes wrong',
+      help: 'The terminal commands are for your own terminal, in the project folder. Never type your recovery key into a web page, a chat or an email. The same guide is in docs/RECOVERY.md, for when the office doesn’t start.',
+      cases: [
+        {
+          title: 'I forgot my password',
+          steps: [
+            'Run: npm run reset-password. All data stays, and everyone is signed out.',
+            'Open the office. It asks for a setup code, which is in the terminal where the office runs.',
+            'Choose a new password.',
+          ],
+        },
+        {
+          title: 'The office doesn’t start, because the database is damaged',
+          steps: [
+            'Stop the office. Don’t delete anything in its data folder.',
+            'Run: npm run restore-backup, and choose the newest backup. It is checked completely before anything is replaced.',
+            'Data that can’t be opened is kept in a folder “replaced-…”.',
+            'Start the office and sign in with the password from the time of the backup.',
+          ],
+        },
+        {
+          title: 'An upgrade of the office failed',
+          steps: [
+            'Stop the office and read the message in the terminal. A failed upgrade is undone, so your data is as before.',
+            'If the disk is full, make space and start again.',
+            'Otherwise go back to the earlier version of the program and start that one.',
+            'If the upgrade was finished but you want to go back: run npm run restore-copy with the office stopped, and then start the earlier version. What you did since the upgrade is then missing.',
+          ],
+        },
+        {
+          title: 'I lost my recovery key',
+          steps: [
+            'While the office still starts on this Mac, nothing is lost. Run: npm run recovery-key. It asks for your password and makes a new key.',
+            'Then make a new backup in Settings. Earlier backups still need the earlier key on another Mac.',
+            'Run: npm run check-recovery-key.',
+            'If the key in the Keychain is lost too, nobody can open the data any more, also not the backups.',
+          ],
+        },
+        {
+          title: 'I have a new Mac',
+          steps: [
+            'On the old Mac: run npm run check-recovery-key, make a new backup, and test it in Settings.',
+            'Copy the folder of the backup to an external disk. Bring the recovery key separately, not on the same disk.',
+            'On the new Mac: install the office, but don’t start it yet. Run: npm run restore-backup, and give the path of that folder and your recovery key.',
+            'Start the office and sign in with the password from the time of the backup. AI models are not in a backup, so install them again.',
+            'Compare your tasks, files and memories before you delete anything on the old Mac. From then on, use only one of the two.',
+          ],
+        },
+      ],
+      afterwards:
+        'After every restore, automatic deletion is off until you turn it on again in Privacy, and the audit log goes on.',
     },
     approvals: {
       waiting: 'Waiting for you',
@@ -876,10 +938,13 @@ export const enGB = {
       'backup-failed': 'Backup failed',
       'backup-refused': 'A backup can’t be used',
       'backup-deleted': 'Backup deleted',
+      'backup-tested': 'Backup restored for a test',
       'backup-restored': 'Backup restored',
       'restore-failed': 'Restore failed',
       'copy-restored': 'An earlier copy was restored in the terminal',
       'recovery-key-changed': 'New recovery key in the terminal',
+      'recovery-key-checked': 'Recovery key checked in the terminal',
+      'recovery-key-refused': 'Wrong recovery key in the terminal',
       'keychain-renewed': 'New Keychain entry in the terminal',
       'data-exported': 'Data was exported',
       'data-deleted': 'Data was deleted for good',
@@ -1061,6 +1126,7 @@ export const enGB = {
     create: 'Back up now',
     jobs: {
       backup: 'A backup is being made…',
+      test: 'A backup is being restored for a test…',
       verify: 'A backup is being checked…',
       restore: 'A backup is being restored…',
       cleanup: 'Old data is being checked…',
@@ -1122,6 +1188,15 @@ export const enGB = {
         : `${text} files were already damaged when this backup was made.`,
     checking: 'Checking everything. This can take a minute…',
     complete: 'This backup is complete and undamaged.',
+    tested:
+      'The test was successful. This backup can be restored. Nothing in the office was changed.',
+    test: 'Test restore',
+    testHelp:
+      '“Test restore” restores this backup in a folder of its own, checks it and deletes that folder again. The office stays as it is.',
+    testedAt: (time: string) => `You tested this backup with success: ${time}.`,
+    notTested:
+      'This backup was not tested yet. Go back and choose “Test restore” first.',
+    back: 'Back',
     verify: 'Check',
     remove: 'Delete backup',
     deleteHelp: 'This backup is deleted for good, in every place shown here.',
@@ -1133,6 +1208,8 @@ export const enGB = {
       'The office restarts. You sign in with the password from the time of the backup.',
     restoreTasks:
       'Conversations are then as they were in the backup. Tasks that were waiting then start only when you start them.',
+    restoreAfter:
+      'Automatic deletion is off afterwards, until you turn it on again. The audit log goes on.',
     password: 'Your present password',
     confirmRestore: 'Replace everything',
     restarting:
@@ -1145,6 +1222,7 @@ export const enGB = {
       'copy-failed': (backup: string) =>
         `Not copied to the second folder: ${backup}.`,
       verified: (backup: string) => `Checked, undamaged: ${backup}`,
+      tested: (backup: string) => `Restored for a test: ${backup}`,
       'verify-failed': (backup: string) => `Check failed: ${backup}.`,
       deleted: (backup: string) => `You deleted: ${backup}`,
       expired: (backup: string) => `Old one deleted: ${backup}`,

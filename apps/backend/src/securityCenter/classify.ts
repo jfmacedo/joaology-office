@@ -45,10 +45,13 @@ const KINDS: Record<AuditEventType, readonly [AuditCategory, AuditOutcome]> = {
   'backup-failed': ['backups', 'failed'],
   'backup-refused': ['backups', 'refused'],
   'backup-deleted': ['backups', 'done'],
+  'backup-tested': ['backups', 'done'],
   'backup-restored': ['backups', 'done'],
   'restore-failed': ['backups', 'failed'],
   'copy-restored': ['backups', 'done'],
   'recovery-key-changed': ['backups', 'done'],
+  'recovery-key-checked': ['backups', 'done'],
+  'recovery-key-refused': ['backups', 'refused'],
   'keychain-renewed': ['backups', 'done'],
   'data-exported': ['access', 'done'],
   'data-deleted': ['access', 'done'],
@@ -104,8 +107,12 @@ export function severityOf(event: AuditEvent): Severity | undefined {
     // Done in the terminal, where this page doesn't show who it was.
     case 'password-reset':
     case 'recovery-key-changed':
+    case 'recovery-key-refused':
     case 'keychain-renewed':
     case 'copy-restored':
+      return 'notice';
+    // Everything is as it was at another time, also permissions.
+    case 'backup-restored':
       return 'notice';
     default:
       return undefined;

@@ -39,7 +39,10 @@ const count = (database: DatabaseSync, table: string) =>
   Number(database.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n);
 
 /** Checks the copy of the database, and says what it holds. */
-function inspect(path: string): { schema: number; contents: BackupContents } {
+export function inspect(path: string): {
+  schema: number;
+  contents: BackupContents;
+} {
   const database = new DatabaseSync(path, { readOnly: true });
   try {
     const check = database.prepare('PRAGMA quick_check(1)').get();

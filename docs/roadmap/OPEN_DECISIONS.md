@@ -484,6 +484,8 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Built in P20 C:** see [Deletion by age](../architecture/ARCHITECTURE.md#deletion-by-age) and [Old upgrade copies](../architecture/ARCHITECTURE.md#old-upgrade-copies). Without a change of the database. After a restore it is off until the owner turns it on again, as the owner asked.
 - **Chosen in P20 C, for the owner to review:** groups with a saved result don't go by age, so that no file changes without being asked. The newest three complete backups always stay. After more than 30 days without a check it turns itself off.
 - **Unchanged:** the rotation of automatic backups from P15 B (7 days and 4 weeks) was approved before and stays on. It is no rule of P20 C.
+- **Built in P20 D:** see [Recovery checks](../architecture/ARCHITECTURE.md#recovery-checks) and the [recovery guide](../RECOVERY.md). Without a change of the database.
+- **Chosen in P20 D, for the owner to review:** checking the key needs no password, so that it also works when the password is forgotten. It also tests the newest backup. A restored backup is now an alert. A key or backup that wasn't checked is shown in the overview, but not as an alert.
 
 ## Requests for later interface checkpoints
 

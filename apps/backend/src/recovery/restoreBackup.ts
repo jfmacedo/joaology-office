@@ -2,7 +2,6 @@
 // no longer starts. Only here is the recovery key ever asked for.
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import type { BackupProblem } from '@office/shared';
 import { createBackup } from '../backups/create.ts';
 import { backupFolder } from '../backups/backups.ts';
 import {
@@ -24,18 +23,8 @@ import { closeForRestore } from '../storage/copies.ts';
 import { openDatabase, type Storage } from '../storage/database.ts';
 import { officeFolder, openDatabaseFolder } from '../storage/dataDirectory.ts';
 import { createKeychain } from '../storage/keychain.ts';
+import { PROBLEMS } from './problems.ts';
 import { ask, runCommand } from './terminal.ts';
-
-const PROBLEMS: Record<BackupProblem, string> = {
-  damaged: 'This backup is damaged. Choose another one',
-  other_key: 'The key does not open this backup',
-  too_new: 'This backup is from a newer version of the office. Update it first',
-  no_space: 'There is not enough space on the disk',
-  no_access: 'This folder may not be read or written',
-  unreachable: 'There is no backup in this place',
-  in_use: 'Stop the backend first',
-  failed: 'It did not work',
-};
 
 /** Finder and the terminal add quotes and backslashes when a path is copied. */
 const plainPath = (typed: string) =>
@@ -147,7 +136,7 @@ await runCommand(async () => {
         `It is complete: ${String(employees)} employees, ${String(tasks)} tasks, ${String(memories)} memories, ${String(files)} files${conversations === undefined ? '' : `, ${String(conversations)} conversations`}.`,
       );
       console.log(
-        'It replaces everything in the office on this Mac. The present data is kept beside it. Afterwards you sign in with the password from the time of the backup.',
+        'It replaces everything in the office on this Mac. The present data is kept beside it. Afterwards you sign in with the password from the time of the backup, and automatic deletion is off until you turn it on again.',
       );
       if ((await ask('Type "yes" to restore it: ')).trim() !== 'yes') {
         throw new Error('Nothing was changed');

@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/I18n.ts';
 import {
   deleteBackup,
   restoreBackup,
+  testBackup,
   verifyBackup,
   type BackupFailure,
 } from '../services/backups.ts';
@@ -16,9 +17,12 @@ type Step = 'facts' | 'deleting' | 'restoring' | 'restarting';
 /** Everything about one backup, and what can be done with it. */
 export function BackupDialog({
   backup,
+  testedAt,
   onClose,
 }: {
   backup: Backup;
+  /** The last test restore that was successful. */
+  testedAt: number | undefined;
   onClose: () => void;
 }) {
   const { t, format } = useI18n();
@@ -26,22 +30,22 @@ export function BackupDialog({
   const [step, setStep] = useState<Step>('facts');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [complete, setComplete] = useState(false);
+  const [done, setDone] = useState<'complete' | 'tested'>();
   const [failure, setFailure] = useState<BackupFailure>();
   const { id, createdAt, kind, state, size, contents, damagedFiles } = backup;
   const canOpen = state === 'ok' || state === 'damaged';
 
   const act = async (
     request: Promise<BackupFailure | undefined>,
-    done: () => void,
+    onDone: () => void,
   ) => {
     setBusy(true);
-    setComplete(false);
+    setDone(undefined);
     setFailure(undefined);
     const answer = await request;
     setBusy(false);
     setPassword('');
-    if (answer === undefined) done();
+    if (answer === undefined) onDone();
     else setFailure(answer);
     if (answer === 'signed_out') await refresh();
     else if (step !== 'restoring') await backupStore.load();
@@ -114,14 +118,25 @@ export function BackupDialog({
               )}
             </p>
           )}
+          {step === 'facts' && canOpen && (
+            <p className="secondary">{t.backups.testHelp}</p>
+          )}
           {step === 'deleting' && <p role="status">{t.backups.deleteHelp}</p>}
           {step === 'restoring' && (
             <>
+              <p className={testedAt === undefined ? 'demo-notice' : undefined}>
+                {testedAt === undefined
+                  ? t.backups.notTested
+                  : t.backups.testedAt(
+                      format.shortDateTime(new Date(testedAt)),
+                    )}
+              </p>
               <p>{t.backups.restoreHelp}</p>
               <ul className="backup-help">
                 <li>{t.backups.restoreKeeps}</li>
                 <li>{t.backups.restorePassword}</li>
                 <li>{t.backups.restoreTasks}</li>
+                <li>{t.backups.restoreAfter}</li>
               </ul>
               <label>
                 {t.backups.password}
@@ -140,7 +155,7 @@ export function BackupDialog({
             </>
           )}
           <p role="status">
-            {busy ? t.backups.checking : complete && t.backups.complete}
+            {busy ? t.backups.checking : done && t.backups[done]}
           </p>
           <div role="alert" className="problem">
             {failure && t.backups.failures[failure]}
@@ -149,6 +164,19 @@ export function BackupDialog({
             <button type="button" onClick={onClose}>
               {step === 'facts' ? t.tasks.close : t.settings.cancel}
             </button>
+            {step === 'restoring' && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setPassword('');
+                  setFailure(undefined);
+                  setStep('facts');
+                }}
+              >
+                {t.backups.back}
+              </button>
+            )}
             {step !== 'restoring' && (
               <button
                 type="button"
@@ -168,7 +196,7 @@ export function BackupDialog({
                   disabled={busy}
                   onClick={() => {
                     void act(verifyBackup(id, csrfToken), () => {
-                      setComplete(true);
+                      setDone('complete');
                     });
                   }}
                 >
@@ -178,7 +206,18 @@ export function BackupDialog({
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    setComplete(false);
+                    void act(testBackup(id, csrfToken), () => {
+                      setDone('tested');
+                    });
+                  }}
+                >
+                  {t.backups.test}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setDone(undefined);
                     setFailure(undefined);
                     setStep('restoring');
                   }}

@@ -102,6 +102,8 @@ export const ptBR: Messages = {
   },
 
   signIn: {
+    forgotten:
+      'Esqueceu sua senha? Em um terminal na pasta do projeto, execute:',
     title: 'Entrar',
     password: 'Senha',
     show: 'Mostrar senha',
@@ -529,9 +531,16 @@ export const ptBR: Messages = {
       recovery: 'Chave de recuperação',
       recoveryYes: 'Configurada',
       recoveryNo: 'Faltando',
-      recoveryYesHelp:
-        'O escritório não tem como saber se você ainda a tem. Guarde-a em um lugar seguro.',
       recoveryNoHelp: 'Sem ela, tudo abre somente neste Mac.',
+      keyChecked: (time) => `Última verificação bem-sucedida: ${time}`,
+      keyUnchecked:
+        'Não verificada nos últimos 90 dias. No seu próprio terminal, execute: npm run check-recovery-key',
+      restoreTest: 'Último teste de restauração bem-sucedido',
+      restoreTestNone: 'Nenhum nos últimos 90 dias',
+      restoreTestNoneHelp:
+        'Em Configurações, abra um backup e escolha “Testar restauração”.',
+      restoreTestHelp:
+        'Um backup foi restaurado por completo em uma pasta própria, que depois foi excluída.',
       backup: 'Último backup bem-sucedido',
       backupNone: 'Nenhum ainda',
       backupFailing: 'A última tentativa falhou.',
@@ -540,6 +549,60 @@ export const ptBR: Messages = {
       title: 'Eventos de segurança recentes',
       showAll: 'Abrir o registro de auditoria',
       none: 'Nenhuma entrada ainda.',
+    },
+    guide: {
+      title: 'Se algo der errado',
+      help: 'Os comandos são para o seu próprio terminal, na pasta do projeto. Nunca digite sua chave de recuperação em uma página da web, em um chat ou em um e-mail. O mesmo guia está em docs/RECOVERY.md, em inglês, para quando o escritório não iniciar.',
+      cases: [
+        {
+          title: 'Esqueci minha senha',
+          steps: [
+            'Execute: npm run reset-password. Todos os dados ficam, e todas as sessões são encerradas.',
+            'Abra o escritório. Ele pede um código de configuração, que está no terminal em que o escritório roda.',
+            'Escolha uma nova senha.',
+          ],
+        },
+        {
+          title:
+            'O escritório não inicia, porque o banco de dados está danificado',
+          steps: [
+            'Pare o escritório. Não exclua nada na pasta de dados dele.',
+            'Execute: npm run restore-backup, e escolha o backup mais novo. Ele é verificado por completo antes de substituir qualquer coisa.',
+            'Dados que não podem ser abertos ficam guardados em uma pasta “replaced-…”.',
+            'Inicie o escritório e entre com a senha da época do backup.',
+          ],
+        },
+        {
+          title: 'Uma atualização do escritório falhou',
+          steps: [
+            'Pare o escritório e leia a mensagem no terminal. Uma atualização que falha é desfeita, então seus dados estão como antes.',
+            'Se o disco estiver cheio, libere espaço e inicie de novo.',
+            'Senão, volte para a versão anterior do programa e inicie essa versão.',
+            'Se a atualização terminou, mas você quer voltar: execute npm run restore-copy com o escritório parado e depois inicie a versão anterior. O que você fez desde a atualização vai faltar.',
+          ],
+        },
+        {
+          title: 'Perdi minha chave de recuperação',
+          steps: [
+            'Enquanto o escritório ainda inicia neste Mac, nada está perdido. Execute: npm run recovery-key. Ele pede sua senha e cria uma nova chave.',
+            'Depois, faça um novo backup em Configurações. Em outro Mac, os backups anteriores ainda precisam da chave anterior.',
+            'Execute: npm run check-recovery-key.',
+            'Se a chave do app Chaves também estiver perdida, ninguém mais pode abrir os dados, nem os backups.',
+          ],
+        },
+        {
+          title: 'Tenho um Mac novo',
+          steps: [
+            'No Mac antigo: execute npm run check-recovery-key, faça um novo backup e teste-o em Configurações.',
+            'Copie a pasta do backup para um disco externo. Leve a chave de recuperação separada, não no mesmo disco.',
+            'No Mac novo: instale o escritório, mas ainda não o inicie. Execute: npm run restore-backup, e informe o caminho dessa pasta e sua chave de recuperação.',
+            'Inicie o escritório e entre com a senha da época do backup. Os modelos de IA não fazem parte do backup, então instale-os de novo.',
+            'Compare suas tarefas, seus arquivos e suas memórias antes de excluir algo no Mac antigo. A partir daí, use só um dos dois.',
+          ],
+        },
+      ],
+      afterwards:
+        'Depois de cada restauração, a exclusão automática fica desligada até você ligar de novo em Privacidade, e o registro de auditoria continua.',
     },
     approvals: {
       waiting: 'Aguardando você',
@@ -882,10 +945,13 @@ export const ptBR: Messages = {
       'backup-failed': 'Backup falhou',
       'backup-refused': 'Um backup não pode ser usado',
       'backup-deleted': 'Backup excluído',
+      'backup-tested': 'Backup restaurado para teste',
       'backup-restored': 'Backup restaurado',
       'restore-failed': 'Restauração falhou',
       'copy-restored': 'Uma cópia anterior foi restaurada no terminal',
       'recovery-key-changed': 'Nova chave de recuperação no terminal',
+      'recovery-key-checked': 'Chave de recuperação verificada no terminal',
+      'recovery-key-refused': 'Chave de recuperação errada no terminal',
       'keychain-renewed': 'Nova entrada nas Chaves no terminal',
       'data-exported': 'Dados foram exportados',
       'data-deleted': 'Dados foram excluídos definitivamente',
@@ -1065,6 +1131,7 @@ export const ptBR: Messages = {
     create: 'Fazer backup agora',
     jobs: {
       backup: 'Um backup está sendo feito…',
+      test: 'Um backup está sendo restaurado para teste…',
       verify: 'Um backup está sendo verificado…',
       restore: 'Um backup está sendo restaurado…',
       cleanup: 'Dados antigos estão sendo verificados…',
@@ -1126,6 +1193,15 @@ export const ptBR: Messages = {
         : `${text} arquivos já estavam danificados quando este backup foi feito.`,
     checking: 'Verificando tudo. Isto pode levar um minuto…',
     complete: 'Este backup está completo e sem danos.',
+    tested:
+      'O teste deu certo. Este backup pode ser restaurado. Nada no escritório foi alterado.',
+    test: 'Testar restauração',
+    testHelp:
+      '“Testar restauração” restaura este backup em uma pasta própria, verifica tudo e exclui essa pasta de novo. O escritório fica como está.',
+    testedAt: (time) => `Você testou este backup com sucesso: ${time}.`,
+    notTested:
+      'Este backup ainda não foi testado. Volte e escolha “Testar restauração” antes.',
+    back: 'Voltar',
     verify: 'Verificar',
     remove: 'Excluir backup',
     deleteHelp:
@@ -1138,6 +1214,8 @@ export const ptBR: Messages = {
       'O escritório reinicia. Você entra com a senha da época do backup.',
     restoreTasks:
       'As conversas voltam a ser as do backup. As tarefas que esperavam na época só começam quando você as iniciar.',
+    restoreAfter:
+      'Depois disso, a exclusão automática fica desligada até você ligar de novo. O registro de auditoria continua.',
     password: 'Sua senha atual',
     confirmRestore: 'Substituir tudo',
     restarting:
@@ -1150,6 +1228,7 @@ export const ptBR: Messages = {
       'copy-failed': (backup: string) =>
         `Não copiado para a segunda pasta: ${backup}.`,
       verified: (backup: string) => `Verificado, sem danos: ${backup}`,
+      tested: (backup) => `Restaurado para teste: ${backup}`,
       'verify-failed': (backup: string) => `A verificação falhou: ${backup}.`,
       deleted: (backup: string) => `Você excluiu: ${backup}`,
       expired: (backup: string) => `Antigo excluído: ${backup}`,

@@ -589,6 +589,30 @@ Old data can be deleted by itself, and the CEO can delete old upgrade copies, se
 - Backups on a disk that isn't connected stay until it is connected and the office runs. Copies made by Time Machine or by hand are out of reach.
 - Databases that were put aside in the terminal stay until the CEO deletes them in the Finder.
 
+## Controls built in P20 D
+
+The CEO can check the recovery key and test a backup, see [Recovery checks](../architecture/ARCHITECTURE.md#recovery-checks).
+
+| Risk | Control |
+|---|---|
+| T08 | The recovery key is typed only in a real terminal window, is not shown, and is never saved, logged or passed to another program. The web page never asks for it. |
+| A check changes something | The command reads the keys and compares. The test uses a folder of its own, and for the recovery key a store that is only in memory, so no Keychain entry is made. An older database isn't opened. |
+| A backup that looks good can't be restored | The test runs the same code as a real restore and compares the numbers with those from when the backup was made. |
+| Older data after a restore goes unnoticed | Every restored backup is an alert that waits for the CEO. |
+| T09 | The route needs the session, the CSRF token and the right origin. Only one backup, test or restore runs at a time. |
+| T10 | The test is deleted also after a failure, and what an interrupted one leaves is removed at the next start. |
+
+**Checked** with synthetic data: right, mistyped, replaced and foreign keys; files, keys and Keychain byte for byte before and after; damaged and manipulated backups; the real commands in a real terminal with a temporary Keychain; a second Mac with its own folder and Keychain; a damaged database, a lost Keychain entry and a forgotten password, as in the guide; deliberate mistakes in the code; the real interface in both languages.
+
+**Residual risks:**
+
+- A check is true for that moment. The office can't know whether the owner still has the key later.
+- While the command runs, the typed key is in its memory. Malware in the owner's account could read what is typed.
+- A test needs free space, at most about the size of the backup, and the office can answer slowly during that time.
+- A test shows that a backup can be restored, not that the texts in it are right. A text that was damaged before the backup was made is not reported.
+- The migration to another Mac was tried with a second folder and Keychain on the same Mac, not with a second computer.
+- After 90 days the last success is no longer known.
+
 ## Residual risks
 
 These remain even if every planned control works:

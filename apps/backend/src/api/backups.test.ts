@@ -65,6 +65,7 @@ describe('the backups', () => {
       ['POST', '', {}],
       ['PUT', '/settings', SETTINGS],
       ['POST', '/one/verify', {}],
+      ['POST', '/one/test', {}],
       ['POST', '/one/restore', { password: PASSWORD }],
       ['DELETE', '/one', undefined],
     ] as const) {
@@ -124,6 +125,8 @@ describe('the backups', () => {
     while (all.job) all = await list();
     const id = `${BACKUPS_PATH}/${all.backups[0]!.id}`;
     expect((await call('POST', `${id}/verify`, {})).status).toBe(204);
+    expect((await call('POST', `${id}/test`, {})).status).toBe(204);
+    expect(await list()).toHaveProperty('history.0.type', 'tested');
     await expectError(
       await call('POST', `${id}/restore`, {}),
       400,

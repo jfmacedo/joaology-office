@@ -641,6 +641,7 @@ Checkpoint C — feat: add data retention and backup cleanup
 
 Checkpoint D — feat: add recovery checks and guided restore
 - S07-09, first part: check the recovery key and a backup without changing anything. Checks: the key is never shown or saved, a test restore, an alert after a restore, a recovery guide
+- Built, see [Recovery checks](../architecture/ARCHITECTURE.md#recovery-checks) and the [recovery guide](../RECOVERY.md). Without a change of the database.
 - Proposed owner commit: feat: add recovery checks and guided restore
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

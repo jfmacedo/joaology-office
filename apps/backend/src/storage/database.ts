@@ -30,6 +30,19 @@ export function inTransaction<Result>(
 const versionOf = (database: DatabaseSync) =>
   Number(database.prepare('PRAGMA user_version').get()?.user_version);
 
+/** Whether it can be opened without an upgrade. Only reads. */
+export function isPresentVersion(folder: string): boolean {
+  let database: DatabaseSync | undefined;
+  try {
+    database = new DatabaseSync(join(folder, 'office.db'), { readOnly: true });
+    return versionOf(database) === MIGRATIONS.length;
+  } catch {
+    return false;
+  } finally {
+    database?.close();
+  }
+}
+
 function refuseNewer(version: number, migrations: readonly Migration[]): void {
   if (version > migrations.length) {
     throw new Error('The database was made by a newer version of the office');

@@ -250,6 +250,7 @@ Built in P14 B, in `storage` of the backend, with the cryptography that is part 
 | Command | Purpose |
 |---|---|
 | `npm run recovery-key` | Make or replace the recovery key. Asks for the CEO's password, shows the key on a page that disappears, and saves it only after it was typed correctly |
+| `npm run check-recovery-key` | Say whether the recovery key is right, and restore the newest backup for a test with only this key. Changes no data and no key, see [Recovery checks](#recovery-checks) |
 | `npm run use-recovery-key` | Make a new Keychain entry when the old one is lost |
 | `npm run restore-copy` | Go back to a copy from before an upgrade. The backend must be stopped, and the present database is kept |
 | `npm run restore-backup` | Restore a [backup](#backups) on another Mac, or when the office no longer starts |
@@ -770,6 +771,17 @@ A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` 
 
 **On another Mac**, or when the office no longer starts, use `npm run restore-backup` in the terminal with the backend stopped. It asks for the recovery key if the Keychain has no matching key, and makes a new Keychain entry. It never removes an existing one. Data that can't be opened is moved unchanged into `replaced-…`. A backup made before there was a recovery key opens only with the original Keychain, and an older backup needs the recovery key of its time.
 
+### Recovery checks
+
+Built in P20 D. What to do in each case is in the [recovery guide](../RECOVERY.md), and in both languages in the Security Center.
+
+- **Test restore:** `POST /api/backups/:id/test`, in the dialog of a backup. It uses the same code as a real restore, up to the exchange of the folders: every hash, the database with its key and links, a needed upgrade, every file, and then the number of employees, tasks, memories, files and conversations. All of that is in a folder `restore-test-…` in the private folder, which is deleted afterwards. What an interrupted test leaves is removed at the next start. If there are two copies, both are tested.
+- **`npm run check-recovery-key`:** only reads `office-keys.json` and compares. It shows nothing that was typed, allows three attempts, and needs no password, because it gives nothing away. Then it restores the newest backup on this Mac for a test, with a store for keys that is only in memory. So the Keychain isn't used for that, just as on another Mac.
+- **It works while the office runs,** and also if the database is damaged or the Keychain entry is missing. An older database is not opened, because that would upgrade it. The result is then not recorded.
+- **Recorded** in the audit log: a right key, a wrong one after three attempts, and a successful test. A failed test is recorded like a damaged backup.
+- **The Security Center** shows the last success of both, from the audit log, so of the last 90 days. A new recovery key counts as not checked. Using the key with `use-recovery-key` counts as a check.
+- **Guided restore:** before the password, the dialog says when this backup was last tested, or that it never was.
+
 ### Settings of the interface
 
 Language, theme, brand and the other [preferences](#application-interface) stay in the browser. A second after a change, the page also sends them to the backend, which keeps them encrypted. The browser takes this copy over only if it has no settings itself, for example on another Mac, or once after a restore. Each value is checked like a saved one.
@@ -938,7 +950,7 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 | Approvals | Requested, approved, denied, expired, withdrawn with the reason, used and how that ended, by ID with the task and the file. Damaged requests, and a clock that was set back |
 | Office | Emergency pause and its end |
 | Privacy | A kind of data was exported, since P20 A, or deleted for good, since P20 B, and how many entries. For a deletion also the ID of the task, meeting or employee, or that it went by age. Automatic deletion was turned on or off, and older upgrade copies were deleted, since P20 C. Never a name or a text |
-| Backups | Made, failed, deleted (since P20 C also those that the office deletes by itself), damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
+| Backups | Made, failed, deleted (since P20 C also those that the office deletes by itself), damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry. Since P20 D also test restores, and right and wrong recovery keys in a check |
 
 - **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
 - **Reviewed alerts** are an entry too, since P19 E, with the first and the last number that the CEO has seen.
@@ -955,7 +967,7 @@ Built in P19 E, without a change of the database. Its own entry in the sidebar o
 
 | Part | What it shows | Where it comes from |
 |---|---|---|
-| Overview | Audit log, permissions, pause, open requests, running code, recovery key, last backup, the latest eight entries | Each is checked when the page asks for it |
+| Overview | Audit log, permissions, pause, open requests, running code, recovery key and when it was last checked, last backup, last test restore, the latest eight entries, and the [recovery guide](../RECOVERY.md) | Each is checked when the page asks for it |
 | Approvals | Open requests with the same controls as under the bell, and how each earlier one went on | Requests of the last 90 days, without their erased details |
 | Audit log | Entries with filters for employee, category, outcome and days | The audit log, 25 on a page |
 | Alerts | What is wrong now, and entries that the CEO should look at | The checks of the overview, and fixed rules in `classify.ts` |
@@ -964,7 +976,7 @@ Built in P19 E, without a change of the database. Its own entry in the sidebar o
 - **No score:** the page says what was checked and what was found. What can't be checked is "could not be checked", and never "in order".
 - **Looking changes nothing:** damage is counted without repairing or recording it. That happens in the daily check of the audit log.
 - **Two kinds of alerts:** something that is wrong now stays until it is solved, such as a missing recovery key, and can't be marked. An entry, such as a wrong password, stays until the CEO has reviewed it.
-- **Severity** is fixed for each kind of entry. Critical is damage of the audit log, permissions or requests. A warning is a failed backup, too many attempts, a request from another page, or an action that no employee may ever do. A notice is a wrong password, or something done in the terminal. A usual refusal is no alert, because the control has worked.
+- **Severity** is fixed for each kind of entry. Critical is damage of the audit log, permissions or requests. A warning is a failed backup, too many attempts, a request from another page, or an action that no employee may ever do. A notice is a wrong password, something done in the terminal, or since P20 D a restored backup. A usual refusal is no alert, because the control has worked.
 - **The review** is saved as a sealed entry with the numbers that were shown. It is refused for a number that doesn't exist yet. If that entry goes missing, the alert comes back. So it does after a restore that joins two logs, because entries then have new numbers.
 - **Limits:** the 50 latest alerts to review and the 20 latest reviewed ones are shown, with the number of all.
 - **Only some fields:** the page gets the fields in `SECURITY_DETAILS`. Titles of tasks come from the tasks that the page already has.

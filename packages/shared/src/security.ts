@@ -44,10 +44,13 @@ export const AUDIT_EVENT_TYPES = [
   'backup-failed',
   'backup-refused',
   'backup-deleted',
+  'backup-tested',
   'backup-restored',
   'restore-failed',
   'copy-restored',
   'recovery-key-changed',
+  'recovery-key-checked',
+  'recovery-key-refused',
   'keychain-renewed',
   'data-exported',
   'data-deleted',
@@ -223,6 +226,13 @@ export interface SecurityOverview {
     lastSuccessAt: number | null;
     failing: boolean;
   } | null;
+  /** From the audit log, so of the last 90 days. */
+  recovery: {
+    /** The present recovery key was typed and was right. */
+    keyCheckedAt: number | null;
+    /** A backup was restored for a test. */
+    restoreTestedAt: number | null;
+  } | null;
   problems: readonly SecurityProblem[];
   /** The latest ones first. Null if the log can't be read. */
   events: readonly SecurityEvent[] | null;
@@ -359,6 +369,13 @@ export function isSecurityOverview(value: unknown): value is SecurityOverview {
         typeof one.hasRecoveryKey === 'boolean' &&
         isNullOr(one.lastSuccessAt, isTime) &&
         typeof one.failing === 'boolean',
+    ) &&
+    isNullOr(
+      value.recovery,
+      (one) =>
+        isObject(one) &&
+        isNullOr(one.keyCheckedAt, isTime) &&
+        isNullOr(one.restoreTestedAt, isTime),
     ) &&
     isListOf(value.problems, isProblem) &&
     isNullOr(value.events, (one) => isListOf(one, isSecurityEvent)) &&

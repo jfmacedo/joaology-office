@@ -101,6 +101,9 @@ function SignInForm({ onSignIn }: Pick<SignInPageProps, 'onSignIn'>) {
       <button type="submit" className="primary" disabled={busy || !password}>
         {busy ? t.signIn.busy : t.signIn.submit}
       </button>
+      <p className="secondary">
+        {t.signIn.forgotten} <code>npm run reset-password</code>
+      </p>
     </form>
   );
 }

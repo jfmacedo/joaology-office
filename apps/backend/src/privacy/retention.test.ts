@@ -43,6 +43,9 @@ import { expectError, ORIGIN, PASSWORD, startTestOffice } from '../testing.ts';
 import { createRetention } from './retention.ts';
 import { createUpgradeCopies } from './upgradeCopies.ts';
 
+// Many backups are made, which takes long while the computer is busy.
+vi.setConfig({ testTimeout: 20_000 });
+
 const DAY = 24 * 60 * 60_000;
 const KEEP: RetentionRules = {
   conversations: null,

@@ -20,6 +20,7 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 | [Interface direction](design/INTERFACE_DIRECTION.md) | Approved look and layout of the interface, and when each part is due |
 | [Hardware benchmark](architecture/HARDWARE_BENCHMARK.md) | Measured local AI and 3D performance on the target Mac |
 | [Asset origins and licences](ASSETS.md) | Where every visual asset comes from |
+| [Recovery guide](RECOVERY.md) | What to do about a forgotten password, a damaged database, a failed upgrade, lost keys or a new Mac |
 | [Threat model](security/THREAT_MODEL.md) | Risks, planned controls, tests and residual risk |
 | [Security acceptance of P19](security/P19_ACCEPTANCE.md) | What was checked for approvals, audit log and Security Center |
 | [Repository boundaries](security/REPOSITORY_BOUNDARIES.md) | What may be public and where private data belongs |

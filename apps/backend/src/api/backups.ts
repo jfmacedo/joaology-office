@@ -61,6 +61,10 @@ export function createBackupRoutes(
     answer(response, await backups.verify(request.params.backupId));
   });
 
+  router.post('/:backupId/test', async (request, response) => {
+    answer(response, await backups.test(request.params.backupId));
+  });
+
   // The password again, because this replaces everything.
   router.post('/:backupId/restore', async (request, response) => {
     const texts = readTexts(request, ['password']);

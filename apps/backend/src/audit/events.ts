@@ -234,10 +234,15 @@ export const AUDIT_EVENTS = {
   'backup-failed': { needs: ['kind', 'reason'], may: [] },
   'backup-refused': { needs: ['backupId', 'reason'], may: ['count'] },
   'backup-deleted': { needs: ['backupId'], may: [] },
+  /** Restored for a test. Nothing was replaced. */
+  'backup-tested': { needs: ['backupId'], may: [] },
   'backup-restored': { needs: ['log'], may: ['backupId'] },
   'restore-failed': { needs: [], may: ['backupId', 'reason'] },
   'copy-restored': { needs: ['log'], may: [] },
   'recovery-key-changed': { needs: [], may: [] },
+  /** Tried in the terminal, without changing anything. */
+  'recovery-key-checked': { needs: [], may: [] },
+  'recovery-key-refused': { needs: [], may: [] },
   'keychain-renewed': { needs: [], may: [] },
   /** One for each kind. `count` is the number of its entries. */
   'data-exported': { needs: ['data', 'count'], may: [] },

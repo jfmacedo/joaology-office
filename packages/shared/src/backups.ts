@@ -92,6 +92,8 @@ export const BACKUP_EVENT_TYPES = [
   'copy-failed',
   'verified',
   'verify-failed',
+  /** Restored for a test. */
+  'tested',
   'deleted',
   'expired',
   'restored',
@@ -110,7 +112,13 @@ export interface BackupEvent {
   problem?: BackupProblem;
 }
 
-export const BACKUP_JOBS = ['backup', 'verify', 'restore', 'cleanup'] as const;
+export const BACKUP_JOBS = [
+  'backup',
+  'verify',
+  'test',
+  'restore',
+  'cleanup',
+] as const;
 export type BackupJob = (typeof BACKUP_JOBS)[number];
 
 export interface BackupOverview {

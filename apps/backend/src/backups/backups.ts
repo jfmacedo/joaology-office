@@ -34,7 +34,13 @@ import {
   type Manifest,
 } from './format.ts';
 import { createRecords } from './records.ts';
-import { keepAudit, prepareRestore, replaceData } from './restore.ts';
+import {
+  keepAudit,
+  prepareRestore,
+  removeTests,
+  replaceData,
+  testRestore,
+} from './restore.ts';
 import { expired, isDue, olderThan } from './retention.ts';
 
 /** How often it is checked whether a backup is due. */
@@ -150,7 +156,7 @@ export function createBackups({
     const damaged = new Set<number>();
     for (const { type, problem, backupAt } of records.history().reverse()) {
       if (backupAt === undefined) continue;
-      if (type === 'verified') damaged.delete(backupAt);
+      if (type === 'verified' || type === 'tested') damaged.delete(backupAt);
       if (type === 'verify-failed' && problem === 'damaged') {
         damaged.add(backupAt);
       }
@@ -409,6 +415,39 @@ export function createBackups({
     });
   };
 
+  /** Looks at a backup in every place where it is, and notes the result. */
+  async function examine(
+    name: string,
+    kind: 'verify' | 'test',
+    success: 'verified' | 'tested',
+    look: (path: string) => Promise<unknown>,
+  ): Promise<ApiErrorCode | undefined> {
+    const places = await placesOf(name);
+    if (places.length === 0) return 'not_found';
+    const [{ header }] = places as [Found];
+    const about = {
+      ...(header && { kind: header.kind, backupAt: header.createdAt }),
+    };
+    const begun = start(kind, async () => {
+      try {
+        for (const { root } of places) await look(join(root, name));
+        note({ type: success, ...about });
+      } catch (error) {
+        const reason = problemOf(error);
+        note({ type: 'verify-failed', problem: reason, ...about });
+        audit.record({ type: 'backup-refused', backupId: name, reason });
+        throw error;
+      }
+    });
+    if (!begun) return 'backup_busy';
+    try {
+      await begun;
+      return undefined;
+    } catch (error) {
+      return REFUSALS[problemOf(error)] ?? 'internal_error';
+    }
+  }
+
   return {
     async overview(): Promise<BackupOverview> {
       const chosen = records.destination();
@@ -468,33 +507,17 @@ export function createBackups({
       return undefined;
     },
 
-    async verify(name: string): Promise<ApiErrorCode | undefined> {
-      const places = await placesOf(name);
-      if (places.length === 0) return 'not_found';
-      const [{ header }] = places as [Found];
-      const about = {
-        ...(header && { kind: header.kind, backupAt: header.createdAt }),
-      };
-      const begun = start('verify', async () => {
-        try {
-          for (const { root } of places) {
-            await verifyBackup(join(root, name), cipher);
-          }
-          note({ type: 'verified', ...about });
-        } catch (error) {
-          const reason = problemOf(error);
-          note({ type: 'verify-failed', problem: reason, ...about });
-          audit.record({ type: 'backup-refused', backupId: name, reason });
-          throw error;
-        }
-      });
-      if (!begun) return 'backup_busy';
-      try {
-        await begun;
-        return undefined;
-      } catch (error) {
-        return REFUSALS[problemOf(error)] ?? 'internal_error';
-      }
+    /** Reads everything again and compares it. */
+    verify: (name: string) =>
+      examine(name, 'verify', 'verified', (path) => verifyBackup(path, cipher)),
+
+    /** Restores it in a folder of its own, and changes nothing. */
+    async test(name: string): Promise<ApiErrorCode | undefined> {
+      const problem = await examine(name, 'test', 'tested', (path) =>
+        testRestore({ base, path, store, now: now() }),
+      );
+      if (!problem) audit.record({ type: 'backup-tested', backupId: name });
+      return problem;
     },
 
     async remove(name: string): Promise<ApiErrorCode | undefined> {
@@ -628,6 +651,7 @@ export function createBackups({
         records.removeUnfinished();
         await removeUnfinished(local);
         await rm(join(base, STAGING), { recursive: true, force: true });
+        await removeTests(base);
       };
       void clear().catch(() => {
         onProblem('An interrupted backup could not be cleared away');

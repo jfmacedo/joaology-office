@@ -1,11 +1,11 @@
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { carryAudit } from '../audit/carry.ts';
 import type { KeptLog } from '../audit/events.ts';
 import type { Cipher } from '../storage/cipher.ts';
 import { closeForRestore } from '../storage/copies.ts';
 import { openDatabase, type Storage } from '../storage/database.ts';
-import type { KeyStore } from '../storage/keychain.ts';
+import { createKeyMemory, type KeyStore } from '../storage/keychain.ts';
 import {
   openKeyFile,
   readKeyFile,
@@ -21,7 +21,7 @@ import {
 import { createMeetingStore } from '../meetings/meetingStore.ts';
 import { endApprovals } from '../supervision/endApprovals.ts';
 import { createTaskStore } from '../tasks/taskStore.ts';
-import { CONFIG_FILES } from './create.ts';
+import { CONFIG_FILES, inspect } from './create.ts';
 import {
   BackupError,
   CONFIG_PART,
@@ -55,6 +55,10 @@ export interface PreparedRestore {
   /** Forgets everything that was prepared. */
   discard: () => Promise<void>;
 }
+
+const SQLITE_FULL = 13;
+/** Folders of test restores, in the private folder of the office. */
+const TEST = 'restore-test-';
 
 const attempt = <Result>(work: () => Result): Result | undefined => {
   try {
@@ -162,7 +166,8 @@ async function prepare(
     known = settle(database, store, now);
     closeForRestore(restored);
   } catch (error) {
-    throw new BackupError('damaged', { cause: error });
+    const isFull = (error as { errcode?: number }).errcode === SQLITE_FULL;
+    throw new BackupError(isFull ? 'no_space' : 'damaged', { cause: error });
   }
 
   const damaged = new Set(manifest.damagedFiles);
@@ -227,6 +232,53 @@ export async function prepareRestore(
   } catch (error) {
     await discard();
     throw error;
+  }
+}
+
+/**
+ * Restores a backup for a test, in a folder of its own that is deleted again.
+ * It does the same as a real restore, except the exchange. The data of the
+ * office, its keys and the backup are only read.
+ */
+export async function testRestore({
+  base,
+  path,
+  now = Date.now(),
+  ...key
+}: {
+  base: string;
+  path: string;
+  now?: number;
+} & (
+  | { store: KeyStore }
+  /** As on another Mac: the Keychain isn't used at all. */
+  | { recoveryKey: string }
+)): Promise<Manifest> {
+  const folder = await mkdtemp(join(base, TEST));
+  try {
+    const keys = 'store' in key ? key : { ...key, store: createKeyMemory() };
+    const { manifest } = await prepare(
+      { base, path, now, ...keys },
+      folder,
+      () => undefined,
+    );
+    const { contents } = inspect(join(folder, 'database', 'office.db'));
+    const isComplete = Object.entries(manifest.contents).every(
+      ([kind, count]) => contents[kind as keyof typeof contents] === count,
+    );
+    if (!isComplete) throw new BackupError('damaged');
+    return manifest;
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+/** What an interrupted test has left. */
+export async function removeTests(base: string): Promise<void> {
+  for (const name of await readdir(base)) {
+    if (name.startsWith(TEST)) {
+      await rm(join(base, name), { recursive: true, force: true });
+    }
   }
 }
 

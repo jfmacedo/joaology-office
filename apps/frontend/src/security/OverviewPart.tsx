@@ -16,7 +16,15 @@ interface Tile {
 /** Only what the backend has checked. What it couldn't check is a warning. */
 function tilesOf(
   { t, format }: I18n,
-  { audit, permissions, paused, pending, execution, backups }: SecurityOverview,
+  {
+    audit,
+    permissions,
+    paused,
+    pending,
+    execution,
+    backups,
+    recovery,
+  }: SecurityOverview,
 ): Tile[] {
   const words = t.security.status;
   const unknown = { level: 'warning', value: t.security.unknown } as const;
@@ -27,6 +35,8 @@ function tilesOf(
     foreign: 0,
     marker: false,
   };
+  const keyCheckedAt = recovery?.keyCheckedAt ?? null;
+  const testedAt = recovery?.restoreTestedAt ?? null;
   const isDamaged = changed + missing + foreign > 0 || marker;
   return [
     {
@@ -100,9 +110,13 @@ function tilesOf(
         ? unknown
         : backups.hasRecoveryKey
           ? {
-              level: 'success',
+              level: keyCheckedAt === null ? 'warning' : 'success',
               value: words.recoveryYes,
-              note: words.recoveryYesHelp,
+              note: !recovery
+                ? t.security.unknown
+                : keyCheckedAt === null
+                  ? words.keyUnchecked
+                  : words.keyChecked(time(keyCheckedAt)),
             }
           : {
               level: 'warning',
@@ -127,7 +141,49 @@ function tilesOf(
             ...(backups.failing && { note: words.backupFailing }),
           }),
     },
+    {
+      icon: 'rotate-left',
+      name: words.restoreTest,
+      ...(!recovery
+        ? unknown
+        : testedAt === null
+          ? {
+              level: 'warning',
+              value: words.restoreTestNone,
+              note: words.restoreTestNoneHelp,
+            }
+          : {
+              level: 'success',
+              value: time(testedAt),
+              note: words.restoreTestHelp,
+            }),
+    },
   ];
+}
+
+/** Also in docs/RECOVERY.md, for when the office doesn't start. */
+function RecoveryGuide() {
+  const { title, help, cases, afterwards } = useI18n().t.security.guide;
+  return (
+    <section
+      aria-labelledby="security-guide"
+      className="dashboard-part recovery-guide"
+    >
+      <h2 id="security-guide">{title}</h2>
+      <p className="secondary">{help}</p>
+      {cases.map((one) => (
+        <details key={one.title} className="card">
+          <summary>{one.title}</summary>
+          <ol>
+            {one.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </details>
+      ))}
+      <p className="secondary">{afterwards}</p>
+    </section>
+  );
 }
 
 export function OverviewPart({ overview }: { overview: SecurityOverview }) {
@@ -203,6 +259,7 @@ export function OverviewPart({ overview }: { overview: SecurityOverview }) {
           <EventTable labelledBy="security-events" events={overview.events} />
         )}
       </section>
+      <RecoveryGuide />
     </>
   );
 }

@@ -54,6 +54,7 @@ Requires Node.js 22.18 or later and npm. Run from the repository root:
 | `npm run dev` | Start the backend and frontend, then open http://127.0.0.1:5173 |
 | `npm run reset-password` | Remove the CEO's password and sign out everywhere, for a forgotten password. All data stays |
 | `npm run recovery-key` | Make or replace the recovery key for the encrypted data |
+| `npm run check-recovery-key` | Check your recovery key and your newest backup without changing anything |
 | `npm run use-recovery-key` | Open the data again if the Keychain entry is lost |
 | `npm run restore-copy` | Go back to a copy from before an upgrade |
 | `npm run restore-backup` | Restore a backup on another Mac, or when the office no longer starts |
@@ -66,6 +67,8 @@ Requires Node.js 22.18 or later and npm. Run from the repository root:
 | `npm run verify-isolation` | Show whether code could be contained on this Mac, with invented tests only. Turns nothing on |
 | `npm run build` | Build the frontend |
 | `npm run build:characters` | Sculpt the 3D characters again after changing `scripts/characters` |
+
+If something goes wrong, see the [recovery guide](docs/RECOVERY.md).
 
 The code is split into `apps/frontend`, `apps/backend` and `packages/shared`. Node.js runs the backend TypeScript directly, so it has no build step. Both development servers listen on loopback only.
 

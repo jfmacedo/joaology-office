@@ -87,6 +87,10 @@ export const saveBackupSettings = (choices: BackupChoices, csrfToken: string) =>
 export const verifyBackup = (id: string, csrfToken: string) =>
   send('POST', `/${id}/verify`, csrfToken);
 
+/** Changes nothing in the office. */
+export const testBackup = (id: string, csrfToken: string) =>
+  send('POST', `/${id}/test`, csrfToken);
+
 export const deleteBackup = (id: string, csrfToken: string) =>
   send('DELETE', `/${id}`, csrfToken);
 

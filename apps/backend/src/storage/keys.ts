@@ -207,6 +207,30 @@ export function saveRecoveryKey(
   writeKeyFile(folder, { ...file, recovery }, true);
 }
 
+/** The data key, or undefined if this is not the right recovery key. */
+function openWithRecoveryKey(
+  { id, recovery }: KeyFile,
+  recoveryKey: string,
+): Buffer | undefined {
+  const plain = plainRecoveryKey(recoveryKey);
+  if (!plain || recovery === undefined) return undefined;
+  try {
+    return unwrap(id, 'recovery', recoveryWrapper(id, plain), recovery);
+  } catch (error) {
+    if (error instanceof DecryptionError) return undefined;
+    throw error;
+  }
+}
+
+/** Only reads. Undefined if this is not the right recovery key. */
+export function openKeyFileWithRecoveryKey(
+  file: KeyFile,
+  recoveryKey: string,
+): Cipher | undefined {
+  const dataKey = openWithRecoveryKey(file, recoveryKey);
+  return dataKey && createCipher(file.id, dataKey);
+}
+
 /**
  * Makes a new Keychain entry with the recovery key. Data and recovery key stay
  * as they are. Returns false if it is not the right one.
@@ -221,16 +245,8 @@ export function useRecoveryKey(
   if (file.recovery === undefined) {
     throw new Error('No recovery key was set up for this data');
   }
-  const plain = plainRecoveryKey(recoveryKey);
-  if (!plain) return false;
-  let dataKey: Buffer;
-  try {
-    const wrapper = recoveryWrapper(file.id, plain);
-    dataKey = unwrap(file.id, 'recovery', wrapper, file.recovery);
-  } catch (error) {
-    if (error instanceof DecryptionError) return false;
-    throw error;
-  }
+  const dataKey = openWithRecoveryKey(file, recoveryKey);
+  if (!dataKey) return false;
   const entry = randomUUID();
   const key = createKey();
   store.add(entry, key);
