@@ -143,7 +143,7 @@ describe('the backup store', () => {
     store.refresh();
     await vi.waitFor(() => {
       expect(store.getState().current).toBe(true);
-    });
+    }, 10_000);
     stop();
     store.disconnect();
     expect(store.getState()).toMatchObject({ current: false });

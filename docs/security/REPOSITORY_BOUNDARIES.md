@@ -33,11 +33,23 @@ Rules for test and demo data are in [`tests/fixtures`](../../tests/fixtures/READ
 
 The [CI workflow](../../.github/workflows/ci.yml) scans the full Git history with Gitleaks on pull requests and on pushes to `main`. By then the content is already on GitHub, so the review below is still essential.
 
+`npm run check-secrets` scans what is staged before it is committed (SEC10). It needs Gitleaks 8.30.1, and never downloads or installs it. Without it, nothing is checked and the command fails. For an Intel Mac, once:
+
+```sh
+mkdir -p ~/Tools/gitleaks && cd ~/Tools/gitleaks
+curl -fLO https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_x64.tar.gz
+curl -fLO https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt
+shasum -a 256 --check --ignore-missing gitleaks_8.30.1_checksums.txt && tar -xzf gitleaks_8.30.1_darwin_x64.tar.gz gitleaks
+```
+
+Then, after `git add`: `GITLEAKS=~/Tools/gitleaks/gitleaks npm run check-secrets`. The variable isn't needed if `gitleaks` is in the `PATH`.
+
 ## Before each commit
 
 1. Stage files by name rather than with `git add .`.
 2. Read `git status` and `git diff --cached`.
-3. Look for credentials, personal data and private paths, including in screenshots.
-4. Confirm that new assets have a licence permitting redistribution.
+3. Run `npm run check-secrets`.
+4. Look for credentials, personal data and private paths, including in screenshots.
+5. Confirm that new assets have a licence permitting redistribution.
 
 If a real secret is pushed, revoke it first, then clean up. Deleting the file is not enough.

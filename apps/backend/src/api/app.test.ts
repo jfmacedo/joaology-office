@@ -9,9 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOST, TRUSTED_ORIGINS } from '../config.ts';
 import { expectError, ORIGIN, PASSWORD, startTestOffice } from '../testing.ts';
 
-// Up to ten real password hashes in one test, one after another.
-vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 });
-
 let office: Awaited<ReturnType<typeof startTestOffice>>;
 
 beforeEach(async () => {

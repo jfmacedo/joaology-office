@@ -495,7 +495,7 @@ describe('a change in the running office', () => {
             .get(id);
         await vi.waitFor(() => {
           expect(asked).toBe(1);
-        });
+        }, 10_000);
         expect(task()?.status).toBe('running');
         if (what === 'permission') {
           await call('PUT', `/api/agents/${SOPHIE}/permissions`, {

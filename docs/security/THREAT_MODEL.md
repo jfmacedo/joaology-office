@@ -1,6 +1,6 @@
 # Threat model
 
-**Status:** mostly planned controls. The repository ignore rules, the CI secret scan, sign-in with session protection (T09), the permission gateway (part of T01 and T02) and the limits of the local AI connection exist so far. This is not a claim that the software is secure or certified.
+**Status:** the controls up to P20 exist and are described below. Those for the internet, providers and connectors (T06 and parts of T08) are planned for P24. This is not a claim that the software is secure or certified.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 9 and 10.
 
 ## Scope
@@ -20,7 +20,7 @@ A single-owner application running on the owner's Mac and reachable only through
 
 ## Risks and planned controls
 
-SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. SEC02, SEC04, SEC08, SEC09 and SEC11 were checked together in [P19 F](#controls-checked-in-p19-f). The full SEC01 to SEC14 regression run is P20 checkpoint B.
+SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. SEC02, SEC04, SEC08, SEC09 and SEC11 were checked together in [P19 F](#controls-checked-in-p19-f). All of SEC01 to SEC14 were checked in [P20 F](P20_ACCEPTANCE.md), SEC13 only in part.
 
 | ID | Risk | Planned control | Tests | Delivered in |
 |---|---|---|---|---|
@@ -638,6 +638,15 @@ One stop for everything, with a report that never claims more than is known. See
 - A program in the owner's account can write or delete `paused.json`. Deleting it while the office runs doesn't end the pause, but the next start would not be paused.
 - Personal deletions by the CEO aren't stopped, because each is confirmed with the password and happens completely or not at all.
 
+## Controls checked in P20 F
+
+P20 F added tests and one command, and changed nothing in the office. What was done for each of the fourteen scenarios, and what has to wait for P24, is in the [security acceptance of P20](P20_ACCEPTANCE.md).
+
+| Risk | Control |
+|---|---|
+| T08, T14 (SEC10) | `npm run check-secrets` scans what is staged. It first has to find an invented key, and counts everything that goes wrong as a failure. |
+| T06 (SEC13) | A test names the only parts of the backend that may contain network code. Whoever adds another one has to change that test. |
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -696,4 +705,4 @@ These remain even if every planned control works:
 - Compromised external services, once connectors are enabled.
 - The database as a whole is not encrypted. Names, permissions, dates and the length of texts stay readable, and so does the password hash, which can only be guessed slowly.
 - Ignore rules can't recognise a secret in an unexpected file or remove one already committed.
-- The CI secret scan runs after a push, so it can report a leak but not prevent it. It can also miss unusual secrets.
+- The CI secret scan runs after a push, so it can report a leak but not prevent it. `npm run check-secrets` can, but only if it is run before the commit. Both can miss unusual secrets.

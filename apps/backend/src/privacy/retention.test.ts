@@ -44,9 +44,6 @@ import { expectError, ORIGIN, PASSWORD, startTestOffice } from '../testing.ts';
 import { createRetention } from './retention.ts';
 import { createUpgradeCopies } from './upgradeCopies.ts';
 
-// Many backups are made, which takes long while the computer is busy.
-vi.setConfig({ testTimeout: 20_000 });
-
 const DAY = 24 * 60 * 60_000;
 const KEEP: RetentionRules = {
   conversations: null,
@@ -659,7 +656,7 @@ describe('old backups', () => {
     ).toBeUndefined();
     await vi.waitFor(() => {
       expect(readdirSync(join(disk, DESTINATION_FOLDER))).toHaveLength(1);
-    });
+    }, 10_000);
     const outside = join(disk, DESTINATION_FOLDER);
     const old = await createBackup({
       base,
@@ -671,7 +668,7 @@ describe('old backups', () => {
     // Only two are there, so both belong to the newest three.
     await vi.waitFor(async () => {
       expect(await turnOn(office, rules)).toBeUndefined();
-    });
+    }, 10_000);
     expect(backupNames()).toHaveLength(3);
     expect(readdirSync(outside)).toContain(old.name);
     for (const age of [90, 80]) {

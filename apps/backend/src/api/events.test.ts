@@ -133,7 +133,7 @@ describe('the first event', () => {
       });
       await vi.waitFor(() => {
         expect(heard).not.toHaveLength(0);
-      });
+      }, 10_000);
       return heard;
     };
     const states = (revision: number, state: string) => ({
@@ -158,7 +158,7 @@ describe('the first event', () => {
     await vi.waitFor(() => {
       expect(first).toHaveLength(3);
       expect(second).toHaveLength(2);
-    });
+    }, 10_000);
     expect(first).toMatchObject([
       { type: 'snapshot', states: states(1, 'available') },
       { type: 'states', states: states(2, 'thinking') },

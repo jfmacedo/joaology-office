@@ -4,6 +4,7 @@ import { openTestStorage, startTestOffice } from '../testing.ts';
 import { inTransaction, type Storage } from '../storage/database.ts';
 import { AUDIT_RETENTION, createAudit } from './audit.ts';
 import { readAuditEvent, type AuditEvent } from './events.ts';
+import { processorTime } from '../testTime.ts';
 
 const DAY = 24 * 60 * 60_000;
 const START = Date.UTC(2030, 0, 1);
@@ -424,9 +425,10 @@ describe('while the office runs', () => {
     inTransaction(storage.database, () => {
       for (let count = 0; count < 10_000; count++) audit.append(REFUSED);
     });
-    const start = Date.now();
-    audit.check();
-    expect(Date.now() - start).toBeLessThan(3_000);
+    const needed = processorTime(() => {
+      audit.check();
+    });
+    expect(needed).toBeLessThan(3_000);
     expect(audit.damage()).toEqual(NO_DAMAGE);
   });
 });

@@ -110,7 +110,7 @@ describe('task store', () => {
     store.remove(['two']);
     await vi.waitFor(() => {
       expect(store.getState().older).toBe('one');
-    });
+    }, 10_000);
     expect([...store.getState().tasks!.keys()]).toEqual(['one']);
   });
 

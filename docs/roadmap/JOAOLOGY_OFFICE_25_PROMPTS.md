@@ -653,6 +653,7 @@ Checkpoint E — feat: expand emergency stop and recovery
 
 Checkpoint F — test: validate security regression suite
 - S07-10: validate security regression suite. Checks: SEC01–SEC14, with SEC10 as a command and SEC13 as partial; report real failures and disable unsafe functions; no certification claims
+- Checked, see [Security acceptance of P20](../security/P20_ACCEPTANCE.md). No change of the office itself.
 - Proposed owner commit: test: validate security regression suite
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

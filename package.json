@@ -24,6 +24,7 @@
     "restore-copy": "npm run restore-copy --workspace @office/backend",
     "restore-backup": "npm run restore-backup --workspace @office/backend",
     "test:ai": "npm run test:ai --workspace @office/backend",
+    "check-secrets": "node scripts/checkSecrets.ts",
     "verify-isolation": "npm run verify-isolation --workspace @office/backend",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",

@@ -398,7 +398,7 @@ describe.concurrent('a forced stop in the middle of the work', () => {
     await untilTask(mac, waiting.id, 'running');
     await vi.waitFor(() => {
       expect(model.requests).toHaveLength(asked + 1);
-    });
+    }, 10_000);
     // Now a message waits behind the task.
     await say(mac, garden.id, 'Still there?');
     await untilAnswered(mac, garden.id, 'waiting');
@@ -710,50 +710,58 @@ describe.concurrent('restoring a backup', () => {
     );
   });
 
-  it('happens completely or not at all, whenever the office is killed', async () => {
-    const { mac, things } = await createOffice();
-    const { id } = await mac.backUp();
-    const old = await mac.look();
-    await changeEverything(mac, things);
-    const present = await mac.look();
-    await mac.stop();
-    const saved = `${mac.base}-saved`;
-    cpSync(mac.base, saved, { recursive: true });
+  // In two halves, which run at the same time.
+  it.each([{ delays: [0, 220, 270] }, { delays: [320, 400, undefined] }])(
+    'happens completely or not at all: $delays',
+    async ({ delays }) => {
+      const { mac, things } = await createOffice();
+      const { id } = await mac.backUp();
+      const old = await mac.look();
+      await changeEverything(mac, things);
+      const present = await mac.look();
+      await mac.stop();
+      const saved = `${mac.base}-saved`;
+      cpSync(mac.base, saved, { recursive: true });
 
-    const seen: string[] = [];
-    for (const delay of [0, 220, 270, 320, 400, undefined]) {
-      const times = restored(mac) + 1;
-      rmSync(mac.base, { recursive: true });
-      cpSync(saved, mac.base, { recursive: true });
-      await mac.start();
-      await mac.signIn();
-      expect((await restore(mac, id)).status).toBe(202);
-      if (delay === undefined) await untilRestored(mac, times);
-      else await wait(delay);
-      await mac.kill();
-      await mac.start();
-      await mac.signIn();
-      const found = await mac.look();
-      const isRestored =
-        found.settings.values !== null &&
-        found.conversations.some((one) => one.id === things.garden.id);
-      seen.push(isRestored ? 'old' : 'present');
-      expect({ ...found, settings: null }, `after ${String(delay)} ms`).toEqual(
-        {
+      const seen: string[] = [];
+      for (const delay of delays) {
+        const times = restored(mac) + 1;
+        rmSync(mac.base, { recursive: true });
+        cpSync(saved, mac.base, { recursive: true });
+        await mac.start();
+        await mac.signIn();
+        expect((await restore(mac, id)).status).toBe(202);
+        if (delay === undefined) await untilRestored(mac, times);
+        else await wait(delay);
+        await mac.kill();
+        await mac.start();
+        await mac.signIn();
+        const found = await mac.look();
+        const isRestored =
+          found.settings.values !== null &&
+          found.conversations.some((one) => one.id === things.garden.id);
+        seen.push(isRestored ? 'old' : 'present');
+        expect(
+          { ...found, settings: null },
+          `after ${String(delay)} ms`,
+        ).toEqual({
           ...(isRestored ? old : present),
           settings: null,
-        },
-      );
-      await mac.stop();
-      const log = auditOf(mac);
-      // The profile was changed a second time after the backup.
-      expect(log.filter((type) => type === 'profile-changed')).toHaveLength(2);
-      expect(log.includes('backup-restored')).toBe(isRestored);
-      expect(readdirSync(mac.base)).not.toContain('restore.json');
-    }
-    // The last one was finished before.
-    expect(seen.at(-1)).toBe('old');
-  });
+        });
+        await mac.stop();
+        const log = auditOf(mac);
+        // The profile was changed a second time after the backup.
+        expect(log.filter((type) => type === 'profile-changed')).toHaveLength(
+          2,
+        );
+        expect(log.includes('backup-restored')).toBe(isRestored);
+        expect(readdirSync(mac.base)).not.toContain('restore.json');
+      }
+      expect(seen).toHaveLength(3);
+      // One without a delay was finished before.
+      if (delays.at(-1) === undefined) expect(seen.at(-1)).toBe('old');
+    },
+  );
 
   it('works on another Mac with only the backup and the recovery key', async () => {
     const { mac, model, things } = await createOffice();

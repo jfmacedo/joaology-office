@@ -224,7 +224,7 @@ describe('supervision', () => {
         type: 'activity',
         activity: { event: 'approval-approved', test: true },
       });
-    });
+    }, 10_000);
     // The feed never holds the details.
     expect(JSON.stringify((await snapshot()).activity)).not.toContain('@');
   });

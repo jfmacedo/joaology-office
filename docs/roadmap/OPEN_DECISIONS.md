@@ -69,7 +69,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Conflict:** the threat model and test SEC10 require staged changes to be scanned for secrets, but no roadmap item introduces a scanner. SEC10 is first run in P20.
 - **Options:** add a free scanner with the CI workflow in P02 C, or add it in P20.
 - **Decision:** on 29 December 2026 the owner approved adding a free scanner to the CI workflow in P02 C. Gitleaks (MIT) scans the full Git history.
-- **Still to do:** CI scans only what has been pushed. Scanning staged changes before a commit, as SEC10 describes, follows in P20 F ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
+- **Built in P20 F:** CI scans only what has been pushed. `npm run check-secrets` scans staged changes before a commit, as SEC10 describes ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
 
 ## OD-06: Network target test runs before the feature exists
 
@@ -489,6 +489,8 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Built in P20 E:** see [Emergency stop](../architecture/ARCHITECTURE.md#emergency-stop). Without a change of the database.
 - **Changed in P20 E, as the owner asked:** interrupted tasks never go on by themselves. Before, a task or report that only writes a text was repeated once after a restart, also without a pause. Now it always waits for the CEO, and an interrupted report with gaps needs a new approval. Tasks that only waited in the queue still go on after a restart without a pause.
 - **Chosen in P20 E, for the owner to review:** signing out everywhere needs no password. The office can't be resumed until tasks, meetings and approvals are saved as stopped. The command can pause but not resume. Backups and deletions that the CEO confirms personally go on during a pause.
+- **Checked in P20 F:** see [Security acceptance of P20](../security/P20_ACCEPTANCE.md). 13 scenarios passed for what exists today, and SEC13 in part. Only tests, documents, the CI workflow and the command for SEC10 changed.
+- **Chosen in P20 F, for the owner to review:** the command downloads nothing itself. CI runs it too, so that the real scanner is tried with an invented key each time.
 
 ## Requests for later interface checkpoints
 

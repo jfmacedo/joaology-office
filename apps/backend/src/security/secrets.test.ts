@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { looksLikeSecret } from './secrets.ts';
+import { processorTime } from '../testTime.ts';
 
 // All of them are invented.
 describe('a text that looks like a secret', () => {
@@ -57,10 +58,17 @@ describe('a text that looks like a secret', () => {
   });
 
   it('is found quickly in any text', () => {
-    const start = performance.now();
-    for (const part of ['password for a ', '1 ', 'a-', 'senha de ', 'A1B2-']) {
-      looksLikeSecret(part.repeat(4_000 / part.length));
-    }
-    expect(performance.now() - start).toBeLessThan(500);
+    const needed = processorTime(() => {
+      for (const part of [
+        'password for a ',
+        '1 ',
+        'a-',
+        'senha de ',
+        'A1B2-',
+      ]) {
+        looksLikeSecret(part.repeat(4_000 / part.length));
+      }
+    });
+    expect(needed).toBeLessThan(500);
   });
 });

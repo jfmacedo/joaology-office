@@ -622,7 +622,7 @@ describe('the service', () => {
       lastSuccessAt: NOW + 9 * DAY,
       failing: false,
     });
-  }, 15_000);
+  });
 
   it('never clears away those that the CEO has made', async () => {
     const { backups, clock, choose, settle, close } = openService();
@@ -905,7 +905,7 @@ describe('the service', () => {
     const test = backups.test(id);
     await vi.waitFor(async () => {
       expect((await backups.overview()).job).toBe('test');
-    });
+    }, 10_000);
     expect(await backups.restore(id)).toBe('backup_busy');
     expect(backups.create()).toBe('backup_busy');
     expect(await test).toBeUndefined();

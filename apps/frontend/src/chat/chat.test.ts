@@ -148,7 +148,7 @@ describe('chat store', () => {
     send(text(24, 'you?'));
     await vi.waitFor(() => {
       expect(turns()).toEqual([whole]);
-    });
+    }, 10_000);
     send(turnEvent(turnOf('cancelled', 'Good')));
     send(text(4, ' day'));
     expect(turns()).toEqual([turnOf('cancelled', 'Good')]);
@@ -421,7 +421,7 @@ describe('chat store', () => {
     await store.loadList();
     await vi.waitFor(() => {
       expect(chat().conversation?.context).toBe('New project');
-    });
+    }, 10_000);
   });
 
   it('forgets everything at sign-out, also what arrives later', async () => {

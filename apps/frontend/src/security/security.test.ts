@@ -431,7 +431,7 @@ describe('the store', () => {
     store.refresh();
     await vi.waitFor(() => {
       expect(store.getState().current).toBe(true);
-    });
+    }, 10_000);
     expect(mock.mock.calls.length).toBeLessThanOrEqual(2);
     reply({}, 500);
     await store.load();

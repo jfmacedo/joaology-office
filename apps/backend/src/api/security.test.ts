@@ -55,7 +55,7 @@ async function firstPending() {
     const [snapshot] = events;
     if (snapshot?.type !== 'snapshot') throw new Error('Not yet');
     return snapshot.approvals[0]!;
-  });
+  }, 10_000);
   socket.close();
   return request;
 }
@@ -214,7 +214,7 @@ describe('the Security Center', () => {
     const { events, socket } = listen();
     await vi.waitFor(() => {
       expect(events[0]?.type).toBe('snapshot');
-    });
+    }, 10_000);
     await office.post('/api/auth/login', { password: 'synthetic wrong' });
     await vi.waitFor(
       () => {

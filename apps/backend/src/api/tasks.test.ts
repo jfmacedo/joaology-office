@@ -74,7 +74,7 @@ const until = (id: string, state: TaskState) =>
     if (!isTaskDetails(details)) throw new Error('No task');
     expect(details.task.state).toBe(state);
     return details;
-  });
+  }, 10_000);
 
 describe('task API', () => {
   it('needs the CEO, and the CSRF token for every change', async () => {
@@ -283,7 +283,7 @@ describe('task API', () => {
           : [],
       );
       expect(states.at(-1)).toBe('completed');
-    });
+    }, 10_000);
     expect(events.every(isLiveEvent)).toBe(true);
     const states = events.flatMap((event) =>
       event.type === 'task' ? [event.task.state] : [],

@@ -23,6 +23,7 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 | [Recovery guide](RECOVERY.md) | What to do about a forgotten password, a damaged database, a failed upgrade, lost keys or a new Mac |
 | [Threat model](security/THREAT_MODEL.md) | Risks, planned controls, tests and residual risk |
 | [Security acceptance of P19](security/P19_ACCEPTANCE.md) | What was checked for approvals, audit log and Security Center |
+| [Security acceptance of P20](security/P20_ACCEPTANCE.md) | All fourteen security scenarios: passed, partly checked and deferred |
 | [Repository boundaries](security/REPOSITORY_BOUNDARIES.md) | What may be public and where private data belongs |
 | [Open decisions](roadmap/OPEN_DECISIONS.md) | Discrepancies and findings, with the owner's decisions |
 

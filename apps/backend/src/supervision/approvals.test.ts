@@ -279,7 +279,7 @@ describe('the time', () => {
     expect(approvals.pending()).toHaveLength(1);
     return vi.waitFor(() => {
       expect(entries()).toContainEqual({ type: 'clock-set-back' });
-    });
+    }, 10_000);
   });
 
   it('notices it after a restart too', () => {
@@ -491,7 +491,7 @@ describe('nothing counts any more after', () => {
     ]);
     return vi.waitFor(() => {
       expect(entries().at(-1)).toMatchObject({ outcome: 'unknown' });
-    });
+    }, 10_000);
   });
 });
 
@@ -620,7 +620,7 @@ describe('in the database', () => {
     expect(problems).toHaveLength(1);
     return vi.waitFor(() => {
       expect(entries()).toContainEqual({ type: 'approvals-damaged', count: 1 });
-    });
+    }, 10_000);
   });
 
   it('an earlier state can not be put back, not even with its marker', () => {

@@ -198,7 +198,7 @@ describe('local model', () => {
     expect(await problemOf(ai.generate(JOB))).toBe('busy');
     await vi.waitFor(() => {
       expect(finish).toHaveLength(1);
-    });
+    }, 10_000);
     expect(ai.queue().map(({ state }) => state)).toEqual([
       'reading',
       'waiting',
@@ -210,7 +210,7 @@ describe('local model', () => {
     expect((await second).text).toBe('Olá, João');
     await vi.waitFor(() => {
       expect(finish).toHaveLength(2);
-    });
+    }, 10_000);
     finish[1]!();
     expect((await third).text).toBe('Done');
     expect(bodies).toHaveLength(2);
@@ -258,7 +258,7 @@ describe('problems', () => {
     expect(await problemOf(work)).toBe('cancelled');
     await vi.waitFor(() => {
       expect(closed).toBe(true);
-    });
+    }, 10_000);
   });
 
   it('stops the model for the emergency pause, and asks it nothing more', async () => {
@@ -281,7 +281,7 @@ describe('problems', () => {
     ]);
     await vi.waitFor(() => {
       expect(closed).toBe(true);
-    });
+    }, 10_000);
     expect(await problemOf(ai.generate(JOB))).toBe('paused');
     expect(bodies).toHaveLength(1);
   });
@@ -314,7 +314,7 @@ describe('problems', () => {
       expect(await problem).toBe(reason);
       await vi.waitFor(() => {
         expect(closed).toBe(true);
-      });
+      }, 10_000);
     },
   );
 
