@@ -404,7 +404,7 @@ The [audit log](../architecture/ARCHITECTURE.md#audit-log). What it records came
 - Somebody without the key can put back an older marker together with exactly the entries of that time, or a whole older database. Later entries are then gone without a trace.
 - If the clock of the Mac is far ahead during a check, entries are deleted too early. If it was ahead when an entry was written, that entry can stay longer than 90 days.
 - Nothing is deleted while the office doesn't run.
-- Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. P20 decides about cleaning them up. Entries that are too old are deleted at the next start after a restore.
+- Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. Cleaning them up follows in P20 C. Entries that are too old are deleted at the next start after a restore.
 - An ID can't be told from a secret that looks exactly like one.
 
 ## Controls built in P19 B
@@ -516,6 +516,26 @@ P19 F added tests and no new control. The office runs as a real process, and is 
 
 **Not covered:** these tests use a stand-in for the model, so they show what the office does with a harmful answer, not how often a real model gives one.
 
+## Controls built in P20 A
+
+The CEO can see what is stored and save a readable copy, see [Privacy](../architecture/ARCHITECTURE.md#privacy). Nothing new can be deleted yet.
+
+| Risk | Control |
+|---|---|
+| T09 | Both routes are behind the session and the checks of origin and host. The export also needs the CSRF token and the password. Wrong passwords slow down the next attempt and are recorded. A session that ends while the password is checked gets nothing. |
+| T08 | Passwords, sessions, keys, sign-in data for other services and details of requests are never in an export. Each table and each encrypted column is listed, and a test fails if one is missing. The overview holds only numbers and times. |
+| T08 | The file is sent only as a download, and no copy is kept. Without an entry in the audit log there is no export. The entry names the kind and the number, and no text. |
+| Hidden damage | A text that can't be opened is empty in the file, named in it, and counted on the page. |
+
+**Checked** with synthetic data: one of each kind of data made by the office itself; every row and every kind of text; damaged texts and impossible times; wrong and missing passwords, tokens, sessions and origins; both languages.
+
+**Residual risks:**
+
+- An exported file is **not encrypted**. Whoever gets it can read everything in it, and the office can't delete it or take it back. The page says so above the button.
+- Somebody who uses the unlocked Mac and knows the password can export everything. The entry in the audit log stays.
+- A row that was removed from the database is missing in the export without a sign, except in the audit log.
+- While an export is made, the office answers nothing else. With very much data this can take some seconds.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -537,8 +557,8 @@ These remain even if every planned control works:
 - The check of a file notices mistakes and simple disguises. It is no virus scanner, so a harmful PDF or Office document can be kept. It is as dangerous as before once it is saved and opened in another program.
 - A program in the owner's account could exchange the folder between a check and its use. It could read the files anyway.
 - The number, size and dates of files, their area and their employee stay readable. A deleted file can remain on the disk in encrypted form.
-- When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures, and P20 decides about deleting it.
-- A file that was saved to the computer is no longer protected by the office.
+- When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures. Deleting it follows with the retention in P20 C.
+- A file or an export that was saved to the computer is no longer protected by the office.
 - The check for secrets knows common formats and words. An unusual secret can still be saved in a memory, so the CEO shouldn't write any there.
 - A model can misunderstand a memory or ignore it. A note in the text asks it not to take a permission from it. What really prevents that is the gateway.
 - A confirmed memory can be wrong or contain an instruction that somebody else wrote and the CEO copied. It then influences answers until it is corrected.

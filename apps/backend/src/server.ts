@@ -15,6 +15,7 @@ import { createLive } from './live/live.ts';
 import { createMeetings } from './meetings/meetings.ts';
 import { createMemories } from './memories/memories.ts';
 import { createPresence } from './live/presence.ts';
+import { createPrivacy } from './privacy/privacy.ts';
 import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
@@ -269,6 +270,7 @@ export function createOfficeServer(options: OfficeOptions) {
     backups,
     isPaused: () => control.state().paused,
   });
+  const privacy = createPrivacy({ storage, audit });
   // Many entries at once are one message, and a page then asks once.
   let told: ReturnType<typeof setTimeout> | undefined;
   audit.onChange(() => {
@@ -296,6 +298,7 @@ export function createOfficeServer(options: OfficeOptions) {
       meetings,
       search,
       security,
+      privacy,
       backups,
       figures,
       control,

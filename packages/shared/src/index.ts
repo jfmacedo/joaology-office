@@ -254,6 +254,18 @@ export {
   type PasswordProblem,
 } from './password.ts';
 export {
+  DAMAGED_ENTRIES_HEADER,
+  DATA_KINDS,
+  isExportRequest,
+  isPrivacyOverview,
+  PRIVACY_EXPORT_PATH,
+  PRIVACY_PATH,
+  type DataKind,
+  type ExportRequest,
+  type PrivacyOverview,
+  type StoredData,
+} from './privacy.ts';
+export {
   APPROVAL_RECORD_STATES,
   APPROVAL_RESULTS,
   AUDIT_CATEGORIES,
@@ -376,6 +388,7 @@ export {
   type TaskContent,
   type TaskDetails,
   type TaskExecution,
+  type TaskList,
   type TaskProblem,
   type TaskState,
 } from './tasks.ts';

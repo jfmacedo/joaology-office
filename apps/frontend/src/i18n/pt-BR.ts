@@ -478,6 +478,7 @@ export const ptBR: Messages = {
       approvals: 'Aprovações',
       log: 'Registro de auditoria',
       alerts: 'Alertas',
+      privacy: 'Privacidade',
     },
     loading: 'Carregando…',
     checkedAt: (time) => `Verificado às ${time}`,
@@ -602,6 +603,154 @@ export const ptBR: Messages = {
       markAll: 'Marcar todos os mostrados como revisados',
       marked: 'Marcado como revisado.',
     },
+    privacy: {
+      title: 'O que o escritório guarda',
+      help: 'Tudo fica neste Mac. Dados criptografados não podem ser lidos sem a chave que está nas suas Chaves do macOS. Números, horários e ligações entre as entradas continuam legíveis, porque o escritório precisa deles.',
+      amount: 'Quantidade',
+      oldest: 'Entrada mais antiga',
+      users: 'Quem pode usar',
+      encrypted: 'Criptografado',
+      change: 'Corrigir',
+      remove: 'Excluir',
+      open: 'Abrir',
+      kinds: {
+        conversations: {
+          name: 'Conversas',
+          users:
+            'Você e o funcionário com quem conversou. O que ele escreveu pode vir de memórias e arquivos.',
+          encrypted:
+            'Títulos, contexto e todas as mensagens. Não com quem você conversou nem quando.',
+          change:
+            'O título e o contexto. Mensagens enviadas só podem ser excluídas com a conversa.',
+          remove: 'Em Conversas, uma de cada vez.',
+        },
+        tasks: {
+          name: 'Tarefas e missões',
+          users:
+            'Você e o funcionário da tarefa. Em uma missão, os colegas recebem os resultados de que precisam.',
+          encrypted:
+            'Títulos, descrições, planos e resultados. Não quem, quando e a situação.',
+          change:
+            'Tarefas que não estão em andamento, concluídas ou divididas. Os resultados ficam como estão.',
+          remove: 'Ainda não é possível.',
+        },
+        meetings: {
+          name: 'Reuniões',
+          users:
+            'Você e os participantes. Tarefas criadas a partir da ata a utilizam.',
+          encrypted:
+            'Título, objetivo, pauta, o que foi dito e a ata. Não quem nem quando.',
+          change: 'Reuniões que ainda não começaram.',
+          remove: 'Ainda não é possível.',
+        },
+        memories: {
+          name: 'Memórias',
+          users: 'Você e os funcionários que você escolheu para cada memória.',
+          encrypted: 'O texto. Não quem pode usá-la nem quando foi criada.',
+          change: 'O texto, o tipo e quem pode usá-la.',
+          remove: 'Em Memórias, uma de cada vez.',
+        },
+        files: {
+          name: 'Arquivos',
+          users:
+            'Você e os funcionários com permissão para a área. Áreas protegidas precisam da sua aprovação a cada vez.',
+          encrypted: 'Nome, pasta e conteúdo. Não o tamanho, o tipo e a área.',
+          change:
+            'Nome, pasta e área. Para outro conteúdo, adicione um novo arquivo.',
+          remove: 'Em Arquivos, um de cada vez.',
+        },
+        employees: {
+          name: 'Funcionários e permissões',
+          users: 'Você. Cada funcionário recebe o próprio perfil.',
+          encrypted:
+            'Personalidade, responsabilidades e permissões. Não nomes, cargos e departamentos.',
+          change:
+            'Perfil e permissões. Versões anteriores continuam guardadas.',
+          remove: 'Não é possível. Permissões podem ser retiradas.',
+        },
+        approvals: {
+          name: 'Pedidos de aprovação',
+          users: 'Só você.',
+          encrypted:
+            'Os detalhes, que são apagados quando um pedido termina. Não quem, o tipo e quando.',
+          change: 'Não é possível, para que o registro seja confiável.',
+          remove: 'Sozinho, 90 dias depois de o pedido terminar.',
+        },
+        audit: {
+          name: 'Registro de auditoria',
+          users: 'Só você.',
+          encrypted: 'Tudo, exceto o número e o horário de uma entrada.',
+          change: 'Não é possível, para que o registro seja confiável.',
+          remove: 'Sozinho, depois de 90 dias.',
+        },
+        activity: {
+          name: 'Pedidos à IA',
+          users: 'Só você, como números no painel.',
+          encrypted:
+            'Nada. Contém quem, quando, para quê, qual modelo e a duração, e nenhum texto.',
+          change: 'Não é possível.',
+          remove:
+            'Ainda não é possível. Também fica depois que você exclui uma conversa.',
+        },
+        settings: {
+          name: 'Seu nome e configurações',
+          users: 'Só você.',
+          encrypted: 'As configurações e o seu logotipo. Não o seu nome.',
+          change: 'Em Configurações.',
+          remove:
+            'As configurações podem ser redefinidas. Isso não muda a sua senha.',
+        },
+      },
+      deletion: {
+        title: 'O que significa excluir',
+        places: [
+          [
+            'No escritório',
+            'O que você exclui some do escritório na hora e não pode ser recuperado. O escritório pergunta antes. Nada é excluído sozinho, exceto entradas de auditoria e pedidos encerrados depois de 90 dias e backups automáticos antigos.',
+          ],
+          [
+            'Nos backups',
+            'Backups anteriores ainda contêm isso, criptografado. Some quando esses backups são excluídos, em Configurações. Restaurar um deles traz tudo de volta.',
+          ],
+          [
+            'Nas cópias de atualização',
+            'Antes de cada atualização, o escritório guardou uma cópia criptografada do banco de dados. Essas cópias ficam por enquanto e ainda podem conter isso.',
+          ],
+          [
+            'Fora do escritório',
+            'Arquivos que você salvou, exportações, o Time Machine e cópias em outros discos estão fora do alcance do escritório. Você mesmo precisa excluí-los.',
+          ],
+        ],
+      },
+      exportTitle: 'Exportar seus dados',
+      exportHelp:
+        'Você recebe um arquivo JSON que abre em qualquer editor de texto. Os arquivos são apenas listados nele. Salve o conteúdo deles um por um em Arquivos.',
+      never:
+        'Nunca são incluídos: sua senha, sessões, chaves, dados de acesso a outros serviços e detalhes de pedidos abertos. O escritório não guarda cópia. O registro de auditoria anota apenas quais tipos foram exportados e quantas entradas.',
+      choose: 'O que exportar',
+      chooseAll: 'Escolher tudo',
+      warningTitle: 'O arquivo não é criptografado.',
+      warning:
+        'Qualquer pessoa que o receba pode ler suas conversas, memórias e resultados privados. Guarde-o em um lugar seguro, não o coloque em uma pasta enviada para a internet e exclua-o quando não precisar mais.',
+      save: 'Salvar arquivo sem criptografia',
+      preparing: 'Preparando o seu arquivo…',
+      saved:
+        'O arquivo foi entregue ao seu navegador. Todos os textos puderam ser lidos.',
+      savedDamaged: (count) =>
+        `O arquivo foi entregue ao seu navegador. Textos que não puderam ser lidos: ${count}. Eles estão vazios e listados em “damaged” no arquivo.`,
+      failures: {
+        signed_out: 'Sua sessão terminou. Entre de novo.',
+        unreachable: 'O backend não respondeu. Tente de novo.',
+        not_saved: 'Não funcionou, então nada foi exportado. Tente de novo.',
+        invalid_password: 'Essa não é a sua senha.',
+        too_many_attempts:
+          'Tentativas demais. Espere um minuto e tente de novo.',
+      },
+      settingsTitle: 'Privacidade',
+      settingsHelp:
+        'Veja o que o escritório guarda, como corrigir ou excluir, e salve uma cópia legível.',
+      settingsOpen: 'Abrir privacidade',
+    },
     severities: {
       critical: 'Crítico',
       warning: 'Aviso',
@@ -685,6 +834,7 @@ export const ptBR: Messages = {
       'copy-restored': 'Uma cópia anterior foi restaurada no terminal',
       'recovery-key-changed': 'Nova chave de recuperação no terminal',
       'keychain-renewed': 'Nova entrada nas Chaves no terminal',
+      'data-exported': 'Dados foram exportados',
     },
     reasons: {
       access_revoked: 'Uma permissão foi retirada',
@@ -1201,6 +1351,7 @@ export const ptBR: Messages = {
   },
 
   tasks: {
+    showOlder: 'Mostrar tarefas encerradas mais antigas',
     demoTitle: 'Dados de demonstração.',
     demoText:
       'Estas tarefas são inventadas. Ninguém está trabalhando nelas, e elas não são contadas em nenhum outro lugar.',

@@ -17,6 +17,8 @@ interface TaskView {
 export interface TaskStoreState {
   /** Missing until the backend has answered. */
   tasks?: ReadonlyMap<string, Task> | undefined;
+  /** Where older finished tasks begin. Missing if there are none. */
+  older?: string | undefined;
   /** False while the tasks may have changed without being reported. */
   current: boolean;
   view: TaskView;
@@ -71,7 +73,21 @@ export function createTaskStore() {
       const answer = await loadTasks();
       if (before !== connection) return undefined;
       if (typeof answer === 'string') return answer;
-      update({ tasks: merge(answer), current: true });
+      const { tasks, next } = answer;
+      update({ tasks: merge(tasks), older: next ?? undefined, current: true });
+      return undefined;
+    },
+
+    /** One more page of finished tasks. */
+    async loadOlder(): Promise<TaskFailure | undefined> {
+      const before = connection;
+      const answer = await loadTasks(state.older);
+      if (before !== connection) return undefined;
+      if (typeof answer === 'string') return answer;
+      update({
+        tasks: merge(answer.tasks),
+        older: answer.next ?? undefined,
+      });
       return undefined;
     },
 
@@ -91,7 +107,7 @@ export function createTaskStore() {
     /** For signing out. */
     reset: () => {
       connection++;
-      update({ ...NEW, tasks: undefined });
+      update({ ...NEW, tasks: undefined, older: undefined });
     },
   };
 }

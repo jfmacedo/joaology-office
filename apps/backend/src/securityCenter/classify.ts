@@ -50,6 +50,7 @@ const KINDS: Record<AuditEventType, readonly [AuditCategory, AuditOutcome]> = {
   'copy-restored': ['backups', 'done'],
   'recovery-key-changed': ['backups', 'done'],
   'keychain-renewed': ['backups', 'done'],
+  'data-exported': ['access', 'done'],
 };
 
 function outcomeOf(event: AuditEvent): AuditOutcome {

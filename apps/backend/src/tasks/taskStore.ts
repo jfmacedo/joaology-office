@@ -25,6 +25,7 @@ import {
   type TaskDetails,
   type TaskEvent,
   type TaskExecution,
+  type TaskList,
   type TaskProblem,
   type TaskState,
 } from '@office/shared';
@@ -39,7 +40,7 @@ import { createReports, type ReportBasis } from './reports.ts';
 
 /** Few enough to read. Finished ones don't count. */
 const MOST_OPEN = 200;
-/** Finished tasks that are listed. Older ones stay stored. */
+/** Finished tasks that are listed at once. Older ones follow on request. */
 const MOST_FINISHED = 500;
 const FINISHED = "('completed', 'failed', 'cancelled')";
 /** Its final report is based on less than all parts. */
@@ -209,6 +210,17 @@ export function createTaskStore(
     finished: database.prepare(
       `${TASKS} WHERE status IN ${FINISHED}
        ORDER BY updated_at DESC, rowid DESC LIMIT ${String(MOST_FINISHED)}`,
+    ),
+    finishedBefore: database.prepare(
+      `${TASKS} WHERE status IN ${FINISHED}
+         AND (updated_at, rowid) <
+           (SELECT updated_at, rowid FROM tasks WHERE id = ?)
+       ORDER BY updated_at DESC, rowid DESC LIMIT ${String(MOST_FINISHED)}`,
+    ),
+    hasOlder: database.prepare(
+      `SELECT 1 FROM tasks WHERE status IN ${FINISHED}
+         AND (updated_at, rowid) <
+           (SELECT updated_at, rowid FROM tasks WHERE id = ?) LIMIT 1`,
     ),
     openCount: database.prepare(
       `SELECT count(*) AS count FROM tasks WHERE status NOT IN ${FINISHED}`,
@@ -792,6 +804,22 @@ export function createTaskStore(
       ...readAll(select.open.all()),
       ...readAll(select.finished.all()),
     ],
+
+    /** One page for the Task Manager. The first also has every open task. */
+    page(before?: string): TaskList {
+      const open = before === undefined ? select.open.all() : [];
+      const rows =
+        before === undefined
+          ? select.finished.all()
+          : select.finishedBefore.all(before);
+      // From the row, because the last task can be damaged.
+      const last = rows.at(-1)?.id;
+      return {
+        tasks: readAll([...open, ...rows]),
+        next:
+          typeof last === 'string' && select.hasOlder.get(last) ? last : null,
+      };
+    },
 
     details(id: string): TaskDetails | undefined {
       const task = find(id);

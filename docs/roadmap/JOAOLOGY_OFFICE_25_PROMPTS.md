@@ -36,13 +36,13 @@
 | P17 | Meetings and mission results | S06-05–S06-10 | 3 |
 | P18 | Resource permissions, isolation and employee settings | S07-01–S07-04, S07-11–S07-13 | 4 |
 | P19 | Approvals, audit and Security Center | S07-05–S07-07 | 6 |
-| P20 | Privacy and security verification | S07-08–S07-10 | 2 |
+| P20 | Privacy, data protection and security recovery | S07-08–S07-10 | 6 |
 | P21 | Office customisation | S08-01–S08-04 | 2 |
 | P22 | Recruitment and office expansion | S08-05–S08-10 | 5 |
 | P23 | Automation and learning | S09-01–S09-07 | 3 |
 | P24 | AI providers, atmosphere and optional integrations | S09-08–S09-18 | 6 |
 | P25 | Release preparation | S10-01–S10-08 | 3 |
-| **Total** | **25 prompts** | **112 work items** | **70** |
+| **Total** | **25 prompts** | **112 work items** | **74** |
 
 ## P01 — Project foundation
 
@@ -607,25 +607,48 @@ Checkpoint F — test: verify approval and audit security
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
 ```
 
-## P20 — Privacy and security verification
+## P20 — Privacy, data protection and security recovery
 
-**Branch:** `feat/p20-privacy-and-security-verification`  
+**Branch:** `feat/p20-privacy-and-data-protection`  
 **Roadmap coverage:** S07-08–S07-10  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
 Copy this block into Claude Code:
 
 ```text
-Implement P20: Privacy and security verification for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+Implement P20: Privacy, data protection and security recovery for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
-Checkpoint A — feat: add privacy controls and emergency recovery
-- S07-08: implement privacy export correction and deletion. Checks: Owner view/correct/export/delete and explain backups; verify grants, referential integrity and redaction.
-- S07-09: expand emergency stop and cancellation recovery. Checks: Pause scheduling/delegation, cancel active where supported; restart and uncertain external result tests.
-- Proposed owner commit: feat: add privacy controls and emergency recovery
+The owner approved six checkpoints, see OD-28 in OPEN_DECISIONS.md.
+
+Checkpoint A — feat: add privacy overview and data export
+- S07-08, first part: see, correct and export. Checks: every table is shown or left out with a reason; the export matches what is stored and names damaged entries; refused without the password, session, CSRF token or right origin; older finished tasks can be reached
+- Built, see [Privacy](../architecture/ARCHITECTURE.md#privacy). Without a change of the database.
+- Proposed owner commit: feat: add privacy overview and data export
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint B — test: validate security regression suite
-- S07-10: validate security regression suite. Checks: Run SEC01–SEC14 regression tests; report real failures and disable unsafe functions; no certification claims.
+Checkpoint B — feat: add permanent deletion of tasks and meetings
+- S07-08, second part: delete tasks, missions and meetings. Checks: whole groups, explicit confirmation, no wider access to saved results and memories, referential integrity, upgrade to database version 21
+- Before it starts: check that a recovery key is available.
+- Proposed owner commit: feat: add permanent deletion of tasks and meetings
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: add data retention and backup cleanup
+- S07-08, third part: retention, old backups and upgrade copies. Checks: off until the CEO turns it on, a preview before the first run, the newest two upgrade copies stay
+- Proposed owner commit: feat: add data retention and backup cleanup
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint D — feat: add recovery checks and guided restore
+- S07-09, first part: check the recovery key and a backup without changing anything. Checks: the key is never shown or saved, a test restore, an alert after a restore, a recovery guide
+- Proposed owner commit: feat: add recovery checks and guided restore
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint E — feat: expand emergency stop and recovery
+- S07-09, second part: expand emergency stop and cancellation recovery. Checks: one list of what stops, a report, everywhere signed out, a stop from the terminal, uncertain results after a restart
+- Proposed owner commit: feat: expand emergency stop and recovery
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint F — test: validate security regression suite
+- S07-10: validate security regression suite. Checks: SEC01–SEC14, with SEC10 as a command and SEC13 as partial; report real failures and disable unsafe functions; no certification claims
 - Proposed owner commit: test: validate security regression suite
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

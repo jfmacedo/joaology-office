@@ -41,7 +41,7 @@ describe('task store', () => {
   it('knows nothing before the backend has answered', async () => {
     const store = createTaskStore();
     expect(store.getState()).toMatchObject({ current: false });
-    reply({ tasks: [task()] });
+    reply({ tasks: [task()], next: null });
     await store.load();
     expect(store.getState().current).toBe(true);
     expect(store.getState().tasks?.size).toBe(1);
@@ -52,16 +52,30 @@ describe('task store', () => {
     store.apply(task({ version: 3, state: 'completed' }));
     store.apply(task({ version: 2, state: 'running' }));
     store.apply(task({ id: 'two' }));
-    reply({ tasks: [task({ version: 1 })] });
+    reply({ tasks: [task({ version: 1 })], next: null });
     await store.load();
     const { tasks } = store.getState();
     expect(tasks?.get('one')?.state).toBe('completed');
     expect(tasks?.has('two')).toBe(true);
   });
 
+  it('adds older finished tasks to those that it has', async () => {
+    const store = createTaskStore();
+    reply({ tasks: [task()], next: 'one' });
+    await store.load();
+    const fetched = reply({ tasks: [task({ id: 'old' })], next: null });
+    await store.loadOlder();
+    expect(fetched).toHaveBeenCalledWith(
+      '/api/tasks?before=one',
+      expect.anything(),
+    );
+    expect([...store.getState().tasks!.keys()]).toEqual(['one', 'old']);
+    expect(store.getState().older).toBeUndefined();
+  });
+
   it('is out of date without a connection, and ignores a late list', async () => {
     const store = createTaskStore();
-    reply({ tasks: [task()] });
+    reply({ tasks: [task()], next: null });
     const loading = store.load();
     store.disconnect();
     await loading;
@@ -167,6 +181,7 @@ describe('real tasks', () => {
         task({ id: 'two', title: 'Done one', state: 'completed' }),
         task({ id: 'three', title: 'Failed one', state: 'failed' }),
       ],
+      next: null,
     });
     await taskStore.load();
     const { board, profile, indicators } = render();
@@ -178,7 +193,7 @@ describe('real tasks', () => {
   });
 
   it('are not counted while they may be out of date', async () => {
-    reply({ tasks: [task({ state: 'running' })] });
+    reply({ tasks: [task({ state: 'running' })], next: null });
     await taskStore.load();
     taskStore.disconnect();
     expect(render().indicators).not.toMatch(/In progress<\/dt><dd>1</);

@@ -1,5 +1,6 @@
 import { use, useState, type ReactNode } from 'react';
 import { BackupSettings } from '../backups/BackupSettings.tsx';
+import { hrefOf } from '../app/navigation.ts';
 import { usePanelOpen, type PanelName } from '../app/usePanelOpen.ts';
 import { SecuritySettings } from '../auth/SecuritySettings.tsx';
 import { SessionContext } from '../auth/useSession.ts';
@@ -10,6 +11,7 @@ import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { LOCALE_NAMES, LOCALES } from '../i18n/locales.ts';
 import { isQuality, QUALITY_LEVELS } from '../office/quality.ts';
+import { securityStore } from '../security/securityStore.ts';
 import { THEMES } from '../theme.ts';
 import { BrandForm } from './BrandForm.tsx';
 
@@ -158,6 +160,7 @@ export function SettingsPage() {
       </div>
       <OfficeModel />
       <BackupSettings />
+      <PrivacySettings />
       <RestoreSettings />
       <SecuritySettings />
       <Account />
@@ -198,6 +201,26 @@ function PanelCheck({
     <Check checked={open} onChange={setOpen}>
       {children}
     </Check>
+  );
+}
+
+function PrivacySettings() {
+  const { t } = useI18n();
+  const words = t.security.privacy;
+  return (
+    <section className="card restore" aria-label={words.settingsTitle}>
+      <h2>{words.settingsTitle}</h2>
+      <p className="secondary">{words.settingsHelp}</p>
+      <button
+        type="button"
+        onClick={() => {
+          securityStore.show('privacy');
+          window.location.hash = hrefOf('security');
+        }}
+      >
+        {words.settingsOpen}
+      </button>
+    </section>
   );
 }
 

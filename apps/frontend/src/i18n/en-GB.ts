@@ -478,6 +478,7 @@ export const enGB = {
       approvals: 'Approvals',
       log: 'Audit log',
       alerts: 'Alerts',
+      privacy: 'Privacy',
     },
     loading: 'Loading…',
     checkedAt: (time: string) => `Checked at ${time}`,
@@ -601,6 +602,149 @@ export const enGB = {
       markAll: 'Mark all shown as reviewed',
       marked: 'Marked as reviewed.',
     },
+    privacy: {
+      title: 'What the office has stored',
+      help: 'Everything stays on this Mac. Encrypted data can’t be read without the key in your Keychain. Numbers, times and links between entries stay readable, because the office needs them.',
+      amount: 'Amount',
+      oldest: 'Oldest entry',
+      users: 'Who can use it',
+      encrypted: 'Encrypted',
+      change: 'Correct',
+      remove: 'Delete',
+      open: 'Open',
+      kinds: {
+        conversations: {
+          name: 'Conversations',
+          users:
+            'You, and the employee you talked to. What they wrote can come from memories and files.',
+          encrypted:
+            'Titles, context and every message. Not who you talked to and when.',
+          change:
+            'The title and context. Sent messages can only be deleted with the conversation.',
+          remove: 'In Conversations, one at a time.',
+        },
+        tasks: {
+          name: 'Tasks and missions',
+          users:
+            'You and the employee with the task. In a mission, colleagues get the results they need.',
+          encrypted:
+            'Titles, descriptions, plans and results. Not who, when and the state.',
+          change:
+            'Tasks that are not running, completed or divided. Results stay as they are.',
+          remove: 'Not possible yet.',
+        },
+        meetings: {
+          name: 'Meetings',
+          users:
+            'You and the participants. Tasks made from the minutes use them.',
+          encrypted:
+            'Title, purpose, agenda, what was said and the minutes. Not who and when.',
+          change: 'Meetings that have not started.',
+          remove: 'Not possible yet.',
+        },
+        memories: {
+          name: 'Memories',
+          users: 'You, and the employees you chose for each memory.',
+          encrypted: 'The text. Not who can use it and when it was made.',
+          change: 'The text, the kind and who can use it.',
+          remove: 'In Memories, one at a time.',
+        },
+        files: {
+          name: 'Files',
+          users:
+            'You, and the employees with permission for the area. Protected areas need your approval each time.',
+          encrypted: 'Name, folder and content. Not the size, type and area.',
+          change: 'Name, folder and area. For other content, add a new file.',
+          remove: 'In Files, one at a time.',
+        },
+        employees: {
+          name: 'Employees and permissions',
+          users: 'You. Each employee is given their own profile.',
+          encrypted:
+            'Personality, responsibilities and permissions. Not names, roles and departments.',
+          change: 'Profile and permissions. Earlier versions stay stored.',
+          remove: 'Not possible. Permissions can be taken away.',
+        },
+        approvals: {
+          name: 'Requests for approval',
+          users: 'Only you.',
+          encrypted:
+            'The details, which are erased when a request is over. Not who, what kind and when.',
+          change: 'Not possible, so that the record can be trusted.',
+          remove: 'By itself, 90 days after the request is over.',
+        },
+        audit: {
+          name: 'Audit log',
+          users: 'Only you.',
+          encrypted: 'Everything except the number and time of an entry.',
+          change: 'Not possible, so that the record can be trusted.',
+          remove: 'By itself after 90 days.',
+        },
+        activity: {
+          name: 'Requests to the AI',
+          users: 'Only you, as numbers on the dashboard.',
+          encrypted:
+            'Nothing. It holds who, when, for what, which model and how long, and no text.',
+          change: 'Not possible.',
+          remove:
+            'Not possible yet. It also stays after you delete a conversation.',
+        },
+        settings: {
+          name: 'Your name and settings',
+          users: 'Only you.',
+          encrypted: 'The settings and your logo. Not your name.',
+          change: 'In Settings.',
+          remove: 'Settings can be reset. This doesn’t change your password.',
+        },
+      },
+      deletion: {
+        title: 'What deleting means',
+        places: [
+          [
+            'In the office',
+            'What you delete is gone from the office at once and can’t be brought back. The office asks you first. Nothing is deleted by itself, except audit entries and finished requests after 90 days and old automatic backups.',
+          ],
+          [
+            'In backups',
+            'Earlier backups still hold it, encrypted. It is gone when those backups are deleted, in Settings. Restoring one brings it back.',
+          ],
+          [
+            'In upgrade copies',
+            'Before each upgrade the office kept an encrypted copy of its database. These copies stay for now and can still hold it.',
+          ],
+          [
+            'Outside the office',
+            'Files you saved, exports, Time Machine and copies on other disks are out of reach for the office. You have to delete them yourself.',
+          ],
+        ],
+      },
+      exportTitle: 'Export your data',
+      exportHelp:
+        'You get one JSON file that opens in any text editor. Files are only listed in it. Save their content one by one in Files.',
+      never:
+        'Never included: your password, sessions, keys, sign-in data for other services, and details of open requests. The office keeps no copy. The audit log records only which kinds were exported and how many entries.',
+      choose: 'What to export',
+      chooseAll: 'Choose all',
+      warningTitle: 'The file is not encrypted.',
+      warning:
+        'Everybody who gets it can read your private conversations, memories and results. Keep it in a safe place, don’t put it in a folder that is uploaded, and delete it when you no longer need it.',
+      save: 'Save unencrypted file',
+      preparing: 'Preparing your file…',
+      saved: 'The file was given to your browser. Every text could be read.',
+      savedDamaged: (count: string) =>
+        `The file was given to your browser. Texts that could not be read: ${count}. They are empty and listed under “damaged” in the file.`,
+      failures: {
+        signed_out: 'Your session has ended. Sign in again.',
+        unreachable: 'The backend did not answer. Try again.',
+        not_saved: 'This did not work, so nothing was exported. Try again.',
+        invalid_password: 'That is not your password.',
+        too_many_attempts: 'Too many attempts. Wait a minute and try again.',
+      },
+      settingsTitle: 'Privacy',
+      settingsHelp:
+        'See what the office has stored, how to correct or delete it, and save a readable copy.',
+      settingsOpen: 'Open privacy',
+    },
     severities: {
       critical: 'Critical',
       warning: 'Warning',
@@ -684,6 +828,7 @@ export const enGB = {
       'copy-restored': 'An earlier copy was restored in the terminal',
       'recovery-key-changed': 'New recovery key in the terminal',
       'keychain-renewed': 'New Keychain entry in the terminal',
+      'data-exported': 'Data was exported',
     },
     reasons: {
       access_revoked: 'A permission was taken away',
@@ -1221,6 +1366,7 @@ export const enGB = {
   },
 
   tasks: {
+    showOlder: 'Show older finished tasks',
     demoTitle: 'Demo data.',
     demoText:
       'These tasks are invented. Nobody is working on them, and they are not counted anywhere else.',

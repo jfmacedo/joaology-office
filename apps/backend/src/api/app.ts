@@ -15,6 +15,7 @@ import {
   MEETINGS_PATH,
   MEMORIES_PATH,
   PASSWORD_PATH,
+  PRIVACY_PATH,
   QUEUE_CANCEL_PATH,
   SEARCH_PATH,
   SECURITY_PATH,
@@ -42,6 +43,7 @@ import type { FigureCounter } from '../figures/figures.ts';
 import type { Files } from '../files/files.ts';
 import type { Meetings } from '../meetings/meetings.ts';
 import type { Memories } from '../memories/memories.ts';
+import type { Privacy } from '../privacy/privacy.ts';
 import type { Search } from '../search/search.ts';
 import type { SecurityCenter } from '../securityCenter/securityCenter.ts';
 import type { Storage } from '../storage/database.ts';
@@ -62,6 +64,7 @@ import { fail, readTexts } from './http.ts';
 import { createInterfaceSettingsRoutes } from './interfaceSettings.ts';
 import { createMeetingRoutes } from './meetings.ts';
 import { createMemoryRoutes } from './memories.ts';
+import { createPrivacyRoutes } from './privacy.ts';
 import { createSearchRoutes } from './search.ts';
 import { createSecurityRoutes } from './security.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
@@ -122,6 +125,7 @@ export interface AppOptions extends Supervision {
   meetings: Meetings;
   search: Search;
   security: SecurityCenter;
+  privacy: Privacy;
   /** Missing where there is no folder for them. */
   backups?: Backups | undefined;
   storage: Storage;
@@ -144,6 +148,7 @@ export function createApp({
   meetings,
   search,
   security,
+  privacy,
   backups,
   storage,
   figures,
@@ -301,6 +306,15 @@ export function createApp({
     response.status(204).end();
   });
 
+  const confirmation = {
+    async confirm(password: string) {
+      const refused = await auth.confirm(password);
+      if (refused) recordWrong('password-refused', refused);
+      return refused;
+    },
+    isOpen: auth.isOpen,
+  };
+
   app.use(createSupervisionRoutes({ control, approvals }));
   app.use(AGENTS_PATH, createAgentRoutes(roster));
   app.use(AI_SETTINGS_PATH, createAiSettingsRoutes(models));
@@ -308,17 +322,7 @@ export function createApp({
   app.use(MEETINGS_PATH, createMeetingRoutes(meetings));
   app.use(FILES_PATH, createFileRoutes(files));
   app.use(MEMORIES_PATH, createMemoryRoutes(memories));
-  if (backups)
-    app.use(
-      BACKUPS_PATH,
-      createBackupRoutes(backups, {
-        async confirm(password) {
-          const refused = await auth.confirm(password);
-          if (refused) recordWrong('password-refused', refused);
-          return refused;
-        },
-      }),
-    );
+  if (backups) app.use(BACKUPS_PATH, createBackupRoutes(backups, confirmation));
   app.use(INTERFACE_SETTINGS_PATH, createInterfaceSettingsRoutes(storage));
   app.use(FIGURES_PATH, createFigureRoutes(figures));
   app.use(
@@ -327,6 +331,7 @@ export function createApp({
   );
   app.use(SEARCH_PATH, createSearchRoutes(search));
   app.use(SECURITY_PATH, createSecurityRoutes(security));
+  app.use(PRIVACY_PATH, createPrivacyRoutes(privacy, confirmation));
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

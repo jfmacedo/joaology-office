@@ -963,6 +963,7 @@ export function createTasks({
 
   return {
     list: () => store.list(),
+    page: (before?: string) => store.page(before),
     details(id: string): TaskDetails | undefined {
       const details = store.details(id);
       if (!details || !combinationOf(details.task, details.parts ?? [])) {

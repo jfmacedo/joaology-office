@@ -49,6 +49,7 @@ export const AUDIT_EVENT_TYPES = [
   'copy-restored',
   'recovery-key-changed',
   'keychain-renewed',
+  'data-exported',
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
 
@@ -131,6 +132,7 @@ export const SECURITY_DETAILS = [
   'scope',
   'reason',
   'kind',
+  'data',
   'outcome',
   'version',
   'count',

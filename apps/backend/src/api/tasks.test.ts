@@ -179,7 +179,7 @@ describe('task API', () => {
     const response = await request('POST', '', newTask(change));
     await expectError(response, 400, 'invalid_request');
     const list: unknown = await (await request('GET')).json();
-    expect(list).toEqual({ tasks: [] });
+    expect(list).toEqual({ tasks: [], next: null });
   });
 
   it('refuses the CEO and unknown people as assignee', async () => {

@@ -1857,7 +1857,7 @@ time {
 /* Security Center */
 
 .security-page .view-switch {
-  grid-template-columns: repeat(4, auto);
+  grid-template-columns: repeat(5, auto);
   max-width: none;
 }
 
@@ -2083,6 +2083,39 @@ time {
     grid-template-columns: 1fr 1fr;
     width: 100%;
   }
+}
+
+.privacy-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.privacy-list > .card {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  align-content: start;
+}
+
+.privacy-list h3 {
+  margin-top: 0;
+}
+
+.privacy-kinds {
+  display: grid;
+  gap: 0.4rem;
+  border: 0;
+  padding: 0;
+}
+
+.privacy-kinds label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
 }
 
 /* Files */

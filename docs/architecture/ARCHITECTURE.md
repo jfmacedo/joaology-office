@@ -124,7 +124,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `POST /api/conversations/:id/messages` | Ask, with the ID of the last message that the page has seen. The answer follows through `/api/events`. A [message sent again](#messages-sent-again) is confirmed, but not asked again. Refused with 409 while the employee has an unfinished request, if the page has missed a newer message, or if the conversation is archived |
 | `POST /api/conversations/:id/stop` | Cancel the request, waiting or running |
 | `POST /api/search` | Find words in tasks, conversations and files. The words are in the body, so they are in no address |
-| `GET /api/tasks` | All open tasks, and the latest 500 finished ones |
+| `GET /api/tasks` | All open tasks, and the latest 500 finished ones. `next` is set if there are more. With `before`, the finished ones before that task |
 | `POST /api/tasks` | Add a task, as a draft or started. The page chooses the ID, so sending it twice adds one task |
 | `GET /api/tasks/:taskId` | One task with its latest 20 attempts and their results |
 | `PATCH /api/tasks/:taskId` | Change the texts, employee, priority or deadline, with the `version` that was seen. Refused with 409 while it runs, when it is completed, or if it has changed since |
@@ -935,13 +935,14 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 | Work | A file was read, with its version and area. A file or a part of a plan was refused, and why. Work had to stop because something was taken away |
 | Approvals | Requested, approved, denied, expired, withdrawn with the reason, used and how that ended, by ID with the task and the file. Damaged requests, and a clock that was set back |
 | Office | Emergency pause and its end |
+| Privacy | A kind of data was exported, and how many entries, since P20 A. Never what was in it |
 | Backups | Made, failed, deleted, damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
 
 - **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
 - **Reviewed alerts** are an entry too, since P19 E, with the first and the last number that the CEO has seen.
 - **Repeated refusals:** the first one is an entry at once. The same one again is only counted, and after ten minutes an entry says how often. This also happens before a successful sign-in and at the end. With more than 200 different ones at the same time, further ones are counted without their details. So nobody can fill the log.
 - **If nothing can be saved,** there are two rules:
-  - `demand` is for changes of permissions, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
+  - `demand` is for changes of permissions, for exports, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
   - `record` is for everything else, such as the pause, signing in and out, passwords, tasks and restoring. It never fails. Up to 500 entries wait in memory and keep their time. It is tried again every minute, so a blocked database delays only the first one. The terminal says so, and later an entry says how many were lost.
 - **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
 - **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.
@@ -956,6 +957,7 @@ Built in P19 E, without a change of the database. Its own entry in the sidebar o
 | Approvals | Open requests with the same controls as under the bell, and how each earlier one went on | Requests of the last 90 days, without their erased details |
 | Audit log | Entries with filters for employee, category, outcome and days | The audit log, 25 on a page |
 | Alerts | What is wrong now, and entries that the CEO should look at | The checks of the overview, and fixed rules in `classify.ts` |
+| Privacy | What is stored, how to correct and delete it, and an export | See [Privacy](#privacy) |
 
 - **No score:** the page says what was checked and what was found. What can't be checked is "could not be checked", and never "in order".
 - **Looking changes nothing:** damage is counted without repairing or recording it. That happens in the daily check of the audit log.
@@ -967,6 +969,24 @@ Built in P19 E, without a change of the database. Its own entry in the sidebar o
 - **Live:** one second after a new entry, open pages get the message `security`, without any details, and ask again. Older pages of a list stay as they are.
 - **Running code** is read from the list of enabled tools. The page has no switch for it.
 - **Measured** with 20,000 entries: a check of everything takes about 0.26 s, and a page of the log without filters less than 1 ms.
+
+## Privacy
+
+Built in P20 A, without a change of the database. It is the fifth part of the Security Center, and Settings has a link to it. The choices are in [OD-28](../roadmap/OPEN_DECISIONS.md#od-28-privacy-data-protection-and-security-recovery). The backend part is `privacy`.
+
+| Route | What it does |
+|---|---|
+| `GET /api/privacy` | For each of ten kinds of data, how many entries there are and when the oldest was made. No text |
+| `POST /api/privacy/export` | The chosen kinds as one JSON file, with the password again |
+
+- **One list:** `tables.ts` says for every table to which kind it belongs, how its encrypted texts are opened, and what is left out. Other tables are listed with the reason why they are neither shown nor exported. A test compares the list with the real database, so a new table or an encrypted column can't be forgotten.
+- **The export** holds all rows of a kind, also those that no page lists, such as earlier attempts and profiles. The columns keep their names, and times are written as dates. The contents of files are not in it, only their list.
+- **Never in it:** the password, sessions, keys, sign-in data for other services, and the details of requests for approval, which name a session while a request is open.
+- **Damaged texts** are empty and named in the file under `damaged`. The page says how many there are. A missing row can't be noticed this way.
+- **Nothing stays behind:** the office makes the file in memory and saves no copy. If the audit log can't record the export, there is none.
+- **Correcting** happens where the data is used. The page only leads there. Sent messages and finished results can't be changed.
+- **Older finished tasks:** the Task Manager gets the next 500 with a button below the board. The search still covers only the tasks that are listed first.
+- **Measured** with 50,000 messages of 1,000 characters: about 2 s for 75 MB. The office waits during this time.
 
 ## Security gateway
 

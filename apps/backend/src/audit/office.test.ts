@@ -407,6 +407,7 @@ it('has no field for words, names, places or secrets', () => {
     'changed',
     'conversationId',
     'count',
+    'data',
     'fileId',
     'first',
     'foreign',

@@ -1,4 +1,5 @@
 import {
+  DATA_KINDS,
   FILE_AREAS,
   INITIAL_TEAM,
   type ApiErrorCode,
@@ -117,6 +118,8 @@ const TEXTS = {
   backupId: (text: string) =>
     /^office-backup-\d{8}-\d{6}-[\da-f]{8}$/.test(text),
   kind: (text: string) => BACKUP_KINDS.some((one) => one === text),
+  /** Which kind of data was exported. */
+  data: (text: string) => DATA_KINDS.some((one) => one === text),
   outcome: (text: string) => OUTCOMES.some((one) => one === text),
   /** Which audit log counts after a restore. */
   log: (text: string) => KEPT_LOGS.some((one) => one === text),
@@ -234,6 +237,8 @@ export const AUDIT_EVENTS = {
   'copy-restored': { needs: ['log'], may: [] },
   'recovery-key-changed': { needs: [], may: [] },
   'keychain-renewed': { needs: [], may: [] },
+  /** One for each kind. `count` is the number of its entries. */
+  'data-exported': { needs: ['data', 'count'], may: [] },
 } as const satisfies Record<AuditEventType, Shape>;
 
 /** What can happen very often, and is then counted. */

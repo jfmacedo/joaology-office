@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/I18n.ts';
 import { AlertsPart } from '../security/AlertsPart.tsx';
 import { ApprovalsPart } from '../security/ApprovalsPart.tsx';
 import { LogPart } from '../security/LogPart.tsx';
+import { PrivacyPart } from '../security/PrivacyPart.tsx';
 import { OverviewPart } from '../security/OverviewPart.tsx';
 import {
   SECURITY_VIEWS,
@@ -27,6 +28,7 @@ export function SecurityPage() {
     log: 0,
     alerts:
       (overview?.problems.length ?? 0) + (overview?.alerts?.unreviewed ?? 0),
+    privacy: 0,
   };
   return (
     <div className="page-content tasks-page security-page">
@@ -75,6 +77,7 @@ export function SecurityPage() {
         </div>
       )}
       {view === 'approvals' && <ApprovalsPart revision={revision} />}
+      {view === 'privacy' && <PrivacyPart revision={revision} />}
       {view === 'log' && <LogPart revision={revision} />}
       {(view === 'overview' || view === 'alerts') &&
         (overview ? (

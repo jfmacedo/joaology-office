@@ -7,6 +7,7 @@ export const SECURITY_VIEWS = [
   'approvals',
   'log',
   'alerts',
+  'privacy',
 ] as const;
 export type SecurityView = (typeof SECURITY_VIEWS)[number];
 
