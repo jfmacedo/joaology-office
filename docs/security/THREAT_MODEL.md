@@ -374,6 +374,17 @@ Employees read text files that the CEO attaches. See [Files that employees read]
 - **Room:** how much a text needs is estimated, not measured with the tokens of a model. The office was not tested with a real model in this checkpoint.
 - **The CEO's own words:** what the CEO copies from a file or an answer into a message, task or memory isn't recognised as coming from that file.
 
+## Controls for the password, before P19
+
+| Risk | Control |
+|---|---|
+| T09 | The backend refuses new passwords with fewer than 8 characters and those that are tried first. Before, 12 characters were required. The owner asked for 8, with 12 as a recommendation. |
+| T09 | Changing the password needs the session, the CSRF token and the present password, with the same limit of attempts as the sign-in. Every earlier session and live connection ends. |
+| T09 | Removing a forgotten password needs the owner's account on this Mac. It ends every session, and a new password needs the one-time code from the terminal. |
+| T08 | Passwords are never logged, saved in the browser or stored as text. Changing or removing one touches no key and no other data. |
+
+**Residual risks:** the list of common passwords is short and knows patterns, not every leaked password. A single ordinary word of 8 letters can pass. Somebody with a copy of the database can try passwords without the limit of attempts, slowed down only by scrypt, so 12 or more characters are safer. Restoring a backup brings back the password of its time.
+
 ## Residual risks
 
 These remain even if every planned control works:

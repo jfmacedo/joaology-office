@@ -91,6 +91,9 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. See [Database](#database).
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
+- **Rules for a new password:** `password.ts` in `packages/shared`, so the interface explains exactly what the backend decides. 8 to 256 characters, and 12 or more are recommended. There are no rules about kinds of characters. What is tried first is refused: common words in English and Portuguese, names of this office, years, dates, sequences and repetitions. An earlier password still works for signing in.
+- **Changing it:** *Settings*, *Security*. It needs the present password, ends every session and gives this browser a new one.
+- **A forgotten password:** `npm run reset-password` in a terminal removes the password hash and every session, also while the office runs. The page then asks for a new one, with a setup code from the terminal of the backend. Nothing is encrypted with the password, so no key and no data changes.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
 - **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. For new figures, changed backups and a changed list of conversations it only says that there are some. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
@@ -101,6 +104,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET /api/session` | Setup needed, signed out, or signed in with the CSRF token |
 | `POST /api/auth/setup` | Choose the password, with the code from the terminal |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Sign in and out |
+| `POST /api/auth/password` | Change the password, with the present one as `password` and the other as `newPassword`. Ends all sessions and answers with a new one |
 | `GET /api/ai` | Whether the AI is ready, disabled or has a problem |
 | `GET /api/ai/:agentId` | The same for the model of one employee, before there is a conversation |
 | `GET /api/agents` | The stored employees with their permissions |

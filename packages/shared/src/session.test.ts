@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAcceptablePassword, isApiError, isSessionState } from './session.ts';
-
-describe('isAcceptablePassword', () => {
-  it.each([
-    ['synthetic phrase', true],
-    ['twelve-chars', true],
-    ['eleven-char', false],
-    ['aaaaaaaaaaaaaaaa', false],
-    ['', false],
-    ['ab cdefg '.repeat(20), false],
-  ])('judges %j as %s', (password, expected) => {
-    expect(isAcceptablePassword(password)).toBe(expected);
-  });
-});
+import { isApiError, isSessionState } from './session.ts';
 
 describe('answers of the API', () => {
   it('accepts valid ones', () => {

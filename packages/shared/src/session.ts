@@ -2,15 +2,13 @@ export const SESSION_PATH = '/api/session';
 export const SETUP_PATH = '/api/auth/setup';
 export const LOGIN_PATH = '/api/auth/login';
 export const LOGOUT_PATH = '/api/auth/logout';
+/** Change it, with the present one. Needs a session. */
+export const PASSWORD_PATH = '/api/auth/password';
 /** WebSocket for live events. */
 export const EVENTS_PATH = '/api/events';
 
 /** Sent with every change, to prove that it comes from the interface. */
 export const CSRF_HEADER = 'x-csrf-token';
-
-export const PASSWORD_LENGTH = { min: 12, max: 128 } as const;
-/** So that a password is not one repeated character. */
-const MIN_DIFFERENT_CHARACTERS = 5;
 
 export type SessionState =
   | { status: 'setup_required' }
@@ -71,6 +69,8 @@ export const API_ERRORS = [
   'office_paused',
   /** It was already decided, has expired or was replaced. */
   'outdated',
+  /** The new password is the one that counts already. */
+  'password_unchanged',
   'setup_required',
   /** No room for more files. */
   'storage_full',
@@ -89,16 +89,6 @@ export interface ApiError {
   error: ApiErrorCode;
   /** Seconds to wait, for too many attempts. */
   retryAfter?: number;
-}
-
-/** Whether a new password is long and varied enough. */
-export function isAcceptablePassword(password: string): boolean {
-  const characters = Array.from(password.normalize('NFKC'));
-  return (
-    characters.length >= PASSWORD_LENGTH.min &&
-    characters.length <= PASSWORD_LENGTH.max &&
-    new Set(characters).size >= MIN_DIFFERENT_CHARACTERS
-  );
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

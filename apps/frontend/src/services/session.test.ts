@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadSession, signIn, signOut } from './session.ts';
+import { changePassword, loadSession, signIn, signOut } from './session.ts';
 
 function mockFetch(answer: () => Promise<Response>) {
   const mock = vi.fn<typeof fetch>(answer);
@@ -48,9 +48,15 @@ describe('session service', () => {
     );
     await signIn('synthetic');
     await signOut('token');
-    const [login, logout] = mock.mock.calls;
+    await changePassword('synthetic', 'another', 'token');
+    const [login, logout, change] = mock.mock.calls;
     expect(login?.[0]).not.toContain('synthetic');
     expect(login?.[1]?.body).toBe('{"password":"synthetic"}');
+    expect(change?.[0]).toBe('/api/auth/password');
+    expect(change?.[1]?.body).toBe(
+      '{"password":"synthetic","newPassword":"another"}',
+    );
+    expect(new Headers(change?.[1]?.headers).get('x-csrf-token')).toBe('token');
     expect(new Headers(logout?.[1]?.headers).get('x-csrf-token')).toBe('token');
   });
 });

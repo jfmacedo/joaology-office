@@ -94,12 +94,13 @@ describe('setup', () => {
 
   it('refuses a weak password', async () => {
     office.auth.needsSetup();
-    const weak = { setupCode: office.codes[0], password: 'short' };
-    await expectError(
-      await office.post(SETUP_PATH, weak),
-      400,
-      'weak_password',
-    );
+    for (const password of ['short', 'Password2027!', 'x y '.repeat(65)]) {
+      await expectError(
+        await office.post(SETUP_PATH, { setupCode: office.codes[0], password }),
+        400,
+        'weak_password',
+      );
+    }
   });
 
   it('signs in at once, and works only one time', async () => {

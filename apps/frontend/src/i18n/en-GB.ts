@@ -112,8 +112,17 @@ export const enGB = {
     setupCode: 'Setup code from the terminal',
     newPassword: 'New password',
     repeatPassword: 'Repeat the password',
-    passwordRule: (length: string) =>
-      `At least ${length} characters. A phrase of several words works well.`,
+    passwordRule: (least: string, good: string) =>
+      `At least ${least} characters, better ${good} or more. A phrase of several words works well.`,
+    passwordProblems: {
+      too_short: () => 'Still too short.',
+      too_long: (most: string) => `Too long. At most ${most} characters.`,
+      guessable: () =>
+        'Too easy to guess: a common word, name, date or sequence. Add other words.',
+    },
+    passwordShort: (good: string) =>
+      `Allowed. ${good} characters or more are safer.`,
+    passwordFine: 'The length is good.',
     different: 'The passwords are not the same.',
     setupSubmit: 'Save and sign in',
     wait: (minutes: string, one: boolean) =>
@@ -121,7 +130,10 @@ export const enGB = {
     errors: {
       invalid_password: 'The password is not correct.',
       invalid_setup_code: 'The setup code is not correct.',
-      weak_password: 'This password is too short or too simple.',
+      weak_password:
+        'This password is too short, too long or too easy to guess.',
+      password_unchanged: 'This is already your password. Choose another one.',
+      outdated: 'The password has changed meanwhile. Try again.',
       forbidden_origin:
         'The backend refused this address. Open http://127.0.0.1:5173.',
       unreachable: 'The backend did not answer. Try again.',
@@ -494,6 +506,18 @@ export const enGB = {
     accountHelp:
       'You are signed in for up to 12 hours. Signing out closes the office in this browser.',
     signOut: 'Sign out',
+    security: {
+      title: 'Security',
+      change: 'Change password',
+      changeHelp:
+        'This signs you out in all other browsers and stops answers that are being written. Your data stays as it is.',
+      present: 'Current password',
+      submit: 'Change password',
+      changed: 'The password was changed. All other sessions have ended.',
+      forgotten: 'Forgotten password',
+      forgottenHelp:
+        'It can be removed only on this Mac, in a terminal in the project folder. You then choose a new one with a setup code, and all your data stays. Run:',
+    },
     saved:
       'These settings are saved in this browser. The office keeps an encrypted copy, so that backups include them.',
     view: '3D view',

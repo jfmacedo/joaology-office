@@ -9,7 +9,7 @@ import {
 import type { DatabaseSync } from 'node:sqlite';
 import {
   INITIAL_TEAM,
-  isAcceptablePassword,
+  passwordProblem,
   type ApiError,
   type SessionState,
 } from '@office/shared';
@@ -33,6 +33,13 @@ export interface Session {
 
 export type SignInResult =
   { ok: true; token: string; session: Session } | ({ ok: false } & ApiError);
+
+export type PasswordChange =
+  | (Extract<SignInResult, { ok: true }> & {
+      /** Tells everything that belongs to the ended sessions. */
+      announce: () => void;
+    })
+  | Extract<SignInResult, { ok: false }>;
 
 export interface AuthOptions {
   database: DatabaseSync;
@@ -66,6 +73,19 @@ export function storedPasswordHash(database: DatabaseSync): string | undefined {
   return row && String(row.password_hash);
 }
 
+/**
+ * For a forgotten password. Every sign-in ends with it, and everything else
+ * stays: nothing is encrypted with the password. Returns whether there was one.
+ */
+export const removePassword = (database: DatabaseSync): boolean =>
+  inTransaction(database, () => {
+    database.exec('DELETE FROM sessions');
+    const { changes } = database
+      .prepare('DELETE FROM users WHERE id = ?')
+      .run(INITIAL_TEAM.ceo.id);
+    return Number(changes) > 0;
+  });
+
 export function createAuth({
   database,
   onSetupCode,
@@ -98,7 +118,7 @@ export function createAuth({
   });
 
   /** Only a hash of the token is stored, so the database opens no session. */
-  const startSession = (): SignInResult => {
+  const startSession = (): Extract<SignInResult, { ok: true }> => {
     const token = randomBytes(32).toString('base64url');
     const id = randomUUID();
     const expiresAt = now() + SESSION_LENGTH;
@@ -174,7 +194,7 @@ export function createAuth({
       if (!correct) return { ok: false, error: 'invalid_setup_code' };
       // The code was right, so this was no guess.
       setupAttempts.succeeded();
-      if (!isAcceptablePassword(password)) {
+      if (passwordProblem(password)) {
         return { ok: false, error: 'weak_password' };
       }
       const hash = await hashPassword(password);
@@ -191,7 +211,65 @@ export function createAuth({
           return { ok: false, error: 'already_set_up' } as const;
         }
         setupCode = undefined;
+        // Wrong attempts were about the password from before.
+        loginAttempts.succeeded();
         return startSession();
+      });
+    },
+
+    /**
+     * Replaces the password, ends every session and starts a new one for the
+     * browser that asked. The present password is needed too, with the same
+     * limit of attempts as the sign-in.
+     */
+    async changePassword(
+      { id }: Session,
+      present: string,
+      password: string,
+    ): Promise<PasswordChange> {
+      // First, so that a mistake here doesn't count as an attempt.
+      if (passwordProblem(password)) {
+        return { ok: false, error: 'weak_password' };
+      }
+      const refused = await confirm(present);
+      if (refused) return { ok: false, ...refused };
+      if (present.normalize('NFKC') === password.normalize('NFKC')) {
+        return { ok: false, error: 'password_unchanged' };
+      }
+      const before = passwordHash();
+      const hash = await hashPassword(password);
+      return inTransaction(database, () => {
+        const open = database
+          .prepare(
+            'SELECT id FROM sessions WHERE revoked_at IS NULL AND expires_at > ?',
+          )
+          .all(now())
+          .map((row) => String(row.id));
+        // Signed out, or reset, while this was checked.
+        if (before === undefined || !open.includes(id)) {
+          return { ok: false, error: 'not_authenticated' } as const;
+        }
+        const { changes } = database
+          .prepare(
+            'UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?',
+          )
+          .run(hash, INITIAL_TEAM.ceo.id, before);
+        if (Number(changes) === 0) {
+          return { ok: false, error: 'outdated' } as const;
+        }
+        database
+          .prepare(
+            'UPDATE sessions SET revoked_at = ? WHERE revoked_at IS NULL',
+          )
+          .run(now());
+        return {
+          ...startSession(),
+          announce: () => {
+            for (const ended of open) {
+              for (const listener of endListeners) listener(ended);
+            }
+          },
+        };
       });
     },
 

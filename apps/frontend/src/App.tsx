@@ -29,7 +29,8 @@ import { BACKDROP } from './theme.ts';
 
 /** Shows the office only to the signed-in CEO. */
 export function App() {
-  const { session, refresh, signIn, setUp, signOut } = useSession();
+  const { session, refresh, signIn, setUp, changePassword, signOut } =
+    useSession();
   const [theme] = usePreference('theme');
   const [locale] = usePreference('language');
   const [{ palette, name }] = usePreference('brand');
@@ -57,6 +58,7 @@ export function App() {
           value={{
             csrfToken: session.csrfToken,
             refresh,
+            changePassword,
             signOut,
           }}
         >

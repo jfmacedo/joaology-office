@@ -248,14 +248,19 @@ export {
   type SearchScope,
 } from './search.ts';
 export {
+  PASSWORD_LENGTH,
+  passwordLength,
+  passwordProblem,
+  type PasswordProblem,
+} from './password.ts';
+export {
   CSRF_HEADER,
   EVENTS_PATH,
-  isAcceptablePassword,
   isApiError,
   isSessionState,
   LOGIN_PATH,
   LOGOUT_PATH,
-  PASSWORD_LENGTH,
+  PASSWORD_PATH,
   SESSION_PATH,
   SETUP_PATH,
   type ApiError,

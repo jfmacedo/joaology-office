@@ -36,6 +36,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   not_found: 404,
   office_paused: 423,
   outdated: 409,
+  password_unchanged: 409,
   setup_required: 409,
   storage_full: 409,
   too_many_attempts: 429,

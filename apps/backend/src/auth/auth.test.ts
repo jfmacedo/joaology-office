@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openTestStorage } from '../testing.ts';
 import { PASSWORD } from '../testing.ts';
 import { createAttempts } from './attempts.ts';
-import { createAuth } from './auth.ts';
+import { createAuth, removePassword } from './auth.ts';
 import { hashPassword, verifyPassword } from './password.ts';
 
 describe('password hash', () => {
@@ -71,7 +71,8 @@ describe('stored data', () => {
       onSetupCode: (c) => codes.push(c),
     });
     expect(restarted.state(result.token).status).toBe('signed_in');
-    database.exec('DELETE FROM users');
+    expect(removePassword(database)).toBe(true);
+    expect(removePassword(database)).toBe(false);
     expect(restarted.state(result.token).status).toBe('setup_required');
     expect(codes).toHaveLength(2);
     expect(codes[1]).not.toBe(codes[0]);

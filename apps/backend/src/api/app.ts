@@ -14,6 +14,7 @@ import {
   LOGOUT_PATH,
   MEETINGS_PATH,
   MEMORIES_PATH,
+  PASSWORD_PATH,
   QUEUE_CANCEL_PATH,
   SEARCH_PATH,
   SESSION_PATH,
@@ -227,6 +228,23 @@ export function createApp({
     response.clearCookie(SESSION_COOKIE, COOKIE);
     const body: SessionState = { status: 'signed_out' };
     response.json(body);
+  });
+
+  app.post(PASSWORD_PATH, async (request, response) => {
+    const texts = readTexts(request, ['password', 'newPassword']);
+    if (!texts) {
+      fail(response, { error: 'invalid_request' });
+      return;
+    }
+    const result = await auth.changePassword(
+      response.locals.session as Session,
+      texts.password,
+      texts.newPassword,
+    );
+    // After the answer, so that this page has its new session before its old
+    // connection closes. Until then the old one gets nothing more.
+    if (result.ok) response.once('close', result.announce);
+    answerSignIn(request, response, result);
   });
 
   app.get(AI_STATUS_PATH, async (_request, response) => {

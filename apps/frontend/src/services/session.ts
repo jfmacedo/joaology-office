@@ -4,6 +4,7 @@ import {
   isSessionState,
   LOGIN_PATH,
   LOGOUT_PATH,
+  PASSWORD_PATH,
   SESSION_PATH,
   SETUP_PATH,
   type ApiError,
@@ -42,6 +43,14 @@ export const signIn = (password: string) => post(LOGIN_PATH, { password });
 
 export const setUp = (setupCode: string, password: string) =>
   post(SETUP_PATH, { setupCode, password });
+
+/** The answer holds the new session, because all earlier ones have ended. */
+export const changePassword = (
+  password: string,
+  newPassword: string,
+  csrfToken: string,
+) =>
+  post(PASSWORD_PATH, { password, newPassword }, { [CSRF_HEADER]: csrfToken });
 
 export const signOut = (csrfToken: string) =>
   post(LOGOUT_PATH, {}, { [CSRF_HEADER]: csrfToken });

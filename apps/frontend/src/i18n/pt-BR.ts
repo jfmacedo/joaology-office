@@ -114,8 +114,17 @@ export const ptBR: Messages = {
     setupCode: 'Código de configuração do terminal',
     newPassword: 'Nova senha',
     repeatPassword: 'Repita a senha',
-    passwordRule: (length) =>
-      `Pelo menos ${length} caracteres. Uma frase com várias palavras funciona bem.`,
+    passwordRule: (least, good) =>
+      `Pelo menos ${least} caracteres, de preferência ${good} ou mais. Uma frase com várias palavras funciona bem.`,
+    passwordProblems: {
+      too_short: () => 'Ainda é curta demais.',
+      too_long: (most) => `Longa demais. No máximo ${most} caracteres.`,
+      guessable: () =>
+        'Fácil demais de adivinhar: palavra comum, nome, data ou sequência. Acrescente outras palavras.',
+    },
+    passwordShort: (good) =>
+      `Permitida. ${good} caracteres ou mais são mais seguros.`,
+    passwordFine: 'O comprimento é bom.',
     different: 'As senhas não são iguais.',
     setupSubmit: 'Salvar e entrar',
     wait: (minutes, one) =>
@@ -123,7 +132,10 @@ export const ptBR: Messages = {
     errors: {
       invalid_password: 'A senha não está correta.',
       invalid_setup_code: 'O código de configuração não está correto.',
-      weak_password: 'Esta senha é curta ou simples demais.',
+      weak_password:
+        'Esta senha é curta demais, longa demais ou fácil de adivinhar.',
+      password_unchanged: 'Esta já é a sua senha. Escolha outra.',
+      outdated: 'A senha mudou nesse meio-tempo. Tente de novo.',
       forbidden_origin:
         'O backend recusou este endereço. Abra http://127.0.0.1:5173.',
       unreachable: 'O backend não respondeu. Tente de novo.',
@@ -492,6 +504,18 @@ export const ptBR: Messages = {
     accountHelp:
       'Seu acesso dura até 12 horas. Sair fecha o escritório neste navegador.',
     signOut: 'Sair',
+    security: {
+      title: 'Segurança',
+      change: 'Mudar senha',
+      changeHelp:
+        'Isto encerra o acesso em todos os outros navegadores e interrompe respostas que estão sendo escritas. Seus dados continuam como estão.',
+      present: 'Senha atual',
+      submit: 'Mudar senha',
+      changed: 'A senha foi mudada. Todas as outras sessões foram encerradas.',
+      forgotten: 'Senha esquecida',
+      forgottenHelp:
+        'Ela só pode ser removida neste Mac, em um terminal na pasta do projeto. Depois você escolhe uma nova com um código de configuração, e todos os seus dados continuam. Execute:',
+    },
     saved:
       'Estas configurações são salvas neste navegador. O escritório guarda uma cópia criptografada, para que os backups as incluam.',
     view: 'Visualização 3D',
