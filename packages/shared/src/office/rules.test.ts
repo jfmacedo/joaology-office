@@ -7,6 +7,7 @@ import { Pathfinder } from './pathfinder.ts';
 import { PLACEMENTS, type Placement } from './placements.ts';
 import {
   AVAILABLE_ASSETS,
+  checkItem,
   checkLayout,
   FIXED_ITEMS,
   fixedReason,
@@ -134,7 +135,7 @@ describe('available furniture', () => {
   });
 
   it('knows nothing about prices, currencies or locks', () => {
-    const known = ['fixed', 'footprint', 'rug', 'seat'];
+    const known = ['fixed', 'footprint', 'name', 'rug', 'seat'];
     for (const [id, facts] of Object.entries(FURNITURE)) {
       for (const key of Object.keys(facts)) expect(known, id).toContain(key);
     }
@@ -215,6 +216,34 @@ describe('placing furniture', () => {
     expect(rulesOf(adding(item('rug', 'meetings', 1, 3)))).toContain(
       'outside-room',
     );
+  });
+});
+
+describe('checking one item while it moves', () => {
+  it('agrees with the full check, apart from what can be reached', () => {
+    const others = STANDARD_LAYOUT;
+    for (const asset of ['stool', 'long-sofa', 'rug-round'] as const) {
+      for (let x = 0.5; x < 39; x += 4.7) {
+        for (let z = 0.5; z < 31; z += 3.55) {
+          const inside = ROOMS.find(
+            (one) =>
+              x >= one.x &&
+              x <= one.x + one.width &&
+              z >= one.z &&
+              z <= one.z + one.depth,
+          );
+          const moved = item(asset, inside?.id ?? 'cafe', x, z);
+          const quick = checkItem(moved, others);
+          const full = checkLayout([moved, ...others]);
+          expect(quick.problems, `${asset} ${x} ${z}`).toEqual(
+            full.problems.filter(({ rule }) => !rule.endsWith('unreachable')),
+          );
+          expect(quick.warnings).toEqual(
+            full.warnings.filter(({ items }) => items.includes('new-1')),
+          );
+        }
+      }
+    }
   });
 });
 

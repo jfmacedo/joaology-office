@@ -245,16 +245,78 @@ const routeAreas = (routes: readonly Route[]): Rect[] =>
     depth: Math.abs(to[1] - from[1]) + 2 * ROUTE_REACH,
   }));
 
-/** Every pair of overlapping areas in which at least one item can move. */
-function overlappingPairs(
-  movable: readonly { id: string; area: Rect }[],
-  fixed: readonly { id: string; area: Rect }[],
-): (readonly [string, string])[] {
-  return movable.flatMap((item, index) =>
-    [...movable.slice(index + 1), ...fixed]
-      .filter((other) => overlap(item.area, other.area))
-      .map((other) => [item.id, other.id] as const),
-  );
+interface Area {
+  id: string;
+  area: Rect;
+  isRug: boolean;
+}
+
+function areaOf(item: LayoutItem): Area | undefined {
+  const { rug, footprint: blocked } = factsOf(item.asset);
+  const size = blocked ?? rug;
+  return size && { id: item.id, area: placedArea(item, size), isRug: !blocked };
+}
+
+/** Furniture that stands on the floor and belongs to the plan. */
+const fixedAreas = (plan: OfficePlan): Area[] =>
+  plan.fixed.flatMap((item) => (item.y === 0 ? (areaOf(item) ?? []) : []));
+
+/** Returns what checks the place of one item, apart from other furniture. */
+function createPlaceCheck(plan: OfficePlan) {
+  const walls = plan.walls.map((run) => footprint(run));
+  const entrances = entranceAreas(plan.rooms);
+  const routes = routeAreas(plan.routes);
+  return (item: LayoutItem): Rule[] => {
+    const area = areaOf(item);
+    const room = plan.rooms.find(({ id }) => id === item.roomId);
+    if (!room) return ['unknown-room'];
+    if (!area) return [];
+    const meets = (zones: readonly Rect[]) =>
+      !area.isRug && zones.some((zone) => overlap(zone, area.area));
+    const broken: [Rule, boolean][] = [
+      ['outside-room', !isWithin(area.area, room)],
+      ['touches-wall', meets(walls)],
+      ['blocks-entrance', meets(entrances)],
+      ['blocks-route', meets(routes)],
+    ];
+    return broken.flatMap(([rule, applies]) => (applies ? [rule] : []));
+  };
+}
+
+/** Overlaps of one item. Rugs only matter to each other. */
+const overlapsOf = (one: Area, others: readonly Area[]): Finding[] =>
+  others
+    .filter(
+      (other) => other.isRug === one.isRug && overlap(one.area, other.area),
+    )
+    .map((other) => ({
+      rule: one.isRug ? 'rugs-overlap' : 'overlaps',
+      items: [one.id, other.id],
+    }));
+
+const sorted = (findings: readonly Finding[]): LayoutCheck => ({
+  problems: findings.filter(({ rule }) => rule !== 'rugs-overlap'),
+  warnings: findings.filter(({ rule }) => rule === 'rugs-overlap'),
+});
+
+/**
+ * Checks one item while it is being moved. Quick enough for every movement,
+ * because it leaves out whether everything can still be reached.
+ */
+export function checkItem(
+  item: LayoutItem,
+  others: readonly LayoutItem[],
+  plan: OfficePlan = OFFICE_PLAN,
+): LayoutCheck {
+  const area = areaOf(item);
+  const standing = [
+    ...others.flatMap((other) => areaOf(other) ?? []),
+    ...fixedAreas(plan),
+  ];
+  return sorted([
+    ...createPlaceCheck(plan)(item).map((rule) => ({ rule, items: [item.id] })),
+    ...(area ? overlapsOf(area, standing) : []),
+  ]);
 }
 
 /** Checks movable furniture together with everything fixed in the office. */
@@ -273,38 +335,17 @@ export function checkLayout(
     seen.add(id);
   }
 
-  const walls = plan.walls.map((run) => footprint(run));
-  const entrances = entranceAreas(plan.rooms);
-  const routes = routeAreas(plan.routes);
-  const standing: { id: string; area: Rect }[] = [];
-  const rugs: { id: string; area: Rect }[] = [];
+  const check = createPlaceCheck(plan);
+  const areas = items.flatMap((item) => areaOf(item) ?? []);
+  const fixed = fixedAreas(plan);
   for (const item of items) {
-    const report = (rule: Rule) => problems.push({ rule, items: [item.id] });
-    const { rug, footprint: blocked } = factsOf(item.asset);
-    const size = blocked ?? rug;
-    const room = plan.rooms.find(({ id }) => id === item.roomId);
-    if (!room) report('unknown-room');
-    if (!size) continue;
-    const area = placedArea(item, size);
-    if (room && !isWithin(area, room)) report('outside-room');
-    if (!blocked) {
-      rugs.push({ id: item.id, area });
-      continue;
+    for (const rule of check(item)) {
+      problems.push({ rule, items: [item.id] });
     }
-    standing.push({ id: item.id, area });
-    if (walls.some((wall) => overlap(wall, area))) report('touches-wall');
-    if (entrances.some((zone) => overlap(zone, area))) {
-      report('blocks-entrance');
-    }
-    if (routes.some((zone) => overlap(zone, area))) report('blocks-route');
   }
-  const fixedStanding = plan.fixed.flatMap((item) => {
-    const area = item.y === 0 && placedFootprint(item);
-    return area ? [{ id: item.id, area }] : [];
+  areas.forEach((area, index) => {
+    problems.push(...overlapsOf(area, [...areas.slice(index + 1), ...fixed]));
   });
-  for (const pair of overlappingPairs(standing, fixedStanding)) {
-    problems.push({ rule: 'overlaps', items: pair });
-  }
 
   // Nobody is in this space: employees come and go, but a layout stays.
   const reachable = new Pathfinder(furnishedSpace(plan, all)).reachableFrom(
@@ -322,11 +363,5 @@ export function checkLayout(
     }
   }
 
-  return {
-    problems,
-    warnings: overlappingPairs(rugs, []).map((pair) => ({
-      rule: 'rugs-overlap',
-      items: pair,
-    })),
-  };
+  return sorted(problems);
 }
