@@ -88,7 +88,7 @@ const reply = (body: unknown, status = 200) => {
   return fetched;
 };
 const load = async (...meetings: Meeting[]) => {
-  reply({ meetings, limits, proposers: ['agent-01'] });
+  reply({ meetings, limits, proposers: ['agent-01'], next: null });
   await meetingStore.load();
 };
 const session = {
@@ -130,20 +130,34 @@ describe('the meetings page', () => {
   });
 
   it.each([
-    ['draft', {}, ['Close', 'Cancel meeting', 'Edit meeting', 'Start meeting']],
-    ['running', { spoken: 0 }, ['Close', 'Cancel meeting', 'Pause meeting']],
+    [
+      'draft',
+      {},
+      ['Close', 'Delete…', 'Cancel meeting', 'Edit meeting', 'Start meeting'],
+    ],
+    [
+      'running',
+      { spoken: 0 },
+      ['Close', 'Delete…', 'Cancel meeting', 'Pause meeting'],
+    ],
     [
       'running',
       { spoken: 1 },
-      ['Close', 'Cancel meeting', 'Pause meeting', 'End with minutes'],
+      [
+        'Close',
+        'Delete…',
+        'Cancel meeting',
+        'Pause meeting',
+        'End with minutes',
+      ],
     ],
     [
       'waiting',
       { spoken: 6, closing: true },
-      ['Close', 'Cancel meeting', 'Write the minutes'],
+      ['Close', 'Delete…', 'Cancel meeting', 'Write the minutes'],
     ],
-    ['completed', { spoken: 6, closing: true }, ['Close']],
-    ['cancelled', {}, ['Close']],
+    ['completed', { spoken: 6, closing: true }, ['Close', 'Delete…']],
+    ['cancelled', {}, ['Close', 'Delete…']],
   ] as const)('offers for a %s one %j only this', async (state, more, all) => {
     await load(meeting({ state, ...more }));
     meetingStore.show({ kind: 'meeting', id: 'one' });
@@ -169,6 +183,7 @@ describe('the meetings page', () => {
     reply({
       meetings: [],
       proposers: [],
+      next: null,
       limits: { ...limits, mostParticipants: 3, mostAgendaPoints: 9 },
     });
     await meetingStore.load();
@@ -202,7 +217,12 @@ describe('minutes', () => {
 describe('the meeting store', () => {
   it('ignores older news, and drops everything when signing out', async () => {
     const store = createMeetingStore();
-    reply({ meetings: [meeting({ version: 3 })], limits, proposers: [] });
+    reply({
+      meetings: [meeting({ version: 3 })],
+      limits,
+      proposers: [],
+      next: null,
+    });
     await store.load();
     store.apply(meeting({ version: 2, title: 'Old' }));
     expect(store.getState().meetings?.get('one')?.version).toBe(3);
@@ -210,9 +230,30 @@ describe('the meeting store', () => {
     expect(store.getState().meetings).toBeUndefined();
   });
 
+  it('adds older ended meetings, and drops deleted ones', async () => {
+    const store = createMeetingStore();
+    const page = { limits, proposers: [] };
+    reply({ ...page, meetings: [meeting()], next: 'one' });
+    await store.load();
+    const fetched = reply({
+      ...page,
+      meetings: [meeting({ id: 'old' })],
+      next: null,
+    });
+    await store.loadOlder();
+    expect(fetched).toHaveBeenCalledWith(
+      '/api/meetings?before=one',
+      expect.anything(),
+    );
+    expect([...store.getState().meetings!.keys()]).toEqual(['one', 'old']);
+    expect(store.getState().older).toBeUndefined();
+    store.remove(['one']);
+    expect([...store.getState().meetings!.keys()]).toEqual(['old']);
+  });
+
   it('ignores an answer from before the connection was lost', async () => {
     const store = createMeetingStore();
-    reply({ meetings: [meeting()], limits, proposers: [] });
+    reply({ meetings: [meeting()], limits, proposers: [], next: null });
     const loading = store.load();
     store.disconnect();
     await loading;

@@ -87,6 +87,33 @@ describe('task store', () => {
     expect(store.getState().current).toBe(false);
   });
 
+  it('drops what was deleted, also while it was not connected', async () => {
+    const store = createTaskStore();
+    const tasks = [task(), task({ id: 'two' }), task({ id: 'three' })];
+    reply({ tasks, next: null });
+    await store.load();
+    store.remove(['two']);
+    expect([...store.getState().tasks!.keys()]).toEqual(['one', 'three']);
+    store.disconnect();
+    // From a live event that comes before the list.
+    store.apply(task({ id: 'new' }));
+    reply({ tasks: [task()], next: null });
+    await store.load();
+    expect([...store.getState().tasks!.keys()]).toEqual(['one', 'new']);
+  });
+
+  it('can still reach older tasks when the last listed one is gone', async () => {
+    const store = createTaskStore();
+    reply({ tasks: [task(), task({ id: 'two' })], next: 'two' });
+    await store.load();
+    reply({ tasks: [task()], next: 'one' });
+    store.remove(['two']);
+    await vi.waitFor(() => {
+      expect(store.getState().older).toBe('one');
+    });
+    expect([...store.getState().tasks!.keys()]).toEqual(['one']);
+  });
+
   it('forgets everything at sign-out', () => {
     const store = createTaskStore();
     store.apply(task());

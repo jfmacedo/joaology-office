@@ -2,7 +2,8 @@ import { isAiProblem, type AiProblem } from './ai.ts';
 import type { ChatLanguage } from './chat.ts';
 
 /**
- * `GET` lists the meetings with their limits, `POST` adds one. Below one of
+ * `GET` lists the meetings with their limits, and older ones with `?before=`
+ * and the ID of the last ended one. `POST` adds one. Below one of
  * them: `GET`, `PATCH`, and `POST` on /start, /stop, /finish, /cancel, /tasks,
  * /attendance, /remarks, /answers and /skip. All need a session.
  */
@@ -239,6 +240,8 @@ export interface MeetingList {
   limits: MeetingLimits;
   /** Who could propose a meeting now, because there is somebody to invite. */
   proposers: readonly string[];
+  /** Where older ended meetings begin. Null if these were the last ones. */
+  next: string | null;
 }
 
 /** What came of asking an employee. */
@@ -401,13 +404,14 @@ const LIMITS = [
 
 export const isMeetingList = (value: unknown): value is MeetingList => {
   if (!isObject(value)) return false;
-  const { meetings, limits, proposers } = value;
+  const { meetings, limits, proposers, next } = value;
   return (
     Array.isArray(meetings) &&
     meetings.every(isMeeting) &&
     isObject(limits) &&
     LIMITS.every((name) => Number.isSafeInteger(limits[name])) &&
-    areTexts(proposers)
+    areTexts(proposers) &&
+    (next === null || typeof next === 'string')
   );
 };
 

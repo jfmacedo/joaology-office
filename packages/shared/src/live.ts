@@ -249,6 +249,12 @@ export type LiveEvent =
   | { type: 'task'; task: Task }
   /** A new meeting, or one that has changed. */
   | { type: 'meeting'; meeting: Meeting }
+  /** Gone for good. */
+  | {
+      type: 'deleted';
+      taskIds: readonly string[];
+      meetingIds: readonly string[];
+    }
   /** The list of files has to be loaded again. */
   | { type: 'files' }
   /** The list of memories has to be loaded again. */
@@ -331,6 +337,9 @@ function isActivity(value: unknown): value is Activity {
   );
 }
 
+const areTexts = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((one) => typeof one === 'string');
+
 const areApprovals = (value: unknown): value is ApprovalRequest[] =>
   Array.isArray(value) && value.every(isApprovalRequest);
 
@@ -361,6 +370,8 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
       return isTask(value.task);
     case 'meeting':
       return isMeeting(value.meeting);
+    case 'deleted':
+      return areTexts(value.taskIds) && areTexts(value.meetingIds);
     case 'files':
     case 'memories':
     case 'permissions':

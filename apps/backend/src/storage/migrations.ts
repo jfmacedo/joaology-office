@@ -1416,4 +1416,74 @@ export const MIGRATIONS: readonly Migration[] = [
   addAudit,
   // Requests for approval (P19 C).
   addApprovals,
+  // Deleting tasks (P20 B). A memory stays when its task is deleted, and then
+  // only says that it came from one. The rebuilt tables get every row as it
+  // was, in the same order. A saved result stays too, so what is said about it
+  // is kept with it, and `kept_complete` shows that its attempt is gone.
+  `
+  CREATE TABLE next_memories (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    created_by TEXT NOT NULL,
+    -- The one employee whose private memory it is, or shared knowledge.
+    owner_agent_id TEXT REFERENCES agents (id),
+    everyone INTEGER NOT NULL CHECK (everyone IN (0, 1)),
+    kind TEXT NOT NULL
+      CHECK (kind IN ('preference', 'project', 'instruction', 'fact')),
+    content BLOB NOT NULL CHECK (length(content) > 29),
+    origin TEXT NOT NULL CHECK (origin IN ('ceo', 'suggestion', 'automatic')),
+    suggested_by TEXT REFERENCES agents (id),
+    source TEXT CHECK (source IN ('conversation', 'task')),
+    -- Empty after the task was deleted.
+    task_id TEXT REFERENCES tasks (id) ON DELETE SET NULL,
+    model TEXT,
+    simulated INTEGER CHECK (simulated IN (0, 1)),
+    edited INTEGER NOT NULL CHECK (edited IN (0, 1)),
+    version INTEGER NOT NULL CHECK (version > 0),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    CHECK (owner_agent_id IS NULL OR everyone = 0),
+    CHECK ((origin = 'ceo') = (suggested_by IS NULL)),
+    CHECK ((origin = 'ceo') = (source IS NULL)),
+    CHECK ((origin = 'ceo') = (model IS NULL)),
+    CHECK ((origin = 'ceo') = (simulated IS NULL)),
+    CHECK (task_id IS NULL OR coalesce(source = 'task', 0))
+  ) STRICT;
+  INSERT INTO next_memories SELECT * FROM memories ORDER BY rowid;
+
+  CREATE TABLE next_grants (
+    memory_id TEXT NOT NULL REFERENCES next_memories (id) ON DELETE CASCADE,
+    agent_id TEXT REFERENCES agents (id),
+    department_id TEXT REFERENCES departments (id),
+    UNIQUE (memory_id, agent_id),
+    UNIQUE (memory_id, department_id),
+    CHECK ((agent_id IS NULL) <> (department_id IS NULL))
+  ) STRICT;
+  INSERT INTO next_grants SELECT * FROM memory_grants ORDER BY rowid;
+
+  CREATE TABLE next_turn_memories (
+    turn_id INTEGER NOT NULL
+      REFERENCES conversation_turns (id) ON DELETE CASCADE,
+    memory_id TEXT NOT NULL REFERENCES next_memories (id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version > 0),
+    PRIMARY KEY (turn_id, memory_id)
+  ) STRICT;
+  INSERT INTO next_turn_memories SELECT * FROM turn_memories ORDER BY rowid;
+
+  -- In this order. Otherwise the last one would take the others with it.
+  DROP TABLE turn_memories;
+  DROP TABLE memory_grants;
+  DROP TABLE memories;
+  ALTER TABLE next_memories RENAME TO memories;
+  ALTER TABLE next_grants RENAME TO memory_grants;
+  ALTER TABLE next_turn_memories RENAME TO turn_memories;
+  CREATE INDEX memories_by_owner ON memories (owner_agent_id);
+  CREATE INDEX turn_memories_by_memory ON turn_memories (memory_id);
+
+  ALTER TABLE files ADD COLUMN kept_model TEXT;
+  ALTER TABLE files ADD COLUMN kept_simulated INTEGER
+    CHECK (kept_simulated IN (0, 1));
+  ALTER TABLE files ADD COLUMN kept_complete INTEGER
+    CHECK (kept_complete IS NULL OR (kept_complete IN (0, 1)
+      AND execution_id IS NULL AND origin = 'generated'));
+  `,
 ];

@@ -632,7 +632,8 @@ export const ptBR: Messages = {
             'Títulos, descrições, planos e resultados. Não quem, quando e a situação.',
           change:
             'Tarefas que não estão em andamento, concluídas ou divididas. Os resultados ficam como estão.',
-          remove: 'Ainda não é possível.',
+          remove:
+            'Em Tarefas, uma missão sempre inteira. Resultados que você salvou ficam para você, se não os excluir também.',
         },
         meetings: {
           name: 'Reuniões',
@@ -641,7 +642,8 @@ export const ptBR: Messages = {
           encrypted:
             'Título, objetivo, pauta, o que foi dito e a ata. Não quem nem quando.',
           change: 'Reuniões que ainda não começaram.',
-          remove: 'Ainda não é possível.',
+          remove:
+            'Em Reuniões, uma de cada vez, com as tarefas criadas a partir dela.',
         },
         memories: {
           name: 'Memórias',
@@ -665,8 +667,9 @@ export const ptBR: Messages = {
           encrypted:
             'Personalidade, responsabilidades e permissões. Não nomes, cargos e departamentos.',
           change:
-            'Perfil e permissões. Versões anteriores continuam guardadas.',
-          remove: 'Não é possível. Permissões podem ser retiradas.',
+            'Perfil e permissões. Versões anteriores ficam até você excluí-las.',
+          remove:
+            'Versões anteriores de um perfil, em Equipe. Funcionários e permissões não podem ser excluídos, mas permissões podem ser retiradas.',
         },
         approvals: {
           name: 'Pedidos de aprovação',
@@ -674,7 +677,8 @@ export const ptBR: Messages = {
           encrypted:
             'Os detalhes, que são apagados quando um pedido termina. Não quem, o tipo e quando.',
           change: 'Não é possível, para que o registro seja confiável.',
-          remove: 'Sozinho, 90 dias depois de o pedido terminar.',
+          remove:
+            'Sozinho, 90 dias depois de o pedido terminar, ou com a sua tarefa.',
         },
         audit: {
           name: 'Registro de auditoria',
@@ -690,7 +694,7 @@ export const ptBR: Messages = {
             'Nada. Contém quem, quando, para quê, qual modelo e a duração, e nenhum texto.',
           change: 'Não é possível.',
           remove:
-            'Ainda não é possível. Também fica depois que você exclui uma conversa.',
+            'Ainda não é possível. Também fica depois que você exclui uma conversa, tarefa ou reunião.',
         },
         settings: {
           name: 'Seu nome e configurações',
@@ -835,6 +839,7 @@ export const ptBR: Messages = {
       'recovery-key-changed': 'Nova chave de recuperação no terminal',
       'keychain-renewed': 'Nova entrada nas Chaves no terminal',
       'data-exported': 'Dados foram exportados',
+      'data-deleted': 'Dados foram excluídos definitivamente',
     },
     reasons: {
       access_revoked: 'Uma permissão foi retirada',
@@ -1559,7 +1564,52 @@ export const ptBR: Messages = {
     },
   },
 
+  deletion: {
+    open: 'Excluir…',
+    title: (name) => `Excluir “${name}” definitivamente?`,
+    allVersions: 'Excluir todas as versões anteriores…',
+    onlyMission:
+      'Esta tarefa faz parte de uma missão. Ela só pode ser excluída com a missão inteira.',
+    forGood:
+      'Tudo o que está listado aqui é excluído junto do escritório. Isso não pode ser desfeito.',
+    tasks: 'Tarefas',
+    meetings: 'Reuniões',
+    files: 'Resultados salvos',
+    unreadable: 'Este nome não pode ser lido',
+    versions: (numbers) =>
+      `Versões anteriores do perfil: ${numbers}. A versão atual fica.`,
+    approvals: (count) =>
+      `Pedidos de aprovação encerrados que também são excluídos: ${count}.`,
+    memories: (count) =>
+      `Memórias destas tarefas que ficam: ${count}. Quem pode usá-las não muda. Só a ligação com a tarefa some.`,
+    backups:
+      'Backups anteriores e cópias de atualização ainda podem conter estes dados, criptografados. Restaurar um deles traz tudo de volta.',
+    outside:
+      'Arquivos que você salvou fora do escritório e exportações não são excluídos. O registro de auditoria anota que tipo de dado foi excluído e quanto, sem nomes nem textos.',
+    deleteFiles: 'Excluir também os resultados salvos',
+    filesStay:
+      'Eles ficam em Arquivos como “Só eu”. Os funcionários não podem mais usá-los, mesmo que você os tenha compartilhado.',
+    filesGo:
+      'Eles são excluídos definitivamente, também onde outro trabalho os utiliza.',
+    running:
+      'Algo aqui ainda está em andamento ou na fila. Cancele primeiro e depois verifique de novo.',
+    again: 'Verificar de novo',
+    confirm: 'Excluir definitivamente',
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre de novo.',
+      unreachable:
+        'O backend não respondeu. Verifique de novo para saber se foi excluído.',
+      not_saved: 'Não funcionou, então nada foi excluído. Tente de novo.',
+      invalid_password: 'Essa não é a sua senha. Nada foi excluído.',
+      too_many_attempts: 'Tentativas demais. Espere um minuto e tente de novo.',
+      outdated:
+        'Algo mudou, então nada foi excluído. Veja primeiro a nova lista.',
+      running: 'Algo está em andamento de novo, então nada foi excluído.',
+      gone: 'Isto não existe mais ou não pode ser excluído sozinho.',
+    },
+  },
   meetings: {
+    showOlder: 'Mostrar reuniões encerradas mais antigas',
     noneTitle: 'Ainda não há reuniões.',
     noneText:
       'Prepare a primeira com “Nova reunião” ou pergunte a um funcionário, em uma tarefa, se uma reunião ajudaria.',
@@ -1846,8 +1896,8 @@ export const ptBR: Messages = {
     withheld: 'Algo ficou de fora porque parecia um segredo.',
     reviewNow: 'Revisar agora',
     used: (count, one) => `Recebeu ${count} ${one ? 'memória' : 'memórias'}`,
-    suggestedBy: (name, model, fromTask) =>
-      `Sugerida por ${name} com ${model}, a partir de uma ${fromTask ? 'tarefa' : 'conversa'}.`,
+    suggestedBy: (name, model, source) =>
+      `Sugerida por ${name} com ${model}, a partir de uma ${{ task: 'tarefa', deleted: 'tarefa que foi excluída', conversation: 'conversa' }[source]}.`,
     edited: 'Você mudou o texto.',
     automatic: 'Salva automaticamente.',
     shown: (shown, all) => `${shown} de ${all} memórias`,

@@ -631,7 +631,8 @@ export const enGB = {
             'Titles, descriptions, plans and results. Not who, when and the state.',
           change:
             'Tasks that are not running, completed or divided. Results stay as they are.',
-          remove: 'Not possible yet.',
+          remove:
+            'In Tasks, a mission always as a whole. Results you saved stay for you, unless you delete them too.',
         },
         meetings: {
           name: 'Meetings',
@@ -640,7 +641,7 @@ export const enGB = {
           encrypted:
             'Title, purpose, agenda, what was said and the minutes. Not who and when.',
           change: 'Meetings that have not started.',
-          remove: 'Not possible yet.',
+          remove: 'In Meetings, one at a time, with the tasks made from it.',
         },
         memories: {
           name: 'Memories',
@@ -662,8 +663,10 @@ export const enGB = {
           users: 'You. Each employee is given their own profile.',
           encrypted:
             'Personality, responsibilities and permissions. Not names, roles and departments.',
-          change: 'Profile and permissions. Earlier versions stay stored.',
-          remove: 'Not possible. Permissions can be taken away.',
+          change:
+            'Profile and permissions. Earlier versions stay until you delete them.',
+          remove:
+            'Earlier versions of a profile, in Team. Employees and permissions can’t be deleted, but permissions can be taken away.',
         },
         approvals: {
           name: 'Requests for approval',
@@ -671,7 +674,8 @@ export const enGB = {
           encrypted:
             'The details, which are erased when a request is over. Not who, what kind and when.',
           change: 'Not possible, so that the record can be trusted.',
-          remove: 'By itself, 90 days after the request is over.',
+          remove:
+            'By itself, 90 days after the request is over, or with its task.',
         },
         audit: {
           name: 'Audit log',
@@ -687,7 +691,7 @@ export const enGB = {
             'Nothing. It holds who, when, for what, which model and how long, and no text.',
           change: 'Not possible.',
           remove:
-            'Not possible yet. It also stays after you delete a conversation.',
+            'Not possible yet. It also stays after you delete a conversation, task or meeting.',
         },
         settings: {
           name: 'Your name and settings',
@@ -829,6 +833,7 @@ export const enGB = {
       'recovery-key-changed': 'New recovery key in the terminal',
       'keychain-renewed': 'New Keychain entry in the terminal',
       'data-exported': 'Data was exported',
+      'data-deleted': 'Data was deleted for good',
     },
     reasons: {
       access_revoked: 'A permission was taken away',
@@ -1576,7 +1581,52 @@ export const enGB = {
   },
 
   /** Discussions of several employees, which only the CEO starts. */
+  /** Deleting tasks, meetings and earlier profiles for good. */
+  deletion: {
+    open: 'Delete…',
+    title: (name: string) => `Delete “${name}” for good?`,
+    allVersions: 'Delete all earlier versions…',
+    onlyMission:
+      'This task is part of a mission. It can only be deleted with the whole mission.',
+    forGood:
+      'Everything listed here is deleted together from the office. This can’t be undone.',
+    tasks: 'Tasks',
+    meetings: 'Meetings',
+    files: 'Saved results',
+    unreadable: 'This name can’t be read',
+    versions: (numbers: string) =>
+      `Earlier versions of the profile: ${numbers}. The current version stays.`,
+    approvals: (count: string) =>
+      `Requests for approval that are over and go too: ${count}.`,
+    memories: (count: string) =>
+      `Memories from these tasks that stay: ${count}. Who can use them doesn’t change. Only the link to the task goes.`,
+    backups:
+      'Earlier backups and upgrade copies can still hold this data, encrypted. Restoring one brings it back.',
+    outside:
+      'Files you saved outside the office and exports are not deleted. The audit log records what kind of data was deleted and how much, without names or texts.',
+    deleteFiles: 'Also delete the saved results',
+    filesStay:
+      'They stay in Files as “Only me”. Employees can no longer use them, also if you had shared them.',
+    filesGo: 'They are deleted for good, also where other work uses them.',
+    running:
+      'Something here is still going on or waiting in the queue. Cancel it first, and then check again.',
+    again: 'Check again',
+    confirm: 'Delete for good',
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable:
+        'The backend did not answer. Check again to see whether it was deleted.',
+      not_saved: 'This did not work, so nothing was deleted. Try again.',
+      invalid_password: 'That is not your password. Nothing was deleted.',
+      too_many_attempts: 'Too many attempts. Wait a minute and try again.',
+      outdated:
+        'Something has changed, so nothing was deleted. Look at the new list first.',
+      running: 'Something is going on again, so nothing was deleted.',
+      gone: 'This no longer exists, or can’t be deleted alone.',
+    },
+  },
   meetings: {
+    showOlder: 'Show older ended meetings',
     noneTitle: 'No meetings yet.',
     noneText:
       'Prepare the first one with “New meeting”, or ask an employee in a task whether one would help.',
@@ -1868,8 +1918,12 @@ export const enGB = {
     reviewNow: 'Review now',
     used: (count: string, one: boolean) =>
       `Received ${count} ${one ? 'memory' : 'memories'}`,
-    suggestedBy: (name: string, model: string, fromTask: boolean) =>
-      `Suggested by ${name} with ${model}, from ${fromTask ? 'a task' : 'a conversation'}.`,
+    suggestedBy: (
+      name: string,
+      model: string,
+      source: 'task' | 'deleted' | 'conversation',
+    ) =>
+      `Suggested by ${name} with ${model}, from ${{ task: 'a task', deleted: 'a task that was deleted', conversation: 'a conversation' }[source]}.`,
     edited: 'You changed the words.',
     automatic: 'Saved automatically.',
     shown: (shown: string, all: string) => `${shown} of ${all} memories`,

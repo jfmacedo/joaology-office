@@ -80,8 +80,11 @@ const sending = (
   body: JSON.stringify(body),
 });
 
-export const loadMeetings = (): Promise<MeetingList | MeetingFailure> =>
-  ask('', isMeetingList);
+/** The first page, or the one after an ended meeting. */
+export const loadMeetings = (
+  before?: string,
+): Promise<MeetingList | MeetingFailure> =>
+  ask(before ? `?before=${encodeURIComponent(before)}` : '', isMeetingList);
 
 /** With everything that was said, and the minutes. */
 export const loadMeeting = (

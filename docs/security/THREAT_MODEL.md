@@ -518,7 +518,7 @@ P19 F added tests and no new control. The office runs as a real process, and is 
 
 ## Controls built in P20 A
 
-The CEO can see what is stored and save a readable copy, see [Privacy](../architecture/ARCHITECTURE.md#privacy). Nothing new can be deleted yet.
+The CEO can see what is stored and save a readable copy, see [Privacy](../architecture/ARCHITECTURE.md#privacy). Deleting followed in [P20 B](#controls-built-in-p20-b).
 
 | Risk | Control |
 |---|---|
@@ -535,6 +535,31 @@ The CEO can see what is stored and save a readable copy, see [Privacy](../archit
 - Somebody who uses the unlocked Mac and knows the password can export everything. The entry in the audit log stays.
 - A row that was removed from the database is missing in the export without a sign, except in the audit log.
 - While an export is made, the office answers nothing else. With very much data this can take some seconds.
+
+## Controls built in P20 B
+
+The CEO can delete tasks, missions, meetings and earlier versions of profiles for good, see [Permanent deletion](../architecture/ARCHITECTURE.md#permanent-deletion).
+
+| Risk | Control |
+|---|---|
+| T09 | Both routes need the session, the CSRF token and the right origin. Deleting also needs the password, and the session must still be open after it was checked. No tool and no employee can delete. |
+| Deleting something else than what was shown | The preview has a digest of every ID, version and state. It is compared again in the transaction that deletes. |
+| T03 | Saved results become private to the CEO in the same transaction. They stay closed for employees in an own workspace, because their sources are no longer known. The audience of memories stays the same. |
+| Invented results look real | The model and the labels for tests and incomplete texts are kept with the file. |
+| Half a deletion | One transaction with foreign keys and the entry in the audit log. Contents of files are removed afterwards, and the next start finishes what was interrupted. |
+| T08 | The audit log gets the kind, the number and an ID, never a name or a text. |
+| T13 | The upgrade to version 21 is one transaction. The copy before it is checked and encrypted first, and without it there is no upgrade. |
+
+**Checked** with synthetic data: whole groups; refused parts; changes after the preview; running, queued and waiting work; access before and after, also after a kept result was moved; damaged titles; an audit log that can't be written; processes ended by force during and right after the transaction; the upgrade with its copy, when interrupted, and with a backup of version 20; twelve deliberate mistakes in the code, which the tests noticed; the real interface in both languages.
+
+**Residual risks:**
+
+- **Earlier backups, upgrade copies, exports and files saved outside still hold what was deleted.** Restoring a backup brings it back. Cleaning up backups and upgrade copies follows in P20 C.
+- Somebody who uses the unlocked Mac and knows the password can delete data for good. The entry in the audit log and earlier backups remain.
+- The ID, kind and number of what was deleted stay in the audit log for 90 days. When and how long an employee worked stays in `ai_requests` until P20 C.
+- Words of a deleted task can still be in a memory, in a conversation or in a task that the CEO wrote separately. Nothing connects them.
+- If the CEO moves a kept result to a shared area, the employees with access to that area can read it. That is the CEO's own decision, as before.
+- An SSD can keep old blocks for some time. They are encrypted.
 
 ## Residual risks
 
@@ -587,7 +612,7 @@ These remain even if every planned control works:
 - **Older permissions:** the sealed version notices a single set that was brought back, not a set that was brought back together with its sealed version, or a whole older database. Somebody with access to the files and an older copy can therefore bring back permissions of that time. Nothing outside the database records the newest version.
 - Who has how many versions of permissions, when they changed and how long they are stays readable in the database, never what they allow.
 - Who may use a memory, its kind, dates and origin stay readable in the database.
-- Tasks can't be deleted yet, so their encrypted texts stay in the database.
+- Tasks and meetings stay in the database until the CEO deletes them.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.
 - Implementation errors and weaknesses in code isolation. Running code is off for this reason, see [Controls built in P18 B](#controls-built-in-p18-b).

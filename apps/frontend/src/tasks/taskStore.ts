@@ -37,6 +37,8 @@ export function createTaskStore() {
   let state = NEW;
   /** Changes when the connection is lost or the CEO signs out. */
   let connection = 0;
+  /** Known from before the connection was lost. */
+  let unsure: readonly string[] = [];
   const listeners = new Set<() => void>();
 
   const update = (change: Partial<TaskStoreState>) => {
@@ -58,6 +60,26 @@ export function createTaskStore() {
     update({ view: { ...state.view, ...view } });
   };
 
+  /** After connecting, because changes may have been missed. */
+  async function load(): Promise<TaskFailure | undefined> {
+    const before = connection;
+    const answer = await loadTasks();
+    if (before !== connection) return undefined;
+    if (typeof answer === 'string') return answer;
+    const tasks = merge(answer.tasks);
+    // Whatever was deleted while nobody told this page is no longer listed.
+    for (const id of unsure) {
+      if (!answer.tasks.some((one) => one.id === id)) tasks.delete(id);
+    }
+    unsure = [];
+    update({
+      tasks,
+      older: answer.next ?? undefined,
+      current: true,
+    });
+    return undefined;
+  }
+
   return {
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -67,16 +89,7 @@ export function createTaskStore() {
     },
     getState: () => state,
 
-    /** After connecting, because changes may have been missed. */
-    async load(): Promise<TaskFailure | undefined> {
-      const before = connection;
-      const answer = await loadTasks();
-      if (before !== connection) return undefined;
-      if (typeof answer === 'string') return answer;
-      const { tasks, next } = answer;
-      update({ tasks: merge(tasks), older: next ?? undefined, current: true });
-      return undefined;
-    },
+    load,
 
     /** One more page of finished tasks. */
     async loadOlder(): Promise<TaskFailure | undefined> {
@@ -96,9 +109,20 @@ export function createTaskStore() {
       update({ tasks: merge([task]) });
     },
 
+    /** Deleted for good, here or in another window. */
+    remove: (ids: readonly string[]) => {
+      if (ids.length === 0) return;
+      const tasks = new Map(state.tasks);
+      for (const id of ids) tasks.delete(id);
+      update({ tasks });
+      // Older ones would begin after one that is gone.
+      if (state.older !== undefined && ids.includes(state.older)) void load();
+    },
+
     /** What was shown stays, but may be out of date. */
     disconnect: () => {
       connection++;
+      unsure = [...(state.tasks?.keys() ?? [])];
       update({ current: false });
     },
 
@@ -107,6 +131,7 @@ export function createTaskStore() {
     /** For signing out. */
     reset: () => {
       connection++;
+      unsure = [];
       update({ ...NEW, tasks: undefined, older: undefined });
     },
   };

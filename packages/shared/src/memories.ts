@@ -47,7 +47,9 @@ export interface MemoryContent {
 
 /** Where a suggestion comes from. Only the words of the CEO are used. */
 export type MemorySource =
-  { type: 'conversation' } | { type: 'task'; taskId: string };
+  | { type: 'conversation' }
+  /** Null if the task was deleted. */
+  | { type: 'task'; taskId: string | null };
 
 /** Who has suggested it, and from what. */
 export interface MemoryOrigin {
@@ -172,7 +174,8 @@ export function isAudience(value: unknown): value is Audience {
 export const isMemorySource = (value: unknown): value is MemorySource =>
   isObject(value) &&
   (value.type === 'conversation' ||
-    (value.type === 'task' && typeof value.taskId === 'string'));
+    (value.type === 'task' &&
+      (value.taskId === null || typeof value.taskId === 'string')));
 
 const isOrigin = (value: Unknown) =>
   typeof value.agentId === 'string' &&

@@ -11,6 +11,7 @@ import { use, useEffect, useState } from 'react';
 import { Dialog } from '../app/Dialog.tsx';
 import { SessionContext } from '../auth/useSession.ts';
 import { AnswerText } from '../chat/AnswerText.tsx';
+import { DeletionDialog } from '../deletion/DeletionDialog.tsx';
 import { UsedFiles } from '../files/FilePicker.tsx';
 import { TaskFiles } from '../files/TaskFiles.tsx';
 import { useI18n } from '../i18n/I18n.ts';
@@ -138,6 +139,7 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
   const [details, setDetails] = useState<TaskDetails>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<TaskFailure>();
+  const [deleting, setDeleting] = useState(false);
   const { id, version, state, title, description, assigneeId, priority } = task;
   const { tasks } = useTaskState();
   const { executions, plan, messages } = details ?? {};
@@ -189,6 +191,18 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
   const unfinished = details?.unfinished ?? [];
   const kind = complete && leftOut.length > 0 ? 'partial' : complete;
   const isOpen = task.plan === 'proposed' || task.plan === 'incomplete';
+  if (deleting) {
+    return (
+      <DeletionDialog
+        title={t.deletion.title(title)}
+        target={{ type: 'task', id }}
+        onClose={() => {
+          setDeleting(false);
+        }}
+        onDeleted={onClose}
+      />
+    );
+  }
   return (
     <Dialog title={title} className="task-dialog" onClose={onClose}>
       <div className="task-detail">
@@ -291,6 +305,7 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
         {paused && (canStart(task) || isOpen || kind) && (
           <p className="secondary">{t.tasks.pausedHelp}</p>
         )}
+        {task.part && <p className="secondary">{t.deletion.onlyMission}</p>}
       </div>
       <div role="alert" className="problem">
         {failure && t.tasks.failures[failure]}
@@ -299,6 +314,16 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
         <button type="button" autoFocus onClick={onClose}>
           {t.tasks.close}
         </button>
+        {!task.part && (
+          <button
+            type="button"
+            onClick={() => {
+              setDeleting(true);
+            }}
+          >
+            {t.deletion.open}
+          </button>
+        )}
         {canCancel(state) && (
           <button
             type="button"

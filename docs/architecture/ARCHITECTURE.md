@@ -134,7 +134,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET /api/tasks/delegates` | Who can plan with whom, from the permissions as they are now |
 | `POST /api/tasks/:taskId/plan/accept` | Turn the chosen parts of this plan into tasks. Sending the same again adds nothing. Refused with 409 if the plan is no longer open, or if a permission or limit doesn't allow it, and with 423 during a pause |
 | `POST /api/tasks/:taskId/plan/reject` | Reject this plan |
-| `GET /api/meetings` | All open meetings and the latest 200 ended ones, the limits, and who can be asked for a proposal |
+| `GET /api/meetings` | All open meetings and the latest 200 ended ones, the limits, and who can be asked for a proposal. `next` is set if there are more. With `before`, the ended ones before that meeting |
 | `POST /api/meetings` | Prepare a meeting. The page chooses the ID, so sending it twice adds one |
 | `GET /api/meetings/:meetingId` | One with everything that was said, and its minutes |
 | `PATCH /api/meetings/:meetingId` | Change a meeting that has not started, with the `version` that was seen |
@@ -206,7 +206,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `meeting_answers` | Who was asked for an answer to which remark, and whether it is open, given or skipped |
 | `meeting_memories` | Which memories have gone into a contribution, by ID and version. Never their words |
 | `meeting_tasks` | Which action item has become which task |
-| `files` | What is known about each file: name, area, employee, kind, size, origin and version |
+| `files` | What is known about each file: name, area, employee, kind, size, origin and version. If its task was deleted, also the model and whether the text was complete or invented for a test |
 | `task_files` | Which files belong to which tasks, as input or as output |
 | `memories` | What employees may remember: the encrypted words, kind, owner, origin and version |
 | `memory_grants` | Which employees and departments may use shared knowledge |
@@ -223,7 +223,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
 - **At every start** the file is checked for damage, missing migrations are applied in one transaction, and entries that belong to nothing undo the whole change.
-- **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a [backup](#backups).
+- **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a [backup](#backups). Since P20 B the copy itself is checked for damage and for its version before it is encrypted. Without a good copy nothing is changed.
 - **Transactions:** everything that belongs together goes through `inTransaction`, which does all or nothing.
 - **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
 - **Later tables** can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
@@ -264,7 +264,7 @@ All of them need a real terminal window, so that no key ends in a log.
 - **Used by** conversations, for who can be talked to, the personality and the first language, and by the [gateway](#security-gateway), for permissions.
 - **Can be changed** since P18 C, in *Employee settings* in the profile: the personality, up to 200 characters on one line, the responsibilities, and the preferred language, `auto`, `en-GB` or `pt-BR`. `auto` follows the interface. Name, role, department, workstation and avatar can't be changed through the API.
 - **Responsibilities** are written in English and in Portuguese, each on its own: up to 8 lines of 120 characters, and 400 characters together, because they are part of every request. The instructions use the English ones. If one language is empty, the other one is used and shown, and both can't be empty. Nothing is translated automatically.
-- **Every version is kept.** The CEO can bring an earlier one back. It becomes a new version that says where it is from, so this can be undone too. Permissions aren't part of a profile and never come back with it. An earlier version that can't be read is left out of the list, and can't be brought back.
+- **Every version is kept** until the CEO [deletes](#permanent-deletion) it. The present one can't be deleted. The CEO can bring an earlier one back. It becomes a new version that says where it is from, so this can be undone too. Permissions aren't part of a profile and never come back with it. An earlier version that can't be read is left out of the list, and can't be brought back.
 - **Shown as stored:** the profile and the Team page read the responsibilities from the backend. What the program contains is only the start of a new office, and what is shown until the backend has answered.
 - **Upgrade to version 17:** employees get the Portuguese responsibilities where the English ones are still the original ones. For a text of the CEO's own, the Portuguese one stays empty. Nothing that was stored before is written again.
 
@@ -490,7 +490,7 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 - **Completed** needs a complete text. An empty one is a failure. One that reached the length limit of 1,024 tokens is a failure too, and its text is kept and labelled as incomplete.
 - **Nothing is tried again by itself** after a failure. The CEO starts it again, and every attempt is kept.
 - **Signing out or closing the page** doesn't stop tasks.
-- **No deletion yet:** a task can be cancelled but not deleted.
+- **Deleting:** since P20 B, alone or as a whole mission, see [Permanent deletion](#permanent-deletion).
 
 | From | To |
 |---|---|
@@ -724,6 +724,8 @@ Built in P18 D, in `files/reading.ts` and `files/prompt.ts`. The choices are rec
 
 Later pictures, reports and other documents of an AI use the same way: origin `generated`, the attempt that made them, and the relation `output` to the task. They need no other table. The Reports page (P23) and generated images (P24 C) build on it.
 
+**After its task was deleted,** a saved result belongs to the CEO alone (`ceo-private`) and points to no attempt. Nobody knows any more what it was based on. So an employee can't read it in an own workspace either, only after the CEO has moved it to a shared area.
+
 ### After a crash
 
 An entry is `storing` until its content is complete, and `deleting` until it is gone. At the next start both are removed. Contents that the database doesn't know are reported and left alone, because they can belong to a newer database when an older copy was put back.
@@ -824,7 +826,7 @@ A memory is one short text of at most 600 characters. Its kind is preference, pr
 - **On request:** *Suggest memories* in a conversation or a task asks the employee. It isn't done after every answer, because it costs time on the local model. The request waits in the normal [queue](#queue), and can be paused and cancelled like every other.
 - **From the CEO's words only:** answers of a model are never used as a source. At most three suggestions are taken from one request, and at least half of the topics of each must occur in what the CEO wrote. What is already known is left out.
 - **Confirmed by the CEO:** a suggestion can be corrected, given to others or discarded. Until it is confirmed it is only in the backend's memory, nobody uses it, and signing out or a restart removes it.
-- **Origin:** a saved memory keeps whether the CEO wrote it or who suggested it, with which model and from what, and whether the CEO changed the words.
+- **Origin:** a saved memory keeps whether the CEO wrote it or who suggested it, with which model and from what, and whether the CEO changed the words. If the task behind it was deleted, the memory stays and says so, without an ID.
 
 ### Manual and automatic
 
@@ -935,14 +937,14 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 | Work | A file was read, with its version and area. A file or a part of a plan was refused, and why. Work had to stop because something was taken away |
 | Approvals | Requested, approved, denied, expired, withdrawn with the reason, used and how that ended, by ID with the task and the file. Damaged requests, and a clock that was set back |
 | Office | Emergency pause and its end |
-| Privacy | A kind of data was exported, and how many entries, since P20 A. Never what was in it |
+| Privacy | A kind of data was exported, since P20 A, or deleted for good, since P20 B, and how many entries. For a deletion also the ID of the task, meeting or employee. Never a name or a text |
 | Backups | Made, failed, deleted, damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
 
 - **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
 - **Reviewed alerts** are an entry too, since P19 E, with the first and the last number that the CEO has seen.
 - **Repeated refusals:** the first one is an entry at once. The same one again is only counted, and after ten minutes an entry says how often. This also happens before a successful sign-in and at the end. With more than 200 different ones at the same time, further ones are counted without their details. So nobody can fill the log.
 - **If nothing can be saved,** there are two rules:
-  - `demand` is for changes of permissions, for exports, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
+  - `demand` is for changes of permissions, for exports, for permanent deletion of tasks, meetings and profile versions, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
   - `record` is for everything else, such as the pause, signing in and out, passwords, tasks and restoring. It never fails. Up to 500 entries wait in memory and keep their time. It is tried again every minute, so a blocked database delays only the first one. The terminal says so, and later an entry says how many were lost.
 - **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
 - **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.
@@ -972,12 +974,14 @@ Built in P19 E, without a change of the database. Its own entry in the sidebar o
 
 ## Privacy
 
-Built in P20 A, without a change of the database. It is the fifth part of the Security Center, and Settings has a link to it. The choices are in [OD-28](../roadmap/OPEN_DECISIONS.md#od-28-privacy-data-protection-and-security-recovery). The backend part is `privacy`.
+Built in P20 A. It is the fifth part of the Security Center, and Settings has a link to it. The choices are in [OD-28](../roadmap/OPEN_DECISIONS.md#od-28-privacy-data-protection-and-security-recovery). The backend part is `privacy`.
 
 | Route | What it does |
 |---|---|
 | `GET /api/privacy` | For each of ten kinds of data, how many entries there are and when the oldest was made. No text |
 | `POST /api/privacy/export` | The chosen kinds as one JSON file, with the password again |
+| `POST /api/privacy/deletion/preview` | Everything that would be deleted together, and a `digest` of it. Changes nothing |
+| `POST /api/privacy/deletion` | Delete it, with that `digest`, the password again, and whether saved results go too. Refused with 409 and `outdated` if anything has changed, or `work_running` |
 
 - **One list:** `tables.ts` says for every table to which kind it belongs, how its encrypted texts are opened, and what is left out. Other tables are listed with the reason why they are neither shown nor exported. A test compares the list with the real database, so a new table or an encrypted column can't be forgotten.
 - **The export** holds all rows of a kind, also those that no page lists, such as earlier attempts and profiles. The columns keep their names, and times are written as dates. The contents of files are not in it, only their list.
@@ -987,6 +991,27 @@ Built in P20 A, without a change of the database. It is the fifth part of the Se
 - **Correcting** happens where the data is used. The page only leads there. Sent messages and finished results can't be changed.
 - **Older finished tasks:** the Task Manager gets the next 500 with a button below the board. The search still covers only the tasks that are listed first.
 - **Measured** with 50,000 messages of 1,000 characters: about 2 s for 75 MB. The office waits during this time.
+
+### Permanent deletion
+
+Built in P20 B, in `privacy/deletion.ts`. The CEO deletes a task, a mission, a meeting or earlier versions of a profile where it is shown. No employee, model or timer can do it.
+
+| Deleted | What goes with it | What stays |
+|---|---|---|
+| A task or a mission | All parts, plans, attempts, results, messages between employees, reports and closed approvals. Meetings about it, and the tasks made from those meetings | Memories. Saved results, unless the CEO deletes them too |
+| A meeting | Contributions, remarks and minutes, and the tasks made from it | The task it was about |
+| An earlier version of a profile, or all of them | Only these versions | The present version |
+
+- **Always whole:** the group is followed until nothing new belongs to it, for example a meeting about a task that came from another meeting. One part of a mission can't be deleted alone. If only a task from a meeting is deleted, the meeting stays, and its action item can become a task again.
+- **Preview first:** the page lists everything by name and says how many memories stay. The `digest` covers every ID, version and state. In the same transaction that deletes, the group is found again and compared, so nothing is deleted that was not shown.
+- **Running work first:** while a task is queued, runs or waits, a meeting runs or an approval is open, nothing is deleted. The CEO cancels it first. A late answer of cancelled work is not saved.
+- **Never more access:** saved results become `ceo-private` in the same transaction, also if they were shared before. Who may use a memory doesn't change.
+- **Files:** in the transaction they are marked `deleting`, and their contents are removed after it. If that is interrupted, the next start finishes it.
+- **All or nothing:** the entry in the audit log is part of the transaction. If it can't be written, nothing is deleted.
+- **What remains elsewhere:** earlier backups and upgrade copies still hold the data, encrypted, and restoring one brings it back. Exports and files saved outside stay too. The dialog says so. The records in `ai_requests` and the audit log stay, without words.
+- **On the disk:** deleted content is overwritten in the database (`secure_delete`), and the write-ahead file is emptied afterwards. An SSD can still keep old blocks, which are encrypted.
+- **Older ended meetings:** the Meetings page gets the next 200 with a button, so every meeting can be reached.
+- **Upgrade to version 21:** `memories` and the two tables that refer to it are made again, because SQLite can't change their rules in place, and `files` gets three columns. Every encrypted text is copied byte for byte.
 
 ## Security gateway
 

@@ -14,6 +14,8 @@ interface MeetingView {
 export interface MeetingStoreState {
   /** Missing until the backend has answered. */
   meetings?: ReadonlyMap<string, Meeting> | undefined;
+  /** Where older ended meetings begin. Missing if there are none. */
+  older?: string | undefined;
   limits?: MeetingLimits | undefined;
   /** Who can be asked whether a meeting would help. */
   proposers: readonly string[];
@@ -29,6 +31,8 @@ export function createMeetingStore() {
   let state = NEW;
   /** Changes when the connection is lost or the CEO signs out. */
   let connection = 0;
+  /** Known from before the connection was lost. */
+  let unsure: readonly string[] = [];
   const listeners = new Set<() => void>();
 
   const update = (change: Partial<MeetingStoreState>) => {
@@ -48,6 +52,28 @@ export function createMeetingStore() {
     return meetings;
   };
 
+  /** After connecting, because changes may have been missed. */
+  async function load(): Promise<MeetingFailure | undefined> {
+    const before = connection;
+    const answer = await loadMeetings();
+    if (before !== connection) return undefined;
+    if (typeof answer === 'string') return answer;
+    const meetings = merge(answer.meetings);
+    // Whatever was deleted while nobody told this page is no longer listed.
+    for (const id of unsure) {
+      if (!answer.meetings.some((one) => one.id === id)) meetings.delete(id);
+    }
+    unsure = [];
+    update({
+      meetings,
+      older: answer.next ?? undefined,
+      current: true,
+      limits: answer.limits,
+      proposers: answer.proposers,
+    });
+    return undefined;
+  }
+
   return {
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -57,14 +83,18 @@ export function createMeetingStore() {
     },
     getState: () => state,
 
-    /** After connecting, because changes may have been missed. */
-    async load(): Promise<MeetingFailure | undefined> {
+    load,
+
+    /** One more page of ended meetings. */
+    async loadOlder(): Promise<MeetingFailure | undefined> {
       const before = connection;
-      const answer = await loadMeetings();
+      const answer = await loadMeetings(state.older);
       if (before !== connection) return undefined;
       if (typeof answer === 'string') return answer;
-      const { meetings, limits, proposers } = answer;
-      update({ meetings: merge(meetings), limits, proposers, current: true });
+      update({
+        meetings: merge(answer.meetings),
+        older: answer.next ?? undefined,
+      });
       return undefined;
     },
 
@@ -73,9 +103,20 @@ export function createMeetingStore() {
       update({ meetings: merge([meeting]) });
     },
 
+    /** Deleted for good, here or in another window. */
+    remove: (ids: readonly string[]) => {
+      if (ids.length === 0) return;
+      const meetings = new Map(state.meetings);
+      for (const id of ids) meetings.delete(id);
+      update({ meetings });
+      // Older ones would begin after one that is gone.
+      if (state.older !== undefined && ids.includes(state.older)) void load();
+    },
+
     /** What was shown stays, but may be out of date. */
     disconnect: () => {
       connection++;
+      unsure = [...(state.meetings?.keys() ?? [])];
       update({ current: false });
     },
 
@@ -86,7 +127,13 @@ export function createMeetingStore() {
     /** For signing out. */
     reset: () => {
       connection++;
-      update({ ...NEW, meetings: undefined, limits: undefined });
+      unsure = [];
+      update({
+        ...NEW,
+        meetings: undefined,
+        older: undefined,
+        limits: undefined,
+      });
     },
   };
 }

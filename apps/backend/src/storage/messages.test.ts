@@ -431,7 +431,7 @@ describe('messages', () => {
     database
       .prepare(
         `INSERT INTO files VALUES (?, 'ceo', NULL, 'ceo-private', ?,
-           'image/png', 5, ?, 'uploaded', NULL, 'stored', 1, 1, 1)`,
+           'image/png', 5, ?, 'uploaded', NULL, 'stored', 1, 1, 1, NULL, NULL, NULL)`,
       )
       .run(FILE, seal('path'), seal('checksum'));
     message(3, 2, 'assistant', 'agent-01');

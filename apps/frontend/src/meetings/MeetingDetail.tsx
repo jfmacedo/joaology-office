@@ -9,6 +9,7 @@ import {
 import { use, useEffect, useState } from 'react';
 import { Dialog } from '../app/Dialog.tsx';
 import { SessionContext } from '../auth/useSession.ts';
+import { DeletionDialog } from '../deletion/DeletionDialog.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { useAgentStates, useControl, useQueue } from '../live/liveStore.ts';
 import { SignLabel, signOf } from '../live/WorkStatus.tsx';
@@ -54,6 +55,7 @@ export function MeetingDetail({
   const [details, setDetails] = useState<MeetingDetails>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MeetingFailure>();
+  const [deleting, setDeleting] = useState(false);
   const { id, version, state, title, purpose, agenda, participants } = meeting;
   const { taskId, proposal, closing, turns } = meeting;
   const { contributions = [], remarks = [], minutes } = details ?? {};
@@ -109,6 +111,18 @@ export function MeetingDetail({
   const reason =
     state === 'waiting' ? meetingProblemText(t, meeting.problem) : undefined;
   const canStart = canStartMeeting(meeting);
+  if (deleting) {
+    return (
+      <DeletionDialog
+        title={t.deletion.title(title)}
+        target={{ type: 'meeting', id }}
+        onClose={() => {
+          setDeleting(false);
+        }}
+        onDeleted={onClose}
+      />
+    );
+  }
   return (
     <Dialog title={title} className="task-dialog" onClose={onClose}>
       <div className="task-detail">
@@ -242,6 +256,14 @@ export function MeetingDetail({
       <div className="confirm-actions">
         <button type="button" autoFocus onClick={onClose}>
           {t.tasks.close}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setDeleting(true);
+          }}
+        >
+          {t.deletion.open}
         </button>
         {canCancelMeeting(meeting) && (
           <button

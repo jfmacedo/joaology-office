@@ -266,6 +266,16 @@ export {
   type StoredData,
 } from './privacy.ts';
 export {
+  DELETION_PATH,
+  DELETION_PREVIEW_PATH,
+  isDeletionPreview,
+  isDeletionRequest,
+  isDeletionTarget,
+  type DeletionPreview,
+  type DeletionRequest,
+  type DeletionTarget,
+} from './deletion.ts';
+export {
   APPROVAL_RECORD_STATES,
   APPROVAL_RESULTS,
   AUDIT_CATEGORIES,

@@ -50,6 +50,7 @@ export const AUDIT_EVENT_TYPES = [
   'recovery-key-changed',
   'keychain-renewed',
   'data-exported',
+  'data-deleted',
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
 

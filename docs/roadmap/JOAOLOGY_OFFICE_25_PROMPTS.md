@@ -627,8 +627,9 @@ Checkpoint A — feat: add privacy overview and data export
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 Checkpoint B — feat: add permanent deletion of tasks and meetings
-- S07-08, second part: delete tasks, missions and meetings. Checks: whole groups, explicit confirmation, no wider access to saved results and memories, referential integrity, upgrade to database version 21
-- Before it starts: check that a recovery key is available.
+- S07-08, second part: delete tasks, missions, meetings and earlier profile versions, and reach all ended meetings. Checks: whole groups, a preview that is still true, explicit confirmation, no wider access to saved results and memories, referential integrity, upgrade to database version 21
+- Before it starts: check that a recovery key is available. The owner confirmed it on 2 January 2027.
+- Built, see [Permanent deletion](../architecture/ARCHITECTURE.md#permanent-deletion), with database version 21.
 - Proposed owner commit: feat: add permanent deletion of tasks and meetings
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

@@ -29,6 +29,21 @@ function protect(folder: string, file: string, name: string, cipher: Cipher) {
 
 const TEMPORARY = 'office-copy.tmp';
 
+/** Nothing is changed before there is a complete copy to go back to. */
+function checkCopy(path: string, version: number): void {
+  const copy = new DatabaseSync(path, { readOnly: true });
+  try {
+    if (
+      copy.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok' ||
+      copy.prepare('PRAGMA user_version').get()?.user_version !== version
+    ) {
+      throw new Error('A copy of the database could not be checked');
+    }
+  } finally {
+    copy.close();
+  }
+}
+
 /** Keeps the database as it was, encrypted, before it is changed. */
 export function keepCopy(
   database: DatabaseSync,
@@ -41,6 +56,7 @@ export function keepCopy(
   preparePrivateFile(temporary);
   try {
     database.prepare('VACUUM INTO ?').run(temporary);
+    checkCopy(temporary, version);
     protect(folder, TEMPORARY, `office-version-${String(version)}.db`, cipher);
   } finally {
     rmSync(temporary, { force: true });

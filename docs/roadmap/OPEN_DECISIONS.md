@@ -479,6 +479,8 @@ The owner asked for a review of whether this is possible without a redesign and 
 **Left out on purpose:** deleting single messages, one button that deletes everything, encrypted exports, and removing single entries from existing backups.
 
 - **Built in P20 A:** see [Privacy](../architecture/ARCHITECTURE.md#privacy). Without a change of the database.
+- **Built in P20 B:** see [Permanent deletion](../architecture/ARCHITECTURE.md#permanent-deletion), with database version 21. The owner named earlier profile versions and access to all ended meetings as part of it. Before it began, the owner confirmed that a recovery key is set up and that a fresh backup was checked.
+- **Follows from decision 5:** a kept result becomes private also if the CEO had shared it before.
 
 ## Requests for later interface checkpoints
 

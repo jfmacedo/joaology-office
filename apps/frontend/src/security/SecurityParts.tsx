@@ -142,7 +142,8 @@ export function factsOf(
   const isCounted =
     type === 'approvals-damaged' ||
     type === 'audit-interrupted' ||
-    type === 'data-exported';
+    type === 'data-exported' ||
+    type === 'data-deleted';
   return [
     details.test === 1 && facts.test,
     details.reason !== undefined && wordFor(reasons, String(details.reason)),

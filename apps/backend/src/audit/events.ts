@@ -118,7 +118,7 @@ const TEXTS = {
   backupId: (text: string) =>
     /^office-backup-\d{8}-\d{6}-[\da-f]{8}$/.test(text),
   kind: (text: string) => BACKUP_KINDS.some((one) => one === text),
-  /** Which kind of data was exported. */
+  /** Which kind of data was exported or deleted. */
   data: (text: string) => DATA_KINDS.some((one) => one === text),
   outcome: (text: string) => OUTCOMES.some((one) => one === text),
   /** Which audit log counts after a restore. */
@@ -239,6 +239,11 @@ export const AUDIT_EVENTS = {
   'keychain-renewed': { needs: [], may: [] },
   /** One for each kind. `count` is the number of its entries. */
   'data-exported': { needs: ['data', 'count'], may: [] },
+  /** For good. The same, and what the CEO has chosen to delete. */
+  'data-deleted': {
+    needs: ['data', 'count'],
+    may: ['taskId', 'meetingId', 'agentId', 'version'],
+  },
 } as const satisfies Record<AuditEventType, Shape>;
 
 /** What can happen very often, and is then counted. */

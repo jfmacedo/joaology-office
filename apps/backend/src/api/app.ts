@@ -43,6 +43,7 @@ import type { FigureCounter } from '../figures/figures.ts';
 import type { Files } from '../files/files.ts';
 import type { Meetings } from '../meetings/meetings.ts';
 import type { Memories } from '../memories/memories.ts';
+import type { Deletion } from '../privacy/deletion.ts';
 import type { Privacy } from '../privacy/privacy.ts';
 import type { Search } from '../search/search.ts';
 import type { SecurityCenter } from '../securityCenter/securityCenter.ts';
@@ -126,6 +127,7 @@ export interface AppOptions extends Supervision {
   search: Search;
   security: SecurityCenter;
   privacy: Privacy;
+  deletion: Deletion;
   /** Missing where there is no folder for them. */
   backups?: Backups | undefined;
   storage: Storage;
@@ -149,6 +151,7 @@ export function createApp({
   search,
   security,
   privacy,
+  deletion,
   backups,
   storage,
   figures,
@@ -331,7 +334,7 @@ export function createApp({
   );
   app.use(SEARCH_PATH, createSearchRoutes(search));
   app.use(SECURITY_PATH, createSecurityRoutes(security));
-  app.use(PRIVACY_PATH, createPrivacyRoutes(privacy, confirmation));
+  app.use(PRIVACY_PATH, createPrivacyRoutes(privacy, deletion, confirmation));
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

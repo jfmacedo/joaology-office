@@ -575,12 +575,14 @@ export function createMeetings({
   };
 
   return {
-    list: (): MeetingList => {
+    list: (before?: string): MeetingList => {
+      const { meetings, next } = store.page(before);
       const { fewestParticipants, mostParticipants } = rules;
       const { mostTurns, mostAgendaPoints, mostRunning } = rules;
       const { mostRemarks, mostAnswers, longestRemark } = rules;
       return {
-        meetings: store.list().map(shown),
+        meetings: meetings.map(shown),
+        next,
         limits: {
           fewestParticipants,
           mostParticipants,
@@ -815,6 +817,8 @@ export function createMeetings({
           signal: controller.signal,
         });
         if (!open || controller.signal.aborted) return { problem: 'cancelled' };
+        // Deleted while the employee was thinking.
+        if (!tasks.find(taskId)) return 'not_found';
         // As it is allowed now, and not as it was when the model was asked.
         const proposal = answer.complete
           ? readProposal(answer.text, {

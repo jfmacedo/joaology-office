@@ -163,7 +163,7 @@ describe('the upgrade that adds meetings', () => {
     restoreCopy(folder, 'office-version-12.db', first.cipher);
     const after = openDatabase(folder, keys, NEW);
     expectAll(after);
-    expect(createMeetingStore(after, options).list()).toEqual([]);
+    expect(createMeetingStore(after, options).page().meetings).toEqual([]);
     after.database.close();
   });
 });

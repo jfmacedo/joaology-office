@@ -31,7 +31,13 @@ export function MemoryOriginText({
   const { agentId, source, model, simulated, edited, automatic } = suggested;
   const name = findPerson(agentId, locale)?.name ?? agentId;
   return [
-    t.memories.suggestedBy(name, model, source.type === 'task'),
+    t.memories.suggestedBy(
+      name,
+      model,
+      source.type === 'task' && source.taskId === null
+        ? 'deleted'
+        : source.type,
+    ),
     ...(edited ? [t.memories.edited] : []),
     ...(automatic ? [t.memories.automatic] : []),
     ...(simulated ? [`${t.chat.simulated}.`] : []),

@@ -82,6 +82,8 @@ export const API_ERRORS = [
   /** Not a kind of file that can be kept, or not what its name says. */
   'unsupported_file',
   'weak_password',
+  /** The CEO has to cancel it before it can be deleted. */
+  'work_running',
 ] as const;
 export type ApiErrorCode = (typeof API_ERRORS)[number];
 

@@ -3313,6 +3313,7 @@ time {
   padding: 0.5rem;
 }
 
+.task-form .primary:disabled,
 .chat-form button:disabled {
   opacity: 0.5;
   cursor: default;

@@ -1,4 +1,5 @@
 // The upgrade to version 18. Synthetic data only, in temporary folders.
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ import { openDatabase, type Storage } from './database.ts';
 import { createKeyMemory } from './keychain.ts';
 import {
   conversationPlace,
+  filePlace,
   MIGRATIONS,
   partPlace,
   resultPlace,
@@ -146,22 +148,28 @@ function fill({ database, cipher }: Storage) {
 function makeOld() {
   const storage = openDatabase(folder, keys, OLD);
   fill(storage);
-  // Added with the present code, whose table of files is the same.
-  storage.database.exec(
-    'CREATE TEMP TABLE execution_files (execution_id, file_id)',
-  );
-  const added = openFiles(storage).add(
-    {
-      id: FILE,
-      path: 'synthetic-budget.txt',
-      area: 'finance-documents',
-      agentId: null,
-      taskIds: [TASK],
-    },
-    Buffer.from('Synthetic content'),
-  );
-  expect(added).toMatchObject({ id: FILE });
-  storage.database.exec('DROP TABLE temp.execution_files');
+  const { cipher, database } = storage;
+  const content = Buffer.from('Synthetic content');
+  createVault(join(base, 'files'), cipher).write(FILE, content);
+  database
+    .prepare(
+      `INSERT INTO files (id, created_by, agent_id, area, path, type, size,
+         checksum, origin, execution_id, state, version, created_at, updated_at)
+       VALUES (?, 'ceo', NULL, 'finance-documents', ?, 'text', ?, ?, 'uploaded',
+         NULL, 'stored', 1, 1, 1)`,
+    )
+    .run(
+      FILE,
+      cipher.seal(filePlace(FILE, 'path'), 'synthetic-budget.txt'),
+      content.length,
+      cipher.seal(
+        filePlace(FILE, 'checksum'),
+        createHash('sha256').update(content).digest('hex'),
+      ),
+    );
+  database
+    .prepare("INSERT INTO task_files VALUES (?, ?, 'input')")
+    .run(TASK, FILE);
   const before = everything(storage.database);
   storage.database.close();
   return before;

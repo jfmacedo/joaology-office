@@ -44,6 +44,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   too_many_tasks: 409,
   unsupported_file: 415,
   weak_password: 400,
+  work_running: 409,
 };
 
 /** Long enough for any password, and too short to slow the server down. */

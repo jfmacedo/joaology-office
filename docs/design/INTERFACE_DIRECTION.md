@@ -121,6 +121,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | *Files to read* in a task and in a conversation, and which files were read | P18 D (S07-13), built |
 | Security Center, with its own entry in the sidebar (OD-27) | P19 E (S07-07), built |
 | Privacy in the Security Center, with a link in Settings, and older finished tasks (OD-28) | P20 A (S07-08), built |
+| Permanent deletion with a preview, for tasks, missions, meetings and earlier profile versions, and older ended meetings (OD-28) | P20 B (S07-08), built |
 | Build Mode | P21 |
 | Recruitment: candidates with CV and portrait, interviews and tests, hiring, custom employees, office expansion | P22 |
 | Calendar (local schedules, with the Automation Center), Reports, system indicators | P23 |
