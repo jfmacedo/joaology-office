@@ -1,4 +1,4 @@
-import type { ApprovalRequest } from '@office/shared';
+import type { ApprovalDecision, ApprovalRequest } from '@office/shared';
 import { useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { useI18n } from '../i18n/I18n.ts';
@@ -42,7 +42,16 @@ function Details({ request }: { request: ApprovalRequest }) {
   );
 }
 
-function Approval({ request }: { request: ApprovalRequest }) {
+/** Told once the backend has confirmed it. */
+type OnDecided = (decision: ApprovalDecision, title: string) => void;
+
+function Approval({
+  request,
+  onDecided,
+}: {
+  request: ApprovalRequest;
+  onDecided?: OnDecided | undefined;
+}) {
   const { t, locale } = useI18n();
   const { busy, failure, forget, send } = useSupervision();
   const [asking, setAsking] = useState(false);
@@ -54,8 +63,12 @@ function Approval({ request }: { request: ApprovalRequest }) {
   const title = `${name}: ${action}`;
   const problem = failure && t.supervision.problems[failure];
   // Once decided, the request disappears by itself.
-  const decide = (decision: 'approve' | 'deny') =>
-    void send((token) => decideApproval(request, decision, token));
+  const decide = (decision: ApprovalDecision) =>
+    void send((token) => decideApproval(request, decision, token)).then(
+      (worked) => {
+        if (worked) onDecided?.(decision, title);
+      },
+    );
   return (
     <li className="approval">
       <span className="level" data-level="warning">
@@ -129,15 +142,17 @@ function Approval({ request }: { request: ApprovalRequest }) {
 /** What waits for the CEO. Nothing if there is none. */
 export function ApprovalList({
   requests,
+  onDecided,
 }: {
   requests: readonly ApprovalRequest[];
+  onDecided?: OnDecided;
 }) {
   const { t } = useI18n();
   if (requests.length === 0) return null;
   return (
     <ul aria-label={t.supervision.approvals}>
       {requests.map((request) => (
-        <Approval key={request.id} request={request} />
+        <Approval key={request.id} request={request} onDecided={onDecided} />
       ))}
     </ul>
   );

@@ -2,6 +2,8 @@ import {
   FILE_AREAS,
   INITIAL_TEAM,
   type ApiErrorCode,
+  type AuditEventType,
+  type AuditReason,
   type BackupKind,
   type BackupProblem,
 } from '@office/shared';
@@ -45,7 +47,7 @@ const OUTCOMES = [
 ] as const satisfies ApprovalOutcome[];
 
 /** Why something was refused. Only codes, never the text of an error. */
-const REASONS: readonly string[] = [
+export const REASONS: readonly AuditReason[] = [
   ...STOPS,
   ...WITHDRAWALS,
   'approval_required',
@@ -120,7 +122,7 @@ const TEXTS = {
   log: (text: string) => KEPT_LOGS.some((one) => one === text),
   tool: isToolName,
   scope: (text: string) => SCOPES.has(text),
-  reason: (text: string) => REASONS.includes(text),
+  reason: (text: string) => REASONS.some((one) => one === text),
 } as const;
 
 /** Too small for a card or telephone number. */
@@ -135,6 +137,8 @@ const NUMBERS = [
   'added',
   'removed',
   'restoredFrom',
+  'first',
+  'last',
   /** 1 if the CEO only tried the controls. */
   'test',
 ] as const;
@@ -167,6 +171,8 @@ export const AUDIT_EVENTS = {
   },
   /** For a while nothing could be saved. So many entries were lost by it. */
   'audit-interrupted': { needs: ['count'], may: [] },
+  /** The CEO has seen the alerts with these numbers, from and to. */
+  'alerts-reviewed': { needs: ['first', 'last'], may: [] },
 
   'password-set': { needs: [], may: [] },
   'password-changed': { needs: [], may: [] },
@@ -228,7 +234,7 @@ export const AUDIT_EVENTS = {
   'copy-restored': { needs: ['log'], may: [] },
   'recovery-key-changed': { needs: [], may: [] },
   'keychain-renewed': { needs: [], may: [] },
-} as const satisfies Record<string, Shape>;
+} as const satisfies Record<AuditEventType, Shape>;
 
 /** What can happen very often, and is then counted. */
 export const isRepeatable = ({ type }: AuditEvent): boolean =>

@@ -17,6 +17,7 @@ import {
   PASSWORD_PATH,
   QUEUE_CANCEL_PATH,
   SEARCH_PATH,
+  SECURITY_PATH,
   SESSION_PATH,
   SETUP_PATH,
   TASKS_PATH,
@@ -42,6 +43,7 @@ import type { Files } from '../files/files.ts';
 import type { Meetings } from '../meetings/meetings.ts';
 import type { Memories } from '../memories/memories.ts';
 import type { Search } from '../search/search.ts';
+import type { SecurityCenter } from '../securityCenter/securityCenter.ts';
 import type { Storage } from '../storage/database.ts';
 import type { Tasks } from '../tasks/tasks.ts';
 import {
@@ -61,6 +63,7 @@ import { createInterfaceSettingsRoutes } from './interfaceSettings.ts';
 import { createMeetingRoutes } from './meetings.ts';
 import { createMemoryRoutes } from './memories.ts';
 import { createSearchRoutes } from './search.ts';
+import { createSecurityRoutes } from './security.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
 import { createTaskRoutes } from './tasks.ts';
 
@@ -118,6 +121,7 @@ export interface AppOptions extends Supervision {
   memories: Memories;
   meetings: Meetings;
   search: Search;
+  security: SecurityCenter;
   /** Missing where there is no folder for them. */
   backups?: Backups | undefined;
   storage: Storage;
@@ -139,6 +143,7 @@ export function createApp({
   memories,
   meetings,
   search,
+  security,
   backups,
   storage,
   figures,
@@ -321,6 +326,7 @@ export function createApp({
     createChatRoutes(conversations, () => control.state().paused),
   );
   app.use(SEARCH_PATH, createSearchRoutes(search));
+  app.use(SECURITY_PATH, createSecurityRoutes(security));
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

@@ -150,7 +150,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | Employee editor | S07-11 | P18 C, built |
 | AI models per employee and task | S07-12 | P18 C, built |
 
-- **Modules without a navigation entry:** the Knowledge Center goes into Files, the Automation Center into Calendar and the Security Center into Settings.
+- **Modules without a navigation entry:** the Knowledge Center goes into Files, the Automation Center into Calendar and the Security Center into Settings. Since [OD-27](#od-27-approvals-audit-and-security-center) the Security Center has its own entry.
 - **Update:** on 30 December 2026 the owner removed cost dashboards from the requirements ([OD-16](#od-16-ai-providers-subscriptions-and-costs)). Operating costs are no longer part of this decision.
 
 ## OD-16: AI providers, subscriptions and costs
@@ -443,6 +443,7 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Built in P19 B:** see [What is recorded](../architecture/ARCHITECTURE.md#what-is-recorded).
 - **Built in P19 C:** see [Approvals](../architecture/ARCHITECTURE.md#approvals). Signing out also withdraws requests that still wait, as it did before.
 - **Built in P19 D:** see [Approvals in tasks](../architecture/ARCHITECTURE.md#approvals-in-tasks). An approval is not passed on to colleagues or a final report, because it is for one employee and one task.
+- **Built in P19 E:** see [Security Center](../architecture/ARCHITECTURE.md#security-center). Which alerts were reviewed is kept in the audit log, so the database didn't change.
 
 ## Requests for later interface checkpoints
 

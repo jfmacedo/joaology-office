@@ -9,6 +9,7 @@ export const PAGES = [
   'meetings',
   'team',
   'files',
+  'security',
   'settings',
 ] as const;
 export type PageId = (typeof PAGES)[number];
@@ -32,6 +33,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { id: 'files', icon: 'folder' },
   { id: 'reports', icon: 'document', planned: true },
   { id: 'build', icon: 'cube', planned: true },
+  { id: 'security', icon: 'shield-check' },
   { id: 'settings', icon: 'gear' },
 ];
 

@@ -119,6 +119,7 @@ export function createAudit({
   let started = false;
   /** Nobody would save the numbers after the end. */
   let counting = false;
+  const listeners = new Set<() => void>();
   const repeated = new Map<
     string,
     { event: AuditEvent; count: number; timer: ReturnType<typeof setTimeout> }
@@ -129,6 +130,11 @@ export function createAudit({
     `SELECT sequence, iif(at BETWEEN 0 AND ${String(Number.MAX_SAFE_INTEGER)}, at, -1) AS at,
        content
      FROM audit_events WHERE sequence BETWEEN 1 AND ? ORDER BY sequence`,
+  );
+  const selectBefore = database.prepare(
+    `SELECT sequence, iif(at BETWEEN 0 AND ${String(Number.MAX_SAFE_INTEGER)}, at, -1) AS at,
+       content
+     FROM audit_events WHERE sequence BETWEEN ? AND ? ORDER BY sequence DESC`,
   );
   const selectOne = database.prepare(
     'SELECT 1 FROM audit_events WHERE sequence = ?',
@@ -310,16 +316,27 @@ export function createAudit({
       insert.run(sequence, at, cipher.seal(auditPlace(sequence, at), padded));
       keepState({ ...state, last: sequence });
     });
+    for (const listener of listeners) listener();
   }
 
-  function damage(): AuditDamage {
-    const { changed, missing, foreign, marker } = inspect();
-    return {
-      changed: changed.length,
-      missing: missing.length,
-      foreign: foreign.length + impossible(),
-      marker,
-    };
+  const damageIn = ({
+    changed,
+    missing,
+    foreign,
+    marker,
+  }: Found): AuditDamage => ({
+    changed: changed.length,
+    missing: missing.length,
+    foreign: foreign.length + impossible(),
+    marker,
+  });
+  const damage = () => damageIn(inspect());
+
+  /** Undefined if the seal is broken, or it is from a later version. */
+  function entryOf({ sequence, at, text }: Row): AuditEntry | undefined {
+    const event =
+      text === undefined ? undefined : readAuditEvent(JSON.parse(text));
+    return event && { sequence, at, event };
   }
 
   /** Finds damage first, so that deleting can't hide it. */
@@ -457,11 +474,47 @@ export function createAudit({
 
     /** Those with an unbroken seal, the oldest first. */
     entries: (): AuditEntry[] =>
-      inspect().rows.flatMap(({ sequence, at, text }) => {
-        const event =
-          text === undefined ? undefined : readAuditEvent(JSON.parse(text));
-        return event ? [{ sequence, at, event }] : [];
-      }),
+      inspect().rows.flatMap((row) => entryOf(row) ?? []),
+
+    /** Both of the above with one look. Nothing is changed or recorded. */
+    look(): { entries: AuditEntry[]; damage: AuditDamage; saving: boolean } {
+      const found = inspect();
+      return {
+        entries: found.rows.flatMap((row) => entryOf(row) ?? []),
+        damage: damageIn(found),
+        saving: failedUntil === undefined,
+      };
+    },
+
+    /**
+     * The latest ones that fit, the latest first, before this number. Opens no
+     * more entries than necessary.
+     */
+    find(
+      matches: (entry: AuditEntry) => boolean,
+      limit: number,
+      before = Number.MAX_SAFE_INTEGER,
+    ): AuditEntry[] {
+      const { first, last } = loadState() ?? inspect().state;
+      const found: AuditEntry[] = [];
+      for (const row of selectBefore.iterate(
+        first,
+        Math.min(last, before - 1),
+      )) {
+        const entry = entryOf(openRow(row));
+        if (entry && matches(entry)) found.push(entry);
+        if (found.length >= limit) break;
+      }
+      return found;
+    },
+
+    /** Called after every new entry. */
+    onChange(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
 
     /** Checks now and once a day, and saves what was recorded until now.
      * Looks every hour, because a Mac sleeps. */

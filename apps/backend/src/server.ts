@@ -20,8 +20,12 @@ import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
 import type { PauseStore } from './supervision/pauseFile.ts';
 import { createSearch } from './search/search.ts';
+import { createSecurityCenter } from './securityCenter/securityCenter.ts';
 import type { Storage } from './storage/database.ts';
 import { createTasks } from './tasks/tasks.ts';
+
+/** Milliseconds until open pages know that the audit log has grown. */
+const TELL_AFTER = 1_000;
 
 export interface OfficeOptions
   extends
@@ -258,6 +262,21 @@ export function createOfficeServer(options: OfficeOptions) {
     onProblem: options.onChatProblem,
   });
   const search = createSearch({ conversations, tasks, files });
+  const security = createSecurityCenter({
+    audit,
+    approvals,
+    roster,
+    backups,
+    isPaused: () => control.state().paused,
+  });
+  // Many entries at once are one message, and a page then asks once.
+  let told: ReturnType<typeof setTimeout> | undefined;
+  audit.onChange(() => {
+    told ??= setTimeout(() => {
+      told = undefined;
+      live.publish({ type: 'security' });
+    }, TELL_AFTER).unref();
+  });
   auth.onSignOut(() => {
     // They are saved. Only the answers end.
     conversations.stopAll();
@@ -276,6 +295,7 @@ export function createOfficeServer(options: OfficeOptions) {
       memories,
       meetings,
       search,
+      security,
       backups,
       figures,
       control,
@@ -320,6 +340,7 @@ export function createOfficeServer(options: OfficeOptions) {
       events.close();
       approvals.stop();
       audit.stop();
+      clearTimeout(told);
       server.close();
       server.closeIdleConnections();
       // Connections that don't end by themselves must not block the exit.

@@ -594,6 +594,7 @@ Checkpoint D — feat: use one-time approvals for protected files
 
 Checkpoint E — feat: add Security Center
 - S07-07: implement security center and alerting. Checks: Security Center from actual audit and approval events; owner-only visibility and blocked alerts; both languages, keyboard, narrow windows; no change of the 3D office
+- Built, see [Security Center](../architecture/ARCHITECTURE.md#security-center). Without a change of the database.
 - Proposed owner commit: feat: add Security Center
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

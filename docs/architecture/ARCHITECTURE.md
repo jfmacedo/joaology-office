@@ -909,7 +909,7 @@ Built in P19 D, without a change of the database. The CEO attaches a file to a t
 
 ## Audit log
 
-Built in P19 A, in `audit` of the backend. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). Since P19 B it records what happens in the office, see [below](#what-is-recorded). The page for the CEO follows in P19 E. Until then nothing shows the entries.
+Built in P19 A, in `audit` of the backend. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). Since P19 B it records what happens in the office, see [below](#what-is-recorded). The CEO reads it in the [Security Center](#security-center), since P19 E.
 
 - **What an entry can hold:** `events.ts` lists every kind of entry with its fields. A field is an ID, a small whole number or a word from a fixed list. There is no field for a text, name, path, address or password, so none has to be found and removed. Anything unknown, missing or extra is refused, and the error doesn't repeat it. Entries are checked again when they are read.
 - **Protected:** each entry is encrypted and bound to its number and time. Only these two are readable. All entries get a multiple of 128 characters, so their length says little about them.
@@ -936,6 +936,7 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 | Backups | Made, failed, deleted, damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
 
 - **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
+- **Reviewed alerts** are an entry too, since P19 E, with the first and the last number that the CEO has seen.
 - **Repeated refusals:** the first one is an entry at once. The same one again is only counted, and after ten minutes an entry says how often. This also happens before a successful sign-in and at the end. With more than 200 different ones at the same time, further ones are counted without their details. So nobody can fill the log.
 - **If nothing can be saved,** there are two rules:
   - `demand` is for changes of permissions, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
@@ -943,6 +944,27 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 - **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
 - **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.
 
+## Security Center
+
+Built in P19 E, without a change of the database. Its own entry in the sidebar opens it. The backend part is `securityCenter`, and the routes are below `/api/security`. Like everything else they need the session of the CEO, and the one that changes something also needs the CSRF token. No employee and no tool can reach them.
+
+| Part | What it shows | Where it comes from |
+|---|---|---|
+| Overview | Audit log, permissions, pause, open requests, running code, recovery key, last backup, the latest eight entries | Each is checked when the page asks for it |
+| Approvals | Open requests with the same controls as under the bell, and how each earlier one went on | Requests of the last 90 days, without their erased details |
+| Audit log | Entries with filters for employee, category, outcome and days | The audit log, 25 on a page |
+| Alerts | What is wrong now, and entries that the CEO should look at | The checks of the overview, and fixed rules in `classify.ts` |
+
+- **No score:** the page says what was checked and what was found. What can't be checked is "could not be checked", and never "in order".
+- **Looking changes nothing:** damage is counted without repairing or recording it. That happens in the daily check of the audit log.
+- **Two kinds of alerts:** something that is wrong now stays until it is solved, such as a missing recovery key, and can't be marked. An entry, such as a wrong password, stays until the CEO has reviewed it.
+- **Severity** is fixed for each kind of entry. Critical is damage of the audit log, permissions or requests. A warning is a failed backup, too many attempts, a request from another page, or an action that no employee may ever do. A notice is a wrong password, or something done in the terminal. A usual refusal is no alert, because the control has worked.
+- **The review** is saved as a sealed entry with the numbers that were shown. It is refused for a number that doesn't exist yet. If that entry goes missing, the alert comes back. So it does after a restore that joins two logs, because entries then have new numbers.
+- **Limits:** the 50 latest alerts to review and the 20 latest reviewed ones are shown, with the number of all.
+- **Only some fields:** the page gets the fields in `SECURITY_DETAILS`. Titles of tasks come from the tasks that the page already has.
+- **Live:** one second after a new entry, open pages get the message `security`, without any details, and ask again. Older pages of a list stay as they are.
+- **Running code** is read from the list of enabled tools. The page has no switch for it.
+- **Measured** with 20,000 entries: a check of everything takes about 0.26 s, and a page of the log without filters less than 1 ms.
 
 ## Security gateway
 

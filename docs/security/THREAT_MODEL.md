@@ -479,6 +479,28 @@ Stored [approvals](../architecture/ARCHITECTURE.md#approvals). Tasks use them si
 - The CEO sees the name, the area and the task of a file in the request, but not its content or whether it has changed since the last look.
 - One approval is for all that fits into the request. Lines that look like a secret are left out as before, but not everything that is confidential looks like one.
 
+## Controls built in P19 E
+
+The [Security Center](../architecture/ARCHITECTURE.md#security-center) shows what was built before. It adds no permission and no switch.
+
+| Risk | Control |
+|---|---|
+| T09 | All its routes are behind the session, and behind the checks of origin and host. The review also needs the CSRF token. |
+| T07 | Decisions use the same route and the same exact details as before. The page can't approve anything in another way. |
+| T08 | Only fields from a fixed list leave the backend: IDs, small numbers and codes. The details of earlier requests are erased, and no ID of a session, backup or file is sent. |
+| T10 | Pages of 25 entries, limited lists of alerts, and one live message a second at most. Unknown filters are refused. |
+| Hidden damage | What can't be read is shown as unknown. A review can't cover later alerts, is sealed in the audit log, and no longer counts if it is removed or entries get new numbers. |
+
+**Checked** with synthetic data: every route without a session, with an invented one, from another page and without the token; changed, missing and invented entries; damaged permissions; failed writes; restored logs; paging while the log grows; both languages, both themes, a narrow window and the keyboard.
+
+**Residual risks:**
+
+- Whoever uses the unlocked Mac while the CEO is signed in can read all of it and mark alerts as reviewed. The entries stay.
+- Somebody who can replace the whole database with an older copy also brings back the older audit log. The page can't notice that.
+- "Set up" for the recovery key only means that one was made. Nobody can check whether the CEO still has it.
+- Alerts are seen only by looking at the page. There are no messages outside the office.
+- The checks of the page are only as good as the program itself. Malware in the owner's account can show anything.
+
 ## Residual risks
 
 These remain even if every planned control works:

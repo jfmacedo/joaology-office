@@ -560,6 +560,15 @@ export function createApprovals({
     /** What is over, without its details. */
     history: () => store.history(),
 
+    /** The same, after those that are approved and not used yet. */
+    decided: (): readonly Approval[] => [
+      ...store
+        .open()
+        .filter(({ state }) => state === 'approved')
+        .toReversed(),
+      ...store.history(),
+    ],
+
     /** What an agent asks for. Only what needs the CEO is kept here. */
     propose: (wanted: Wanted) => propose(wanted, false),
 

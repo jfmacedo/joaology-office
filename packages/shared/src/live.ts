@@ -261,6 +261,8 @@ export type LiveEvent =
   | { type: 'ai' }
   /** The backups have to be loaded again. */
   | { type: 'backups' }
+  /** The audit log has new entries. */
+  | { type: 'security' }
   /** The figures of the AI have to be loaded again. */
   | { type: 'figures' }
   /** The list of conversations has to be loaded again. */
@@ -365,6 +367,7 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
     case 'agents':
     case 'ai':
     case 'backups':
+    case 'security':
     case 'figures':
     case 'conversations':
       return true;

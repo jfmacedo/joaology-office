@@ -542,6 +542,12 @@ export function createRoster(
       return viewOf(agentId);
     },
 
+    /** Whose stored permissions can't be trusted, so they may do nothing. */
+    damagedPermissions: (): string[] =>
+      all()
+        .map(({ id }) => id)
+        .filter((id) => storedGrants(id).damaged),
+
     /** Called after every change of a permission, once it is saved. */
     onPermissionsChange(listener: () => void) {
       permissionListeners.add(listener);
