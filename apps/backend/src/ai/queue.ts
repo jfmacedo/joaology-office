@@ -17,6 +17,7 @@ export interface Ticket {
   /** Only shown, so that a page can tell tasks from messages. */
   taskId?: string | undefined;
   conversationId?: string | undefined;
+  meetingId?: string | undefined;
   memory?: boolean | undefined;
   lane: Lane;
   signal?: AbortSignal | undefined;
@@ -30,6 +31,7 @@ interface Item {
   agentId: string;
   taskId?: string | undefined;
   conversationId?: string | undefined;
+  meetingId?: string | undefined;
   memory?: boolean | undefined;
   lane: Lane;
   state: QueueState;
@@ -54,11 +56,12 @@ export function createQueue({
 
   const entries = (): Queue =>
     [...items.filter((one) => !isWaiting(one)), ...items.filter(isWaiting)].map(
-      ({ agentId, taskId, conversationId, memory, state }) => ({
+      ({ agentId, taskId, conversationId, meetingId, memory, state }) => ({
         agentId,
         state,
         ...(taskId !== undefined && { taskId }),
         ...(conversationId !== undefined && { conversationId }),
+        ...(meetingId !== undefined && { meetingId }),
         ...(memory && { memory }),
       }),
     );
@@ -124,6 +127,7 @@ export function createQueue({
         agentId,
         taskId,
         conversationId,
+        meetingId,
         memory,
         lane,
         signal,
@@ -150,6 +154,7 @@ export function createQueue({
         agentId,
         taskId,
         conversationId,
+        meetingId,
         memory,
         lane,
         state: 'waiting',

@@ -9,6 +9,7 @@ import { openFiles } from '../files/fileStore.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useAgentStatus, useQueue, workOf } from '../live/liveStore.ts';
 import { StateLabel, useStateText } from '../live/WorkStatus.tsx';
+import { openMeetings } from '../meetings/meetingStore.ts';
 import { openMemories } from '../memories/memoryStore.ts';
 import { openTasks, useCurrentTasks } from '../tasks/taskStore.ts';
 import { Portrait } from './Portrait.tsx';
@@ -22,8 +23,6 @@ const ACTIVITY: readonly Item[] = [
   ['check-box', 'currentTasks'],
   ['document', 'recentActivity'],
 ];
-
-const PLANNED_ACTIONS: readonly Item[] = [['camera', 'scheduleMeeting']];
 
 function Unknown() {
   const { t } = useI18n();
@@ -47,6 +46,7 @@ function CurrentActivity({ personId }: { personId: string }) {
   if (task && (status.state === 'thinking' || status.state === 'working')) {
     return t.tasks.worksOn(task.title);
   }
+  if (work?.meetingId && status.state !== 'queued') return t.meetings.inOne;
   if (work?.memory && status.state !== 'queued') return t.memories.lookingNow;
   switch (status.state) {
     case 'available':
@@ -315,20 +315,15 @@ export function EmployeeProfile({
                   {followed ? t.profile.stopFollowing : t.profile.locate}
                 </span>
               </button>
-              {PLANNED_ACTIONS.map(([icon, id]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-disabled="true"
-                  aria-label={`${t.profile[id]}, ${t.planned.toLowerCase()}`}
-                >
-                  <Icon name={icon} />
-                  <span>
-                    {t.profile[id]}
-                    <span className="planned">{t.planned}</span>
-                  </span>
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  openMeetings({ kind: 'new', agentId: person.id });
+                }}
+              >
+                <Icon name="camera" />
+                <span>{t.meetings.create}</span>
+              </button>
             </div>
           </section>
           {performance && (

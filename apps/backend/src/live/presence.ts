@@ -32,12 +32,16 @@ function outcomeOf(event: LiveEvent): (Outcome & { agentId: string }) | void {
     case 'task-completed':
     case 'task-planned':
     case 'task-unclear':
+    case 'meeting-proposed':
+    case 'meeting-spoke':
+    case 'meeting-completed':
       return { agentId, state: 'completed' };
     case 'request-cancelled':
     case 'task-cancelled':
       return { agentId, state: 'cancelled' };
     case 'request-failed':
     case 'task-failed':
+    case 'meeting-blocked':
       return {
         agentId,
         state: 'error',

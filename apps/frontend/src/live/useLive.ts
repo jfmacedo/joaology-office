@@ -5,6 +5,7 @@ import { chatStore } from '../chat/chatStore.ts';
 import { eventStore } from '../events/eventStore.ts';
 import { figureStore } from '../figures/figureStore.ts';
 import { fileStore } from '../files/fileStore.ts';
+import { meetingStore } from '../meetings/meetingStore.ts';
 import { memoryStore } from '../memories/memoryStore.ts';
 import { watchLive } from '../services/live.ts';
 import { taskStore } from '../tasks/taskStore.ts';
@@ -29,6 +30,7 @@ export function useLive() {
             // Changes may have been missed.
             chatStore.reload();
             void taskStore.load();
+            void meetingStore.load();
             void figureStore.load();
             void fileStore.load();
             void memoryStore.load();
@@ -53,6 +55,9 @@ export function useLive() {
             taskStore.apply(event.task);
             void figureStore.load();
             break;
+          case 'meeting':
+            meetingStore.apply(event.meeting);
+            break;
           case 'files':
             void fileStore.load();
             break;
@@ -75,6 +80,7 @@ export function useLive() {
       onLost: () => {
         liveStore.reset();
         taskStore.disconnect();
+        meetingStore.disconnect();
         figureStore.disconnect();
         fileStore.disconnect();
         memoryStore.disconnect();
@@ -87,6 +93,7 @@ export function useLive() {
       stop();
       liveStore.reset();
       taskStore.disconnect();
+      meetingStore.disconnect();
       figureStore.disconnect();
       fileStore.disconnect();
       memoryStore.disconnect();

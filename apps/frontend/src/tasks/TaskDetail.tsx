@@ -12,6 +12,7 @@ import { AnswerText } from '../chat/AnswerText.tsx';
 import { TaskFiles } from '../files/TaskFiles.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
+import { ProposeMeeting } from '../meetings/ProposeMeeting.tsx';
 import { SuggestMemories } from '../memories/SuggestMemories.tsx';
 import { findPerson } from '../people/roster.ts';
 import {
@@ -186,8 +187,9 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
           execution={withResult}
           onLeave={onClose}
         />
+        <ProposeMeeting key={`${id} ${assigneeId}`} task={task} />
         {/* Only the CEO's own words can become a memory. */}
-        {!task.part && (
+        {!task.part && !task.meetingId && (
           <SuggestMemories
             key={assigneeId}
             agentId={assigneeId}

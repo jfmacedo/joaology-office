@@ -4,6 +4,8 @@ import type {
   AiProblem,
   ApprovalEvent,
   FileEvent,
+  MeetingEvent,
+  MeetingProblem,
   MemoryEvent,
   TaskEvent,
   TaskProblem,
@@ -49,6 +51,17 @@ const LEVELS: Record<Activity['event'], Level> = {
   'task-parts-ended': 'success',
   'task-ready': 'info',
   'task-blocked': 'warning',
+  'meeting-created': 'info',
+  'meeting-proposed': 'warning',
+  'meeting-started': 'info',
+  'meeting-spoke': 'info',
+  'meeting-stopped': 'warning',
+  'meeting-held': 'warning',
+  'meeting-interrupted': 'warning',
+  'meeting-blocked': 'warning',
+  'meeting-completed': 'success',
+  'meeting-cancelled': 'warning',
+  'meeting-tasks-added': 'success',
   'file-added': 'success',
   'file-changed': 'info',
   'file-deleted': 'info',
@@ -99,6 +112,13 @@ export type ActivityEntry =
       agentId: string;
       taskId: string;
       problem?: TaskProblem;
+    })
+  /** What happened in a meeting. Its words are only in the meeting itself. */
+  | (Entry & {
+      event: MeetingEvent;
+      agentId: string;
+      meetingId: string;
+      problem?: MeetingProblem;
     })
   /** What an employee asked for, and what the CEO decided. */
   | (Entry & { event: ApprovalEvent; agentId: string; test: boolean });
@@ -151,6 +171,17 @@ function entryOf(reported: Activity, id: number): ActivityEntry {
   if ('test' in reported) {
     const { event, test } = reported;
     return { ...base, kind: 'approval', event, agentId, test };
+  }
+  if ('meetingId' in reported) {
+    const { event, meetingId, problem } = reported;
+    return {
+      ...base,
+      kind: 'meeting',
+      event,
+      agentId,
+      meetingId,
+      ...(problem && { problem }),
+    };
   }
   if ('taskId' in reported) {
     const { event, taskId, problem } = reported;

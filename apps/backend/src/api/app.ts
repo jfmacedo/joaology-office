@@ -11,6 +11,7 @@ import {
   INTERFACE_SETTINGS_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
+  MEETINGS_PATH,
   MEMORIES_PATH,
   QUEUE_CANCEL_PATH,
   SEARCH_PATH,
@@ -33,6 +34,7 @@ import type { Backups } from '../backups/backups.ts';
 import type { Conversations } from '../conversations/conversations.ts';
 import type { FigureCounter } from '../figures/figures.ts';
 import type { Files } from '../files/files.ts';
+import type { Meetings } from '../meetings/meetings.ts';
 import type { Memories } from '../memories/memories.ts';
 import type { Search } from '../search/search.ts';
 import type { Storage } from '../storage/database.ts';
@@ -50,6 +52,7 @@ import { createFigureRoutes } from './figures.ts';
 import { createFileRoutes } from './files.ts';
 import { fail, readTexts } from './http.ts';
 import { createInterfaceSettingsRoutes } from './interfaceSettings.ts';
+import { createMeetingRoutes } from './meetings.ts';
 import { createMemoryRoutes } from './memories.ts';
 import { createSearchRoutes } from './search.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
@@ -100,6 +103,7 @@ export interface AppOptions extends Supervision {
   tasks: Tasks;
   files: Files;
   memories: Memories;
+  meetings: Meetings;
   search: Search;
   /** Missing where there is no folder for them. */
   backups?: Backups | undefined;
@@ -118,6 +122,7 @@ export function createApp({
   tasks,
   files,
   memories,
+  meetings,
   search,
   backups,
   storage,
@@ -232,6 +237,7 @@ export function createApp({
   app.post(QUEUE_CANCEL_PATH, (_request, response) => {
     conversations.stopAll();
     memories.stopAll();
+    meetings.stopAll();
     tasks.cancelAll();
     response.status(204).end();
   });
@@ -239,6 +245,7 @@ export function createApp({
   app.use(createSupervisionRoutes({ control, approvals }));
   app.use(AGENTS_PATH, createAgentRoutes(roster));
   app.use(TASKS_PATH, createTaskRoutes(tasks));
+  app.use(MEETINGS_PATH, createMeetingRoutes(meetings));
   app.use(FILES_PATH, createFileRoutes(files));
   app.use(MEMORIES_PATH, createMemoryRoutes(memories));
   if (backups) app.use(BACKUPS_PATH, createBackupRoutes(backups, auth));

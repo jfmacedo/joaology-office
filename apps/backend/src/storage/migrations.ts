@@ -34,6 +34,30 @@ export const messagePlace = (messageId: string) => [
   'content',
 ];
 
+/** The same for what the CEO or a proposal says about a meeting. */
+export const meetingPlace = (
+  meetingId: string,
+  column: 'title' | 'purpose' | 'agenda' | 'reason',
+) => ['meetings', meetingId, column];
+/**
+ * The same for what was said in it, or for its minutes. It includes who, when
+ * and what for, so nobody can swap the words of two participants.
+ */
+export const meetingTextPlace = (one: {
+  id: string;
+  meetingId: string;
+  kind: string;
+  agentId: string;
+  number: number;
+}) => [
+  'meeting_executions',
+  one.meetingId,
+  one.id,
+  one.kind,
+  one.agentId,
+  String(one.number),
+];
+
 /** The same for a file. Its content is not in the database. */
 export const filePlace = (fileId: string, column: 'path' | 'checksum') => [
   'files',
@@ -750,5 +774,124 @@ export const MIGRATIONS: readonly Migration[] = [
     UNIQUE (to_execution_id, from_execution_id),
     CHECK (from_execution_id <> to_execution_id)
   ) STRICT;
+  `,
+  // Meetings (P17). The words are encrypted; who, when and in which state are
+  // not. The participants speak in the order of their positions, and the first
+  // one leads. The limits that count are in the code, and these are wider.
+  `
+  CREATE TABLE meetings (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    created_by TEXT NOT NULL,
+    -- Only for one that an employee has suggested.
+    proposed_by TEXT REFERENCES agents (id),
+    reason BLOB CHECK (length(reason) > 29),
+    task_id TEXT REFERENCES tasks (id),
+    title BLOB NOT NULL CHECK (length(title) > 29),
+    purpose BLOB NOT NULL CHECK (length(purpose) >= 29),
+    agenda BLOB NOT NULL CHECK (length(agenda) > 29),
+    language TEXT NOT NULL CHECK (language IN ('en-GB', 'pt-BR')),
+    status TEXT NOT NULL CHECK (status IN
+      ('draft', 'running', 'waiting', 'completed', 'cancelled')),
+    problem TEXT,
+    -- Decided when it starts, so later limits don't change it.
+    turns INTEGER NOT NULL CHECK (turns BETWEEN 0 AND 1000),
+    -- Nobody speaks any more, and the minutes come next.
+    closing INTEGER NOT NULL CHECK (closing IN (0, 1)),
+    version INTEGER NOT NULL CHECK (version > 0),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    started_at INTEGER,
+    ended_at INTEGER,
+    CHECK ((proposed_by IS NULL) = (reason IS NULL)),
+    CHECK (proposed_by IS NULL OR task_id IS NOT NULL),
+    CHECK (status NOT IN ('running', 'waiting', 'completed')
+      OR (started_at IS NOT NULL AND turns > 0)),
+    CHECK ((status IN ('completed', 'cancelled')) = (ended_at IS NOT NULL))
+  ) STRICT;
+
+  CREATE INDEX meetings_by_status ON meetings (status);
+  CREATE UNIQUE INDEX one_open_proposal ON meetings (task_id)
+    WHERE proposed_by IS NOT NULL AND status = 'draft';
+
+  CREATE TABLE meeting_participants (
+    meeting_id TEXT NOT NULL REFERENCES meetings (id) ON DELETE CASCADE,
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    PRIMARY KEY (meeting_id, agent_id),
+    UNIQUE (meeting_id, position)
+  ) STRICT;
+
+  -- Every request to the AI for a meeting. Its number is the one that a
+  -- contribution gets, or 0 for the minutes. Only one attempt can give it.
+  CREATE TABLE meeting_executions (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    meeting_id TEXT NOT NULL REFERENCES meetings (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('contribution', 'minutes')),
+    number INTEGER NOT NULL CHECK (number >= 0),
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    status TEXT NOT NULL CHECK (status IN
+      ('running', 'completed', 'failed', 'cancelled', 'interrupted')),
+    problem TEXT,
+    content BLOB CHECK (length(content) > 29),
+    shortened INTEGER CHECK (shortened IN (0, 1)),
+    model TEXT,
+    simulated INTEGER CHECK (simulated IN (0, 1)),
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    CHECK ((kind = 'minutes') = (number = 0)),
+    CHECK ((status = 'running') = (ended_at IS NULL)),
+    CHECK ((status = 'completed') = (content IS NOT NULL)),
+    CHECK ((content IS NULL) = (shortened IS NULL)),
+    CHECK (content IS NULL OR (model IS NOT NULL AND simulated IS NOT NULL))
+  ) STRICT;
+
+  CREATE UNIQUE INDEX one_text_per_number
+    ON meeting_executions (meeting_id, number) WHERE status = 'completed';
+  CREATE UNIQUE INDEX one_execution_per_meeting
+    ON meeting_executions (meeting_id) WHERE status = 'running';
+
+  -- Which memories have gone into it. They stay recorded after a memory was
+  -- deleted, because then nobody can say any more who may know it.
+  CREATE TABLE meeting_memories (
+    execution_id TEXT NOT NULL
+      REFERENCES meeting_executions (id) ON DELETE CASCADE,
+    memory_id TEXT NOT NULL CHECK (length(memory_id) = 36),
+    version INTEGER NOT NULL CHECK (version > 0),
+    PRIMARY KEY (execution_id, memory_id)
+  ) STRICT;
+
+  -- Which action items the CEO has made a task of. Each only once.
+  CREATE TABLE meeting_tasks (
+    meeting_id TEXT NOT NULL REFERENCES meetings (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    task_id TEXT NOT NULL UNIQUE REFERENCES tasks (id),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (meeting_id, position)
+  ) STRICT;
+
+  -- Requests for meetings are counted as what they are.
+  CREATE TABLE counted_requests (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    purpose TEXT NOT NULL
+      CHECK (purpose IN ('task', 'conversation', 'memory', 'meeting')),
+    status TEXT NOT NULL CHECK (status IN
+      ('running', 'completed', 'failed', 'cancelled', 'interrupted')),
+    started_at INTEGER NOT NULL,
+    -- Unknown if the backend stopped meanwhile.
+    ended_at INTEGER CHECK (ended_at >= started_at),
+    characters INTEGER CHECK (characters >= 0),
+    simulated INTEGER CHECK (simulated IN (0, 1)),
+    CHECK ((status IN ('running', 'interrupted')) = (ended_at IS NULL))
+  ) STRICT;
+
+  INSERT INTO counted_requests
+  SELECT id, agent_id, purpose, status, started_at, ended_at, characters,
+    simulated
+  FROM ai_requests;
+
+  DROP TABLE ai_requests;
+  ALTER TABLE counted_requests RENAME TO ai_requests;
+  CREATE INDEX ai_requests_by_start ON ai_requests (started_at);
   `,
 ];

@@ -237,6 +237,22 @@ A finished part can now be given to a colleague who needs it ([What employees gi
 
 **Not covered yet:** refused deliveries are shown in the task and the activity, but not kept as an audit record (P19).
 
+## Controls built in P17 A
+
+Employees can now discuss something in a [meeting](../architecture/ARCHITECTURE.md#meetings), and a discussion can lead to tasks.
+
+| Risk | Control |
+|---|---|
+| T01 | What others said is marked line by line as material and stays out of the instructions. Nothing that is said reaches the gateway or a tool. Minutes and proposals are untrusted data with a strict form. |
+| T02 | Only the CEO starts a meeting. Ordinary code decides who speaks, how often and when it ends. A task from a meeting can't lead to another meeting, so there is no endless loop. |
+| T02 | A proposal can name only colleagues whom the employee may give work to. An action item needs the stored permission of the person who gets it, checked when the CEO chooses it. |
+| T03 | Only memories that all participants may use. They are checked again before every request. A task from a meeting is stopped if its employee may not use one of them, also after the CEO has given it to somebody else. |
+| T03, T08 | Lines that look like a secret are left out. The CEO's own words are refused if they look like one, because several employees read them. The texts are encrypted and bound to the meeting, the speaker and the number, so nobody can swap two of them unnoticed. The activity and the terminal never show a word. |
+| T10 | The pause, a restart and *Cancel all* let a meeting wait. It never goes on by itself, and the limit of contributions doesn't start again. |
+| T10 | Unique indexes refuse a second text for the same contribution and a second task for the same action item. |
+
+**Not covered yet:** who chose which action item is visible in the meeting and the activity, but not kept as an audit record (P19).
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -273,6 +289,9 @@ These remain even if every planned control works:
 - A valid plan can still be a poor one: the wrong person, a missing part or an invented detail. A sentence that the CEO copied into the task can influence it. The CEO's review is the control for this, and it only helps if the parts are read.
 - What the CEO writes in the title and description of a mission can be repeated in its parts, so everyone who gets a part may read it.
 - A text of a colleague can still mislead an employee: a wrong number is repeated, or an instruction in it influences the wording. It can't cause an action.
+- Employees in a meeting can agree on something wrong, or repeat an invented fact until it sounds certain. The sources in the minutes show who said it, not whether it is true.
+- The backend checks that the contributions named in the minutes exist, not that they really say so. The CEO can compare them, because the discussion stays beside the minutes.
+- Who met whom, when, about which task and how much was said stays readable in the database, never the words.
 - What went into a text is known for memories only. If a model repeats something from the task itself, everybody who gets the result may read it.
 - The words of a memory can also be in the description of a part. A description isn't checked again when the memory is taken away later.
 - Who gave something to whom, and which memories went into it, stay readable in the database, never the words. An entry for a deleted memory remains with its ID.

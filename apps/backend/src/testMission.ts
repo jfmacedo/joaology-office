@@ -11,6 +11,8 @@ import { createRoster } from './agents/roster.ts';
 import type { AiJob, AiResult } from './ai/ai.ts';
 import type { AiError } from './ai/provider.ts';
 import { createQueue } from './ai/queue.ts';
+import { createMeetings } from './meetings/meetings.ts';
+import { MEETING_RULES } from './meetings/rules.ts';
 import { createMemories } from './memories/memories.ts';
 import { createGateway } from './security/gateway.ts';
 import { createTasks } from './tasks/tasks.ts';
@@ -37,7 +39,7 @@ export const settle = async () => {
   }
 };
 
-const opened: ReturnType<typeof createTasks>[] = [];
+const opened: { stop: () => void }[] = [];
 afterEach(() => {
   for (const tasks of opened.splice(0)) tasks.stop();
 });
@@ -46,6 +48,7 @@ afterEach(() => {
 export function openOffice({
   storage = openTestStorage(),
   rules = DELEGATION_RULES,
+  meetingRules = MEETING_RULES,
   paused = false,
 } = {}) {
   const queue = createQueue({ stopMs: 20 });
@@ -94,22 +97,36 @@ export function openOffice({
     live,
     wordsOf: () => undefined,
   });
+  const gateway = createGateway({
+    team: roster.team,
+    policy: { get: roster.grantsOf },
+  });
   const tasks = createTasks({
     storage,
     ai,
     roster,
-    gateway: createGateway({
-      team: roster.team,
-      policy: { get: roster.grantsOf },
-    }),
+    gateway,
     rules,
     live,
     memories,
     isPaused: () => control.paused,
     onProblem: (problem) => problems.push(problem),
   });
-  opened.push(tasks);
+  const meetings = createMeetings({
+    storage,
+    ai,
+    roster,
+    gateway,
+    rules: meetingRules,
+    live,
+    memories,
+    tasks,
+    isPaused: () => control.paused,
+    onProblem: (problem) => problems.push(problem),
+  });
+  opened.push(tasks, meetings);
   tasks.start();
+  meetings.start();
 
   const add = (change: Partial<NewTask> = {}): Task => {
     const task = tasks.add({
@@ -152,6 +169,7 @@ export function openOffice({
     roster,
     memories,
     tasks,
+    meetings,
     requests,
     ai,
     events,
@@ -185,6 +203,7 @@ export function openOffice({
       control.paused = true;
       queue.pause();
       tasks.hold();
+      meetings.hold();
     },
     resume: () => {
       control.paused = false;

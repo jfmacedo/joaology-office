@@ -2525,6 +2525,27 @@ time {
   gap: 0.3rem;
 }
 
+.meeting-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.plan h4 {
+  margin: 0.35rem 0 0;
+}
+
+.meeting-entry {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Which of the conversations with an employee is open */
 
 .conversation-bar {

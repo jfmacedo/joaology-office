@@ -34,6 +34,11 @@ export function FigureNotes({ totals }: { totals: Totals }) {
       {totals.memoryRequests > 0 && (
         <p>{t.figures.memoryRequests(format.number(totals.memoryRequests))}</p>
       )}
+      {totals.meetingRequests > 0 && (
+        <p>
+          {t.figures.meetingRequests(format.number(totals.meetingRequests))}
+        </p>
+      )}
       {totals.unanswered > 0 && (
         <p>{t.figures.unanswered(format.number(totals.unanswered))}</p>
       )}

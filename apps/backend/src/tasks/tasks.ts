@@ -138,7 +138,7 @@ export function createTasks({
     try {
       // It may have waited for the model, and the permissions have changed.
       const task = store.find(own.taskId);
-      if (task?.part) check(task, own.given);
+      if (task) check(task, own.given);
       const attempt = store.begin(own.taskId, ONLY_WRITES, own.given);
       if (attempt) {
         own.attempt = attempt;
@@ -216,11 +216,15 @@ export function createTasks({
   }
 
   /**
-   * A part starts only if everyone above it may still give this work, and if
-   * the employee may still see every memory that has gone into it.
+   * A part starts only if everyone above it may still give this work. The
+   * employee must still be allowed to see every memory that has gone into it,
+   * also through the meeting that a task comes from.
    */
   function check(task: Task, { memories: used }: Given): void {
-    if (!delegation.canGive(lineOf(task).slice(1), task.assigneeId)) {
+    if (
+      task.part &&
+      !delegation.canGive(lineOf(task).slice(1), task.assigneeId)
+    ) {
       throw new Blocked('not_allowed');
     }
     const ids = used.map(({ id }) => id);
@@ -277,8 +281,14 @@ export function createTasks({
     const planning = planningFor(task);
     const others = planning.candidates.map(({ id }) => id);
     const recalled = recall(task, others);
-    const given = { memories: task.part ? recalled : [], messages: [] };
-    if (task.part) check(task, given);
+    const given = {
+      memories: [
+        ...store.meetingMemories(task),
+        ...(task.part ? recalled : []),
+      ],
+      messages: [],
+    };
+    check(task, given);
     return {
       given,
       schema: planSchema(planning),
@@ -330,17 +340,19 @@ export function createTasks({
     );
     const recalled = recall(task);
     const contributions = task.part ? contributionsFor(task, usual) : [];
+    const source = store.meetingMemories(task);
     const given = task.part
       ? {
           // Also what the others were given, for whoever needs this result.
           memories: [
+            ...source,
             ...recalled,
             ...contributions.flatMap((one) => one.memories),
           ],
           messages: contributions,
         }
-      : NOTHING;
-    if (task.part) check(task, given);
+      : { ...NOTHING, memories: source };
+    check(task, given);
     const asked = withMemories(content, recalled, usual);
     return {
       given,
@@ -478,10 +490,27 @@ export function createTasks({
     /** What the CEO has written for a task of this employee. */
     wordsOf(id: string, agentId: string): readonly string[] | undefined {
       const task = store.details(id)?.task;
-      // The words of a part come from a model.
-      return task?.assigneeId === agentId && !task.part
+      // The words of a part or an action item come from a model.
+      return task?.assigneeId === agentId && !task.part && !task.meetingId
         ? [task.title, task.description].filter(Boolean)
         : undefined;
+    },
+
+    find: (id: string): Task | undefined => store.find(id),
+
+    /** Only for action items that the CEO has chosen. */
+    addAll(
+      tasks: readonly NewTask[],
+      createdBy: string,
+      record: () => void,
+    ): readonly Task[] | TaskRefusal {
+      const added = store.addAll(tasks, createdBy, record);
+      if (typeof added === 'string') return added;
+      for (const task of added) {
+        report(task, task.state === 'queued' ? 'task-queued' : 'task-created');
+      }
+      plan();
+      return added;
     },
 
     hasQueued: (agentId: string) => open && store.hasQueued(agentId),

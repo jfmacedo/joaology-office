@@ -6,13 +6,14 @@ export const PAGES = [
   'dashboard',
   'tasks',
   'conversations',
+  'meetings',
   'team',
   'files',
   'settings',
 ] as const;
 export type PageId = (typeof PAGES)[number];
 
-type PlannedId = 'meetings' | 'calendar' | 'recruitment' | 'reports' | 'build';
+type PlannedId = 'calendar' | 'recruitment' | 'reports' | 'build';
 
 /** The names are translated, by the same IDs. */
 export type NavigationItem = { icon: IconName } & (
@@ -25,7 +26,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { id: 'team', icon: 'people' },
   { id: 'tasks', icon: 'check-box' },
   { id: 'conversations', icon: 'chat' },
-  { id: 'meetings', icon: 'camera', planned: true },
+  { id: 'meetings', icon: 'camera' },
   { id: 'calendar', icon: 'calendar', planned: true },
   { id: 'recruitment', icon: 'person-plus', planned: true },
   { id: 'files', icon: 'folder' },

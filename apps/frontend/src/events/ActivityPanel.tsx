@@ -6,6 +6,8 @@ import { ResizeHandle } from '../app/ResizeHandle.tsx';
 import { usePanelOpen } from '../app/usePanelOpen.ts';
 import { usePreference } from '../config/usePreference.ts';
 import { useFileState } from '../files/fileStore.ts';
+import { useMeetingState } from '../meetings/meetingStore.ts';
+import { meetingProblemText } from '../meetings/meetingText.ts';
 import { QueueBar } from '../live/QueueBar.tsx';
 import { findPerson } from '../people/roster.ts';
 import { useI18n } from '../i18n/I18n.ts';
@@ -24,6 +26,7 @@ function EventText({ entry }: { entry: ActivityEntry }) {
   const { t, locale } = useI18n();
   const { tasks } = useTaskState();
   const { list } = useFileState();
+  const { meetings } = useMeetingState();
   if ('fileId' in entry) {
     const file = list?.files.find(({ id }) => id === entry.fileId);
     return t.fileEvents[entry.event](
@@ -40,6 +43,16 @@ function EventText({ entry }: { entry: ActivityEntry }) {
   }
   if (entry.agentId === undefined) return t.events[entry.event];
   const name = findPerson(entry.agentId, locale)?.name ?? '';
+  if ('meetingId' in entry) {
+    const { meetingId, event, problem } = entry;
+    const title = meetings?.get(meetingId)?.title;
+    const text = t.meetingEvents[event](
+      name,
+      title ? t.meetings.named(title) : t.meetings.unnamed,
+    );
+    const reason = meetingProblemText(t, problem);
+    return reason ? `${text} ${reason}` : text;
+  }
   if ('taskId' in entry) {
     const { taskId, event, problem } = entry;
     const title = tasks?.get(taskId)?.title;

@@ -28,6 +28,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-22 | Where backups are and how they are restored | P15 checkpoint B | Resolved |
 | OD-23 | How conversations are saved and searched | P15 checkpoint C | Resolved |
 | OD-24 | How employees plan and delegate | P16 checkpoint A | Resolved |
+| OD-25 | How meetings and mission results work | P17 checkpoint A | Resolved. Open: the details of checkpoint C, and a later review of which tasks a meeting can be about |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -280,6 +281,44 @@ Decided by the owner on 31 December 2026, for P24. They apply to Claude, OpenAI 
 - **Clearly shown, as the owner asked:** a result that was cut or had lines left out has a mark at that place with the reason. A part that can't go on names its own reason: a needed part has stopped, a permission is missing, a memory was deleted or taken away, a result looks like a secret, or a result is damaged.
 - **Prepared, not built:** how independent an employee may be. Every plan records its level, and `review` is the only one that exists. A level without review needs a decision by the owner first.
 - **Open:** whether finished missions can be deleted belongs to privacy (P20).
+
+## OD-25: How meetings and mission results work
+
+- **Finding:** the plan asks for meetings, minutes and combined results, but not who may call a meeting, who decides about action items, or what happens in the 3D office. UC04 of the specification mentions scheduling led by employees.
+- **Decision:** on 31 December 2026 the owner approved these points:
+  1. An employee proposes a meeting only when the CEO asks for it in a task. This costs one request to the AI.
+  2. An employee can propose only colleagues whom they may already give work to. With the permissions of today that is everyone for Sophie, mostly Paul for the others, and nobody for Paul.
+  3. The CEO can invite every active employee.
+  4. Action items are only for participants and are checked with the permission of the person who gets the work. The CEO chooses each one. They become drafts of tasks, so nothing starts by itself.
+  5. The limits are 2 to 6 participants, 6 contributions in equal rounds and one request for the minutes, 5 points on the agenda, 1,000 characters passed on from a contribution, 6 action items and one running meeting.
+  6. *Schedule meeting* in the profile becomes *New meeting*. Planned times belong to P23.
+  7. For P17 B: results are combined by themselves if all parts are completed. Otherwise the CEO decides whether to combine what is there or to start a part again. The backend marks a partial result, and the parts of a completed mission can't be started again.
+  8. For P17 B: the temporary restriction of [OD-24](#od-24-how-employees-plan-and-delegate) is lifted for parts that need nothing themselves. A part that needs others still can't be divided, because the text of a colleague must not lead to a new plan.
+  9. Meetings get their own encrypted tables. The conversation tables of [OD-23](#od-23-how-conversations-are-saved-and-searched) stay for conversations with the CEO.
+- **Changed by the owner:** two recommendations were not accepted. They were that the CEO only prepares and ends a meeting, and that everyone stays at their desk. Instead, the CEO should be able to take part, ask and intervene, and meetings should use the existing conference room. This is the new, separate [checkpoint C](#checkpoint-c-the-conference-room). Checkpoints A and B stay as planned.
+- **Also required by the owner:** all limits stay configurable for later AI providers. Encryption, permission checks, separate memories, protection against duplicates and the CEO's supervision stay.
+- **Built in P17 A:** see [Meetings](../architecture/ARCHITECTURE.md#meetings). All limits are in `meetings/rules.ts`, and the page takes them from the backend. The database has version 13.
+- **Approved for now, open for a later review:** a meeting can be about a task only if the CEO wrote the task. The owner approved this restriction on 31 December 2026, after the review of P17 A. Parts of a plan and tasks from a meeting are refused, because their words come from a model, can repeat a memory that not every participant may know, and could make meetings and tasks follow each other without end.
+- **Open:** whether finished meetings can be deleted belongs to privacy (P20), as for missions.
+
+### Checkpoint C: the conference room
+
+The owner asked for a review of whether this is possible without a redesign and without new dependencies. **Result: yes.** Nothing of it is built. The review read the code and calculated ways with the real pathfinder on 31 December 2026.
+
+| Wish | What exists | What is missing |
+|---|---|---|
+| Walk to the conference room | Employees already walk to one fixed place, their own chair. From every standing place there is a way to all 12 chairs in the room | Several destinations for one person, and starting from a chair |
+| A seat for everyone without collisions | 12 chairs, for at most 6 employees and the CEO | A fixed order of seats for each meeting. Employees must also give way to each other: today they only wait for the CEO |
+| The CEO attends and takes part | The CEO already walks by click and keys | Sitting down, and a question or remark that is saved with the meeting, given to the next speakers and limited in number. This needs a small addition to the database (version 15) |
+| Who speaks now | The backend already reports the meeting and the speaker in the queue | A sign above the speaker, and the same in words for the page without 3D |
+| Movements that match real activity | Sitting, typing and standing conversation | A speaking movement while sitting, made in code like the others |
+| Going back to the desks | The way back is the same way in reverse | When it happens: after the minutes, a pause, a cancellation or a problem |
+| Cancelling and emergency pause | The backend stops the meeting at once | The 3D office must follow, also in the middle of a walk |
+
+- **The meeting never waits for the walk.** The longest way to a chair is about 45 m, half a minute at today's pace. The backend starts at once, and the 3D office only shows what is true. Otherwise a closed page could stop a meeting.
+- **Risks:** employees who meet in a door need a clear rule, or they block each other. Ways to a chair took up to 36 ms to calculate in the test, so they must be calculated one after another. Seven moving people at once must be measured on the Intel Mac before it is accepted.
+- **Not changed by it:** the office, its furniture and the characters. No new asset and no new library.
+- **To be decided before it starts:** how many remarks the CEO can make in one meeting, whether a remark adds a contribution or replaces one, and whether the CEO can call on a certain employee.
 
 ## Requests for later interface checkpoints
 

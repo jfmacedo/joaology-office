@@ -149,6 +149,8 @@ export interface Task extends TaskContent {
     /** The parts of the same plan that must be completed first. */
     needs?: readonly string[];
   };
+  /** Made of an action item of this meeting, whose words come from a model. */
+  meetingId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -227,6 +229,7 @@ export function isTask(value: unknown): value is Task {
         (value.part.needs === undefined ||
           (Array.isArray(value.part.needs) &&
             value.part.needs.every((one) => typeof one === 'string'))))) &&
+    isOptional(value.meetingId, 'string') &&
     typeof value.createdAt === 'number' &&
     typeof value.updatedAt === 'number'
   );

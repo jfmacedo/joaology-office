@@ -38,7 +38,9 @@ const TASKS = `SELECT tasks.*, (SELECT status FROM task_plans
     WHERE task_id = tasks.id AND status <> 'replaced'
     ORDER BY rowid DESC LIMIT 1) AS plan,
   (SELECT json_group_array(depends_on_id) FROM task_dependencies
-    WHERE task_id = tasks.id) AS needs FROM tasks`;
+    WHERE task_id = tasks.id) AS needs,
+  (SELECT meeting_id FROM meeting_tasks
+    WHERE task_id = tasks.id) AS meeting FROM tasks`;
 /** Something that this task needs is not completed. */
 const NEEDS_MORE = `EXISTS (SELECT 1 FROM task_dependencies
   JOIN tasks AS needed ON needed.id = depends_on_id
@@ -194,6 +196,13 @@ export function createTaskStore(
       `SELECT memory_id AS id, version FROM execution_memories
        WHERE execution_id = ?`,
     ),
+    meetingMemories: database.prepare(
+      `SELECT memory_id AS id, max(version) AS version FROM meeting_tasks
+         JOIN meeting_executions USING (meeting_id)
+         JOIN meeting_memories ON execution_id = meeting_executions.id
+       WHERE meeting_tasks.task_id = ? AND status = 'completed'
+       GROUP BY memory_id`,
+    ),
     messages: database.prepare(
       `SELECT agent_messages.*, sender.task_id, sender.agent_id, sender.model,
          sender.simulated
@@ -280,6 +289,7 @@ export function createTaskStore(
           ...(needs.length > 0 && { needs }),
         },
       }),
+      ...(row.meeting !== null && { meetingId: row.meeting }),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -550,6 +560,16 @@ export function createTaskStore(
     mission: (task: Task): Task[] =>
       readAll(select.mission.all({ id: missionOf(task) })),
 
+    /**
+     * Memories behind the words of a task that was made in a meeting, or of a
+     * part of it.
+     */
+    meetingMemories: (task: Task): UsedMemory[] =>
+      select.meetingMemories.all(missionOf(task)).map((row) => ({
+        id: String(row.id),
+        version: Number(row.version),
+      })),
+
     /** Tasks that have followed another one since the last call. */
     takeTouched(): Touched[] {
       const all = [...touched];
@@ -637,6 +657,25 @@ export function createTaskStore(
         const added = insert({ ...task, createdBy: INITIAL_TEAM.ceo.id });
         return { task: added, added: true };
       });
+    },
+
+    /**
+     * Tasks that the CEO has chosen from the words of an employee, all or none.
+     * `record` belongs to the same transaction and says where they come from.
+     */
+    addAll(
+      tasks: readonly NewTask[],
+      createdBy: string,
+      record: () => void,
+    ): Task[] | 'too_many_tasks' {
+      const ids = inTransaction(database, () => {
+        const open = Number(select.openCount.get()?.count);
+        if (open + tasks.length > MOST_OPEN) return 'too_many_tasks';
+        for (const task of tasks) insert({ ...task, createdBy });
+        record();
+        return tasks.map(({ id }) => id);
+      });
+      return typeof ids === 'string' ? ids : readIds(ids);
     },
 
     change(

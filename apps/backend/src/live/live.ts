@@ -8,6 +8,7 @@ import type {
   ControlActivity,
   FileActivity,
   LiveEvent,
+  MeetingActivity,
   MemoryActivity,
   TaskActivity,
 } from '@office/shared';
@@ -44,6 +45,7 @@ export function createLive(state: () => LiveState) {
       | New<TaskActivity>
       | New<FileActivity>
       | New<MemoryActivity>
+      | New<MeetingActivity>
       | New<ApprovalActivity>
       | New<ControlActivity>
       | New<BackupActivity>,

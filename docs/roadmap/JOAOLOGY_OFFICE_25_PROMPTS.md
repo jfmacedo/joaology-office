@@ -33,7 +33,7 @@
 | P14 | Persistence, encryption and task engine | S05-01–S05-05, S05-08, S05-11–S05-13 | 5 |
 | P15 | Memory, backups and conversations | S05-06, S05-07, S05-09, S05-10, S05-14, S05-15 | 4 |
 | P16 | Agent orchestration and communication | S06-01–S06-04 | 2 |
-| P17 | Meetings and mission results | S06-05–S06-08 | 2 |
+| P17 | Meetings and mission results | S06-05–S06-10 | 3 |
 | P18 | Resource permissions, isolation and employee settings | S07-01–S07-04, S07-11–S07-13 | 4 |
 | P19 | Approvals and Security Center | S07-05–S07-07 | 2 |
 | P20 | Privacy and security verification | S07-08–S07-10 | 2 |
@@ -42,7 +42,7 @@
 | P23 | Automation and learning | S09-01–S09-07 | 3 |
 | P24 | AI providers, atmosphere and optional integrations | S09-08–S09-18 | 6 |
 | P25 | Release preparation | S10-01–S10-08 | 3 |
-| **Total** | **25 prompts** | **110 work items** | **65** |
+| **Total** | **25 prompts** | **112 work items** | **66** |
 
 ## P01 — Project foundation
 
@@ -481,7 +481,7 @@ After the last checkpoint, summarise the prompt's completion and remaining limit
 ## P17 — Meetings and mission results
 
 **Branch:** `feat/p17-meetings-and-mission-results`  
-**Roadmap coverage:** S06-05–S06-08  
+**Roadmap coverage:** S06-05–S06-10  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
 Copy this block into Claude Code:
@@ -492,14 +492,22 @@ Implement P17: Meetings and mission results for Joaology Office. Read CLAUDE.md 
 Checkpoint A — feat: implement meetings and action items
 - S06-05: implement manual and agent-proposed meetings. Checks: Manual and agent-proposed meetings, agenda, permitted participants and turn bound; test valid/invalid setup.
 - S06-06: generate meeting minutes and action items. Checks: Minutes trace to actual messages; action items persisted and duplicate creation prevented.
+- Built, see [Meetings](../architecture/ARCHITECTURE.md#meetings) and [OD-25](OPEN_DECISIONS.md#od-25-how-meetings-and-mission-results-work).
 - Proposed owner commit: feat: implement meetings and action items
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 Checkpoint B — feat: consolidate and test multi-agent workflows
 - S06-07: consolidate results and handle partial failures. Checks: Consolidate child outputs and partial failures; cancellation and unknown information correctly shown.
-- Review of a temporary restriction ([OD-24](OPEN_DECISIONS.md#od-24-how-employees-plan-and-delegate)): since P16 B, a part that is linked with another one can't be divided again. Decide with the owner whether it stays once a divided part has a combined result.
+- Review of a temporary restriction ([OD-24](OPEN_DECISIONS.md#od-24-how-employees-plan-and-delegate)): since P16 B, a part that is linked with another one can't be divided again. The owner has decided ([OD-25](OPEN_DECISIONS.md#od-25-how-meetings-and-mission-results-work)): it is lifted for parts that need nothing themselves.
 - S06-08: validate multi-agent workflows and limits. Checks: Integrated synthetic workflows, then optional real-local mission with at least two agents; record actual outcomes and limits.
 - Proposed owner commit: feat: consolidate and test multi-agent workflows
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: hold meetings in the conference room (added by the owner on 31 December 2026, see [OD-25](OPEN_DECISIONS.md#checkpoint-c-the-conference-room))
+- S06-09: show meetings in the existing conference room. Checks: Seats without collisions, walks there and back, speaker and movements only from real backend states; cancellation, emergency pause, lost connection, reduced motion and the page without 3D; measured on the Intel Mac.
+- S06-10: let the CEO take part in a meeting. Checks: Attendance, limited and saved questions and remarks, given to the speakers as material; permissions, duplicates and restart.
+- Without a redesign of the office, new assets or new dependencies.
+- Proposed owner commit: feat: hold meetings in the conference room
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.

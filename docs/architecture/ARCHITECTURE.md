@@ -43,6 +43,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Encryption | AES-256-GCM, key in the macOS Keychain | Protects sensitive fields, credentials, copies and backups | P14 B |
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
 | [Orchestrator](#missions) | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 A (plans and delegation), P16 B (dependencies, passing on results) |
+| [Meetings](#meetings) | Custom deterministic code | Agenda, order of speakers, minutes and action items | P17 A, in the conference room from P17 C |
 | Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
 | External connectors | Undecided | Opt-in and individually verified | P24 |
@@ -51,7 +52,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 
 The approved look and the delivery of each part are in the [interface direction](../design/INTERFACE_DIRECTION.md). The frame is in `apps/frontend/src/app` and the pages in `apps/frontend/src/pages`.
 
-- **Pages:** Office View, CEO Dashboard, Task Manager, Conversations, Team, Files and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
+- **Pages:** Office View, CEO Dashboard, Task Manager, Conversations, Meetings, Team, Files and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
 - **Planned entries** in the navigation are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
 - **Team page:** everyone's profile and all rooms as text. It works without WebGL, and the 3D fallback links to it.
 - **3D view on other pages:** it stays loaded but draws nothing, so João keeps his position. A walk to a clicked place waits and then goes on. Held movement keys are forgotten.
@@ -60,7 +61,7 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, filled with the CEO's real [tasks](#tasks). `taskStore.ts` keeps them as the backend reports them, and the higher version of a task always wins. Labelled demo tasks can be shown in their place, never together with real ones, and count nowhere. Without a connection the last known tasks stay, with a note that they may be out of date.
-- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, *Files* opens the files that belong to them, and *Memories* what they can use of the [memories](#memories). *Performance* shows the employee's [figures](#figures), and *Locate employee* lets the [camera](#3d-view) follow. Meetings are marked as planned.
+- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, *Files* opens the files that belong to them, and *Memories* what they can use of the [memories](#memories). *Performance* shows the employee's [figures](#figures), and *Locate employee* lets the [camera](#3d-view) follow. *New meeting* prepares a [meeting](#meetings) with this employee.
 - **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. A row below the employee's name chooses between the [conversations](#conversations) with them, starts a new one and opens its name and project. A line shows how many memories came with a message. Answers become text, bold text or code, never HTML, links or pictures.
 - **Conversations page:** `pages/ConversationsPage.tsx` lists all saved conversations beside the same panel, with a search, a filter by employee, the archived ones and *Delete all*.
 - **Search:** `app/Search.tsx`, in the top bar. It works with the arrow keys, Enter and Escape. In narrow windows it is a symbol until it is used.
@@ -122,6 +123,16 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET /api/tasks/delegates` | Who can plan with whom, from the permissions as they are now |
 | `POST /api/tasks/:taskId/plan/accept` | Turn the chosen parts of this plan into tasks. Sending the same again adds nothing. Refused with 409 if the plan is no longer open, or if a permission or limit doesn't allow it, and with 423 during a pause |
 | `POST /api/tasks/:taskId/plan/reject` | Reject this plan |
+| `GET /api/meetings` | All open meetings and the latest 200 ended ones, the limits, and who can be asked for a proposal |
+| `POST /api/meetings` | Prepare a meeting. The page chooses the ID, so sending it twice adds one |
+| `GET /api/meetings/:meetingId` | One with everything that was said, and its minutes |
+| `PATCH /api/meetings/:meetingId` | Change a meeting that has not started, with the `version` that was seen |
+| `POST /api/meetings/:meetingId/start` | Start it, or let it go on, with the `version` that was seen. Refused with 409 and `meeting_running` while another one runs, and with 423 during a pause |
+| `POST /api/meetings/:meetingId/stop` | Let it wait. Also stops an employee who thinks about a proposal |
+| `POST /api/meetings/:meetingId/finish` | No more contributions, only the minutes |
+| `POST /api/meetings/:meetingId/cancel` | End it for good. What was said stays |
+| `POST /api/meetings/:meetingId/tasks` | Make drafts of tasks of the chosen action items, all or none. Sending it again adds nothing |
+| `POST /api/meetings/propose` | Ask the employee of a task whether a meeting would help. Answered when the model has finished |
 | `GET /api/files` | What is known about all files, and which employees may read each area |
 | `POST /api/files` | Add a file. The body is its content, and the header `x-file-details` holds the rest. Sending it twice adds one |
 | `POST /api/files/from-task` | Keep the text of one attempt as a file |
@@ -144,7 +155,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `DELETE /api/backups/:id` | Delete it everywhere it is |
 | `GET`, `PUT /api/interface-settings` | The copy of the browser's settings |
 | `GET /api/figures?since=` | The figures of every employee since a time, in milliseconds since 1970. 0 means from the beginning |
-| `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running |
+| `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running. A running meeting waits |
 | `POST /api/control/pause` | Emergency pause |
 | `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409 |
 | `POST /api/approvals/:id/decision` | `approve` or `deny`, with the `digest` of what was shown. Refused with 409 if it was decided, has expired or is different |
@@ -168,7 +179,12 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `execution_memories` | Which memories have gone into an attempt at a part, directly or with a colleague's result, by ID and version |
 | `agent_messages` | What an attempt was given from a colleague's finished part: both attempts and the encrypted text |
 | `task_executions` | Every attempt to carry out a task, with its state, times, problem code, result and model |
-| `ai_requests` | Every request to the AI: employee, whether for a task, a conversation or suggested memories, times, state and length. Never a word of it |
+| `ai_requests` | Every request to the AI: employee, whether for a task, a conversation, suggested memories or a meeting, times, state and length. Never a word of it |
+| `meetings` | Each meeting: encrypted title, purpose, agenda and reason of a proposal, its task, state, limit of contributions and version |
+| `meeting_participants` | Who takes part, in which order. The first one leads |
+| `meeting_executions` | Every request to the AI for a meeting: who, which contribution or the minutes, state, times, model and the encrypted text |
+| `meeting_memories` | Which memories have gone into a contribution, by ID and version. Never their words |
+| `meeting_tasks` | Which action item has become which task |
 | `files` | What is known about each file: name, area, employee, kind, size, origin and version |
 | `task_files` | Which files belong to which tasks, as input or as output |
 | `memories` | What employees may remember: the encrypted words, kind, owner, origin and version |
@@ -450,6 +466,35 @@ If a part can't go on, the task, the list of parts and the board name the reason
 
 Permissions and memories are checked when the request is prepared, and again at the moment when the model starts. The permission of the employee is checked in this way for every part, also for one that needs nothing. A result that was given stays with the task that used it, also if a permission changes later.
 
+### Meetings
+
+Built in P17 A, in `meetings` of the backend and of the interface. The choices are recorded in [OD-25](../roadmap/OPEN_DECISIONS.md#od-25-how-meetings-and-mission-results-work). A meeting is a discussion in writing. Nobody moves in the 3D office for it before P17 C.
+
+1. The CEO writes the topic, the purpose and the agenda, chooses the participants and who leads, and can name a task. Or an employee proposes all this when the CEO asks in a task. Both are drafts that the CEO can change.
+2. The CEO starts it. No route, model or employee can do that instead.
+3. Ordinary code decides who speaks: everyone in the same order, equally often. Each contribution is one request in the normal [queue](#queue). If an employee is busy, the meeting waits for its turn and holds nothing.
+4. After the last contribution, or when the CEO ends it early, the leader writes the minutes. `meetings/readAnswer.ts` accepts them only in the expected form.
+5. The CEO chooses action items. Each becomes a draft of a task.
+
+| State | Meaning |
+|---|---|
+| `draft` | Prepared or proposed. The only state in which it can be changed |
+| `running` | Somebody speaks or writes the minutes, or waits in the queue for it |
+| `waiting` | Stopped, with the reason. Only the CEO lets it go on, ends it with minutes or cancels it |
+| `completed` | It has minutes. There is no other way to get here |
+| `cancelled` | Ended without minutes |
+
+- **What a participant is given:** topic, purpose, agenda, who takes part, the title and description of the task, and what was said. Never the result or the files of the task. What others said is marked line by line as material, as in [What employees give each other](#what-employees-give-each-other), and lines that look like a secret are left out with a mark.
+- **Which tasks:** only those that the CEO has written. The words of a part or of a task from another meeting come from a model.
+- **Memories:** only those that every participant may use. Each contribution records them. Before each request the backend checks that the employee still works here and may still use everything that went into the discussion. Otherwise the meeting waits with `not_allowed` or `memory_revoked`.
+- **Minutes:** every decision, question and action item names the contributions that it is based on. If one doesn't exist, if somebody who was not there gets work, if the same work is there twice or if anything else is wrong, all of it is refused. The discussion stays, and the CEO can ask for new minutes. Participants, order, times and state come from the database, never from the model.
+- **Decisions** in the minutes are suggestions. They change nothing.
+- **Action items** need the permission `task.create` of the person who gets the work, for their own department, at that moment. A task from a meeting keeps its origin: it is no source for suggested memories, can't lead to another meeting, and starts only while its employee may use every memory that went into the discussion. The same holds for the parts of such a task.
+- **Proposals:** only the permissions decide whom an employee can name, as for [plans](#missions). There is at most one open proposal for a task.
+- **Stopping:** the emergency pause, a restart, a restored backup and *Cancel all* let a running meeting wait. The unfinished contribution is dropped, finished ones stay, and the number of contributions doesn't start again. Signing out doesn't stop it, as for tasks.
+- **Once:** the database refuses a second text with the same number, a second running request for a meeting and a second task for an action item.
+- **Any provider, any employee:** the code names nobody. All limits are in `meetings/rules.ts`, and the page gets them from the backend. The number of contributions is fixed when a meeting starts, so a later change doesn't affect it.
+
 ### Never twice
 
 - The state of the task and the new attempt change in one transaction, and only from `queued`.
@@ -569,11 +614,12 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 | Employees, permissions, memories, files | The same | As at the time of the backup |
 | Conversations | The same. An unfinished answer keeps what was saved, is marked as *interrupted* and is never repeated | As then. An answer that was being written then is *interrupted* |
 | Tasks | Waiting ones go on. A running one is [repeated once](#after-a-restart) | Finished ones and drafts as then. Everything queued or running waits for the CEO |
+| Meetings | A running one waits for the CEO, with everything said until then | Ended ones and drafts as then. A running one waits for the CEO |
 | Sign-in | Stays, for as long as the session lasts | Everyone is signed out |
 | Emergency pause | Stays | Not part of a backup. The present one stays |
 | Suggested memories, requests for approval, activity feed | Gone. They are only in the backend's memory | Gone |
 
-**Nothing twice:** the page chooses the ID of every task, file, memory and conversation. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message names the one that it follows instead, see [Messages sent again](#messages-sent-again).
+**Nothing twice:** the page chooses the ID of every task, file, memory, conversation and meeting. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message names the one that it follows instead, see [Messages sent again](#messages-sent-again).
 
 **How it is tested:** the tests start the office as a real process through `run.ts`, end it in order or kill it, and start it again on the same data. They compare everything that the CEO can find, and what a model was asked. The data is synthetic, in a temporary folder. `testKeys.ts` stands in for the Keychain, so the tests also run on Linux and never reach a real key. `runOffice` accepts another kind of key store only from code: no setting and no environment variable can replace the Keychain of macOS with it. The test process refuses every folder that is not temporary.
 
@@ -626,7 +672,7 @@ Built in P14 E, in `figures` of the backend and of the interface.
 
 - **Counted by the backend** in the database, never by the interface. `figures.measure` is around `ai.generate`, so it counts every provider in the same way, also later ones.
 - **A request** counts when the model starts with it. One that only waited in the queue is not counted. It belongs to the period in which it began.
-- **Saved for a request:** who, for a task, a conversation or suggested memories, when it started and ended, how it ended, how many characters were written and whether it was invented for a test. These rows stay when a conversation is deleted, and hold no word of it.
+- **Saved for a request:** who, for a task, a conversation, suggested memories or a meeting, when it started and ended, how it ended, how many characters were written and whether it was invented for a test. These rows stay when a conversation is deleted, and hold no word of it.
 - **A task** counts once, in the state it has now, on the day it ended. A failed task that is started again no longer counts as failed. A completed or failed one counts for the employee who worked on it, also if it was given to somebody else afterwards.
 - **Unknown stays unknown:** if the backend was stopped by force, the time and length of that request are missing from the sums, and the interface says for how many. Earlier attempts were taken over when the database was upgraded, with the same rule. Conversations from before P15 C were never saved, so they are missing.
 - **Characters, not tokens:** providers count tokens differently, characters are the same for all.
@@ -849,7 +895,12 @@ These are proposed values, to be validated by tests.
 | One memory, number of memories | 600 characters, 500 |
 | Memories with one message | 5, together 1,200 characters |
 | Suggestions from one request, waiting in all | 3, 50 |
-| Meeting turns | 6 |
+| Participants of a meeting | 2 to 6 |
+| Contributions to a meeting | 6 together, in equal rounds: 6 for two or three participants, 4 for four, 5 for five and 6 for six. The minutes come on top |
+| Agenda | 5 points of 200 characters |
+| One contribution, as given to the others | 1,000 characters |
+| Minutes | 6 decisions, 5 questions, 6 action items |
+| Meetings that run, that are open | 1, 50 |
 
 ## Not yet decided
 
