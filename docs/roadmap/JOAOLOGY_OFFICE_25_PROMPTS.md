@@ -389,7 +389,7 @@ Checkpoint B — feat: protect sensitive stored data and credentials
 Checkpoint C — feat: implement tasks and execution recovery
 - S05-03: implement task creation assignment and deadlines. Checks: Create/assign/list/cancel tasks, priorities and deadlines; valid/invalid transitions and board refresh.
 - S05-04: persist execution history and queue recovery. Checks: Persistent execution attempts and queue recovery; interrupted task never marked successful; no unsafe retry. Task text, results and errors are stored encrypted from the first version.
-- Built, see [Tasks](../architecture/ARCHITECTURE.md#tasks). Choosing a model for one task gets its place in the interface in P18 C, tasks that wait for other tasks in P16, and carrying out approved operations in P19 A.
+- Built, see [Tasks](../architecture/ARCHITECTURE.md#tasks). Choosing a model for one task has its place in the interface since P18 C. Still to come then were tasks that wait for other tasks in P16, and carrying out approved operations in P19 A.
 - Proposed owner commit: feat: implement tasks and execution recovery
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -544,6 +544,7 @@ Checkpoint B — feat: add and verify isolated execution capability
 Checkpoint C — feat: manage employee profiles and AI models
 - S07-11: add the employee editor. Checks: Edit personality, responsibilities, language and permissions; the interface reads employees from the database, with English and Portuguese texts; outdated and invalid changes refused; earlier versions kept
 - S07-12: add AI model settings. Checks: Choose provider and model per employee and task type, and replace a model with a newer one, without editing a file; unavailable models refused; no credentials shown; no automatic change of provider
+- Built, see [Stored employees](../architecture/ARCHITECTURE.md#stored-employees), [Choosing models](../architecture/ARCHITECTURE.md#choosing-models) and [OD-26](OPEN_DECISIONS.md#od-26-permissions-isolation-and-employee-settings).
 - Proposed owner commit: feat: manage employee profiles and AI models
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

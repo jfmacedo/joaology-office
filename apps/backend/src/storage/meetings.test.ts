@@ -124,7 +124,8 @@ describe('the upgrade that adds meetings', () => {
     expectAll(after);
     after.database
       .prepare(
-        `INSERT INTO ai_requests VALUES (?, 'agent-01', 'meeting', 'running',
+        `INSERT INTO ai_requests (id, agent_id, purpose, status,
+           started_at, ended_at, characters, simulated) VALUES (?, 'agent-01', 'meeting', 'running',
            9, NULL, NULL, NULL)`,
       )
       .run(id(4));

@@ -7,6 +7,7 @@ import {
   type ConversationSummary,
   type NewConversation,
 } from '@office/shared';
+import type { Origin } from '../ai/provider.ts';
 import type { OwnLanguage } from '../agents/instructions.ts';
 import type { Recalled } from '../memories/memories.ts';
 import { inTransaction, type Storage } from '../storage/database.ts';
@@ -186,8 +187,13 @@ export function createConversationStore(
     `UPDATE message_parts SET content = ? WHERE message_id = ? AND position = 0`,
   );
   const endTurn = database.prepare(
-    `UPDATE conversation_turns SET state = ?, provider = ?, model = ?,
-       simulated = ?, ended_at = ? WHERE id = ?`,
+    `UPDATE conversation_turns SET state = ?,
+       provider = coalesce(?, provider), model = coalesce(?, model),
+       simulated = coalesce(?, simulated), ended_at = ? WHERE id = ?`,
+  );
+  const chooseOrigin = database.prepare(
+    `UPDATE conversation_turns SET provider = ?, model = ?, simulated = ?
+     WHERE id = ?`,
   );
   const eraseTurn = database.prepare(
     'DELETE FROM conversation_turns WHERE id = ?',
@@ -381,11 +387,15 @@ export function createConversationStore(
         StoredConversation,
         'readFrom' | 'cleanFrom'
       >,
+      origin?: Origin,
     ): void =>
       inTransaction(database, () => {
         setReading.run(readFrom, cleanFrom, conversationId);
         takeBack.run(turnId, JSON.stringify(given.map(({ id }) => id)));
         setCount.run(given.length, turnId);
+        if (!origin) return;
+        const { provider, model, simulated } = origin;
+        chooseOrigin.run(provider, model, Number(simulated), turnId);
       }),
     lastTurnId: () => Number(selectLastId.get()?.id ?? 0),
 

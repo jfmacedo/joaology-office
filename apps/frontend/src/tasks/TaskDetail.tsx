@@ -74,6 +74,7 @@ function History({ executions }: { executions: readonly TaskExecution[] }) {
       <ol className="task-history">
         {executions.map((execution) => {
           const { attempt, agentId, state, startedAt, kind } = execution;
+          const { provider, model, simulated } = execution;
           const reason = taskProblemText(t, execution);
           return (
             <li key={attempt}>
@@ -87,6 +88,12 @@ function History({ executions }: { executions: readonly TaskExecution[] }) {
                 <time dateTime={new Date(startedAt).toISOString()}>
                   {format.shortDateTime(new Date(startedAt))}
                 </time>
+              </span>
+              <span className="secondary">
+                {model && provider
+                  ? t.employee.models.usedBy(provider, model)
+                  : (model ?? t.employee.models.unknown)}
+                {simulated && ` · ${t.chat.simulated}`}
               </span>
               {reason && state !== 'interrupted' && <span>{reason}</span>}
             </li>

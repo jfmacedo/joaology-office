@@ -20,7 +20,9 @@ export interface Employee {
   workstationId: string;
   /** The 3D character, by its name in the character file. */
   avatarId: string;
+  /** In English. Can be empty if there are Portuguese ones. */
   responsibilities: readonly string[];
+  responsibilitiesPt?: readonly string[];
   /** Languages to learn with this employee, as ISO 639 codes. */
   teaches?: readonly string[];
   active: boolean;
@@ -41,6 +43,21 @@ export interface Team {
   ceo: Ceo;
   departments: readonly Department[];
   employees: readonly Employee[];
+}
+
+/** What is missing in one language is shown in the other. */
+export function responsibilitiesIn(
+  {
+    responsibilities,
+    responsibilitiesPt = [],
+  }: Pick<Employee, 'responsibilities' | 'responsibilitiesPt'>,
+  language: 'en' | 'pt',
+): readonly string[] {
+  const [first, second] =
+    language === 'pt'
+      ? [responsibilitiesPt, responsibilities]
+      : [responsibilities, responsibilitiesPt];
+  return first.length > 0 ? first : second;
 }
 
 /** Lists what is wrong with a team, for example after adding someone. */
@@ -70,11 +87,12 @@ export function findTeamProblems(team: Team): string[] {
       problems.push(`Incomplete profile: ${id || displayName}`);
     }
   }
-  for (const { id, departmentId, responsibilities } of employees) {
+  for (const employee of employees) {
+    const { id, departmentId } = employee;
     if (!departmentIds.has(departmentId)) {
       problems.push(`Unknown department for ${id}: ${departmentId}`);
     }
-    if (!responsibilities.some((text) => text.trim())) {
+    if (!responsibilitiesIn(employee, 'en').some((text) => text.trim())) {
       problems.push(`No responsibilities: ${id}`);
     }
   }

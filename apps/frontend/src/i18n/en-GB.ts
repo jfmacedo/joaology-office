@@ -190,6 +190,128 @@ export const enGB = {
     performance: 'Performance',
   },
 
+  /** What the CEO can change about an employee. */
+  employee: {
+    titleOf: (name: string) => `Settings of ${name}`,
+    action: 'Employee settings',
+    parts: 'Parts of the employee settings',
+    loading: 'Loading…',
+    saved: 'Saved.',
+    reload: 'Load again',
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable: 'The backend did not confirm this. Try again.',
+      outdated:
+        'This has changed meanwhile, so nothing was saved. Load it again.',
+      secret: 'This looks like a password or key, so it was not saved.',
+      invalid: 'This can’t be saved like this. Check the texts.',
+      not_confirmed:
+        'The permissions have changed meanwhile, so nothing was given. Load them again.',
+      model_unavailable:
+        'This model is not installed, or its provider does not answer. Nothing was changed.',
+      not_available: 'This is not possible at the moment. Nothing was changed.',
+    },
+    profile: {
+      title: 'Profile',
+      fixed: 'Name, role, department and appearance stay as they are.',
+      personality: 'Personality',
+      personalityHelp: 'How this employee writes, in a few words.',
+      english: 'Responsibilities in English',
+      portuguese: 'Responsibilities in Portuguese',
+      limits: (lines: string, characters: string) =>
+        `One on each line, at most ${lines} with ${characters} characters each.`,
+      languagesHelp:
+        'The AI reads the English ones. If one language is empty, the other one is used.',
+      language: 'Language of answers',
+      languages: {
+        auto: 'Same as my message',
+        'en-GB': 'English, if my message leaves it open',
+        'pt-BR': 'Portuguese, if my message leaves it open',
+      },
+      problems: {
+        many: 'There are too many lines.',
+        long: 'One of the lines is too long.',
+        together: 'All lines together are too long. Write them more briefly.',
+        twice: 'One line is there twice.',
+        none: 'At least one responsibility is needed.',
+      },
+      history: 'Profile history',
+      version: (number: string) => `Version ${number}`,
+      current: 'current',
+      restoredFrom: (number: string) => `brought back from version ${number}`,
+      restore: 'Bring back',
+      restoreHelp: 'This becomes a new version. The current one is kept.',
+      confirmRestore: 'Yes, bring back',
+    },
+    permissions: {
+      title: 'Permissions',
+      help: 'A change counts at once, also for work that is already running. Whatever is not allowed is denied.',
+      limits:
+        'Your private files, passwords and this page are out of reach for every employee. Running code is switched off for everybody.',
+      filesOff:
+        'Employees can’t open files yet. This choice counts once that is built.',
+      notBuilt:
+        'The office can’t do this yet. It can be taken away, but not given back here for now.',
+      damaged:
+        'The stored permissions are damaged, so this employee has none. Choose them again and save.',
+      tools: {
+        'task.create': 'Give work to a department',
+        'file.read': 'Read files',
+        'file.delete': 'Delete files',
+        'code.edit': 'Change code',
+        'tests.run': 'Run tests',
+        'repository.publish': 'Publish code',
+        'web.research': 'Research on the internet',
+        'email.send': 'Send emails',
+      } as Readonly<Record<string, string>>,
+      scopes: {
+        'own-workspace': 'Own workspace',
+        'public-web': 'Public websites',
+        'external-email': 'People outside the office',
+      } as Readonly<Record<string, string>>,
+      levels: {
+        denied: 'Not allowed',
+        approval: 'Ask me each time',
+        allowed: 'Allowed',
+      },
+      review: 'Check and confirm…',
+      confirmTitle: (name: string) => `Give ${name} more permissions?`,
+      confirmHelp:
+        'This counts at once, and until you take it away. Only what is listed here is added.',
+      confirm: 'Yes, give these permissions',
+    },
+    models: {
+      title: 'AI model',
+      help: 'Only models that are already on this computer can be chosen. Nothing is downloaded, and no model is ever replaced by another one on its own.',
+      employee: 'Model of this employee',
+      officeDefault: 'Model for the whole office',
+      office: (model: string) => `Same as the office (${model})`,
+      byActivity: 'Another model for some work',
+      usual: (model: string) => `Same as usual (${model})`,
+      activities: {
+        conversation: 'Conversations',
+        task: 'Tasks',
+        plan: 'Dividing a task among the team',
+        report: 'Final reports',
+        meeting: 'Meetings',
+        memory: 'Suggesting memories',
+      },
+      order:
+        'The model of a single task comes first, then the one for the kind of work, then the one of the employee, then the one of the office. Requests that already wait keep theirs.',
+      forTask: 'AI model (optional)',
+      missing: (model: string) => `${model} (not installed)`,
+      notListed: 'The installed models can’t be listed at the moment.',
+      settingsProblems: {
+        damaged:
+          'The file with the AI settings has a mistake. Correct it and restart the office.',
+        changed_outside:
+          'The file with the AI settings was edited. Restart the office before you change something here.',
+      },
+      usedBy: (provider: string, model: string) => `${model} from ${provider}`,
+      unknown: 'AI model not recorded',
+    },
+  },
+
   chat: {
     views: 'Employee panel',
     profile: 'Profile',
@@ -930,6 +1052,8 @@ export const enGB = {
     },
     /** Why the backend didn't do it. */
     failures: {
+      model_unavailable:
+        'This model is not installed, or its provider does not answer. The task was not saved.',
       signed_out: 'Your session has ended. Sign in again.',
       unreachable: 'The backend did not confirm this. Try again.',
       outdated:

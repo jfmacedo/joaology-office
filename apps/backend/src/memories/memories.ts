@@ -556,7 +556,7 @@ export function createMemories({
       try {
         const { text, model, simulated } = await ai.generate({
           agentId,
-          memory: true,
+          activity: 'memory',
           messages: suggestionMessages(
             employee,
             safe,

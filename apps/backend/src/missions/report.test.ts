@@ -123,7 +123,7 @@ describe('the final report', () => {
       database.exec(
         `INSERT INTO task_executions SELECT '${randomUUID()}', task_id,
            agent_id, 9, status, repeatable, started_at, ended_at, problem,
-           result, model, simulated, kind
+           result, model, simulated, kind, provider
          FROM task_executions WHERE kind = 'report'`,
       );
     }).toThrow(/UNIQUE/);
@@ -579,7 +579,12 @@ describe('what may go into the report', () => {
     const { id } = await office.divided(TWO);
     await office.answer('Costs are 850 euros');
     // Somebody else is first, so the report waits in the queue of the model.
-    void office.ai.generate({ agentId: ALEX, messages: [], maxTokens: 1 });
+    void office.ai.generate({
+      agentId: ALEX,
+      activity: 'task',
+      messages: [],
+      maxTokens: 1,
+    });
     office.requests.at(-1)!.answer('Bom dia');
     await settle();
     expect(office.of(id).task.state).toBe('queued');
@@ -599,7 +604,12 @@ describe('what may go into the report', () => {
     await office.answer('Bom dia');
     await office.answer('');
     // The model is busy, so there is time between the approval and the start.
-    void office.ai.generate({ agentId: ALEX, messages: [], maxTokens: 1 });
+    void office.ai.generate({
+      agentId: ALEX,
+      activity: 'task',
+      messages: [],
+      maxTokens: 1,
+    });
     combine(office, id, true);
     await settle();
     forbid(office, 'finance');

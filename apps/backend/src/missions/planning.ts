@@ -1,4 +1,5 @@
 import {
+  responsibilitiesIn,
   LONGEST_PART,
   LONGEST_TITLE,
   type AgentProfile,
@@ -113,8 +114,8 @@ export function planMessages(
   const spoken = languageOf(text) ?? usual;
   const own = spoken === 'pt' || spoken === 'en' ? spoken : usual;
   const team = candidates.map(
-    ({ displayName, role, responsibilities }) =>
-      `- ${displayName}, ${role}: ${responsibilities.join('; ')}`,
+    (one) =>
+      `- ${one.displayName}, ${one.role}: ${responsibilitiesIn(one, 'en').join('; ')}`,
   );
   const { displayName, role } = coordinator;
   return [

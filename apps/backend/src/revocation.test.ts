@@ -56,6 +56,7 @@ const occupy = async (office: Office) => {
   void office.ai
     .generate({
       agentId: ALEX,
+      activity: 'task',
       messages: [{ role: 'user', content: 'x' }],
       maxTokens: 1,
     })

@@ -1,6 +1,7 @@
 import { createRoster } from './agents/roster.ts';
 import { createAi } from './ai/ai.ts';
-import { DEFAULT_SETTINGS, loadSettings } from './ai/settings.ts';
+import { DEFAULT_SETTINGS, parseSettings } from './ai/settings.ts';
+import { createSettingsFile } from './ai/settingsFile.ts';
 import { createAuth } from './auth/auth.ts';
 import type { BackupPlace } from './backups/backups.ts';
 import { createVault } from './files/vault.ts';
@@ -22,7 +23,7 @@ import { createPauseFile } from './supervision/pauseFile.ts';
 /** A mistake in the file switches the AI off, and never the office. */
 function openAi() {
   try {
-    return createAi(loadSettings(aiSettingsFile()));
+    return createAi(parseSettings(createSettingsFile(aiSettingsFile()).read()));
   } catch (error) {
     console.error(
       `AI switched off. ${error instanceof Error ? error.message : 'unknown error'}`,
@@ -104,6 +105,7 @@ export function runOffice({ port, trustedOrigins, store: given }: RunOptions) {
         },
       },
       ai: openAi(),
+      aiSettings: createSettingsFile(aiSettingsFile()),
       pauseStore: createPauseFile(pauseFile()),
       trustedOrigins,
     });

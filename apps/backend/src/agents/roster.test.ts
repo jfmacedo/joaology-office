@@ -2,7 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { AGENTS_PATH, INITIAL_TEAM } from '@office/shared';
+import {
+  AGENTS_PATH,
+  INITIAL_RESPONSIBILITIES_PT,
+  INITIAL_TEAM,
+} from '@office/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { INITIAL_POLICY } from '../security/policy.ts';
 import { openDatabase, type Storage } from '../storage/database.ts';
@@ -78,6 +82,7 @@ describe('stored employees', () => {
     const roster = restart();
     expect(roster.find('agent-01')).toEqual({
       ...INITIAL_TEAM.employees[0],
+      responsibilitiesPt: INITIAL_RESPONSIBILITIES_PT['agent-01'],
       ...change,
       version: 2,
     });

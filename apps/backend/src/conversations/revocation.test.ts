@@ -9,7 +9,7 @@ import { createRoster } from '../agents/roster.ts';
 import type { AiJob, AiResult } from '../ai/ai.ts';
 import { createQueue } from '../ai/queue.ts';
 import { createMemories } from '../memories/memories.ts';
-import { openTestStorage } from '../testing.ts';
+import { TEST_ORIGIN, openTestStorage } from '../testing.ts';
 import { createConversations } from './conversations.ts';
 
 const [SOPHIE, WILL] = ['agent-01', 'agent-02'];
@@ -29,7 +29,7 @@ function open() {
     generate: (job: AiJob) => {
       let { messages } = job;
       const onStart = () => {
-        messages = job.onStart?.() ?? messages;
+        messages = job.onStart?.(TEST_ORIGIN) ?? messages;
       };
       const ticket = { ...job, onStart, lane: { id: 'test', limit: 1 } };
       return queue.run(

@@ -1,5 +1,6 @@
 import {
   CHAT_LANGUAGES,
+  isModelChoice,
   LONGEST_DESCRIPTION,
   LONGEST_TITLE,
   PRIORITIES,
@@ -51,9 +52,13 @@ const READERS: { [Name in keyof TaskContent]-?: Reader } = {
       ? value
       : undefined,
   coordinate: (value) => (typeof value === 'boolean' ? value : undefined),
+  // Whether it can be used is asked from its provider.
+  model: (value) =>
+    value === null || isModelChoice(value) ? value : undefined,
 };
 /** A new task needs all of these. */
-const NEEDED = Object.keys(READERS).filter((name) => name !== 'coordinate');
+const OPTIONAL = ['coordinate', 'model'];
+const NEEDED = Object.keys(READERS).filter((name) => !OPTIONAL.includes(name));
 
 function readContent(
   given: Record<string, unknown>,

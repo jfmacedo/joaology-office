@@ -135,6 +135,7 @@ describe('profile', () => {
         'Task history',
         'Files',
         'Memories',
+        'Employee settings',
         'Performance',
         'Locate employee',
         'New meeting',

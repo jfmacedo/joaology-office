@@ -25,6 +25,8 @@ export type TaskFailure =
   | 'outdated'
   | 'paused'
   | 'too_many'
+  /** The chosen model isn't installed, or its provider doesn't answer. */
+  | 'model_unavailable'
   /** The employee can't divide this task, or no longer in this way. */
   | 'not_allowed'
   /** Something that it needs has stopped. */
@@ -43,6 +45,7 @@ async function failureOf(response: Response): Promise<TaskFailure> {
   const body: unknown = await response.json();
   if (!isApiError(body)) return 'outdated';
   if (body.error === 'too_many_tasks') return 'too_many';
+  if (body.error === 'model_unavailable') return 'model_unavailable';
   if (body.error === 'dependency_open') return 'blocked';
   if (body.error === 'needs_approval') return 'incomplete';
   if (body.error === 'mission_closed') return 'closed';

@@ -1,5 +1,6 @@
 import { AiError, type AiAnswer, type AiProvider } from './provider.ts';
 import { readLocalUrl } from './localUrl.ts';
+import { isModelName } from './settings.ts';
 
 /** Room for the prompt and the answer. More needs more memory. */
 const CONTEXT_TOKENS = 4096;
@@ -102,10 +103,15 @@ export function createOllama(address: string): AiProvider {
     return readAll(response, signal);
   }
 
-  async function findModel(model: string, signal: AbortSignal) {
+  async function installed(signal: AbortSignal) {
     const { models } = await get('/api/tags', signal);
     if (!Array.isArray(models)) throw new AiError('failed');
-    const found = models.filter(isObject).find(({ name }) => name === model);
+    return models.filter(isObject);
+  }
+
+  async function findModel(model: string, signal: AbortSignal) {
+    const models = await installed(signal);
+    const found = models.find(({ name }) => name === model);
     if (!found) throw new AiError('model_missing');
     if (isRemote(found)) throw new AiError('cloud_model');
     return found;
@@ -115,6 +121,16 @@ export function createOllama(address: string): AiProvider {
     service: 'Ollama',
     local: true,
     simulated: false,
+
+    async list(signal) {
+      return (await installed(signal)).flatMap((one) => {
+        const { name, size } = one;
+        if (typeof name !== 'string' || !isModelName(name) || isRemote(one)) {
+          return [];
+        }
+        return [{ name, ...(typeof size === 'number' && { size }) }];
+      });
+    },
 
     async check(model, signal) {
       const { digest } = await findModel(model, signal);

@@ -1,7 +1,16 @@
-import type { AiProblem } from '@office/shared';
+import type { AiProblem, AvailableModel } from '@office/shared';
+
+/** What was chosen for one request. Saved with it before the model is asked. */
+export interface Origin {
+  provider: string;
+  model: string;
+  simulated: boolean;
+}
 
 export class AiError extends Error {
   readonly problem: AiProblem;
+  /** Missing if none could be chosen. */
+  origin?: Origin;
 
   constructor(problem: AiProblem) {
     super(`AI: ${problem}`);
@@ -47,7 +56,7 @@ export interface AiModelInfo {
 
 /**
  * Something that runs models. A new one, local or not, only has to implement
- * this. Both functions reject with an AiError, or with any error once the
+ * this. Its functions reject with an AiError, or with any error once the
  * signal is aborted.
  */
 export interface AiProvider {
@@ -57,6 +66,8 @@ export interface AiProvider {
   local: boolean;
   /** Its answers are invented. */
   simulated: boolean;
+  /** What can be chosen now. Nothing that would leave this computer. */
+  list(signal: AbortSignal): Promise<readonly AvailableModel[]>;
   check(model: string, signal: AbortSignal): Promise<AiModelInfo>;
   generate(
     request: AiRequest,

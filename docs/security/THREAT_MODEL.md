@@ -327,6 +327,28 @@ An experiment with the sandbox of macOS. See [Isolated code runner](../architect
 - **After a forced stop** of the backend, the code is ended, but its temporary folder stays until macOS removes it. Today it holds invented content only.
 - **The suites are harmless and known.** Code that was written to attack was not tried, so this is no result about such code.
 
+## Controls built in P18 C
+
+The CEO changes employees, permissions and models in the interface. See [Stored employees](../architecture/ARCHITECTURE.md#stored-employees) and [Choosing models](../architecture/ARCHITECTURE.md#choosing-models).
+
+| Risk | Control |
+|---|---|
+| T09 | Profiles, permissions and models are changed only with the session, the CSRF token and the right origin. No tool, answer of a model or employee can reach these routes. |
+| T02 | More permissions need a confirmation that names exactly what is added. The backend checks it, so a mistake in the page can't give more. The limits of P18 A stay. |
+| T02 | An earlier profile brings back words only, never permissions. |
+| T03 | Only models that the local provider lists as installed can be chosen. Cloud models and unknown providers are refused, and no other model steps in. |
+| T08 | Texts that look like a password or key are refused. The AI settings have no place for credentials, so none can be shown. |
+| T10 | The upgrade to version 17 is one transaction with an encrypted copy before it. The bytes of everything stored before stay the same. |
+
+**Checked:** with synthetic data: every step of the order of models, outdated and incomplete changes, a damaged and an edited settings file, the chosen model after failures, cancelling and a stop, and the upgrade with its copy and with a backup of version 16.
+
+**Residual risks:**
+
+- A personality or responsibility is part of the instructions. Words in it can make answers worse or misleading, but give no permission.
+- The check for passwords finds usual forms, not every secret.
+- The settings file isn't encrypted or sealed. Somebody with the owner's account can name another installed model in it. It holds no secrets, and addresses outside this computer are refused.
+- The name of a model is what the provider says. The office doesn't check whether the model behind a name was exchanged.
+
 ## Residual risks
 
 These remain even if every planned control works:

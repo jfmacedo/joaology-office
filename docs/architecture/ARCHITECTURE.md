@@ -61,7 +61,7 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, filled with the CEO's real [tasks](#tasks). `taskStore.ts` keeps them as the backend reports them, and the higher version of a task always wins. Labelled demo tasks can be shown in their place, never together with real ones, and count nowhere. Without a connection the last known tasks stay, with a note that they may be out of date.
-- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, *Files* opens the files that belong to them, and *Memories* what they can use of the [memories](#memories). *Performance* shows the employee's [figures](#figures), and *Locate employee* lets the [camera](#3d-view) follow. *New meeting* prepares a [meeting](#meetings) with this employee.
+- **Profile:** shows only stored data of the employee. *Employee settings* changes the [profile](#stored-employees), the [permissions](#permissions-of-employees) and the [AI models](#choosing-models). It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, *Files* opens the files that belong to them, and *Memories* what they can use of the [memories](#memories). *Performance* shows the employee's [figures](#figures), and *Locate employee* lets the [camera](#3d-view) follow. *New meeting* prepares a [meeting](#meetings) with this employee.
 - **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. A row below the employee's name chooses between the [conversations](#conversations) with them, starts a new one and opens its name and project. A line shows how many memories came with a message. Answers become text, bold text or code, never HTML, links or pictures.
 - **Conversations page:** `pages/ConversationsPage.tsx` lists all saved conversations beside the same panel, with a search, a filter by employee, the archived ones and *Delete all*.
 - **Search:** `app/Search.tsx`, in the top bar. It works with the arrow keys, Enter and Escape. In narrow windows it is a symbol until it is used.
@@ -104,9 +104,13 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET /api/ai` | Whether the AI is ready, disabled or has a problem |
 | `GET /api/ai/:agentId` | The same for the model of one employee, before there is a conversation |
 | `GET /api/agents` | The stored employees with their permissions |
-| `PATCH /api/agents/:agentId` | Change `personality` or `preferredLanguage`, with the `version` that was seen. Refused with 409 if the profile has changed since |
+| `GET /api/ai-settings` | Which model is chosen for whom, and what is installed. Names no secrets |
+| `PUT /api/ai-settings` | Choose the model of the office, or all models of one employee, with the `version` that was seen. Refused with 409 if it has changed since, or if a model isn't installed |
+| `PATCH /api/agents/:agentId` | Change `personality`, `responsibilities`, `responsibilitiesPt` or `preferredLanguage`, with the `version` that was seen. Refused with 409 if the profile has changed since |
+| `GET /api/agents/:agentId/versions` | The latest 50 profiles of an employee, the newest first |
+| `POST /api/agents/:agentId/restore` | Bring the profile `from` back as a new version, with the `version` that was seen |
 | `GET /api/agents/:agentId/permissions` | What this employee may ask for, and what the CEO could give or take away |
-| `PUT /api/agents/:agentId/permissions` | Replace all of it, with the `version` that was seen. Refused with 409 if it has changed since, or goes beyond the limits. Counts at once |
+| `PUT /api/agents/:agentId/permissions` | Replace all of it, with the `version` that was seen. Refused with 409 if it has changed since, goes beyond the limits, or adds something that `confirmed` doesn't name exactly. Counts at once |
 | `GET /api/conversations` | All saved conversations without their messages, the latest first |
 | `POST /api/conversations` | Add one for an employee, with an optional title and project. The page chooses the ID, so sending it twice adds one |
 | `DELETE /api/conversations` | Delete all of them |
@@ -250,13 +254,18 @@ All of them need a real terminal window, so that no key ends in a log.
 
 - **First start:** the approved team from `initialTeam.ts`, the personalities from `instructions.ts` and the permissions from `policy.ts` are copied in. Later starts only add an employee who is missing completely, and who then has no permissions. They never overwrite a change or bring back a permission that was taken away.
 - **Used by** conversations, for who can be talked to, the personality and the first language, and by the [gateway](#security-gateway), for permissions.
-- **Can be changed** so far: the personality, up to 200 characters on one line, and the preferred language, `auto`, `en-GB` or `pt-BR`. `auto` follows the interface. There is no page for it yet. Identity, role and responsibilities can't be changed through the API. The interface still shows them from `initialTeam.ts`, with their translations, so they must stay the same in both places.
+- **Can be changed** since P18 C, in *Employee settings* in the profile: the personality, up to 200 characters on one line, the responsibilities, and the preferred language, `auto`, `en-GB` or `pt-BR`. `auto` follows the interface. Name, role, department, workstation and avatar can't be changed through the API.
+- **Responsibilities** are written in English and in Portuguese, each on its own: up to 8 lines of 120 characters, and 400 characters together, because they are part of every request. The instructions use the English ones. If one language is empty, the other one is used and shown, and both can't be empty. Nothing is translated automatically.
+- **Every version is kept.** The CEO can bring an earlier one back. It becomes a new version that says where it is from, so this can be undone too. Permissions aren't part of a profile and never come back with it. An earlier version that can't be read is left out of the list, and can't be brought back.
+- **Shown as stored:** the profile and the Team page read the responsibilities from the backend. What the program contains is only the start of a new office, and what is shown until the backend has answered.
+- **Upgrade to version 17:** employees get the Portuguese responsibilities where the English ones are still the original ones. For a text of the CEO's own, the Portuguese one stays empty. Nothing that was stored before is written again.
 
 ### Permissions of employees
 
 Built in P18 A, in `security/grants.ts` and `agents/roster.ts`. The choices are recorded in [OD-26](../roadmap/OPEN_DECISIONS.md#od-26-permissions-isolation-and-employee-settings).
 
-- **Only the CEO changes them,** with the session, the CSRF token and the right origin. No tool, model answer or employee can. There is no page for it until P18 C.
+- **Only the CEO changes them,** with the session, the CSRF token and the right origin. No tool, model answer or employee can. The page for it is *Permissions* in the employee settings.
+- **More needs a confirmation.** The page lists in words what is added, and the backend only accepts a change whose confirmation names exactly that. This also counts for *Allowed* instead of *Ask me each time*. Taking something away needs none and counts at once.
 - **Nobody gets any by themselves.** Only the very first start of a new database copies the approved ones from `policy.ts`. An employee who is added later starts with none, whatever the ID.
 - **Limits that no grant can exceed** are in code, by tool and area and never by person. So they also hold for employees who are recruited later. The CEO's own files and the forbidden tools can't be given at all. Deleting, publishing and sending mail can never go further than an approval each time.
 - **What can be given today:** work for a department (`task.create`) and reading an area of files (`file.read`). The other tools don't exist yet, so their permissions can only be taken away, and can be given back once the tool is built. Reading files still does nothing until P18 D.
@@ -289,7 +298,7 @@ A permission or a memory can be taken away while work waits or runs. Every chang
 - **No links:** the folders `database`, `files` and `backups` in the private data folder, and the folder *Joaology Office Backups* in the chosen place, must be real folders. Files are opened without following a link, and stored files must have only one name.
 - **Exchanged folders** are noticed: the folder of the files and that of a backup must stay the same one while they are used.
 - **The second folder for backups** is checked again each time. If a link leads elsewhere since it was chosen, it counts as not connected, and nothing is written or deleted there.
-- **No AI in here:** no table names a provider or model. [Choosing models](#choosing-models) stays in the AI settings, by the same stable IDs. So a new model, Claude or OpenAI changes no employee. This differs from the specification, which puts `model_ref` in `agents`.
+- **No AI in the employees:** their tables name no provider and no model. [Choosing models](#choosing-models) stays in the AI settings, by the same stable IDs. So a new model, Claude or OpenAI changes no employee. This differs from the specification, which puts `model_ref` in `agents`. Only a task can name a model of its own, and attempts say which one was chosen.
 - **Not stored:** expertise, way of working and the safety rules of the instructions are part of the program, because they are tested together with it.
 
 ### Isolated code runner
@@ -348,7 +357,7 @@ The code is in `apps/backend/src/ai`. [Conversations](#conversations) use it.
 
 ### Choosing models
 
-Without a settings file, all seven employees share `qwen3:4b-instruct`. To change that, create `ai-settings.json` in the private data folder and restart the backend. Missing parts keep their default:
+The CEO chooses models in the interface since P18 C: for the office in *Settings*, for one employee in *Employee settings*, and for one task in the task. The choice counts at once, without a restart. It is kept in `ai-settings.json` in the private data folder, which is part of every backup. Without that file, all seven employees share `qwen3:4b-instruct`. Providers and addresses can only be changed in the file, with a restart. Missing parts keep their default:
 
 ```json
 {
@@ -361,12 +370,20 @@ Without a settings file, all seven employees share `qwen3:4b-instruct`. To chang
     "small": { "provider": "local", "name": "qwen3:1.7b" }
   },
   "defaultModel": "standard",
-  "agents": { "agent-01": "small" }
+  "agents": { "agent-01": "small" },
+  "activities": { "agent-01": { "report": "standard" } }
 }
 ```
 
-- **Order:** a model chosen for one task comes first, then the agent's, then the default. Choosing one for a task is ready in the backend, and gets its place in the interface with the AI models per employee and task in P18 C.
-- **Upgrade:** install the new model in Ollama, then change its name here. No agent has to change.
+- **Order:** the task, then the employee's model for this kind of work, then the employee's model, then the one of the office. `modelFor` in the shared package and `chooseModel` in the backend follow it, and a test compares them.
+- **Kinds of work:** `conversation`, `task`, `plan`, `report`, `meeting` and `memory`. They are chosen for each employee. A model for a task counts for everything that is asked for this task, also its plan and its final report, but not for its parts.
+- **Only what is there:** the list comes from the provider at this moment. Ollama's models that run in its cloud are left out. A model that isn't installed can't be chosen, and nothing is downloaded. If a chosen model is removed later, requests fail with that reason. No other model steps in.
+- **Requests that wait or run** keep the model that was chosen for them.
+- **A model is named by both** its provider and its own name there. So Claude and OpenAI fit in without a change to tasks, attempts or the database.
+- **The file** is replaced as a whole, so a stop leaves the earlier or the new one. A file with a mistake, or one that was edited while the office runs, is never overwritten: the page says so and changes nothing.
+- **What was chosen is saved for every attempt,** before the model is asked: in tasks, meetings and answers, and in `ai_requests` also for suggested memories and questions about a meeting. So failed, cancelled and interrupted attempts have it too. It is missing if no model could be chosen, and for attempts before version 17 that had no provider saved.
+- **Older versions** of the office refuse the entry `activities`. They then start with the AI off until it is removed.
+- **Upgrade:** install the new model in Ollama, then choose it. No employee has to change.
 - **Mistakes** in the file switch the AI off, and the terminal says why. The office still starts.
 - **No secrets:** unknown entries are refused, so an API key cannot be put in this file.
 

@@ -20,7 +20,12 @@ import { openDatabase, type Storage } from '../storage/database.ts';
 import { createKeyMemory } from '../storage/keychain.ts';
 import { MIGRATIONS, resultPlace, taskPlace } from '../storage/migrations.ts';
 import { createTaskStore } from '../tasks/taskStore.ts';
-import { expectError, openTestStorage, startTestOffice } from '../testing.ts';
+import {
+  TEST_ORIGIN,
+  expectError,
+  openTestStorage,
+  startTestOffice,
+} from '../testing.ts';
 import { createFigures } from './figures.ts';
 
 const [SOPHIE, WILL] = INITIAL_TEAM.employees.map(({ id }) => id) as [
@@ -88,7 +93,7 @@ function setUp() {
   const answer =
     (text: string, result: Partial<AiResult> | Error = {}) =>
     (job: AiJob): Promise<AiResult> => {
-      job.onStart?.();
+      job.onStart?.(TEST_ORIGIN);
       clock.now += 500;
       job.onText?.(text);
       return result instanceof Error
@@ -115,6 +120,7 @@ function setUp() {
 
 const job = (agentId: string, taskId?: string): AiJob => ({
   agentId,
+  activity: taskId ? 'task' : 'conversation',
   messages: [],
   ...(taskId && { taskId }),
 });
@@ -171,7 +177,7 @@ describe('figures', () => {
     await expect(refused(job(SOPHIE))).rejects.toThrow();
     const controller = new AbortController();
     const withdrawn = figures.measure(({ onStart }) => {
-      onStart?.();
+      onStart?.(TEST_ORIGIN);
       return Promise.reject(new AiError('cancelled'));
     });
     await expect(
@@ -198,12 +204,12 @@ describe('figures', () => {
   it('leave the time and text of an interrupted request unknown', async () => {
     const { storage, figures, of } = setUp();
     void figures.measure((one) => {
-      one.onStart?.();
+      one.onStart?.(TEST_ORIGIN);
       one.onText?.('Half');
       return new Promise(() => {});
     })(job(SOPHIE));
     // Still running, so nothing is unknown yet.
-    expect(of(SOPHIE)).toEqual({ ...NONE, chatRequests: 1 });
+    expect(of(SOPHIE)).toEqual({ ...NONE, chatRequests: 1, simulated: 1 });
     figures.stop();
     const next = createFigures({
       storage,
@@ -216,6 +222,7 @@ describe('figures', () => {
       chatRequests: 1,
       unanswered: 1,
       unknown: 1,
+      simulated: 1,
     });
     await Promise.resolve();
   });
@@ -259,7 +266,8 @@ describe('figures', () => {
     const rows = 50_000;
     storage.database.exec(`
       WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(rows)})
-      INSERT INTO ai_requests SELECT printf('%036d', i), '${SOPHIE}', 'task',
+      INSERT INTO ai_requests (id, agent_id, purpose, status, started_at,
+        ended_at, characters, simulated) SELECT printf('%036d', i), '${SOPHIE}', 'task',
         'completed', i, i + 10, 5, 0 FROM n`);
     const from = performance.now();
     const all = totalOf(figures.since(0).employees);

@@ -1,3 +1,4 @@
+import { responsibilitiesIn } from '@office/shared';
 import type {
   AgentProfile,
   ChatLanguage,
@@ -404,8 +405,8 @@ export function proposalMessages(
         `You are ${proposer.displayName}, ${proposer.role}. You decide whether a short meeting with colleagues would help with a task of the CEO. The CEO reviews your proposal.`,
         'Your colleagues:',
         ...colleagues.map(
-          ({ displayName, role, responsibilities }) =>
-            `- ${displayName}, ${role}: ${responsibilities.join('; ')}`,
+          (one) =>
+            `- ${one.displayName}, ${one.role}: ${responsibilitiesIn(one, 'en').join('; ')}`,
         ),
         'A meeting is useful only if different views have to be weighed. If one person can do the task alone, it is not: then useful is false, reason says why in one sentence, and everything else is empty.',
         `If it is useful: reason says why in one sentence, title names the topic, purpose is one or two sentences, agenda has 1 to ${String(rules.mostAgendaPoints)} short points, and colleagues has at most ${String(guests(proposing).most)} names of those whose work it really concerns. You take part yourself, so never name yourself.`,

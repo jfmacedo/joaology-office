@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom';
 import { Icon, type IconName } from '../app/Icon.tsx';
 import { AiInUse, ChatPanel } from '../chat/ChatPanel.tsx';
 import { useChat } from '../chat/useChat.ts';
+import { EmployeeDialog } from '../employees/EmployeeDialog.tsx';
+import { useResponsibilities } from '../employees/employeeStore.ts';
 import type { Messages } from '../i18n/en-GB.ts';
 import { PerformanceDialog } from '../figures/PerformanceDialog.tsx';
 import { openFiles } from '../files/fileStore.ts';
@@ -148,12 +150,14 @@ export function EmployeeProfile({
   /** Stays the same when another employee is selected. */
   const [view, setView] = useState<'profile' | 'chat'>('profile');
   const [performance, setPerformance] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const responsibilitiesOf = useResponsibilities();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const chat = useChat(person && !person.isCeo ? person.id : undefined);
   if (!person) {
     return <p className="secondary">{t.profile.empty}</p>;
   }
-  const { name, role, department, avatarId, responsibilities, isCeo } = person;
+  const { name, role, department, avatarId, isCeo } = person;
   const views = !isCeo && (
     <div className="view-switch" role="group" aria-label={t.chat.views}>
       <button
@@ -207,7 +211,7 @@ export function EmployeeProfile({
           <section>
             <h4>{t.profile.responsibilities}</h4>
             <ul>
-              {responsibilities.map((text) => (
+              {responsibilitiesOf(person).map((text) => (
                 <li key={text}>{text}</li>
               ))}
             </ul>
@@ -303,6 +307,15 @@ export function EmployeeProfile({
               <button
                 type="button"
                 onClick={() => {
+                  setEditing(true);
+                }}
+              >
+                <Icon name="sliders" />
+                <span>{t.employee.action}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setPerformance(true);
                 }}
               >
@@ -331,6 +344,15 @@ export function EmployeeProfile({
               </button>
             </div>
           </section>
+          {editing && (
+            <EmployeeDialog
+              key={person.id}
+              person={person}
+              onClose={() => {
+                setEditing(false);
+              }}
+            />
+          )}
           {performance && (
             <PerformanceDialog
               person={person}

@@ -1,4 +1,9 @@
-import { isAiProblem, type AiProblem } from './ai.ts';
+import {
+  isAiProblem,
+  isModelChoice,
+  type AiProblem,
+  type ModelChoice,
+} from './ai.ts';
 import type { ChatLanguage } from './chat.ts';
 import {
   isAgentMessage,
@@ -192,6 +197,11 @@ export interface TaskContent {
   dueAt: number | null;
   /** The employee first suggests how to divide it among the team. */
   coordinate?: boolean;
+  /**
+   * Comes before every other choice, for all attempts at this task. Missing or
+   * null if the usual one counts. Its parts have none of their own at first.
+   */
+  model?: ModelChoice | null;
 }
 
 /** `id` comes from the page, so that sending it twice adds one task. */
@@ -281,6 +291,11 @@ export interface TaskExecution {
   problem?: TaskProblem;
   /** Untrusted text of a model. Not complete unless the state says so. */
   result?: string;
+  /**
+   * Which one was chosen, also if the attempt has failed. Both are missing if
+   * none could be chosen. Before version 17 only finished texts had a model.
+   */
+  provider?: string;
   model?: string;
   /** Invented by the mock for tests. Must always be labelled. */
   simulated?: boolean;
@@ -334,6 +349,9 @@ export function isTask(value: unknown): value is Task {
     typeof value.version === 'number' &&
     (value.problem === undefined || isTaskProblem(value.problem)) &&
     isOptional(value.coordinate, 'boolean') &&
+    (value.model === undefined ||
+      value.model === null ||
+      isModelChoice(value.model)) &&
     (value.plan === undefined || isPlanState(value.plan)) &&
     isOptional(value.partial, 'boolean') &&
     (value.part === undefined ||
@@ -389,6 +407,7 @@ function isExecution(value: unknown): value is TaskExecution {
     isOptional(value.endedAt, 'number') &&
     (value.problem === undefined || isTaskProblem(value.problem)) &&
     isOptional(value.result, 'string') &&
+    isOptional(value.provider, 'string') &&
     isOptional(value.model, 'string') &&
     isOptional(value.simulated, 'boolean') &&
     (value.kind === undefined ||

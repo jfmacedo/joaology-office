@@ -32,18 +32,42 @@ export const forbid = (
   }));
 };
 
-/** The team in a database before version 16, which had a row for each scope. */
+/** Before version 17, a profile had fewer columns. */
+const OLD_PROFILE = `agent_id, version, personality, responsibilities,
+  preferred_language, teaches, created_at`;
+
+/**
+ * The team in an older database, with the columns and tables of that time.
+ * Before version 16 there was a row for each permission.
+ */
 export function createOldRoster(storage: Storage) {
   const { database } = storage;
+  const version = Number(
+    database.prepare('PRAGMA user_version').get()?.user_version,
+  );
   // Only for this connection, and gone again below.
-  database.exec(`
-    CREATE TEMP TABLE permission_sets (agent_id, version, origin, content,
-      created_at);
-    CREATE TEMP TABLE current_permissions (agent_id PRIMARY KEY, version);
-  `);
+  const stands = [
+    `agent_profiles (${OLD_PROFILE}, responsibilities_pt, restored_from)`,
+    ...(version < 16
+      ? [
+          'permission_sets (agent_id, version, origin, content, created_at)',
+          'current_permissions (agent_id PRIMARY KEY, version)',
+        ]
+      : []),
+  ];
+  for (const table of stands) database.exec(`CREATE TEMP TABLE ${table}`);
   try {
+    const copy = (to: string, from: string) => {
+      database.exec(
+        `INSERT OR IGNORE INTO ${to}.agent_profiles (${OLD_PROFILE})
+         SELECT ${OLD_PROFILE} FROM ${from}.agent_profiles`,
+      );
+    };
+    copy('temp', 'main');
     const roster = createRoster(storage);
     const employees = roster.all();
+    copy('main', 'temp');
+    if (version >= 16) return { all: () => employees };
     const add = database.prepare(
       `INSERT INTO agent_permissions (agent_id, tool, scope, permission,
          created_at) VALUES (?, ?, ?, ?, 1)`,
@@ -57,8 +81,8 @@ export function createOldRoster(storage: Storage) {
     }
     return { all: () => employees };
   } finally {
-    database.exec(
-      'DROP TABLE temp.permission_sets; DROP TABLE temp.current_permissions',
-    );
+    for (const table of stands) {
+      database.exec(`DROP TABLE temp.${table.split(' ')[0]!}`);
+    }
   }
 }

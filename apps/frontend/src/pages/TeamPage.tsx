@@ -1,3 +1,4 @@
+import { useResponsibilities } from '../employees/employeeStore.ts';
 import { teamIn } from '../i18n/content.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { OfficeDirectory } from '../office/OfficeDirectory.tsx';
@@ -5,6 +6,7 @@ import { OfficeDirectory } from '../office/OfficeDirectory.tsx';
 /** The team and the rooms as text. Needs no 3D view. */
 export function TeamPage() {
   const { t, locale } = useI18n();
+  const responsibilitiesOf = useResponsibilities();
   const { ceo, departments, employees } = teamIn(locale);
   return (
     <div className="page-content">
@@ -34,7 +36,7 @@ export function TeamPage() {
                     <h3>{employee.displayName}</h3>
                     <p className="job-title">{employee.role}</p>
                     <ul>
-                      {employee.responsibilities.map((text) => (
+                      {responsibilitiesOf(employee).map((text) => (
                         <li key={text}>{text}</li>
                       ))}
                     </ul>

@@ -48,6 +48,8 @@ export const API_ERRORS = [
   'invalid_setup_code',
   /** Another file in the same area has this name. */
   'name_taken',
+  /** The model isn't installed, or the provider doesn't answer. */
+  'model_unavailable',
   /** This employee may not read the file. */
   'no_access',
   /** Prepared, but it can't be chosen yet. */
@@ -61,6 +63,8 @@ export const API_ERRORS = [
   /** As many meetings go on as the limits allow. */
   'meeting_running',
   'not_authenticated',
+  /** The CEO has to confirm exactly what is added. */
+  'not_confirmed',
   'not_found',
   /** All AI work is stopped until the CEO resumes it. */
   'office_paused',

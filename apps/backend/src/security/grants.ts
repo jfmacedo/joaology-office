@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { FILE_AREAS } from '@office/shared';
+import { FILE_AREAS, permissionName } from '@office/shared';
 import type { Cipher } from '../storage/cipher.ts';
 import {
   currentPermissionsPlace,
@@ -131,6 +131,17 @@ export const canBecome = (
       EXTENDABLE.has(tool) && (tool !== 'task.create' || isDepartment(scope))
     );
   });
+
+/**
+ * What somebody could do after a change and not before, by name. The CEO
+ * confirms exactly these.
+ */
+export const increasesTo = (before: Grants, after: Grants): string[] =>
+  listed(after)
+    .filter(({ tool, scope, permission }) =>
+      isWider(permission, permissionIn(before, tool, scope)),
+    )
+    .map(permissionName);
 
 /** Without what is beyond the limits of today, if they have become stricter. */
 function withinLimits(grants: Grants): { grants: Grants; ignored: number } {

@@ -18,7 +18,7 @@ import {
 } from '../agents/instructions.ts';
 import type { Roster } from '../agents/roster.ts';
 import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
-import { AiError } from '../ai/provider.ts';
+import { AiError, type Origin } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
 import type { Memories, Recalled } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
@@ -152,7 +152,7 @@ export function createTasks({
   };
 
   /** Started by the queue at the moment when the model is asked. */
-  function begin(own: Active): void {
+  function begin(own: Active, origin?: Origin): void {
     try {
       // It may have waited for the model, and the permissions have changed.
       const task = store.find(own.taskId);
@@ -162,7 +162,7 @@ export function createTasks({
         own.controller.abort();
         return;
       }
-      const attempt = store.begin(own.taskId, ONLY_WRITES, own.given);
+      const attempt = store.begin(own.taskId, ONLY_WRITES, own.given, origin);
       if (attempt) {
         own.attempt = attempt;
         report(attempt.task, 'task-started');
@@ -561,11 +561,13 @@ export function createTasks({
       const answer = await ai.generate({
         agentId: task.assigneeId,
         taskId: task.id,
+        activity: given.kind === 'text' ? 'task' : given.kind,
+        taskModel: task.model,
         ...asked,
         maxTokens: RESULT_TOKENS,
         signal: own.controller.signal,
-        onStart: () => {
-          begin(own);
+        onStart: (origin) => {
+          begin(own, origin);
           return undefined;
         },
       });
@@ -614,7 +616,7 @@ export function createTasks({
           own.refused = true;
           return;
         }
-        begin(own);
+        begin(own, error instanceof AiError ? error.origin : undefined);
       }
       if (own.attempt) fail(own.attempt, { problem });
     }

@@ -15,13 +15,15 @@ import {
 } from '@office/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import type { AiJob, AiResult } from '../ai/ai.ts';
+import { createAi, type AiJob, type AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
 import { createQueue } from '../ai/queue.ts';
 import { createLive } from '../live/live.ts';
 import { createRoster } from '../agents/roster.ts';
 import {
+  TEST_ORIGIN,
   expectError,
+  MOCK_SETTINGS,
   openTestStorage,
   ORIGIN,
   startTestOffice,
@@ -45,7 +47,9 @@ function createFakeAi(answer: (job: AiJob) => Promise<string | undefined>) {
   const jobs: AiJob[] = [];
   const queue = createQueue();
   const lane = { id: 'test', limit: 1 };
+  const real = createAi(MOCK_SETTINGS);
   return {
+    ...real,
     jobs,
     queue: queue.entries,
     onQueueChange: queue.onChange,
@@ -56,7 +60,7 @@ function createFakeAi(answer: (job: AiJob) => Promise<string | undefined>) {
       // What the model really gets is decided when it starts.
       let { messages } = job;
       const onStart = () => {
-        messages = job.onStart?.() ?? messages;
+        messages = job.onStart?.(TEST_ORIGIN) ?? messages;
       };
       return queue.run({ ...job, lane, onStart }, async (onWriting) => {
         jobs.push({ ...job, messages });
@@ -145,13 +149,18 @@ describe('conversations', () => {
     if (first?.type !== 'turn') throw new Error('No turn');
     const { turn } = first;
     expect(turn).toMatchObject({ question: 'Ready?', state: 'waiting' });
+    const chosen = { model: 'test:1', simulated: true };
     expect(seen).toEqual([
       { type: 'turn', turn, readFrom: 0 },
-      { type: 'turn', turn: { ...turn, state: 'reading' }, readFrom: 0 },
+      {
+        type: 'turn',
+        turn: { ...turn, ...chosen, state: 'reading' },
+        readFrom: 0,
+      },
       { type: 'text', turnId: turn.id, at: 0, text: 'Yes' },
       {
         type: 'turn',
-        turn: { ...turn, answer: 'Yes', state: 'complete', model: 'test:1' },
+        turn: { ...turn, ...chosen, answer: 'Yes', state: 'complete' },
         readFrom: 0,
       },
     ]);

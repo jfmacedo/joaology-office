@@ -5,13 +5,14 @@ import { createAi } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
 import { DEFAULT_SETTINGS } from '../ai/settings.ts';
 import { createGateway } from '../security/gateway.ts';
-import { mostFor } from '../security/grants.ts';
+import { increasesTo, mostFor } from '../security/grants.ts';
 import { INITIAL_POLICY, type Grants } from '../security/policy.ts';
 import { FORBIDDEN_TOOLS, TOOLS, type ToolName } from '../security/tools.ts';
 import type { Storage } from '../storage/database.ts';
 import { profilePlace } from '../storage/migrations.ts';
 import { storeGrants } from '../testPermissions.ts';
 import {
+  TEST_ORIGIN,
   expectError,
   openTestStorage,
   ORIGIN,
@@ -41,7 +42,11 @@ const give = (grants: Grants, tool: ToolName, scope: string): Grants => ({
 const change = (agentId: string, permissions: Grants) => {
   const roster = createRoster(storage);
   const { version } = roster.permissionsOf(agentId)!;
-  return roster.setPermissions(agentId, { version, permissions });
+  return roster.setPermissions(agentId, {
+    version,
+    permissions,
+    confirmed: increasesTo(roster.grantsOf(agentId), permissions),
+  });
 };
 const sql = (text: string) => {
   storage.database.exec(text);
@@ -129,6 +134,7 @@ describe('the permissions of the first start', () => {
       roster.setPermissions(NEWCOMER, {
         version,
         permissions: { 'task.create': { finance: 'allowed' } },
+        confirmed: ['task.create finance'],
       }),
     ).toMatchObject({ damaged: false });
     expect(give()).toBe('allowed');
@@ -164,6 +170,9 @@ describe('a change by the CEO', () => {
     roster.setPermissions(WILL, {
       version: 3,
       permissions: { 'file.read': before['file.read']! },
+      confirmed: Object.keys(before['file.read']!).map(
+        (scope) => `file.read ${scope}`,
+      ),
     });
     expect(decide()).toBe('allowed');
     expect(listener).toHaveBeenCalledTimes(3);
@@ -236,6 +245,61 @@ describe('a change by the CEO', () => {
       }
     }
   }, 60_000);
+
+  it('need a confirmation that names exactly what is added', () => {
+    const roster = createRoster(storage);
+    const before = roster.grantsOf(WILL);
+    const more = give(
+      give(before, 'task.create', 'education'),
+      'file.read',
+      'academic-documents',
+    );
+    const both = ['task.create education', 'file.read academic-documents'];
+    for (const confirmed of [
+      undefined,
+      [],
+      both.slice(1),
+      [...both, 'file.read ceo-private'],
+      [...both, both[0]!],
+      ['all', 'of it'],
+    ]) {
+      const change = { version: 1, permissions: more };
+      expect(
+        roster.setPermissions(WILL, {
+          ...change,
+          ...(confirmed && { confirmed }),
+        }),
+      ).toBe('not_confirmed');
+    }
+    expect(roster.grantsOf(WILL)).toEqual(before);
+    expect(
+      roster.setPermissions(WILL, {
+        version: 1,
+        permissions: more,
+        confirmed: both.toReversed(),
+      }),
+    ).toMatchObject({ version: 2 });
+    // Less needs none, and a confirmation for nothing is a mistake.
+    expect(
+      roster.setPermissions(WILL, {
+        version: 2,
+        permissions: before,
+        confirmed: both,
+      }),
+    ).toBe('not_confirmed');
+    expect(
+      roster.setPermissions(WILL, { version: 2, permissions: before }),
+    ).toMatchObject({ version: 3 });
+    // A single use counts as less than always.
+    const once = { 'file.read': { 'finance-documents': 'approval' } } as const;
+    expect(
+      roster.setPermissions(WILL, { version: 3, permissions: once }),
+    ).toMatchObject({ version: 4 });
+    const always = { 'file.read': { 'finance-documents': 'allowed' } } as const;
+    expect(
+      roster.setPermissions(WILL, { version: 4, permissions: always }),
+    ).toBe('not_confirmed');
+  });
 
   it('can take away what does not exist yet, but not give it back', () => {
     const before = createRoster(storage).grantsOf('agent-05');
@@ -330,6 +394,7 @@ describe('permissions that somebody has changed in the database', () => {
       roster.setPermissions(WILL, {
         version,
         permissions: { 'task.create': { finance: 'allowed' } },
+        confirmed: ['task.create finance'],
       }),
     ).toMatchObject({ version: version + 1, damaged: false });
     expect(roster.grantsOf(WILL)).toEqual({
@@ -383,7 +448,7 @@ describe('a change in the running office', () => {
           // A model that only ends when it is stopped.
           generate: (job) =>
             new Promise((_resolve, reject) => {
-              job.onStart?.();
+              job.onStart?.(TEST_ORIGIN);
               asked++;
               job.signal?.addEventListener('abort', () => {
                 reject(new AiError('cancelled'));

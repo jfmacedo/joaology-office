@@ -5,7 +5,7 @@ import { INITIAL_TEAM } from '@office/shared';
 import { aiSettingsFile } from '../storage/dataDirectory.ts';
 import { chooseModel, createAi, type Ai } from './ai.ts';
 import { AiError } from './provider.ts';
-import { loadSettings } from './settings.ts';
+import { loadSettings } from './settingsFile.ts';
 
 const PROMPTS = [
   {
@@ -51,6 +51,7 @@ async function testCancellation(ai: Ai): Promise<boolean> {
   const controller = new AbortController();
   try {
     await ai.generate({
+      activity: 'conversation',
       agentId: agentId('Sophie'),
       messages: [{ role: 'user', content: 'Count from 1 to 500.' }],
       signal: controller.signal,
@@ -79,7 +80,10 @@ async function run(): Promise<boolean> {
     );
     return false;
   }
-  const { digest } = await ai.check({ agentId: '' });
+  const { digest } = await ai.check({
+    agentId: '',
+    activity: 'conversation',
+  });
   console.log(
     `Provider ${status.provider}, version ${status.version}\n` +
       `Model ${status.model}, ${digest.slice(0, 12)}\n`,
@@ -93,6 +97,7 @@ async function run(): Promise<boolean> {
     let firstTextMs: number | undefined;
     const answer = await ai.generate({
       agentId: id,
+      activity: 'conversation',
       messages: [
         { role: 'system', content: `You are ${agent}. Answer briefly.` },
         { role: 'user', content: prompt },
@@ -106,7 +111,10 @@ async function run(): Promise<boolean> {
     passed &&= right;
     console.log(`${agent}: ${answer.text.trim()}\n`);
     rows[agent] = {
-      model: chooseModel(settings, { agentId: id }).name,
+      model: chooseModel(settings, {
+        agentId: id,
+        activity: 'conversation',
+      }).name,
       'load s': seconds(answer.loadMs),
       'first text s': seconds(firstTextMs ?? 0),
       'total s': seconds(performance.now() - startedAt),

@@ -2,6 +2,7 @@ import { use, useEffect } from 'react';
 import { SessionContext } from '../auth/useSession.ts';
 import { backupStore } from '../backups/backupStore.ts';
 import { chatStore } from '../chat/chatStore.ts';
+import { employeeStore } from '../employees/employeeStore.ts';
 import { eventStore } from '../events/eventStore.ts';
 import { figureStore } from '../figures/figureStore.ts';
 import { fileStore } from '../files/fileStore.ts';
@@ -34,6 +35,7 @@ export function useLive() {
             void figureStore.load();
             void fileStore.load();
             void memoryStore.load();
+            void employeeStore.load();
             backupStore.refresh();
             break;
           case 'queue':
@@ -68,6 +70,13 @@ export function useLive() {
             void fileStore.load();
             void taskStore.load();
             void meetingStore.load();
+            break;
+          case 'agents':
+            void employeeStore.load();
+            break;
+          case 'ai':
+            // An open conversation shows which model answers.
+            chatStore.reload();
             break;
           case 'backups':
             backupStore.refresh();

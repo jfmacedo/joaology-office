@@ -16,7 +16,7 @@ import { MEETING_RULES } from './meetings/rules.ts';
 import { createMemories } from './memories/memories.ts';
 import { createGateway } from './security/gateway.ts';
 import { createTasks } from './tasks/tasks.ts';
-import { openTestStorage } from './testing.ts';
+import { TEST_ORIGIN, openTestStorage } from './testing.ts';
 import { DELEGATION_RULES } from './missions/rules.ts';
 
 export const [SOPHIE, WILL, JULIA, ALEX, PAUL] = INITIAL_TEAM.employees.map(
@@ -58,7 +58,13 @@ export function openOffice({
     onQueueChange: queue.onChange,
     generate: (job: AiJob) =>
       queue.run(
-        { ...job, lane: { id: 'test', limit: 1 } },
+        {
+          ...job,
+          lane: { id: 'test', limit: 1 },
+          onStart: () => {
+            job.onStart?.(TEST_ORIGIN);
+          },
+        },
         (_onWriting, signal) =>
           new Promise<AiResult>((resolve, reject) => {
             // Like the real one, which then never asks a provider.
@@ -72,8 +78,7 @@ export function openOffice({
                 resolve({
                   text,
                   complete,
-                  model: 'test:1',
-                  simulated: true,
+                  ...TEST_ORIGIN,
                 } as AiResult);
               },
             });

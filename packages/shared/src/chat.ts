@@ -54,7 +54,7 @@ export interface ChatTurn {
   createdAt: number;
   /** How many memories the employee was given with it. */
   memories?: number;
-  /** Which model has answered. Missing until it has. */
+  /** Which model was chosen. Missing while the message waits. */
   model?: string;
   /** Invented by the mock for tests. Must always be labelled. */
   simulated?: boolean;

@@ -1,18 +1,41 @@
 export {
   AGENTS_PATH,
+  isAgentList,
+  isAgentProfile,
   isPermissionView,
+  isVersionList,
+  LONGEST_PERSONALITY,
+  permissionName,
   PREFERRED_LANGUAGES,
+  RESPONSIBILITY_LIMITS,
   type AgentProfile,
   type PermissionChoice,
   type PermissionView,
   type PreferredLanguage,
+  type ProfileChange,
+  type ProfileContent,
+  type ProfileVersion,
 } from './agents.ts';
 export {
+  AI_ACTIVITIES,
+  AI_SETTINGS_PATH,
   AI_STATUS_PATH,
+  isAgentModels,
   isAiProblem,
+  isAiSettingsView,
   isAiStatus,
+  isModelChoice,
+  isSameModel,
+  modelFor,
+  type AgentModels,
+  type AiActivity,
   type AiProblem,
+  type AiSettingsChange,
+  type AiSettingsView,
   type AiStatus,
+  type AvailableModel,
+  type ModelChoice,
+  type ProviderView,
 } from './ai.ts';
 export {
   BACKUP_FREQUENCIES,
@@ -115,7 +138,7 @@ export {
   isHealthResponse,
   type HealthResponse,
 } from './health.ts';
-export { INITIAL_TEAM } from './initialTeam.ts';
+export { INITIAL_RESPONSIBILITIES_PT, INITIAL_TEAM } from './initialTeam.ts';
 export {
   isLiveEvent,
   QUEUE_CANCEL_PATH,
@@ -310,6 +333,7 @@ export {
 } from './tasks.ts';
 export {
   findTeamProblems,
+  responsibilitiesIn,
   type Ceo,
   type Department,
   type Employee,

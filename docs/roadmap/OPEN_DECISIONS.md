@@ -145,8 +145,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 | Locate an employee, camera that follows | S05-13 | P14 E |
 | Saved conversations and Conversations page | S05-14 | P15 C |
 | Search in the top bar | S05-15 | P15 C |
-| Employee editor | S07-11 | P18 C |
-| AI models per employee and task | S07-12 | P18 C |
+| Employee editor | S07-11 | P18 C, built |
+| AI models per employee and task | S07-12 | P18 C, built |
 
 - **Modules without a navigation entry:** the Knowledge Center goes into Files, the Automation Center into Calendar and the Security Center into Settings.
 - **Update:** on 30 December 2026 the owner removed cost dashboards from the requirements ([OD-16](#od-16-ai-providers-subscriptions-and-costs)). Operating costs are no longer part of this decision.
@@ -399,6 +399,12 @@ The owner asked for a review of whether this is possible without a redesign and 
 **Decided by the owner on 1 January 2027, with the start of P18 B:** running code stays off for all employees, also if every experiment succeeds (B2). The deprecated tool of macOS is used for this experiment only (B1).
 
 - **Built in P18 B:** see [Isolated code runner](../architecture/ARCHITECTURE.md#isolated-code-runner) and [what it does not show](../security/THREAT_MODEL.md#controls-built-in-p18-b). Turning it on would need a decision of its own.
+
+**Decided by the owner on 1 January 2027, with the start of P18 C:** a model is chosen in this order: the task, the kind of work, the employee, the office. The provider and the model are saved for every attempt, also if it fails. Only local models that are already installed can be chosen.
+
+- **How it was built:** the model for a kind of work is chosen for each employee, as in the work item S07-12, and not once for the whole office. Models stay in the AI settings and not in the employees.
+- **Responsibilities** are written separately in English and Portuguese. Nothing is translated automatically.
+- **Built in P18 C:** see [Stored employees](../architecture/ARCHITECTURE.md#stored-employees) and [Choosing models](../architecture/ARCHITECTURE.md#choosing-models).
 
 ## Requests for later interface checkpoints
 

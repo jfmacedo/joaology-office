@@ -155,8 +155,8 @@ describe('the upgrade that seals the permissions', () => {
 
   it('changes nothing else, and leaves nothing readable', () => {
     const { rest } = makeOld();
-    const { database } = openDatabase(folder, keys);
-    expect(version(database)).toBe(MIGRATIONS.length);
+    const { database } = openDatabase(folder, keys, UPGRADED);
+    expect(version(database)).toBe(16);
     expect(everythingElse(database)).toEqual(rest);
     expect(
       database.prepare('SELECT clean_from FROM conversations').all(),

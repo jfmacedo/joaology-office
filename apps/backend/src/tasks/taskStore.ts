@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  isSameModel,
   canBecome,
   canEdit,
   canStart,
@@ -26,6 +27,7 @@ import {
   type TaskProblem,
   type TaskState,
 } from '@office/shared';
+import type { Origin } from '../ai/provider.ts';
 import { canBeOrdered } from '../missions/dependencies.ts';
 import { needsOf, type PlanContent } from '../missions/planning.ts';
 import type { Autonomy } from '../missions/rules.ts';
@@ -263,10 +265,10 @@ export function createTaskStore(
   };
   const addTask = database.prepare(
     `INSERT INTO tasks (id, created_by, assigned_agent_id, title, description,
-       language, priority, status, due_at, queued_at, coordinate, parent_id,
-       mission_id, depth, plan_id, plan_position, version, created_at,
-       updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+       language, priority, status, due_at, queued_at, coordinate,
+       model_provider, model_name, parent_id, mission_id, depth, plan_id,
+       plan_position, version, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
   );
   const addNeed = database.prepare(
     'INSERT INTO task_dependencies (task_id, depends_on_id) VALUES (?, ?)',
@@ -282,8 +284,8 @@ export function createTaskStore(
   );
   const updateContent = database.prepare(
     `UPDATE tasks SET assigned_agent_id = ?, title = ?, description = ?,
-       priority = ?, due_at = ?, coordinate = ?, version = version + 1,
-       updated_at = ?
+       priority = ?, due_at = ?, coordinate = ?, model_provider = ?,
+       model_name = ?, version = version + 1, updated_at = ?
      WHERE id = ?`,
   );
   const updateState = database.prepare(
@@ -300,16 +302,17 @@ export function createTaskStore(
   );
   const addExecution = database.prepare(
     `INSERT INTO task_executions (id, task_id, agent_id, attempt, status,
-       repeatable, kind, started_at)
+       repeatable, kind, provider, model, simulated, started_at)
      SELECT ?, id, assigned_agent_id,
        (SELECT coalesce(max(attempt), 0) + 1 FROM task_executions
         WHERE task_id = tasks.id),
-       'running', ?, ?, ?
+       'running', ?, ?, ?, ?, ?, ?
      FROM tasks WHERE id = ?`,
   );
   const endExecution = database.prepare(
     `UPDATE task_executions SET status = ?, ended_at = ?, problem = ?,
-       result = ?, model = ?, simulated = ?
+       result = ?, model = coalesce(?, model),
+       simulated = coalesce(?, simulated)
      WHERE id = ? AND status = 'running'`,
   );
   const findRunning = database.prepare(
@@ -330,6 +333,9 @@ export function createTaskStore(
       version: row.version,
       ...(row.problem !== null && { problem: row.problem }),
       ...(row.coordinate === 1 && { coordinate: true }),
+      ...(row.model_name !== null && {
+        model: { provider: row.model_provider, model: row.model_name },
+      }),
       ...(row.plan !== null && { plan: row.plan }),
       ...(row.partial === 1 && row.status === 'completed' && { partial: true }),
       ...(row.parent_id !== null && {
@@ -584,6 +590,7 @@ export function createTaskStore(
     | 'language'
     | 'start'
     | 'coordinate'
+    | 'model'
   > & {
     createdBy: string;
     from?: {
@@ -609,6 +616,8 @@ export function createTaskStore(
       task.dueAt,
       task.start ? at : null,
       Number(task.coordinate === true),
+      task.model?.provider ?? null,
+      task.model?.model ?? null,
       parent?.id ?? null,
       parent ? missionOf(parent) : null,
       parent ? (parent.part?.depth ?? 0) + 1 : 0,
@@ -720,6 +729,7 @@ export function createTaskStore(
         ...(row.result !== null && {
           result: cipher.open(resultPlace(String(row.id)), row.result),
         }),
+        ...(row.provider !== null && { provider: row.provider }),
         ...(row.model !== null && { model: row.model }),
         ...(row.simulated !== null && { simulated: row.simulated === 1 }),
         ...(row.kind !== 'text' && { kind: row.kind }),
@@ -779,7 +789,8 @@ export function createTaskStore(
             known.assigneeId === task.assigneeId &&
             known.priority === task.priority &&
             known.dueAt === task.dueAt &&
-            (known.coordinate ?? false) === (task.coordinate ?? false);
+            (known.coordinate ?? false) === (task.coordinate ?? false) &&
+            isSameModel(known.model, task.model);
           return isSame ? { task: known, added: false } : 'outdated';
         }
         if (Number(select.openCount.get()?.count) >= MOST_OPEN) {
@@ -839,6 +850,8 @@ export function createTaskStore(
           priority,
           dueAt,
           Number(coordinate),
+          after.model?.provider ?? null,
+          after.model?.model ?? null,
           now(),
           id,
         );
@@ -973,12 +986,22 @@ export function createTaskStore(
         memories: [],
         messages: [],
       },
+      origin?: Origin,
     ): Attempt | undefined {
       return inTransaction(database, () => {
         if (find(id)?.state !== 'queued') return undefined;
         if (readiness(id) !== 'queued') return undefined;
         const executionId = randomUUID();
-        addExecution.run(executionId, Number(repeatable), kind, now(), id);
+        addExecution.run(
+          executionId,
+          Number(repeatable),
+          kind,
+          origin?.provider ?? null,
+          origin?.model ?? null,
+          origin ? Number(origin.simulated) : null,
+          now(),
+          id,
+        );
         if (report) {
           const at = select.approvedAt.get(id)?.at;
           const by = INITIAL_TEAM.ceo.id;

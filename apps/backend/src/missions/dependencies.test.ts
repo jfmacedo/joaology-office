@@ -1,3 +1,4 @@
+import { TEST_ORIGIN } from '../testing.ts';
 import { randomUUID } from 'node:crypto';
 import {
   isTaskDetails,
@@ -428,6 +429,8 @@ describe('when permissions change after the plan was accepted', () => {
         startedAt: expect.any(Number) as number,
         endedAt: expect.any(Number) as number,
         problem: 'not_allowed',
+        // Who was asked is no secret, and also kept for this attempt.
+        ...TEST_ORIGIN,
       },
     ]);
     expect(
@@ -464,7 +467,12 @@ describe('when permissions change after the plan was accepted', () => {
     const { id } = office.add();
     const plan = await office.planFor(id, [[WILL, 'Budget']]);
     // Somebody else has the model, so the part waits in its queue.
-    void office.ai.generate({ agentId: ALEX, messages: [], maxTokens: 1 });
+    void office.ai.generate({
+      agentId: ALEX,
+      activity: 'task',
+      messages: [],
+      maxTokens: 1,
+    });
     await settle();
     office.tasks.acceptPlan(id, { planId: plan.id, parts: [0] });
     await settle();

@@ -1,5 +1,7 @@
 import { createServer } from 'node:http';
 import type { Ai } from './ai/ai.ts';
+import { createModelSettings } from './ai/modelSettings.ts';
+import { createSettingsMemory, type SettingsStore } from './ai/settingsFile.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createBackups, type BackupPlace } from './backups/backups.ts';
@@ -25,8 +27,18 @@ export interface OfficeOptions
     Pick<EventsOptions, 'checkInterval' | 'abandonedAfter'> {
   ai: Pick<
     Ai,
-    'status' | 'generate' | 'queue' | 'onQueueChange' | 'pause' | 'resume'
+    | 'status'
+    | 'generate'
+    | 'queue'
+    | 'onQueueChange'
+    | 'pause'
+    | 'resume'
+    | 'settings'
+    | 'choose'
+    | 'list'
   >;
+  /** Where the choice of models is kept. Without it, only in memory. */
+  aiSettings?: SettingsStore;
   pauseStore: PauseStore;
   storage: Storage;
   /** The contents of the files. */
@@ -67,6 +79,16 @@ export function createOfficeServer(options: OfficeOptions) {
     states: presence.current(),
     approvals: approvals.pending(),
   }));
+  const models = createModelSettings({
+    ai: options.ai,
+    store:
+      options.aiSettings ??
+      createSettingsMemory(JSON.stringify(options.ai.settings())),
+    isEmployee: (agentId) => roster.find(agentId) !== undefined,
+    onChange: () => {
+      live.publish({ type: 'ai' });
+    },
+  });
   const gateway = createGateway({
     team: roster.team,
     policy: { get: roster.grantsOf },
@@ -184,6 +206,9 @@ export function createOfficeServer(options: OfficeOptions) {
   roster.onPermissionsChange(() => {
     live.publish({ type: 'permissions' });
   });
+  roster.onProfileChange(() => {
+    live.publish({ type: 'agents' });
+  });
   ai.onQueueChange((queue) => {
     live.publish({ type: 'queue', queue });
   });
@@ -207,6 +232,7 @@ export function createOfficeServer(options: OfficeOptions) {
   const server = createServer(
     createApp({
       ...options,
+      models,
       conversations,
       tasks,
       files,

@@ -14,7 +14,7 @@ import { AiError } from '../ai/provider.ts';
 import { createQueue } from '../ai/queue.ts';
 import { createGateway } from '../security/gateway.ts';
 import type { Storage } from '../storage/database.ts';
-import { openTestStorage } from '../testing.ts';
+import { TEST_ORIGIN, openTestStorage } from '../testing.ts';
 import { createTasks } from './tasks.ts';
 
 const [SOPHIE, WILL, JULIA] = INITIAL_TEAM.employees.map(({ id }) => id) as [
@@ -34,15 +34,23 @@ function createFakeAi() {
   const queue = createQueue({ stopMs: 20 });
   const requests: Request[] = [];
   const lane = { id: 'test', limit: 1 };
-  return {
+  const own: { fail?: AiError } = {};
+  return Object.assign(own, {
     requests,
     queue: queue.entries,
     onQueueChange: queue.onChange,
     pause: queue.pause,
     resume: queue.resume,
-    generate: (job: AiJob) =>
-      queue.run(
-        { ...job, lane },
+    generate: (job: AiJob) => {
+      if (own.fail) return Promise.reject(own.fail);
+      return queue.run(
+        {
+          ...job,
+          lane,
+          onStart: () => {
+            job.onStart?.(TEST_ORIGIN);
+          },
+        },
         (_onWriting, signal) =>
           new Promise<AiResult>((resolve, reject) => {
             signal.addEventListener('abort', () => {
@@ -54,15 +62,15 @@ function createFakeAi() {
                 resolve({
                   text,
                   complete,
-                  model: 'test:1',
-                  simulated: true,
+                  ...TEST_ORIGIN,
                 } as AiResult);
               },
               refuse: reject,
             });
           }),
-      ),
-  };
+      );
+    },
+  });
 }
 
 const newTask = (change: Partial<NewTask> = {}): NewTask => ({
@@ -190,6 +198,78 @@ describe('a task', () => {
     ]);
   });
 
+  it('keeps which model was chosen for every attempt, however it ends', async () => {
+    const office = openOffice();
+    const { id } = office.add();
+    const again = () => {
+      office.tasks.enqueue(id, office.of(id).task.version);
+      return settle();
+    };
+    await settle();
+    // While it runs, and so also if the office is killed.
+    expect(office.of(id).executions[0]).toMatchObject({
+      state: 'running',
+      ...TEST_ORIGIN,
+    });
+    office.ai.requests[0]!.refuse(new AiError('timeout'));
+    await settle();
+    await again();
+    office.ai.requests[1]!.answer('');
+    await settle();
+    await again();
+    office.tasks.cancel(id);
+    await settle();
+    await again();
+    const next = openOffice(crash(office));
+    const { executions } = next.of(id);
+    expect(executions.map(({ state }) => state)).toEqual([
+      'interrupted',
+      'cancelled',
+      'failed',
+      'failed',
+    ]);
+    for (const one of executions) expect(one).toMatchObject(TEST_ORIGIN);
+  });
+
+  it('keeps the chosen model also if the request never started', async () => {
+    const office = openOffice();
+    office.ai.fail = Object.assign(new AiError('timeout'), {
+      origin: TEST_ORIGIN,
+    });
+    const first = office.add();
+    await settle();
+    expect(office.of(first.id).executions).toMatchObject([
+      { state: 'failed', problem: 'timeout', ...TEST_ORIGIN },
+    ]);
+    // Nothing is invented if none could be chosen.
+    office.ai.fail = new AiError('model_missing');
+    const second = office.add();
+    await settle();
+    const [attempt] = office.of(second.id).executions;
+    expect(attempt).toMatchObject({ problem: 'model_missing' });
+    expect(attempt).not.toHaveProperty('model');
+    expect(attempt).not.toHaveProperty('provider');
+  });
+
+  it('asks for the model that was chosen for it', async () => {
+    const office = openOffice();
+    const model = { provider: 'test', model: 'special:1' };
+    const { id } = office.add({ model });
+    await settle();
+    expect(office.ai.requests[0]!.job).toMatchObject({
+      activity: 'task',
+      taskModel: model,
+    });
+    office.ai.requests[0]!.refuse(new AiError('failed'));
+    await settle();
+    const { version } = office.of(id).task;
+    // Another change keeps it, and null takes it away.
+    office.tasks.change(id, { version, title: 'Other' });
+    expect(office.of(id).task.model).toEqual(model);
+    office.tasks.change(id, { version: version + 1, model: null });
+    expect(office.of(id).task.model).toBeUndefined();
+  });
+
   it('is never reported before it is saved, and never with its words', async () => {
     const office = openOffice();
     const { id } = office.add({ title: 'Secret plan' });
@@ -249,7 +329,9 @@ describe('a task', () => {
 
   it('uses the new text also if it already waited for the AI', async () => {
     const office = openOffice();
-    void office.ai.generate({ agentId: WILL, messages: [] }).catch(() => {});
+    void office.ai
+      .generate({ agentId: WILL, activity: 'task', messages: [] })
+      .catch(() => {});
     const task = office.add();
     await settle();
     expect(office.ai.queue()).toHaveLength(2);
@@ -411,7 +493,11 @@ describe('nothing runs twice', () => {
 
   it('waits for an employee in a conversation, and lets others go on', async () => {
     const office = openOffice();
-    void office.ai.generate({ agentId: SOPHIE, messages: [] });
+    void office.ai.generate({
+      agentId: SOPHIE,
+      activity: 'task',
+      messages: [],
+    });
     const waits = office.add({ priority: 'high' });
     const goes = office.add({ assigneeId: WILL });
     await settle();

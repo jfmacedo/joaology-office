@@ -19,7 +19,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { Roster } from '../agents/roster.ts';
 import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
-import { AiError } from '../ai/provider.ts';
+import { AiError, type Origin } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
 import type { Memories } from '../memories/memories.ts';
 import { createDelegation } from '../missions/delegation.ts';
@@ -398,7 +398,13 @@ export function createMeetings({
   }
 
   /** Started by the queue at the moment when the model is asked. */
-  function begin(id: string, step: Step, asked: Asked, own: Active): void {
+  function begin(
+    id: string,
+    step: Step,
+    asked: Asked,
+    own: Active,
+    origin?: Origin,
+  ): void {
     try {
       const meeting = store.find(id);
       // It may have waited for the model, and the permissions have changed.
@@ -412,7 +418,7 @@ export function createMeetings({
         own.controller.abort();
         return;
       }
-      const execution = store.begin(id, step, asked.memories);
+      const execution = store.begin(id, step, asked.memories, origin);
       if (execution) {
         own.execution = execution;
         return;
@@ -437,13 +443,14 @@ export function createMeetings({
       const { messages, schema, maxTokens, take } = asked;
       const answer = await ai.generate({
         agentId,
+        activity: 'meeting',
         meetingId: id,
         messages,
         ...(schema && { schema }),
         ...(maxTokens !== undefined && { maxTokens }),
         signal: own.controller.signal,
-        onStart: () => {
-          begin(id, step, asked, own);
+        onStart: (origin) => {
+          begin(id, step, asked, own, origin);
           return undefined;
         },
       });
@@ -788,6 +795,7 @@ export function createMeetings({
       try {
         const answer = await ai.generate({
           agentId: proposer.id,
+          activity: 'meeting',
           meetingId: id,
           messages: proposalMessages(asked, text, language),
           schema: proposalSchema(asked),

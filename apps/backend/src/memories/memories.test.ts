@@ -14,7 +14,7 @@ import type { AiJob, AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
 import { createConversations } from '../conversations/conversations.ts';
 import type { Storage } from '../storage/database.ts';
-import { openTestStorage } from '../testing.ts';
+import { TEST_ORIGIN, openTestStorage } from '../testing.ts';
 import { createMemories } from './memories.ts';
 
 const [SOPHIE, WILL, JULIA] = INITIAL_TEAM.employees as [
@@ -485,7 +485,10 @@ describe('a conversation', () => {
       ai: {
         status: () => Promise.resolve({ status: 'disabled' }),
         generate: (job) => {
-          asked.push({ ...job, messages: job.onStart?.() ?? job.messages });
+          asked.push({
+            ...job,
+            messages: job.onStart?.(TEST_ORIGIN) ?? job.messages,
+          });
           job.onText?.('Fine.');
           return Promise.resolve({ complete: true } as AiResult);
         },

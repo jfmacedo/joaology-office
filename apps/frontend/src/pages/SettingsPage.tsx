@@ -4,6 +4,7 @@ import { usePanelOpen, type PanelName } from '../app/usePanelOpen.ts';
 import { SessionContext } from '../auth/useSession.ts';
 import { MOTIONS, preferences, SETTINGS } from '../config/preferences.ts';
 import { usePreference } from '../config/usePreference.ts';
+import { OfficeModel } from '../employees/ModelForm.tsx';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { LOCALE_NAMES, LOCALES } from '../i18n/locales.ts';
@@ -154,6 +155,7 @@ export function SettingsPage() {
         </fieldset>
         <BrandForm />
       </div>
+      <OfficeModel />
       <BackupSettings />
       <RestoreSettings />
       <Account />

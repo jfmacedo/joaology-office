@@ -10,7 +10,7 @@ import type { AiJob, AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
 import { createMemories } from '../memories/memories.ts';
 import type { Storage } from '../storage/database.ts';
-import { openTestStorage } from '../testing.ts';
+import { TEST_ORIGIN, openTestStorage } from '../testing.ts';
 import { titleFrom } from './conversationStore.ts';
 import { createConversations } from './conversations.ts';
 
@@ -38,7 +38,10 @@ function run(
     status: () => Promise.resolve({ status: 'disabled' as const }),
     async generate(job: AiJob) {
       // What the model really gets is decided when it starts.
-      jobs.push({ ...job, messages: job.onStart?.() ?? job.messages });
+      jobs.push({
+        ...job,
+        messages: job.onStart?.(TEST_ORIGIN) ?? job.messages,
+      });
       const text = await answer(job);
       job.onText?.(text);
       return {

@@ -27,6 +27,13 @@ export const MOCK_SETTINGS = readSettings({
   models: { standard: { provider: 'test', name: 'mock:1' } },
 });
 
+/** What invented answers say about themselves. */
+export const TEST_ORIGIN = {
+  provider: 'test',
+  model: 'test:1',
+  simulated: true,
+};
+
 /** An empty database in memory, with a key that exists only here. */
 export function openTestStorage(): Storage {
   const cipher = createCipher('test', createKey());

@@ -2,15 +2,20 @@ import {
   LONGEST_DESCRIPTION,
   LONGEST_TITLE,
   PRIORITIES,
+  type AiSettingsView,
   type Delegates,
+  type ModelChoice,
   type Task,
 } from '@office/shared';
 import { use, useEffect, useState } from 'react';
 import { Dialog } from '../app/Dialog.tsx';
 import { SessionContext } from '../auth/useSession.ts';
+import { usualFor } from '../employees/ModelForm.tsx';
+import { ModelSelect } from '../employees/ModelSelect.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
 import { GROUPS } from '../people/roster.ts';
+import { loadAiSettings } from '../services/employees.ts';
 import {
   addTask,
   changeTask,
@@ -44,12 +49,20 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
     due: toDateField(task?.dueAt ?? null),
     coordinate: task?.coordinate === true,
   });
+  const [model, setModel] = useState<ModelChoice | undefined>(
+    task?.model ?? undefined,
+  );
+  /** Missing while nobody knows which models there are. */
+  const [models, setModels] = useState<AiSettingsView>();
   /** Missing until the backend has said who can plan with whom. */
   const [delegates, setDelegates] = useState<readonly Delegates[]>();
   useEffect(() => {
     let left = false;
     void loadDelegates().then((answer) => {
       if (!left) setDelegates(answer);
+    });
+    void loadAiSettings().then((answer) => {
+      if (!left && typeof answer !== 'string') setModels(answer);
     });
     return () => {
       left = true;
@@ -74,7 +87,12 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
     setBusy(true);
     const { due, ...others } = content;
     const coordinate = others.coordinate && canPlan !== false;
-    const texts = { ...others, coordinate, dueAt: fromDateField(due) };
+    const texts = {
+      ...others,
+      coordinate,
+      dueAt: fromDateField(due),
+      model: model ?? null,
+    };
     const answer = await (task
       ? changeTask(task.id, { ...texts, version }, csrfToken)
       : addTask({ ...texts, id, language: locale, start }, csrfToken));
@@ -177,6 +195,18 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
             />
           </label>
         </div>
+        {models && (
+          <ModelSelect
+            label={t.employee.models.forTask}
+            name="model"
+            value={model}
+            providers={models.providers}
+            usual={t.employee.models.usual(
+              usualFor(models, content.assigneeId, content.coordinate),
+            )}
+            onChange={setModel}
+          />
+        )}
         {canPlan && (
           <label className="task-choice">
             <input

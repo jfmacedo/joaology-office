@@ -525,11 +525,14 @@ describe('the upgrade that adds memories', () => {
     before.database.close();
 
     const after = openDatabase(folder, store);
-    expect(after.database.prepare(all).all()).toEqual(requests);
+    expect(after.database.prepare(all).all()).toEqual(
+      requests.map((one) => ({ ...one, provider: null, model: null })),
+    );
     expect(after.database.prepare('SELECT * FROM memories').all()).toEqual([]);
     after.database
       .prepare(
-        `INSERT INTO ai_requests VALUES (?, 'agent-01', 'memory', 'running', 5,
+        `INSERT INTO ai_requests (id, agent_id, purpose, status,
+           started_at, ended_at, characters, simulated) VALUES (?, 'agent-01', 'memory', 'running', 5,
            NULL, NULL, NULL)`,
       )
       .run('c'.repeat(36));

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { INITIAL_RESPONSIBILITIES_PT, INITIAL_TEAM } from '@office/shared';
 import { INITIAL_POLICY, type Permission } from '../security/policy.ts';
 import type { Cipher } from './cipher.ts';
 
@@ -10,7 +11,7 @@ export type Migration =
 export const profilePlace = (
   agentId: string,
   version: number,
-  column: 'personality' | 'responsibilities',
+  column: 'personality' | 'responsibilities' | 'responsibilities_pt',
 ) => ['agent_profiles', agentId, String(version), column];
 
 /** The first start, the upgrade to version 16, or a change by the CEO. */
@@ -498,6 +499,65 @@ function sealPermissions(database: DatabaseSync, cipher: Cipher): void {
     addCurrent.run(id, seal(currentPermissionsPlace(id), '1'));
   }
   database.exec('DROP TABLE agent_permissions');
+}
+
+/**
+ * Version 17: responsibilities in Portuguese, where a profile was brought back
+ * from, a model for one task, and the provider of every attempt. What was
+ * written before keeps its words. Attempts from before have no provider, because
+ * nobody has written it down.
+ */
+function addProfilesAndModels(database: DatabaseSync, cipher: Cipher): void {
+  database.exec(`
+    -- Encrypted like the English ones. Missing if nobody has written any.
+    ALTER TABLE agent_profiles ADD COLUMN responsibilities_pt BLOB
+      CHECK (length(responsibilities_pt) > 29);
+    ALTER TABLE agent_profiles ADD COLUMN restored_from INTEGER
+      CHECK (restored_from > 0 AND restored_from < version);
+
+    -- The CEO's choice for this one task, by the names of the provider.
+    ALTER TABLE tasks ADD COLUMN model_provider TEXT
+      CHECK (model_provider <> '');
+    ALTER TABLE tasks ADD COLUMN model_name TEXT
+      CHECK (model_name <> '' AND
+        (model_name IS NULL) = (model_provider IS NULL));
+
+    -- Written before the model is asked, so a failure keeps it too.
+    ALTER TABLE task_executions ADD COLUMN provider TEXT;
+    ALTER TABLE meeting_executions ADD COLUMN provider TEXT;
+    ALTER TABLE ai_requests ADD COLUMN provider TEXT;
+    ALTER TABLE ai_requests ADD COLUMN model TEXT;
+  `);
+  const fill = database.prepare(
+    `UPDATE agent_profiles SET responsibilities_pt = ?
+     WHERE agent_id = ? AND version = ?`,
+  );
+  for (const row of database
+    .prepare('SELECT agent_id, version, responsibilities FROM agent_profiles')
+    .all()) {
+    const id = String(row.agent_id);
+    const version = Number(row.version);
+    const original = INITIAL_TEAM.employees.find((one) => one.id === id);
+    const translated = INITIAL_RESPONSIBILITIES_PT[id];
+    if (!original || !translated) continue;
+    let english: string;
+    try {
+      const place = profilePlace(id, version, 'responsibilities');
+      english = cipher.open(place, row.responsibilities);
+    } catch {
+      // An earlier version can be damaged. It stays as it is.
+      continue;
+    }
+    // Only what it is a translation of.
+    if (english !== JSON.stringify(original.responsibilities)) continue;
+    const text = JSON.stringify(translated);
+    const place = profilePlace(id, version, 'responsibilities_pt');
+    const sealed = cipher.seal(place, text);
+    if (cipher.open(place, sealed) !== text) {
+      throw new Error('The profiles could not be encrypted');
+    }
+    fill.run(sealed, id, version);
+  }
 }
 
 /**
@@ -1150,4 +1210,6 @@ export const MIGRATIONS: readonly Migration[] = [
   `,
   // Permissions as sealed sets, and from where a conversation is clean (P18).
   sealPermissions,
+  // Profiles in two languages, and which model was chosen (P18).
+  addProfilesAndModels,
 ];

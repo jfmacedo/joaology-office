@@ -15,7 +15,7 @@ import {
 } from '../agents/instructions.ts';
 import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
-import { AiError, type AiMessage } from '../ai/provider.ts';
+import { AiError, type AiMessage, type Origin } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
 import type { Memories } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
@@ -252,10 +252,10 @@ export function createConversations({
       report({ type: 'turn', turn: { ...turn }, readFrom });
     };
     /** Refuses to start rather than to use something that isn't allowed. */
-    const prepare = (): readonly AiMessage[] | undefined => {
+    const prepare = (origin?: Origin): readonly AiMessage[] | undefined => {
       try {
         const request = requestFor(conversationId, asked);
-        store.settle(conversationId, turn.id, request);
+        store.settle(conversationId, turn.id, request, origin);
         own.used = request.used;
         readFrom = request.readFrom;
         delete turn.memories;
@@ -274,6 +274,7 @@ export function createConversations({
     try {
       const { complete, provider, model, simulated } = await ai.generate({
         agentId,
+        activity: 'conversation',
         conversationId,
         // Put together when the model is asked, and not before.
         messages: [],
@@ -282,9 +283,11 @@ export function createConversations({
         onQueued: () => {
           live.record(agentId, 'request-queued');
         },
-        onStart: () => {
+        onStart: (origin) => {
           live.record(agentId, 'request-started');
-          return prepare();
+          turn.model = origin.model;
+          turn.simulated = origin.simulated;
+          return prepare(origin);
         },
         onText: (text) => {
           const at = turn.answer.length;
@@ -301,10 +304,14 @@ export function createConversations({
       outcome = { provider, model, simulated };
       turn.state = complete ? 'complete' : 'cut_off';
       if (!turn.answer.trim()) turn.state = 'failed';
-      if (model) turn.model = model;
-      if (simulated) turn.simulated = true;
     } catch (error) {
       turn.state = error instanceof AiError ? error.problem : 'failed';
+      // Also for an answer that has failed.
+      if (error instanceof AiError && error.origin) {
+        outcome = error.origin;
+        turn.model = error.origin.model;
+        turn.simulated = error.origin.simulated;
+      }
       if (closing && turn.state === 'cancelled') turn.state = 'interrupted';
     }
     active.delete(agentId);
