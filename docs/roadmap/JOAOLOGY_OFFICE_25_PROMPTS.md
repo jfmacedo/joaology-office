@@ -443,6 +443,7 @@ Checkpoint C — feat: save conversations and add search
 
 Checkpoint D — test: validate restart and persistence workflows
 - S05-10: validate restart and persistence workflows. Checks: Restart/reconnect tests covering task/profile/memory/conversation state, duplicate IDs and restore fixtures.
+- Built with the whole office as a real process that is stopped, killed and restored, see [Restart and recovery](../architecture/ARCHITECTURE.md#restart-and-recovery).
 - Proposed owner commit: test: validate restart and persistence workflows
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

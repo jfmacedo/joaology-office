@@ -368,7 +368,7 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 - The state of the task and the new attempt change in one transaction, and only from `queued`.
 - Unique indexes in the database refuse a second running attempt for the same task or the same employee.
 - Starting needs the version that the CEO has seen, so two windows or a double click start it once.
-- The backend looks at unfinished tasks only once it listens on its port. A second backend started by mistake can't get that far, so it never repeats the tasks of the first.
+- The backend looks at unfinished tasks only once it listens on its port. A second backend started by mistake can't get that far, so it never repeats the tasks of the first. This holds because the port is fixed. If it could be chosen, the data would need a lock of its own.
 
 ### After a restart
 
@@ -470,6 +470,23 @@ Language, theme, brand and the other [preferences](#application-interface) stay 
 - Synchronised folders are recognised by their usual places and names only.
 - Each copy on another disk needs its full space. On this Mac, unchanged files share theirs.
 - Someone who has the Mac and the CEO's account can delete backups.
+
+## Restart and recovery
+
+What each part does after a restart, a crash or a restore. `restart.test.ts` in the backend checks all of it together since P15 D.
+
+| Part | After a restart or crash | After restoring a backup |
+|---|---|---|
+| Employees, permissions, memories, files | The same | As at the time of the backup |
+| Conversations | The same. An unfinished answer keeps what was saved, is marked as *interrupted* and is never repeated | As then. An answer that was being written then is *interrupted* |
+| Tasks | Waiting ones go on. A running one is [repeated once](#after-a-restart) | Finished ones and drafts as then. Everything queued or running waits for the CEO |
+| Sign-in | Stays, for as long as the session lasts | Everyone is signed out |
+| Emergency pause | Stays | Not part of a backup. The present one stays |
+| Suggested memories, requests for approval, activity feed | Gone. They are only in the backend's memory | Gone |
+
+**Nothing twice:** the page chooses the ID of every task, file, memory and conversation. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message has no such ID. While an answer is unfinished, a second one is refused. After that, the same words count as a new message.
+
+**How it is tested:** the tests start the office as a real process through `run.ts`, end it in order or kill it, and start it again on the same data. They compare everything that the CEO can find, and what a model was asked. The data is synthetic, in a temporary folder. `testKeys.ts` stands in for the Keychain, so the tests also run on Linux and never reach a real key. `runOffice` accepts another kind of key store only from code: no setting and no environment variable can replace the Keychain of macOS with it. The test process refuses every folder that is not temporary.
 
 ## Memories
 

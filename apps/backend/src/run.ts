@@ -14,7 +14,7 @@ import {
   openFilesFolder,
   pauseFile,
 } from './storage/dataDirectory.ts';
-import { createKeychain } from './storage/keychain.ts';
+import { createKeychain, type KeyStore } from './storage/keychain.ts';
 import { hasRecoveryKey } from './storage/keys.ts';
 import { isRestorePending } from './storage/restoreJournal.ts';
 import { createPauseFile } from './supervision/pauseFile.ts';
@@ -34,20 +34,22 @@ function openAi() {
 export interface RunOptions {
   port: number;
   trustedOrigins: readonly string[];
+  /** Only tests use another one than the Keychain. */
+  store?: KeyStore;
 }
 
 /**
  * Runs the office with the real data folder and Keychain, and opens it again
  * after a restore. Returns how to end it.
  */
-export function runOffice({ port, trustedOrigins }: RunOptions) {
+export function runOffice({ port, trustedOrigins, store: given }: RunOptions) {
   /** Set when the office should end, also while it restarts. */
   let ending = false;
   let close = () => {};
 
   function start(outcome?: BackupPlace['outcome']) {
     const folder = openDatabaseFolder();
-    const store = createKeychain();
+    const store = given ?? createKeychain();
     const storage = openDatabase(folder, store);
     const { database } = storage;
     /** What happens between closing the office and opening it again. */
