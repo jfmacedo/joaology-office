@@ -14,6 +14,7 @@ import {
   loadPrivacy,
   type PrivacyFailure,
 } from '../services/privacy.ts';
+import { CopiesForm, RetentionForm } from './RetentionPart.tsx';
 import { When } from './SecurityParts.tsx';
 import { securityStore } from './securityStore.ts';
 
@@ -242,6 +243,8 @@ export function PrivacyPart({ revision }: { revision: number }) {
           ))}
         </dl>
       </section>
+      <RetentionForm revision={revision} />
+      <CopiesForm />
       <section
         aria-labelledby="privacy-export"
         className="dashboard-part card restore"

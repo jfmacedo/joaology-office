@@ -335,7 +335,7 @@ export const enGB = {
     conversation: 'Conversation',
     list: (name: string) => `Conversation with ${name}`,
     empty: (name: string) => `Write to ${name} to start a conversation.`,
-    kept: 'Messages are saved encrypted on this computer until you delete them.',
+    kept: 'Messages are saved encrypted on this computer until you delete them, or until they are older than you allow in Privacy.',
     earlier: 'Show earlier messages',
     elsewhere: (name: string) =>
       `${name} is answering in another conversation. You can write when that is finished.`,
@@ -691,7 +691,7 @@ export const enGB = {
             'Nothing. It holds who, when, for what, which model and how long, and no text.',
           change: 'Not possible.',
           remove:
-            'Not possible yet. It also stays after you delete a conversation, task or meeting.',
+            'Only by age, with automatic deletion below. It also stays after you delete a conversation, task or meeting.',
         },
         settings: {
           name: 'Your name and settings',
@@ -706,7 +706,7 @@ export const enGB = {
         places: [
           [
             'In the office',
-            'What you delete is gone from the office at once and can’t be brought back. The office asks you first. Nothing is deleted by itself, except audit entries and finished requests after 90 days and old automatic backups.',
+            'What you delete is gone from the office at once and can’t be brought back. The office asks you first. Nothing is deleted by itself, except audit entries and finished requests after 90 days, old automatic backups, and what you choose under “Automatic deletion”.',
           ],
           [
             'In backups',
@@ -714,13 +714,62 @@ export const enGB = {
           ],
           [
             'In upgrade copies',
-            'Before each upgrade the office kept an encrypted copy of its database. These copies stay for now and can still hold it.',
+            'Before each upgrade the office kept an encrypted copy of its database. These copies can still hold it. You can delete the older ones below. At least the newest two stay.',
           ],
           [
             'Outside the office',
             'Files you saved, exports, Time Machine and copies on other disks are out of reach for the office. You have to delete them yourself.',
           ],
         ],
+      },
+      retention: {
+        title: 'Automatic deletion',
+        help: 'Delete old data by itself, once it is older than you choose. This is off until you turn it on. You always see first what would go at once.',
+        on: 'On. Old data is deleted while the office runs.',
+        off: 'Off. Nothing here is deleted by itself.',
+        kinds: {
+          conversations: 'Conversations without a new message',
+          work: 'Finished tasks, missions and meetings',
+          activity: 'Records of requests to the AI',
+          backups: 'Backups of every kind, also those you made',
+        },
+        keep: 'Keep',
+        days: (days: string) => `Delete after ${days} days`,
+        protects: [
+          'Work that is a draft, waiting or running is never deleted, and neither is a mission or meeting that it belongs to.',
+          'Memories and files stay. A task, mission or meeting with a saved result stays too. You can delete it yourself.',
+          'The newest three complete backups always stay. Before older ones go, the newest one is checked.',
+          'Deleted work and records are missing from the figures on the dashboard, also under “All time”.',
+          'After a restore, this is off until you turn it on again. The same happens if the office wasn’t used for more than 30 days or the clock was wrong.',
+        ],
+        check: 'See what would be deleted…',
+        turnOff: 'Turn off',
+        dialogTitle: 'Turn on automatic deletion?',
+        dialogIntro:
+          'Everything listed here is deleted at once. From then on, whatever becomes old enough is deleted without asking. This can’t be undone.',
+        nothing: 'Nothing is old enough today.',
+        conversations: 'Conversations',
+        activity: (count: string) => `Records of requests to the AI: ${count}.`,
+        kept: (count: string) =>
+          `Old enough, but kept because of a saved result: ${count}.`,
+        remain:
+          'Newer backups and upgrade copies can still hold this data, encrypted. Restoring one brings it back.',
+        confirm: 'Delete and turn on',
+      },
+      copies: {
+        title: 'Copies from before upgrades',
+        help: 'Only you can delete them, never the office by itself. At least the newest two that can be opened stay, so that you can go back. Databases that were put aside in the terminal are not touched.',
+        check: 'See older copies…',
+        dialogTitle: 'Delete older copies?',
+        dialogIntro:
+          'With these copies you can go back to an earlier version of the office. Afterwards, that is possible only with the ones that stay.',
+        old: 'These would be deleted',
+        kept: 'These stay',
+        none: 'There is no older copy to delete.',
+        unreadable: (count: string) =>
+          `Copies that can’t be opened and are left alone: ${count}.`,
+        confirm: 'Delete older copies',
+        deleted: 'The older copies were deleted.',
       },
       exportTitle: 'Export your data',
       exportHelp:
@@ -834,6 +883,9 @@ export const enGB = {
       'keychain-renewed': 'New Keychain entry in the terminal',
       'data-exported': 'Data was exported',
       'data-deleted': 'Data was deleted for good',
+      'retention-enabled': 'Automatic deletion was turned on',
+      'retention-disabled': 'Automatic deletion was turned off',
+      'copies-deleted': 'Older upgrade copies were deleted',
     },
     reasons: {
       access_revoked: 'A permission was taken away',
@@ -884,6 +936,7 @@ export const enGB = {
       changes: (added: string, removed: string) =>
         `Added: ${added} · Removed: ${removed}`,
       test: 'Test',
+      automatic: 'By age',
       project: 'Project code',
     },
   },
@@ -1010,6 +1063,7 @@ export const enGB = {
       backup: 'A backup is being made…',
       verify: 'A backup is being checked…',
       restore: 'A backup is being restored…',
+      cleanup: 'Old data is being checked…',
     },
     automatic: 'Make backups automatically while the office runs',
     frequency: 'How often',
@@ -1021,7 +1075,7 @@ export const enGB = {
     keepDaily: 'Daily backups to keep',
     keepWeekly: 'Weekly backups to keep',
     keepHelp:
-      'The newest automatic backup of each day and of each week counts. Older ones are deleted by themselves. Those you make yourself are never deleted automatically.',
+      'The newest automatic backup of each day and of each week counts. Older ones are deleted by themselves. Those you make yourself stay until you delete them, unless you turn on automatic deletion of old backups in Privacy.',
     destination: 'Second copy in this folder (optional)',
     destinationHelp:
       'For example on an external disk. In Finder, select the folder and press Option-Command-C to copy its path. Folders that an online service uploads are refused.',
@@ -1622,6 +1676,7 @@ export const enGB = {
       outdated:
         'Something has changed, so nothing was deleted. Look at the new list first.',
       running: 'Something is going on again, so nothing was deleted.',
+      busy: 'A backup or check is still running, so nothing was deleted. Try again in a moment.',
       gone: 'This no longer exists, or can’t be deleted alone.',
     },
   },

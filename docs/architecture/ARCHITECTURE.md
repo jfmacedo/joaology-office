@@ -755,9 +755,9 @@ A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` 
 ### When they are made and kept
 
 - **Automatically** once a day by default, or twice a day or once a week. The backend checks a minute after its start and then every 10 minutes. It only works while the office runs, and what was missed is made up at the next start. After a failure it tries again an hour later and shows a notification.
-- **Kept:** the newest automatic one of each of 7 days and of each of 4 weeks by default. Those that the CEO made, and those made before a restore, stay until the CEO deletes them.
+- **Kept:** the newest automatic one of each of 7 days and of each of 4 weeks by default. Those that the CEO made, and those made before a restore, stay until the CEO deletes them or turns on a [rule](#deletion-by-age) for old backups.
 - **Second folder:** the CEO can choose one, for example on an external disk. If the disk is missing, the backup on this Mac is made anyway and copied later. The [rules for folders](#folders-and-paths) hold for it too. The office's own folder, code repositories and folders that a known online service uploads are refused. Nothing is ever uploaded by the office.
-- **Records:** `backup-settings.json`, `backup-destination.json` and `backup-history.json` are beside the database, so that a restore doesn't take back what happened since. They hold no private words.
+- **Records:** `backup-settings.json`, `backup-destination.json` and `backup-history.json` are beside the database, so that a restore doesn't take back what happened since. They hold no private words. `retention.json` is there too, encrypted. It is in no backup, and every restore removes it.
 
 ### Restoring
 
@@ -937,14 +937,14 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 | Work | A file was read, with its version and area. A file or a part of a plan was refused, and why. Work had to stop because something was taken away |
 | Approvals | Requested, approved, denied, expired, withdrawn with the reason, used and how that ended, by ID with the task and the file. Damaged requests, and a clock that was set back |
 | Office | Emergency pause and its end |
-| Privacy | A kind of data was exported, since P20 A, or deleted for good, since P20 B, and how many entries. For a deletion also the ID of the task, meeting or employee. Never a name or a text |
-| Backups | Made, failed, deleted, damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
+| Privacy | A kind of data was exported, since P20 A, or deleted for good, since P20 B, and how many entries. For a deletion also the ID of the task, meeting or employee, or that it went by age. Automatic deletion was turned on or off, and older upgrade copies were deleted, since P20 C. Never a name or a text |
+| Backups | Made, failed, deleted (since P20 C also those that the office deletes by itself), damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
 
 - **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
 - **Reviewed alerts** are an entry too, since P19 E, with the first and the last number that the CEO has seen.
 - **Repeated refusals:** the first one is an entry at once. The same one again is only counted, and after ten minutes an entry says how often. This also happens before a successful sign-in and at the end. With more than 200 different ones at the same time, further ones are counted without their details. So nobody can fill the log.
 - **If nothing can be saved,** there are two rules:
-  - `demand` is for changes of permissions, for exports, for permanent deletion of tasks, meetings and profile versions, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
+  - `demand` is for changes of permissions, for exports, for permanent deletion of tasks, meetings and profile versions, for turning on deletion by age and what it deletes from the database, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
   - `record` is for everything else, such as the pause, signing in and out, passwords, tasks and restoring. It never fails. Up to 500 entries wait in memory and keep their time. It is tried again every minute, so a blocked database delays only the first one. The terminal says so, and later an entry says how many were lost.
 - **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
 - **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.
@@ -982,6 +982,12 @@ Built in P20 A. It is the fifth part of the Security Center, and Settings has a 
 | `POST /api/privacy/export` | The chosen kinds as one JSON file, with the password again |
 | `POST /api/privacy/deletion/preview` | Everything that would be deleted together, and a `digest` of it. Changes nothing |
 | `POST /api/privacy/deletion` | Delete it, with that `digest`, the password again, and whether saved results go too. Refused with 409 and `outdated` if anything has changed, or `work_running` |
+| `GET /api/privacy/retention` | The rules for [deletion by age](#deletion-by-age), or `null` while it is off |
+| `POST /api/privacy/retention/preview` | What these rules would delete now, and a `digest` of it. Changes nothing |
+| `POST /api/privacy/retention` | Turn these rules on, with that `digest` and the password again. Deletes at once what was shown. Refused with 409 and `outdated`, or `backup_busy` |
+| `DELETE /api/privacy/retention` | Turn it off. Needs no password, because then everything stays |
+| `POST /api/privacy/copies/preview` | Which [copies from before upgrades](#old-upgrade-copies) would go and which stay |
+| `POST /api/privacy/copies` | Delete these, with that `digest` and the password again |
 
 - **One list:** `tables.ts` says for every table to which kind it belongs, how its encrypted texts are opened, and what is left out. Other tables are listed with the reason why they are neither shown nor exported. A test compares the list with the real database, so a new table or an encrypted column can't be forgotten.
 - **The export** holds all rows of a kind, also those that no page lists, such as earlier attempts and profiles. The columns keep their names, and times are written as dates. The contents of files are not in it, only their list.
@@ -994,7 +1000,7 @@ Built in P20 A. It is the fifth part of the Security Center, and Settings has a 
 
 ### Permanent deletion
 
-Built in P20 B, in `privacy/deletion.ts`. The CEO deletes a task, a mission, a meeting or earlier versions of a profile where it is shown. No employee, model or timer can do it.
+Built in P20 B, in `privacy/deletion.ts`. The CEO deletes a task, a mission, a meeting or earlier versions of a profile where it is shown. No employee, model or timer can do it. What becomes old can also go by itself, see [Deletion by age](#deletion-by-age).
 
 | Deleted | What goes with it | What stays |
 |---|---|---|
@@ -1012,6 +1018,35 @@ Built in P20 B, in `privacy/deletion.ts`. The CEO deletes a task, a mission, a m
 - **On the disk:** deleted content is overwritten in the database (`secure_delete`), and the write-ahead file is emptied afterwards. An SSD can still keep old blocks, which are encrypted.
 - **Older ended meetings:** the Meetings page gets the next 200 with a button, so every meeting can be reached.
 - **Upgrade to version 21:** `memories` and the two tables that refer to it are made again, because SQLite can't change their rules in place, and `files` gets three columns. Every encrypted text is copied byte for byte.
+
+### Deletion by age
+
+Built in P20 C, in `privacy/retention.ts`, without a change of the database. It is **off** until the CEO turns it on.
+
+| Rule | What goes | What always stays |
+|---|---|---|
+| Conversations | Those without a new message for so long | One that is being answered |
+| Finished tasks, missions and meetings | Whole groups, as in [Permanent deletion](#permanent-deletion), in which everything has ended for so long | Every group with a draft, something open or a saved result. All memories and files |
+| Records of requests to the AI | Those in `ai_requests` that began so long ago | One that runs |
+| Backups | Complete ones of every kind, on this Mac and in the second folder | The newest three complete ones in each place. Damaged ones and those of another key |
+
+- **Times:** 30, 90, 180, 365 or 730 days for each rule, or never. Days begin at midnight on this Mac.
+- **Turning it on** needs a preview, the password and a `digest` that is still true. What was shown is deleted at once, in one transaction with the entries in the audit log. If these can't be written, nothing is deleted and it stays off.
+- **Then** the backend checks two minutes after its start and every hour. During the emergency pause, and while a backup, a check or a restore goes on, it waits.
+- **Nobody loses access and nobody gets more:** a group with a saved result is left alone, so no file changes. Memories keep their audience and only lose the link to their task.
+- **Backups:** before older ones go, the newest one is read and checked completely. If it can't be used, all stay, and the Security Center shows it.
+- **Off again by itself** after every restore, also in the terminal, and if more than 30 days have passed since the last check. Then either the office wasn't used or the clock is wrong, and nobody can say which. The audit log says so.
+- **The rules** are in `retention.json`, encrypted with the key of the office. A file that was changed, made by another program or belongs to another office counts as off.
+- **The dashboard** counts only what is stored. So deleted work and records are missing there, also under *All time*.
+- **Measured** with 10,000 old tasks: 0.2 s to find them and 0.1 s to delete them.
+
+### Old upgrade copies
+
+Built in P20 C, in `privacy/upgradeCopies.ts`. Only the CEO can delete copies from before upgrades, all older ones together, with a preview and the password. No timer does it.
+
+- **At least two stay:** the two with the highest version and the two that were written last. Usually these are the same.
+- **Each copy is opened first.** One that can't be opened doesn't count as one of the newest, and is left alone.
+- **Not touched:** databases and folders that were put aside by restoring in the terminal (`office-replaced-…`, `replaced-…`), because they can hold the latest work.
 
 ## Security gateway
 

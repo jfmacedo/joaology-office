@@ -52,6 +52,9 @@ const KINDS: Record<AuditEventType, readonly [AuditCategory, AuditOutcome]> = {
   'keychain-renewed': ['backups', 'done'],
   'data-exported': ['access', 'done'],
   'data-deleted': ['access', 'done'],
+  'retention-enabled': ['access', 'done'],
+  'retention-disabled': ['access', 'done'],
+  'copies-deleted': ['backups', 'done'],
 };
 
 function outcomeOf(event: AuditEvent): AuditOutcome {
@@ -95,6 +98,9 @@ export function severityOf(event: AuditEvent): Severity | undefined {
       return event.reason === 'not_authenticated' ? undefined : 'warning';
     case 'tool-refused':
       return NEVER.includes(event.reason) ? 'warning' : undefined;
+    // The office has done it by itself, and the CEO decides again.
+    case 'retention-disabled':
+      return event.reason === undefined ? undefined : 'notice';
     // Done in the terminal, where this page doesn't show who it was.
     case 'password-reset':
     case 'recovery-key-changed':

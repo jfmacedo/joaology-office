@@ -403,6 +403,7 @@ it('has no field for words, names, places or secrets', () => {
     'added',
     'agentId',
     'approvalId',
+    'automatic',
     'backupId',
     'changed',
     'conversationId',

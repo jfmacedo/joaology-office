@@ -254,7 +254,7 @@ A cloud provider would also send prompts outside this computer, so it needs its 
 - **Changed by the owner:** the first version kept a message and its answer in one row. The specification's table `messages` is restored, with a row for every message. A turn stays as the record of one piece of work and can have any number of ordered messages.
 - **Prepared in the database, not built:** messages of tools, several answers in a turn, references to images and documents, tool calls and their results, and messages of several employees. No provider's own format or name is part of it. Nothing writes these yet, and the pages still show one message and one answer for each turn.
 - **For P24, required by the owner:** see [Requirements for external providers](#requirements-for-external-providers).
-- **Later:** how long conversations are kept without the CEO's action is part of P20 C ([OD-28](#od-28-privacy-data-protection-and-security-recovery)). Nothing is deleted by itself until the CEO turns it on.
+- **Later:** how long conversations are kept without the CEO's action can be chosen since P20 C ([OD-28](#od-28-privacy-data-protection-and-security-recovery)). Nothing is deleted by itself until the CEO turns it on.
 
 ### Requirements for external providers
 
@@ -435,7 +435,7 @@ The owner asked for a review of whether this is possible without a redesign and 
 3. **Signing out** withdraws an approval that was not used, and its task waits for the CEO.
 4. **Approvals are used only for files that tasks read.** Conversations stay closed, because later messages would use the content again.
 5. **Details of decided requests are erased.** The tool, area, IDs and outcome stay for 90 days.
-6. **Old backups and copies** keep their audit entries. The interface explains it. Cleaning them up is part of P20 C ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
+6. **Old backups and copies** keep their audit entries. The interface explains it. Since P20 C the CEO can delete old ones ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
 7. **The Security Center** gets its own entry, *Security*, in the sidebar, with the existing shield icon.
 8. **No notifications of macOS** for now. Alerts appear only in the office.
 
@@ -481,6 +481,9 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Built in P20 A:** see [Privacy](../architecture/ARCHITECTURE.md#privacy). Without a change of the database.
 - **Built in P20 B:** see [Permanent deletion](../architecture/ARCHITECTURE.md#permanent-deletion), with database version 21. The owner named earlier profile versions and access to all ended meetings as part of it. Before it began, the owner confirmed that a recovery key is set up and that a fresh backup was checked.
 - **Follows from decision 5:** a kept result becomes private also if the CEO had shared it before.
+- **Built in P20 C:** see [Deletion by age](../architecture/ARCHITECTURE.md#deletion-by-age) and [Old upgrade copies](../architecture/ARCHITECTURE.md#old-upgrade-copies). Without a change of the database. After a restore it is off until the owner turns it on again, as the owner asked.
+- **Chosen in P20 C, for the owner to review:** groups with a saved result don't go by age, so that no file changes without being asked. The newest three complete backups always stay. After more than 30 days without a check it turns itself off.
+- **Unchanged:** the rotation of automatic backups from P15 B (7 days and 4 weeks) was approved before and stays on. It is no rule of P20 C.
 
 ## Requests for later interface checkpoints
 

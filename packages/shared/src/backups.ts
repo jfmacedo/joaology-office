@@ -110,7 +110,7 @@ export interface BackupEvent {
   problem?: BackupProblem;
 }
 
-export const BACKUP_JOBS = ['backup', 'verify', 'restore'] as const;
+export const BACKUP_JOBS = ['backup', 'verify', 'restore', 'cleanup'] as const;
 export type BackupJob = (typeof BACKUP_JOBS)[number];
 
 export interface BackupOverview {

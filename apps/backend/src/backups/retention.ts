@@ -43,6 +43,19 @@ function newestOfEach<One extends { createdAt: number }>(
   return [...found.values()];
 }
 
+/** Whatever the CEO chooses, so many of the newest complete ones stay. */
+const ALWAYS_KEPT = 3;
+
+/** Made before this time, of any kind. Only complete ones may be given here. */
+export const olderThan = <One extends { createdAt: number }>(
+  backups: readonly One[],
+  before: number,
+): One[] =>
+  backups
+    .toSorted((one, other) => other.createdAt - one.createdAt)
+    .slice(ALWAYS_KEPT)
+    .filter(({ createdAt }) => createdAt < before);
+
 /**
  * The backups that are no longer needed. Only complete, automatic ones may be
  * given here, so nothing else is ever deleted or counted.

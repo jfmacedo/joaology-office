@@ -404,7 +404,7 @@ The [audit log](../architecture/ARCHITECTURE.md#audit-log). What it records came
 - Somebody without the key can put back an older marker together with exactly the entries of that time, or a whole older database. Later entries are then gone without a trace.
 - If the clock of the Mac is far ahead during a check, entries are deleted too early. If it was ahead when an entry was written, that entry can stay longer than 90 days.
 - Nothing is deleted while the office doesn't run.
-- Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. Cleaning them up follows in P20 C. Entries that are too old are deleted at the next start after a restore.
+- Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. The CEO can delete them, see [P20 C](#controls-built-in-p20-c). Entries that are too old are deleted at the next start after a restore.
 - An ID can't be told from a secret that looks exactly like one.
 
 ## Controls built in P19 B
@@ -554,12 +554,40 @@ The CEO can delete tasks, missions, meetings and earlier versions of profiles fo
 
 **Residual risks:**
 
-- **Earlier backups, upgrade copies, exports and files saved outside still hold what was deleted.** Restoring a backup brings it back. Cleaning up backups and upgrade copies follows in P20 C.
+- **Earlier backups, upgrade copies, exports and files saved outside still hold what was deleted.** Restoring a backup brings it back. Old backups and upgrade copies can be deleted since [P20 C](#controls-built-in-p20-c).
 - Somebody who uses the unlocked Mac and knows the password can delete data for good. The entry in the audit log and earlier backups remain.
-- The ID, kind and number of what was deleted stay in the audit log for 90 days. When and how long an employee worked stays in `ai_requests` until P20 C.
+- The ID, kind and number of what was deleted stay in the audit log for 90 days. When and how long an employee worked stays in `ai_requests`, unless the CEO turns on a rule for it.
 - Words of a deleted task can still be in a memory, in a conversation or in a task that the CEO wrote separately. Nothing connects them.
 - If the CEO moves a kept result to a shared area, the employees with access to that area can read it. That is the CEO's own decision, as before.
 - An SSD can keep old blocks for some time. They are encrypted.
+
+## Controls built in P20 C
+
+Old data can be deleted by itself, and the CEO can delete old upgrade copies, see [Deletion by age](../architecture/ARCHITECTURE.md#deletion-by-age).
+
+| Risk | Control |
+|---|---|
+| Something is deleted that the CEO didn't want | It is off until the CEO turns it on. That needs a preview that is still true, and the password. No rule can be shorter than 30 days. |
+| Work that is still needed disappears | Whole groups only, and none with a draft, something open or a saved result. Memories and files are never deleted by age. |
+| The last good backup disappears | The newest three complete ones stay in each place, and the newest one is checked completely before older ones go. |
+| No way back after an upgrade | At least the newest two copies that can be opened stay. Only the CEO deletes the others. |
+| Older data meets a newer rule | Every restore turns it off, as part of the same exchange of files. The rules are in no backup. |
+| A wrong clock | After a gap of more than 30 days nothing is deleted, and the CEO has to confirm again. A clock that is behind deletes nothing. |
+| T07 | The rules are encrypted for their place. A changed, foreign or unencrypted file counts as off. |
+| T09 | Session, CSRF token and origin for every route, and the password for everything that deletes. Turning it off needs no password. |
+| T03 | Nobody's access changes. |
+| T08 | The audit log gets the kind, the number and that it went by age. Without these entries nothing is deleted from the database. |
+
+**Checked** with synthetic data: every kind of open work; access before and after; two restores from backups and one from an upgrade copy; clocks ahead and behind; changed and foreign rules; an audit log that can't be written; damaged backups; the second folder; deliberate mistakes in the code; the real interface with a real restore in a temporary folder.
+
+**Residual risks:**
+
+- Once it is on, old data goes without asking. The only way back is a newer backup, and that can disappear too when it becomes old.
+- If the clock is ahead by less than 30 days, data goes that much too early.
+- An entry about a deleted backup or upgrade copy is written after it is gone. If the office ends in that moment, the entry is missing.
+- A program in the owner's account that puts back an earlier rules file of the same office turns these rules on again, if they were used in the last 30 days. It could delete the data itself anyway.
+- Backups on a disk that isn't connected stay until it is connected and the office runs. Copies made by Time Machine or by hand are out of reach.
+- Databases that were put aside in the terminal stay until the CEO deletes them in the Finder.
 
 ## Residual risks
 
@@ -582,7 +610,7 @@ These remain even if every planned control works:
 - The check of a file notices mistakes and simple disguises. It is no virus scanner, so a harmful PDF or Office document can be kept. It is as dangerous as before once it is saved and opened in another program.
 - A program in the owner's account could exchange the folder between a check and its use. It could read the files anyway.
 - The number, size and dates of files, their area and their employee stay readable. A deleted file can remain on the disk in encrypted form.
-- When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures. Deleting it follows with the retention in P20 C.
+- When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures. Since P20 C the CEO can let it go by age.
 - A file or an export that was saved to the computer is no longer protected by the office.
 - The check for secrets knows common formats and words. An unusual secret can still be saved in a memory, so the CEO shouldn't write any there.
 - A model can misunderstand a memory or ignore it. A note in the text asks it not to take a permission from it. What really prevents that is the gateway.

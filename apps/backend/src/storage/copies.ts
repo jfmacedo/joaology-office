@@ -5,11 +5,14 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { UpgradeCopy } from '@office/shared';
 import type { Cipher } from './cipher.ts';
-import { preparePrivateFile, writePrivateFile } from './files.ts';
+import { preparePrivateFile, saveFolder, writePrivateFile } from './files.ts';
+import { RETENTION_FILE } from './restoreJournal.ts';
 
 const ENDING = '.encrypted';
 /** Copies from before a migration, and databases that were put aside. */
@@ -82,6 +85,63 @@ export const listCopies = (folder: string): string[] =>
     .flatMap((file) => PROTECTED.exec(file)?.[1] ?? [])
     .sort();
 
+/** Not databases that were put aside. They can hold the latest work. */
+const FROM_UPGRADE = /^office-version-(\d+)(?:-\d+)?\.db$/;
+/** So many of the newest copies always stay. */
+const KEPT_COPIES = 2;
+
+export interface SortedCopies {
+  old: UpgradeCopy[];
+  kept: UpgradeCopy[];
+  unreadable: number;
+}
+
+/**
+ * Which copies from before upgrades are no longer needed. One that can't be
+ * opened neither counts as one of the newest, nor is it deleted.
+ */
+export function sortCopies(folder: string, cipher: Cipher): SortedCopies {
+  let unreadable = 0;
+  const copies = listCopies(folder).flatMap((name) => {
+    const version = Number(FROM_UPGRADE.exec(name)?.[1]);
+    if (Number.isNaN(version)) return [];
+    const path = join(folder, name + ENDING);
+    try {
+      cipher.openFile(name, readFileSync(path));
+      const { mtimeMs, size } = statSync(path);
+      return [{ name, version, at: Math.floor(mtimeMs), size }];
+    } catch {
+      unreadable++;
+      return [];
+    }
+  });
+  // Usually the same ones. After going back to a copy they can be others.
+  const newest = new Set([
+    ...copies
+      .toSorted(
+        (one, other) => other.version - one.version || other.at - one.at,
+      )
+      .slice(0, KEPT_COPIES),
+    ...copies
+      .toSorted(
+        (one, other) => other.at - one.at || other.version - one.version,
+      )
+      .slice(0, KEPT_COPIES),
+  ]);
+  const shown = (isKept: boolean) =>
+    copies
+      .filter((one) => newest.has(one) === isKept)
+      .toSorted((one, other) => other.version - one.version)
+      .map(({ name, at, size }) => ({ name, at, size }));
+  return { old: shown(false), kept: shown(true), unreadable };
+}
+
+export function removeCopy(folder: string, name: string): void {
+  const path = join(folder, name + ENDING);
+  rmSync(path);
+  saveFolder(path);
+}
+
 /** Refuses while the office is running. A damaged database is not in use. */
 export function closeForRestore(path: string): void {
   if (!existsSync(path)) return;
@@ -129,6 +189,8 @@ export function restoreCopy(
     }
     closeForRestore(path);
     if (existsSync(path)) beforeReplacing?.(path, restored);
+    // As for a backup: nothing is deleted by itself from older data.
+    rmSync(join(dirname(folder), RETENTION_FILE), { force: true });
     let aside: string | undefined;
     if (existsSync(path)) {
       aside = `office-replaced-${now.toISOString().replaceAll(/\D/g, '')}.db`;

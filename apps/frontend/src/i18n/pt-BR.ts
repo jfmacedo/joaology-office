@@ -337,7 +337,7 @@ export const ptBR: Messages = {
     conversation: 'Conversa',
     list: (name) => `Conversa com ${name}`,
     empty: (name) => `Escreva para ${name} para começar uma conversa.`,
-    kept: 'As mensagens ficam salvas e criptografadas neste computador até você as excluir.',
+    kept: 'As mensagens ficam salvas e criptografadas neste computador até você as excluir, ou até passarem da idade que você permite em Privacidade.',
     earlier: 'Mostrar mensagens anteriores',
     elsewhere: (name) =>
       `${name} está respondendo em outra conversa. Você pode escrever quando terminar.`,
@@ -694,7 +694,7 @@ export const ptBR: Messages = {
             'Nada. Contém quem, quando, para quê, qual modelo e a duração, e nenhum texto.',
           change: 'Não é possível.',
           remove:
-            'Ainda não é possível. Também fica depois que você exclui uma conversa, tarefa ou reunião.',
+            'Só pela idade, com a exclusão automática abaixo. Também fica depois que você exclui uma conversa, tarefa ou reunião.',
         },
         settings: {
           name: 'Seu nome e configurações',
@@ -710,7 +710,7 @@ export const ptBR: Messages = {
         places: [
           [
             'No escritório',
-            'O que você exclui some do escritório na hora e não pode ser recuperado. O escritório pergunta antes. Nada é excluído sozinho, exceto entradas de auditoria e pedidos encerrados depois de 90 dias e backups automáticos antigos.',
+            'O que você exclui some do escritório na hora e não pode ser recuperado. O escritório pergunta antes. Nada é excluído sozinho, exceto entradas de auditoria e pedidos encerrados depois de 90 dias, backups automáticos antigos e o que você escolher em “Exclusão automática”.',
           ],
           [
             'Nos backups',
@@ -718,13 +718,62 @@ export const ptBR: Messages = {
           ],
           [
             'Nas cópias de atualização',
-            'Antes de cada atualização, o escritório guardou uma cópia criptografada do banco de dados. Essas cópias ficam por enquanto e ainda podem conter isso.',
+            'Antes de cada atualização, o escritório guardou uma cópia criptografada do banco de dados. Essas cópias ainda podem conter isso. Você pode excluir as mais antigas abaixo. Pelo menos as duas mais novas ficam.',
           ],
           [
             'Fora do escritório',
             'Arquivos que você salvou, exportações, o Time Machine e cópias em outros discos estão fora do alcance do escritório. Você mesmo precisa excluí-los.',
           ],
         ],
+      },
+      retention: {
+        title: 'Exclusão automática',
+        help: 'Exclui dados antigos sozinha, quando passam da idade que você escolher. Fica desligada até você ligar. Você sempre vê antes o que seria excluído na hora.',
+        on: 'Ligada. Dados antigos são excluídos enquanto o escritório funciona.',
+        off: 'Desligada. Nada daqui é excluído sozinho.',
+        kinds: {
+          conversations: 'Conversas sem mensagem nova',
+          work: 'Tarefas, missões e reuniões encerradas',
+          activity: 'Registros de pedidos à IA',
+          backups: 'Backups de todos os tipos, também os feitos por você',
+        },
+        keep: 'Manter',
+        days: (days) => `Excluir depois de ${days} dias`,
+        protects: [
+          'Trabalho em rascunho, em espera ou em andamento nunca é excluído, nem a missão ou reunião a que ele pertence.',
+          'Memórias e arquivos ficam. Uma tarefa, missão ou reunião com um resultado salvo também fica. Você mesmo pode excluí-la.',
+          'Os três backups completos mais novos sempre ficam. Antes de excluir os mais antigos, o mais novo é verificado.',
+          'Trabalho e registros excluídos somem dos números do painel, também em “Desde o início”.',
+          'Depois de uma restauração, fica desligada até você ligar de novo. O mesmo acontece se o escritório não foi usado por mais de 30 dias ou se o relógio estava errado.',
+        ],
+        check: 'Ver o que seria excluído…',
+        turnOff: 'Desligar',
+        dialogTitle: 'Ligar a exclusão automática?',
+        dialogIntro:
+          'Tudo o que está listado aqui é excluído na hora. Depois disso, o que passar da idade é excluído sem perguntar. Isso não pode ser desfeito.',
+        nothing: 'Hoje nada passou da idade.',
+        conversations: 'Conversas',
+        activity: (count) => `Registros de pedidos à IA: ${count}.`,
+        kept: (count) =>
+          `Passaram da idade, mas ficam por causa de um resultado salvo: ${count}.`,
+        remain:
+          'Backups mais novos e cópias de atualização ainda podem conter estes dados, criptografados. Restaurar um deles traz tudo de volta.',
+        confirm: 'Excluir e ligar',
+      },
+      copies: {
+        title: 'Cópias de antes das atualizações',
+        help: 'Só você pode excluí-las, nunca o escritório sozinho. Pelo menos as duas mais novas que podem ser abertas ficam, para que você possa voltar. Bancos de dados guardados à parte pelo terminal não são tocados.',
+        check: 'Ver cópias mais antigas…',
+        dialogTitle: 'Excluir as cópias mais antigas?',
+        dialogIntro:
+          'Com estas cópias você pode voltar a uma versão anterior do escritório. Depois, isso só é possível com as que ficam.',
+        old: 'Estas seriam excluídas',
+        kept: 'Estas ficam',
+        none: 'Não há cópia mais antiga para excluir.',
+        unreadable: (count) =>
+          `Cópias que não podem ser abertas e não são tocadas: ${count}.`,
+        confirm: 'Excluir as mais antigas',
+        deleted: 'As cópias mais antigas foram excluídas.',
       },
       exportTitle: 'Exportar seus dados',
       exportHelp:
@@ -840,6 +889,9 @@ export const ptBR: Messages = {
       'keychain-renewed': 'Nova entrada nas Chaves no terminal',
       'data-exported': 'Dados foram exportados',
       'data-deleted': 'Dados foram excluídos definitivamente',
+      'retention-enabled': 'A exclusão automática foi ligada',
+      'retention-disabled': 'A exclusão automática foi desligada',
+      'copies-deleted': 'Cópias de atualização antigas foram excluídas',
     },
     reasons: {
       access_revoked: 'Uma permissão foi retirada',
@@ -890,6 +942,7 @@ export const ptBR: Messages = {
       changes: (added, removed) =>
         `Adicionadas: ${added} · Retiradas: ${removed}`,
       test: 'Teste',
+      automatic: 'Pela idade',
       project: 'Código do projeto',
     },
   },
@@ -1014,6 +1067,7 @@ export const ptBR: Messages = {
       backup: 'Um backup está sendo feito…',
       verify: 'Um backup está sendo verificado…',
       restore: 'Um backup está sendo restaurado…',
+      cleanup: 'Dados antigos estão sendo verificados…',
     },
     automatic: 'Fazer backups automaticamente enquanto o escritório funciona',
     frequency: 'Frequência',
@@ -1025,7 +1079,7 @@ export const ptBR: Messages = {
     keepDaily: 'Backups diários a manter',
     keepWeekly: 'Backups semanais a manter',
     keepHelp:
-      'Conta o backup automático mais recente de cada dia e de cada semana. Os mais antigos são excluídos sozinhos. Os que você mesmo faz nunca são excluídos automaticamente.',
+      'Conta o backup automático mais recente de cada dia e de cada semana. Os mais antigos são excluídos sozinhos. Os que você mesmo faz ficam até você excluí-los, a não ser que você ligue a exclusão automática de backups antigos em Privacidade.',
     destination: 'Segunda cópia nesta pasta (opcional)',
     destinationHelp:
       'Por exemplo, em um disco externo. No Finder, selecione a pasta e pressione Option-Command-C para copiar o caminho. Pastas enviadas por um serviço on-line são recusadas.',
@@ -1605,6 +1659,7 @@ export const ptBR: Messages = {
       outdated:
         'Algo mudou, então nada foi excluído. Veja primeiro a nova lista.',
       running: 'Algo está em andamento de novo, então nada foi excluído.',
+      busy: 'Um backup ou uma verificação ainda está em andamento, então nada foi excluído. Tente de novo daqui a pouco.',
       gone: 'Isto não existe mais ou não pode ser excluído sozinho.',
     },
   },

@@ -10,6 +10,8 @@ import { saveFolder, writePrivateFile } from './files.ts';
 
 /** Holds everything that is about to be put in place, already checked. */
 export const STAGING = 'restore-staging';
+/** What is deleted by itself. Never in a backup, and gone after a restore. */
+export const RETENTION_FILE = 'retention.json';
 const JOURNAL = 'restore.json';
 
 interface Journal {
@@ -30,6 +32,7 @@ const REPLACED = [
   'files',
   'ai-settings.json',
   'backup-settings.json',
+  RETENTION_FILE,
 ];
 const ASIDE = /^replaced-[\d-]+$/;
 
@@ -110,7 +113,8 @@ export function commitRestore(
     format: 1,
     aside: `replaced-${time}`,
     keepAside,
-    remove,
+    // Older data must not meet a decision that was made about other data.
+    remove: [...remove, RETENTION_FILE],
   };
   writePrivateFile(join(base, JOURNAL), JSON.stringify(journal), {
     replace: false,

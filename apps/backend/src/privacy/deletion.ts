@@ -24,7 +24,7 @@ interface DeletionOptions {
 type Row = Readonly<Record<string, unknown>>;
 
 /** Everything that belongs together, as it is stored now. */
-interface Found {
+export interface Found {
   tasks: readonly Row[];
   meetings: readonly Row[];
   files: readonly Row[];
@@ -63,11 +63,12 @@ export function createDeletion({
   const select = {
     task: database.prepare('SELECT parent_id FROM tasks WHERE id = ?'),
     mission: database.prepare(
-      `SELECT id, title, version, status FROM tasks
+      `SELECT id, title, version, status, ended_at, updated_at FROM tasks
        WHERE id = :id OR mission_id = :id ORDER BY depth, rowid`,
     ),
     meeting: database.prepare(
-      'SELECT id, title, version, status FROM meetings WHERE id = ?',
+      `SELECT id, title, version, status, ended_at, updated_at FROM meetings
+       WHERE id = ?`,
     ),
     meetingsAbout: database.prepare(
       'SELECT id FROM meetings WHERE task_id = ? ORDER BY rowid',
@@ -89,6 +90,18 @@ export function createDeletion({
     approvals: database.prepare(
       `SELECT id, state FROM approvals WHERE task_id IN ${LISTED}
        ORDER BY rowid`,
+    ),
+    /**
+     * Where a group begins: nothing else has led to it. A meeting about a task
+     * goes only with that task, and a task from a meeting only with that.
+     */
+    finished: database.prepare(
+      `SELECT 'task' AS type, id FROM tasks
+       WHERE parent_id IS NULL AND ended_at < :before AND updated_at < :before
+         AND NOT EXISTS (SELECT 1 FROM meeting_tasks WHERE task_id = tasks.id)
+       UNION ALL
+       SELECT 'meeting', id FROM meetings
+       WHERE task_id IS NULL AND ended_at < :before AND updated_at < :before`,
     ),
     versions: database.prepare(
       'SELECT version FROM agent_profiles WHERE agent_id = ? ORDER BY version',
@@ -191,18 +204,35 @@ export function createDeletion({
       const row = select.task.get(target.id);
       if (row && row.parent_id !== null) return 'not_available';
     }
-    const { tasks, meetings } = groupOf(target);
-    if (tasks.length + meetings.length === 0) return 'not_found';
-    const list = JSON.stringify(idsOf(tasks));
+    const group = groupOf(target);
+    if (group.tasks.length + group.meetings.length === 0) return 'not_found';
+    return withRest(group);
+  }
+
+  /** With what belongs to these tasks. */
+  function withRest(group: Pick<Found, 'tasks' | 'meetings'>): Found {
+    const list = JSON.stringify(idsOf(group.tasks));
     return {
       ...NOTHING,
-      tasks,
-      meetings,
+      ...group,
       files: select.files.all(list),
       memories: select.memories.all(list),
       approvals: select.approvals.all(list),
     };
   }
+
+  /** Nothing has ended later, and nothing is open, a draft or going on. */
+  const isOver = (found: Found, before: number) =>
+    !isRunning(found) &&
+    [...found.tasks, ...found.meetings].every(
+      ({ status, ended_at, updated_at }) =>
+        (status === 'completed' ||
+          status === 'failed' ||
+          status === 'cancelled') &&
+        ended_at !== null &&
+        Number(ended_at) < before &&
+        Number(updated_at) < before,
+    );
 
   const isRunning = ({ tasks, meetings, approvals }: Found) =>
     tasks.some(({ status }) => goesOn(status as TaskState)) ||
@@ -275,6 +305,47 @@ export function createDeletion({
     );
   }
 
+  /** Only in a transaction. */
+  function erase(found: Found, deleteFiles = false): void {
+    // Tasks, plans and attempts refer to each other, so the database checks
+    // all of it at the end. It ends with this transaction.
+    database.exec('PRAGMA defer_foreign_keys = ON');
+    const list = JSON.stringify(idsOf(found.tasks));
+    releaseFiles.run(Number(deleteFiles), now(), list);
+    for (const { statement, lists } of eraseTasks) {
+      statement.run(...Array<string>(lists).fill(list));
+    }
+    eraseMeetings.run(JSON.stringify(idsOf(found.meetings)));
+    eraseTaskRows.run(list);
+  }
+
+  /** Otherwise the log of the database still holds the encrypted texts. */
+  function emptyLog(): void {
+    try {
+      database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch {
+      // It happens by itself later.
+    }
+  }
+
+  /** After the transaction, for everybody who shows it. */
+  function told(found: Found): void {
+    live.publish({
+      type: 'deleted',
+      taskIds: idsOf(found.tasks),
+      meetingIds: idsOf(found.meetings),
+    });
+    if (found.files.length > 0) live.publish({ type: 'files' });
+    if (found.memories.length > 0) live.publish({ type: 'memories' });
+    live.publish({ type: 'figures' });
+  }
+
+  /** The titles of these, or null for one that can't be read. */
+  const namesOf = ({ tasks, meetings }: Found) => ({
+    tasks: named(tasks, 'title', (id) => taskPlace(id, 'title')),
+    meetings: named(meetings, 'title', (id) => meetingPlace(id, 'title')),
+  });
+
   return {
     preview(target: DeletionTarget): DeletionPreview | DeletionRefusal {
       const found = find(target);
@@ -282,10 +353,7 @@ export function createDeletion({
       return {
         digest: digestOf(target, found),
         running: isRunning(found),
-        tasks: named(found.tasks, 'title', (id) => taskPlace(id, 'title')),
-        meetings: named(found.meetings, 'title', (id) =>
-          meetingPlace(id, 'title'),
-        ),
+        ...namesOf(found),
         files: named(found.files, 'path', (id) => filePlace(id, 'path')),
         memories: found.memories.length,
         approvals: found.approvals.length,
@@ -307,16 +375,7 @@ export function createDeletion({
         if (typeof found === 'string') return found;
         if (digestOf(target, found) !== digest) return 'outdated';
         if (isRunning(found)) return 'work_running';
-        // Tasks, plans and attempts refer to each other, so the database checks
-        // all of it at the end. It ends with this transaction.
-        database.exec('PRAGMA defer_foreign_keys = ON');
-        const list = JSON.stringify(idsOf(found.tasks));
-        releaseFiles.run(Number(deleteFiles), now(), list);
-        for (const { statement, lists } of eraseTasks) {
-          statement.run(...Array<string>(lists).fill(list));
-        }
-        eraseMeetings.run(JSON.stringify(idsOf(found.meetings)));
-        eraseTaskRows.run(list);
+        erase(found, deleteFiles);
         if (target.type === 'profile') {
           for (const version of found.versions) {
             eraseVersion.run(target.agentId, version);
@@ -331,26 +390,45 @@ export function createDeletion({
       // From here on it is deleted. A content that can't be removed now is
       // removed at the next start, and nobody sees it until then.
       if (deleteFiles) files.finishRemovals();
-      try {
-        // Otherwise the log of the database still holds the encrypted texts.
-        database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-      } catch {
-        // It happens by itself later.
-      }
+      emptyLog();
       if (target.type === 'profile') {
         live.publish({ type: 'agents' });
         return undefined;
       }
-      live.publish({
-        type: 'deleted',
-        taskIds: idsOf(result.tasks),
-        meetingIds: idsOf(result.meetings),
-      });
-      if (result.files.length > 0) live.publish({ type: 'files' });
-      if (result.memories.length > 0) live.publish({ type: 'memories' });
-      live.publish({ type: 'figures' });
+      told(result);
       return undefined;
     },
+
+    /**
+     * Groups that ended before this time. One with a saved result is left
+     * out and counted, so that nobody loses a file by it.
+     */
+    finishedBefore(before: number): { found: Found; kept: number } {
+      const groups = select.finished
+        .all({ before })
+        .map(({ type, id }) =>
+          withRest(groupOf({ type, id } as Parameters<typeof groupOf>[0])),
+        )
+        .filter((one) => isOver(one, before));
+      const free = groups.filter(({ files: saved }) => saved.length === 0);
+      const all = <Key extends Exclude<keyof Found, 'versions'>>(key: Key) =>
+        free.flatMap((one) => one[key]);
+      return {
+        found: {
+          ...NOTHING,
+          tasks: all('tasks'),
+          meetings: all('meetings'),
+          memories: all('memories'),
+          approvals: all('approvals'),
+        },
+        kept: groups.length - free.length,
+      };
+    },
+    erase,
+    emptyLog,
+    told,
+    named,
+    namesOf,
   };
 }
 

@@ -35,7 +35,7 @@ import {
 } from './format.ts';
 import { createRecords } from './records.ts';
 import { keepAudit, prepareRestore, replaceData } from './restore.ts';
-import { expired, isDue } from './retention.ts';
+import { expired, isDue, olderThan } from './retention.ts';
 
 /** How often it is checked whether a backup is due. */
 const CHECK_EVERY = 10 * 60_000;
@@ -77,6 +77,9 @@ interface BackupsOptions extends BackupPlace {
   onProblem?: (problem: string) => void;
   now?: () => number;
 }
+
+/** One that the rule of the CEO about old backups would delete. */
+export type OldBackup = Pick<Backup, 'id' | 'createdAt' | 'kind'>;
 
 interface Found {
   root: string;
@@ -259,6 +262,48 @@ export function createBackups({
       if (root === local) {
         note({ type: 'expired', kind: 'automatic', backupAt: createdAt });
       }
+      audit.record({ type: 'backup-deleted', backupId: name });
+    }
+  }
+
+  /** The complete ones in one place, and which of them are too old. */
+  async function tooOld(root: string, before: number) {
+    const complete = (await readAll(root)).flatMap(({ name, state, header }) =>
+      state === 'ok' && header
+        ? [{ id: name, createdAt: header.createdAt, kind: header.kind }]
+        : [],
+    );
+    return { complete, old: olderThan<OldBackup>(complete, before) };
+  }
+
+  const placesNow = async () => {
+    const root = await external();
+    return root === undefined ? [local] : [local, root];
+  };
+
+  /**
+   * Before the first one goes, the newest one is read completely. If that
+   * can't be used, all the others stay.
+   */
+  async function removeOlderIn(root: string, before: number): Promise<void> {
+    const { complete, old } = await tooOld(root, before);
+    if (old.length === 0) return;
+    const newest = complete.toSorted(
+      (one, other) => other.createdAt - one.createdAt,
+    )[0]!;
+    try {
+      await verifyBackup(join(root, newest.id), cipher);
+    } catch (error) {
+      const reason = problemOf(error);
+      const { id, kind, createdAt: backupAt } = newest;
+      note({ type: 'verify-failed', problem: reason, kind, backupAt });
+      audit.record({ type: 'backup-refused', backupId: id, reason });
+      return;
+    }
+    for (const { id, kind, createdAt: backupAt } of old) {
+      await deleteBackup(root, id);
+      if (root === local) note({ type: 'expired', kind, backupAt });
+      audit.record({ type: 'backup-deleted', backupId: id });
     }
   }
 
@@ -545,6 +590,31 @@ export function createBackups({
         }
       });
       return undefined;
+    },
+
+    /** Something else that must never meet a backup or a restore. */
+    exclusively: <Result>(work: () => Promise<Result>) =>
+      start('cleanup', work),
+
+    /** What the rule about old backups would delete now, everywhere. */
+    async olderThan(before: number): Promise<OldBackup[]> {
+      const found = new Map<string, OldBackup>();
+      // Without a rule, no disk has to be read.
+      for (const root of before > 0 ? await placesNow() : []) {
+        for (const one of (await tooOld(root, before)).old) {
+          found.set(one.id, one);
+        }
+      }
+      return [...found.values()].toSorted(
+        (one, other) => other.createdAt - one.createdAt,
+      );
+    },
+
+    /** Only inside `exclusively`. */
+    async removeOlder(before: number): Promise<void> {
+      for (const root of before > 0 ? await placesNow() : []) {
+        await removeOlderIn(root, before);
+      }
     },
 
     /** Only once this is certainly the only backend. */

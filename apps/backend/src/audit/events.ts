@@ -144,6 +144,8 @@ const NUMBERS = [
   'last',
   /** 1 if the CEO only tried the controls. */
   'test',
+  /** 1 if it was old, and the CEO has chosen that such data goes. */
+  'automatic',
 ] as const;
 
 type TextField = keyof typeof TEXTS;
@@ -242,8 +244,14 @@ export const AUDIT_EVENTS = {
   /** For good. The same, and what the CEO has chosen to delete. */
   'data-deleted': {
     needs: ['data', 'count'],
-    may: ['taskId', 'meetingId', 'agentId', 'version'],
+    may: ['taskId', 'meetingId', 'agentId', 'version', 'automatic'],
   },
+  /** Old data is deleted by itself from now on. `count` is the number of rules. */
+  'retention-enabled': { needs: ['count'], may: [] },
+  /** With a reason if the office did that by itself. */
+  'retention-disabled': { needs: [], may: ['reason'] },
+  /** Copies from before upgrades. */
+  'copies-deleted': { needs: ['count'], may: [] },
 } as const satisfies Record<AuditEventType, Shape>;
 
 /** What can happen very often, and is then counted. */

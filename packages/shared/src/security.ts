@@ -51,6 +51,9 @@ export const AUDIT_EVENT_TYPES = [
   'keychain-renewed',
   'data-exported',
   'data-deleted',
+  'retention-enabled',
+  'retention-disabled',
+  'copies-deleted',
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
 
@@ -143,6 +146,7 @@ export const SECURITY_DETAILS = [
   'added',
   'removed',
   'test',
+  'automatic',
 ] as const;
 export type SecurityDetail = (typeof SECURITY_DETAILS)[number];
 

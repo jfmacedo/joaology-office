@@ -1,12 +1,25 @@
 import {
+  COPIES_PATH,
+  COPIES_PREVIEW_PATH,
   CSRF_HEADER,
   DELETION_PATH,
   DELETION_PREVIEW_PATH,
   isApiError,
+  isCopiesPreview,
   isDeletionPreview,
+  isRetentionPreview,
+  isRetentionState,
+  RETENTION_PATH,
+  RETENTION_PREVIEW_PATH,
+  type CopiesPreview,
+  type CopiesRequest,
   type DeletionPreview,
   type DeletionRequest,
   type DeletionTarget,
+  type RetentionPreview,
+  type RetentionRequest,
+  type RetentionRules,
+  type RetentionState,
 } from '@office/shared';
 
 /** `outdated`: something has changed since the preview. */
@@ -18,6 +31,7 @@ export type DeletionFailure =
   | 'too_many_attempts'
   | 'outdated'
   | 'running'
+  | 'busy'
   | 'gone';
 
 const FAILURES: Partial<Record<string, DeletionFailure>> = {
@@ -25,6 +39,7 @@ const FAILURES: Partial<Record<string, DeletionFailure>> = {
   too_many_attempts: 'too_many_attempts',
   outdated: 'outdated',
   work_running: 'running',
+  backup_busy: 'busy',
   not_found: 'gone',
   not_available: 'gone',
 };
@@ -48,30 +63,69 @@ async function failureOf(response: Response): Promise<DeletionFailure> {
     : 'unreachable';
 }
 
-/** What would be deleted. Changes nothing. */
-export async function previewDeletion(
-  target: DeletionTarget,
-  csrfToken: string,
-): Promise<DeletionPreview | DeletionFailure> {
+/** The answer if it is what it should be, or why there is none. */
+async function ask<Answer>(
+  isRight: (body: unknown) => body is Answer,
+  sent: () => Promise<Response>,
+): Promise<Answer | DeletionFailure> {
   try {
-    const response = await send(DELETION_PREVIEW_PATH, target, csrfToken);
+    const response = await sent();
     if (!response.ok) return await failureOf(response);
     const body: unknown = await response.json();
-    return isDeletionPreview(body) ? body : 'unreachable';
+    return isRight(body) ? body : 'unreachable';
   } catch {
     return 'unreachable';
   }
 }
 
-/** For good, and only exactly what the preview has shown. */
-export async function deleteForGood(
-  request: DeletionRequest,
-  csrfToken: string,
+async function order(
+  sent: () => Promise<Response>,
 ): Promise<DeletionFailure | undefined> {
   try {
-    const response = await send(DELETION_PATH, request, csrfToken);
+    const response = await sent();
     return response.ok ? undefined : await failureOf(response);
   } catch {
     return 'unreachable';
   }
 }
+
+/** What would be deleted. Changes nothing. */
+export const previewDeletion = (
+  target: DeletionTarget,
+  csrfToken: string,
+): Promise<DeletionPreview | DeletionFailure> =>
+  ask(isDeletionPreview, () => send(DELETION_PREVIEW_PATH, target, csrfToken));
+
+/** For good, and only exactly what the preview has shown. */
+export const deleteForGood = (request: DeletionRequest, csrfToken: string) =>
+  order(() => send(DELETION_PATH, request, csrfToken));
+
+export const loadRetention = (): Promise<RetentionState | DeletionFailure> =>
+  ask(isRetentionState, () => fetch(RETENTION_PATH, { cache: 'no-store' }));
+
+/** What these rules would delete now. Changes nothing. */
+export const previewRetention = (
+  rules: RetentionRules,
+  csrfToken: string,
+): Promise<RetentionPreview | DeletionFailure> =>
+  ask(isRetentionPreview, () => send(RETENTION_PREVIEW_PATH, rules, csrfToken));
+
+/** From now on, and at once for what the preview has shown. */
+export const turnOnRetention = (request: RetentionRequest, csrfToken: string) =>
+  order(() => send(RETENTION_PATH, request, csrfToken));
+
+export const turnOffRetention = (csrfToken: string) =>
+  order(() =>
+    fetch(RETENTION_PATH, {
+      method: 'DELETE',
+      headers: { [CSRF_HEADER]: csrfToken },
+    }),
+  );
+
+export const previewCopies = (
+  csrfToken: string,
+): Promise<CopiesPreview | DeletionFailure> =>
+  ask(isCopiesPreview, () => send(COPIES_PREVIEW_PATH, {}, csrfToken));
+
+export const deleteCopies = (request: CopiesRequest, csrfToken: string) =>
+  order(() => send(COPIES_PATH, request, csrfToken));

@@ -634,7 +634,8 @@ Checkpoint B — feat: add permanent deletion of tasks and meetings
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 Checkpoint C — feat: add data retention and backup cleanup
-- S07-08, third part: retention, old backups and upgrade copies. Checks: off until the CEO turns it on, a preview before the first run, the newest two upgrade copies stay
+- S07-08, third part: retention, old backups and upgrade copies. Checks: off until the CEO turns it on, a preview before the first run, the newest two upgrade copies stay, off after every restore
+- Built, see [Deletion by age](../architecture/ARCHITECTURE.md#deletion-by-age). Without a change of the database.
 - Proposed owner commit: feat: add data retention and backup cleanup
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import type { Ai } from './ai/ai.ts';
 import { createModelSettings } from './ai/modelSettings.ts';
 import { createSettingsMemory, type SettingsStore } from './ai/settingsFile.ts';
@@ -17,6 +18,8 @@ import { createMemories } from './memories/memories.ts';
 import { createPresence } from './live/presence.ts';
 import { createDeletion } from './privacy/deletion.ts';
 import { createPrivacy } from './privacy/privacy.ts';
+import { createRetention } from './privacy/retention.ts';
+import { createUpgradeCopies } from './privacy/upgradeCopies.ts';
 import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
@@ -273,6 +276,26 @@ export function createOfficeServer(options: OfficeOptions) {
   });
   const privacy = createPrivacy({ storage, audit });
   const deletion = createDeletion({ storage, audit, files, live });
+  const cleanup = options.backups &&
+    backups && {
+      retention: createRetention({
+        base: options.backups.base,
+        storage,
+        audit,
+        deletion,
+        conversations,
+        backups,
+        live,
+        isPaused: () => control.state().paused,
+        isSetUp: () => !auth.needsSetup(),
+        onProblem: options.onBackupProblem,
+      }),
+      copies: createUpgradeCopies({
+        folder: join(options.backups.base, 'database'),
+        cipher: storage.cipher,
+        audit,
+      }),
+    };
   // Many entries at once are one message, and a page then asks once.
   let told: ReturnType<typeof setTimeout> | undefined;
   audit.onChange(() => {
@@ -303,6 +326,7 @@ export function createOfficeServer(options: OfficeOptions) {
       privacy,
       deletion,
       backups,
+      cleanup,
       figures,
       control,
       approvals,
@@ -328,6 +352,7 @@ export function createOfficeServer(options: OfficeOptions) {
     tasks.start();
     meetings.start();
     backups?.start();
+    cleanup?.retention.start();
   });
   return {
     server,
@@ -336,6 +361,7 @@ export function createOfficeServer(options: OfficeOptions) {
       await Promise.all([backups?.stop(), conversations.settled()]);
     },
     close: () => {
+      cleanup?.retention.stop();
       void backups?.stop();
       // Otherwise the backend would run until the last answer is written.
       conversations.close();

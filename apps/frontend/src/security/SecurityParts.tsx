@@ -143,9 +143,12 @@ export function factsOf(
     type === 'approvals-damaged' ||
     type === 'audit-interrupted' ||
     type === 'data-exported' ||
-    type === 'data-deleted';
+    type === 'data-deleted' ||
+    type === 'copies-deleted' ||
+    type === 'retention-enabled';
   return [
     details.test === 1 && facts.test,
+    details.automatic === 1 && facts.automatic,
     details.reason !== undefined && wordFor(reasons, String(details.reason)),
     actionText(i18n, text(details.tool), text(details.scope)),
     details.kind !== undefined &&
