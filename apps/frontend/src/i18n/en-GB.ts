@@ -438,6 +438,9 @@ export const enGB = {
     approveTitle: 'Approve exactly this?',
     approveHelp:
       'Your decision counts once and only for these details. External actions are still switched off, so nothing is sent or changed.',
+    approveFileHelp:
+      'The employee reads exactly this version once, for one attempt at this task. A new attempt asks again. The AI model on this computer gets the text, and the result can repeat it.',
+    forTask: 'For the task',
     confirmApprove: 'Yes, approve once',
     expires: (time: string) => `Expires at ${time}`,
     tryApproval: 'Try an approval',
@@ -1091,6 +1094,10 @@ export const enGB = {
         'A file behind this task, or behind a result it needs, was deleted or is not for this employee. Edit the task, or change the permission or the area of the file.',
       file_unusable:
         'An attached file is damaged, or nothing in it can be used. Edit the task and choose another one.',
+      approval_denied:
+        'You did not allow an attached file to be read. Start the task again to be asked again, or edit it and remove the file.',
+      approval_ended:
+        'The request for your approval has expired, or you signed out. Start the task again to be asked again.',
     },
     /** Why the backend didn't do it. */
     failures: {
@@ -1113,6 +1120,8 @@ export const enGB = {
       file_unusable:
         'An attached file is damaged, or nothing in it can be used. Remove it.',
     },
+    asksApproval:
+      'This task needs your approval to read a protected file. You find the request in the notifications.',
     attemptKinds: { text: 'text', plan: 'plan', report: 'final report' },
     attemptStates: {
       running: 'running',
@@ -1337,6 +1346,7 @@ export const enGB = {
       help: (most: string, longest: string) =>
         `Up to ${most} files and ${longest} characters in total, less for tables with many numbers. What is cut is marked. Lines that look like a secret are left out.`,
       refused: (name: string) => `${name} may not read this now.`,
+      asks: '(asks for your approval each time)',
       deleted: 'deleted file',
       shortened: 'not complete',
       indirect: 'through a colleague',

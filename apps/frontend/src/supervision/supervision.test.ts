@@ -121,6 +121,23 @@ describe('controls', () => {
     liveStore.set({ approvals: [{ ...REQUEST, test: true }] });
     expect(render(list)).toContain('demo-tag');
   });
+
+  it('name the area of a protected file in words', () => {
+    const request = {
+      ...REQUEST,
+      taskId: 'unknown',
+      tool: 'file.read',
+      parameters: { area: 'security-logs', path: 'night.txt' },
+    };
+    liveStore.set({ approvals: [request] });
+    const list = createElement(NoticeList, { notices: [], unread: 0 });
+    for (const locale of ['en-GB', 'pt-BR'] as const) {
+      const markup = render(list, locale);
+      expect(markup).toContain('night.txt');
+      expect(markup).toContain(I18N[locale].t.files.areas['security-logs']);
+      expect(markup).not.toContain('security-logs');
+    }
+  });
 });
 
 describe('activity', () => {

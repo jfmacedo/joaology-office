@@ -588,6 +588,7 @@ Checkpoint C — feat: store scoped and expiring approvals
 
 Checkpoint D — feat: use one-time approvals for protected files
 - S07-05, second part: a task waits for an approval and uses it once. Checks: permission checked again and approval used up in one transaction; replay, two uses at once, exchanged file, withdrawn permission and forced stops
+- Built, see [Approvals in tasks](../architecture/ARCHITECTURE.md#approvals-in-tasks). Without a change of the database.
 - Proposed owner commit: feat: use one-time approvals for protected files
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

@@ -628,6 +628,88 @@ describe.concurrent('an ordinary restart', () => {
   });
 });
 
+describe.concurrent('a protected file', () => {
+  it('needs a new approval after a forced stop, and is read once for each', async () => {
+    const model = await createModel();
+    const mac = await createMac(model);
+    await mac.start();
+    await mac.setUp();
+    const fileId = randomUUID();
+    const added = await mac.addFile(
+      {
+        id: fileId,
+        path: `${MARK}.txt`,
+        area: 'security-logs',
+        agentId: null,
+        taskIds: [],
+      },
+      `${MARK} confidential log`,
+    );
+    expect(added.status).toBeLessThan(300);
+    const task = {
+      id: randomUUID(),
+      title: 'Read the log',
+      description: '',
+      assigneeId: SOPHIE,
+      priority: 'high',
+      dueAt: null,
+      language: 'en-GB',
+      start: true,
+      files: [fileId],
+    };
+    const asked = () =>
+      model.requests.filter((body) => body.includes('confidential log')).length;
+    const approve = async () => {
+      await untilTask(mac, task.id, 'awaiting_approval');
+      const heard = await listen(mac);
+      const [first] = heard;
+      heard.close();
+      if (first?.type !== 'snapshot') throw new Error('No snapshot');
+      const [request] = first.approvals;
+      expect(request).toMatchObject({ taskId: task.id, tool: 'file.read' });
+      await mac.send('POST', `${APPROVALS_PATH}/${request!.id}/decision`, {
+        decision: 'approve',
+        digest: request!.digest,
+      });
+    };
+    await mac.send('POST', '/api/tasks', task);
+    await untilTask(mac, task.id, 'awaiting_approval');
+    expect(asked()).toBe(0);
+    model.hold();
+    await approve();
+    await untilTask(mac, task.id, 'running');
+    await vi.waitFor(() => {
+      expect(asked()).toBe(1);
+    }, 10_000);
+    await mac.kill();
+    await mac.start();
+    await untilTask(mac, task.id, 'awaiting_approval');
+    expect(asked()).toBe(1);
+    model.release();
+    await approve();
+    await untilTask(mac, task.id, 'completed');
+    expect(asked()).toBe(2);
+    // Saved a moment after the result.
+    await wait(200);
+    await mac.stop();
+    expect(
+      auditOf(mac).filter((type) => /^(approval|file)/.test(type)),
+    ).toEqual([
+      'approval-requested',
+      'approval-approved',
+      'approval-consumed',
+      'file-read',
+      'approval-finished',
+      'approval-requested',
+      'approval-approved',
+      'approval-consumed',
+      'file-read',
+      'approval-finished',
+    ]);
+    expectNothingReadable(mac);
+  });
+});
+
 /** Connects like a page. Returns what it hears, with the snapshot first. */
 async function listen(mac: Mac) {
   const heard: LiveEvent[] = [];

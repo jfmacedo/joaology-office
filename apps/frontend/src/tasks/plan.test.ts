@@ -115,6 +115,9 @@ describe('a suggested plan', () => {
     ).toBe(enGB.tasks.report.isPartial);
     expect(planNote(enGB, task({ plan: 'rejected' }))).toBeUndefined();
     expect(planNote(enGB, task({ state: 'queued' }))).toBeUndefined();
+    expect(planNote(enGB, task({ state: 'awaiting_approval' }))).toBe(
+      enGB.tasks.asksApproval,
+    );
     expect(planNote(enGB, task({ problem: 'paused' }))).toBeUndefined();
     expect(
       taskProblemText(enGB, { state: 'failed', problem: 'invalid_plan' }),

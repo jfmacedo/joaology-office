@@ -442,6 +442,7 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Built in P19 A:** see [Audit log](../architecture/ARCHITECTURE.md#audit-log).
 - **Built in P19 B:** see [What is recorded](../architecture/ARCHITECTURE.md#what-is-recorded).
 - **Built in P19 C:** see [Approvals](../architecture/ARCHITECTURE.md#approvals). Signing out also withdraws requests that still wait, as it did before.
+- **Built in P19 D:** see [Approvals in tasks](../architecture/ARCHITECTURE.md#approvals-in-tasks). An approval is not passed on to colleagues or a final report, because it is for one employee and one task.
 
 ## Requests for later interface checkpoints
 

@@ -21,6 +21,8 @@ afterEach(() => {
 
 function setUp({ tools = TOOLS } = {}) {
   const office = openOffice();
+  // The ones of this test have a clock of their own.
+  office.approvals.stop();
   const { storage, files, reader, roster, audit } = office;
   const task = office.add({ coordinate: false });
   const state = {
@@ -116,7 +118,7 @@ describe('an approval', () => {
   it('goes from the request to one single use', async () => {
     const { approvals, read, approve, ended, entries, events, fileId } =
       setUp();
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
     expect(approvals.propose(read()).outcome).toBe('approval_required');
     expect(approvals.pending()).toMatchObject([
       {
@@ -130,16 +132,16 @@ describe('an approval', () => {
       },
     ]);
     // Asking is not enough.
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
     expect(approve()).toBe(true);
     expect(approvals.pending()).toEqual([]);
-    const used = approvals.consume(read(), run);
+    const used = approvals.consume([read()], run);
     expect(used).toMatchObject({ ok: true, result: 'started' });
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
     expect(ended()).toEqual(['consumed']);
-    const { approvalId } = used as { approvalId: string };
-    expect(approvals.finish(approvalId, 'succeeded')).toBe(true);
-    expect(approvals.finish(approvalId, 'failed')).toBe(false);
+    const [approvalId] = used.ok ? used.approvalIds : [];
+    expect(approvals.finish(approvalId!, 'succeeded')).toBe(true);
+    expect(approvals.finish(approvalId!, 'failed')).toBe(false);
     expect(events).toEqual(['approval-requested', 'approval-approved']);
     await settle();
     expect(entries().map(({ type }) => type)).toEqual([
@@ -161,10 +163,10 @@ describe('an approval', () => {
     expect(decide(one!.id, two!.digest, 'approve')).toBe(false);
     expect(decide(one!.id, one!.digest, 'deny')).toBe(true);
     expect(decide(one!.id, one!.digest, 'approve')).toBe(false);
-    expect(approvals.consume(email('one@example.com'), run)).toEqual(NO);
+    expect(approvals.consume([email('one@example.com')], run)).toEqual(NO);
     expect(decide(two!.id, two!.digest, 'approve')).toBe(true);
     expect(decide(two!.id, two!.digest, 'approve')).toBe(false);
-    expect(approvals.consume(email('three@example.com'), run)).toEqual(NO);
+    expect(approvals.consume([email('three@example.com')], run)).toEqual(NO);
     expect(ended()).toEqual(['denied']);
   });
 
@@ -173,11 +175,11 @@ describe('an approval', () => {
     approvals.propose(read());
     approve();
     expect(() =>
-      approvals.consume(read(), () => {
+      approvals.consume([read()], () => {
         throw new Error('disk full');
       }),
     ).toThrow('disk full');
-    expect(approvals.consume(read(), run)).toMatchObject({ ok: true });
+    expect(approvals.consume([read()], run)).toMatchObject({ ok: true });
   });
 
   it('is asked for once, and not without end', () => {
@@ -198,7 +200,7 @@ describe('an approval', () => {
     approvals.decide(request!.id, request!.digest, 'deny', 'session-1');
     approvals.propose(read());
     approve();
-    approvals.consume(read(), run);
+    approvals.consume([read()], run);
     const all = JSON.stringify([approvals.history(), entries()]);
     const stored = storage.database.prepare('SELECT * FROM approvals').all();
     for (const secret of [
@@ -231,7 +233,7 @@ describe('the time', () => {
     // Approving doesn't make it longer.
     approve();
     state.now = START + 60 * MINUTE;
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
     expect(ended()).toEqual(['expired']);
     expect(events.at(-1)).toBe('approval-expired');
   });
@@ -243,7 +245,7 @@ describe('the time', () => {
     approvals.propose(email());
     const [request] = approvals.pending();
     state.now = START + 60 * MINUTE - 1;
-    expect(approvals.consume(read(), run)).toMatchObject({ ok: true });
+    expect(approvals.consume([read()], run)).toMatchObject({ ok: true });
     state.now += 1;
     expect(approvals.pending()).toEqual([]);
     expect(
@@ -267,7 +269,7 @@ describe('the time', () => {
     state.now += 10 * MINUTE;
     approvals.propose(email());
     state.now -= MINUTE;
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
     expect(ended()).toEqual([
       'withdrawn: clock_changed',
       'withdrawn: clock_changed',
@@ -303,7 +305,7 @@ describe('the time', () => {
     approvals.recheck();
     expect(approvals.history()).toEqual([]);
     state.now = START + 60 * MINUTE;
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
   });
 
   it.each([NaN, Infinity, 0, -5, 1.5])('refuses the time %s', (now) => {
@@ -311,7 +313,7 @@ describe('the time', () => {
     approvals.propose(read());
     approve();
     state.now = now;
-    expect(() => approvals.consume(read(), run)).toThrow('time');
+    expect(() => approvals.consume([read()], run)).toThrow('time');
     expect(() => approvals.propose(read())).toThrow('time');
   });
 });
@@ -409,11 +411,11 @@ describe('nothing counts any more after', () => {
       change(office);
       // At once, or at the latest when it would be used.
       if (first === 'recheck') approvals.recheck();
-      else expect(approvals.consume(read(), run).ok).toBe(false);
+      else expect(approvals.consume([read()], run).ok).toBe(false);
       expect(ended()).toEqual([`withdrawn: ${reason}`]);
       expect(events.at(-1)).toBe('approval-cancelled');
       office.state.paused = false;
-      expect(approvals.consume(read(), run).ok).toBe(false);
+      expect(approvals.consume([read()], run).ok).toBe(false);
     }
   });
 
@@ -425,7 +427,7 @@ describe('nothing counts any more after', () => {
       state.task = { state: one, version: 40 };
       approvals.recheck();
     }
-    expect(approvals.consume(read(), run)).toMatchObject({ ok: true });
+    expect(approvals.consume([read()], run)).toMatchObject({ ok: true });
   });
 
   it('signing out, also for what was not decided', () => {
@@ -449,7 +451,7 @@ describe('nothing counts any more after', () => {
     const next = open();
     next.start();
     expect(next.pending()).toEqual(waiting);
-    expect(next.consume(read(), run)).toEqual(NO);
+    expect(next.consume([read()], run)).toEqual(NO);
     expect(ended(next)).toEqual(['withdrawn: restarted']);
   });
 
@@ -457,7 +459,7 @@ describe('nothing counts any more after', () => {
     const { approvals, open, read, approve } = setUp();
     approvals.propose(read());
     approve();
-    expect(open().consume(read(), run)).toEqual(NO);
+    expect(open().consume([read()], run)).toEqual(NO);
   });
 
   it('a pause that could not be saved, also after a restart', () => {
@@ -481,7 +483,7 @@ describe('nothing counts any more after', () => {
     const { approvals, open, read, approve, entries } = setUp();
     approvals.propose(read());
     approve();
-    approvals.consume(read(), run);
+    approvals.consume([read()], run);
     const next = open();
     next.start();
     expect(next.history()).toMatchObject([
@@ -498,7 +500,7 @@ describe('an approval never replaces', () => {
     const { approvals, caller, email, read, storage } = setUp();
     const asks = (wanted: Wanted) => {
       const result = approvals.propose(wanted);
-      expect(approvals.consume(wanted, run).ok).toBe(false);
+      expect(approvals.consume([wanted], run).ok).toBe(false);
       return result;
     };
     // Will may not do it, and it isn't Will's task either.
@@ -558,7 +560,7 @@ describe('an approval never replaces', () => {
     const later = keep('Other words', 'security-logs', {
       path: 'private-name.txt',
     });
-    expect(approvals.consume(read(later), run)).toEqual(NO);
+    expect(approvals.consume([read(later)], run)).toEqual(NO);
   });
 
   it('what is missing behind a file of the workspace', () => {
@@ -587,7 +589,9 @@ describe('an approval never replaces', () => {
     state.paused = true;
     expect(approvals.propose(email())).toMatchObject({ reason: 'paused' });
     expect(approvals.proposeTest()).toMatchObject({ reason: 'paused' });
-    expect(approvals.consume(read(), run)).toMatchObject({ reason: 'paused' });
+    expect(approvals.consume([read()], run)).toMatchObject({
+      reason: 'paused',
+    });
   });
 });
 
@@ -612,7 +616,7 @@ describe('in the database', () => {
     approvals.propose(read());
     change(office, sql);
     expect(approvals.pending()).toEqual([]);
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
     expect(problems).toHaveLength(1);
     return vi.waitFor(() => {
       expect(entries()).toContainEqual({ type: 'approvals-damaged', count: 1 });
@@ -629,19 +633,19 @@ describe('in the database', () => {
       `CREATE TEMP TABLE one AS SELECT * FROM approvals;
        CREATE TEMP TABLE two AS SELECT * FROM approval_state;`,
     );
-    expect(approvals.consume(read(), run)).toMatchObject({ ok: true });
+    expect(approvals.consume([read()], run)).toMatchObject({ ok: true });
     change(
       office,
       'DELETE FROM approvals; INSERT INTO approvals SELECT * FROM temp.one',
     );
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
     change(
       office,
       `DELETE FROM approvals; INSERT INTO approvals SELECT * FROM temp.one;
        DELETE FROM approval_state;
        INSERT INTO approval_state SELECT * FROM temp.two;`,
     );
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
     expect(
       storage.database.prepare('SELECT count(*) AS n FROM approvals').get()?.n,
     ).toBe(0);
@@ -652,16 +656,16 @@ describe('in the database', () => {
     approvals.propose(read());
     approve();
     let inner: unknown;
-    const used = approvals.consume(read(), () => {
+    const used = approvals.consume([read()], () => {
       try {
-        inner = approvals.consume(read(), run);
+        inner = approvals.consume([read()], run);
       } catch (error) {
         inner = error;
       }
     });
     expect(used.ok).toBe(true);
     expect(inner).toBeInstanceOf(Error);
-    expect(approvals.consume(read(), run)).toEqual(NO);
+    expect(approvals.consume([read()], run)).toEqual(NO);
   });
 
   it('nothing is asked, approved or used without its entry', () => {
@@ -681,9 +685,9 @@ describe('in the database', () => {
     change(office, 'DROP TRIGGER temp.full');
     expect(approve()).toBe(true);
     block();
-    expect(() => approvals.consume(read(), run)).toThrow();
+    expect(() => approvals.consume([read()], run)).toThrow();
     change(office, 'DROP TRIGGER temp.full');
-    expect(approvals.consume(read(), run)).toMatchObject({ ok: true });
+    expect(approvals.consume([read()], run)).toMatchObject({ ok: true });
     approvals.propose(email());
     block();
     // Saying no, and taking back, never need one.
@@ -731,7 +735,7 @@ describe('a test of the controls', () => {
     const modelText = JSON.stringify({ tool: 'email.send', parameters });
     for (const taskId of [caller.taskId, 'approval-test']) {
       const wanted = { caller: { ...caller, taskId }, modelText };
-      expect(approvals.consume(wanted, run).ok).toBe(false);
+      expect(approvals.consume([wanted], run).ok).toBe(false);
     }
     state.now += 60 * MINUTE;
     approvals.recheck();

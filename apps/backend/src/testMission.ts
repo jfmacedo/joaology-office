@@ -20,6 +20,7 @@ import { createMeetings } from './meetings/meetings.ts';
 import { MEETING_RULES } from './meetings/rules.ts';
 import { createMemories } from './memories/memories.ts';
 import { createGateway } from './security/gateway.ts';
+import { createApprovals } from './supervision/approvals.ts';
 import { createTasks } from './tasks/tasks.ts';
 import { TEST_ORIGIN, openTestStorage } from './testing.ts';
 import { DELEGATION_RULES } from './missions/rules.ts';
@@ -72,6 +73,8 @@ export function openOffice({
   meetingRules = MEETING_RULES,
   paused = false,
   kept = createVaultMemory(),
+  /** Of the approvals. */
+  clock = { ahead: 0 },
 } = {}) {
   const queue = createQueue({ stopMs: 20 });
   const requests: Request[] = [];
@@ -117,7 +120,10 @@ export function openOffice({
   audit.start();
   const roster = createRoster(storage, { audit });
   const live = {
-    publish: (event: LiveEvent) => events.push(event),
+    publish: (event: LiveEvent) => {
+      events.push(event);
+      if (event.type === 'task') approvals.followTask(event.task.id);
+    },
     add: (activity: object) => {
       events.push({ type: 'activity', activity } as LiveEvent);
     },
@@ -140,6 +146,25 @@ export function openOffice({
     mayUseMemories: (agentId, ids) => memories.mayUseAll(agentId, ids),
     audit,
   });
+  const sessions = new Set(['session']);
+  const approvals = createApprovals({
+    storage,
+    gateway,
+    audit,
+    isPaused: () => control.paused,
+    isSessionOpen: (id) => sessions.has(id),
+    taskOf: (id) => tasks.find(id),
+    fileOf: (id) => files.identityOf(id),
+    onlyNeedsApproval: ({ agentId, taskId: workId }, id) =>
+      reader.onlyNeedsApproval({ agentId, workId }, id),
+    onChange: () => undefined,
+    onEvent: () => undefined,
+    onTaskEvent: (id, event, reason) => {
+      tasks.followApproval(id, event, reason);
+    },
+    onProblem: (problem) => problems.push(problem),
+    now: () => Date.now() + clock.ahead,
+  });
   const tasks = createTasks({
     storage,
     ai,
@@ -150,6 +175,7 @@ export function openOffice({
     live,
     memories,
     reader,
+    approvals,
     isPaused: () => control.paused,
     onProblem: (problem) => problems.push(problem),
   });
@@ -166,7 +192,8 @@ export function openOffice({
     isPaused: () => control.paused,
     onProblem: (problem) => problems.push(problem),
   });
-  opened.push(tasks, meetings);
+  opened.push(tasks, meetings, approvals);
+  approvals.start();
   tasks.start();
   meetings.start();
 
@@ -229,6 +256,9 @@ export function openOffice({
   return {
     storage,
     audit,
+    approvals,
+    sessions,
+    clock,
     kept,
     files,
     reader,

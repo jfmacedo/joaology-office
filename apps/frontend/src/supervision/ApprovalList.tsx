@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { findPerson } from '../people/roster.ts';
+import { useTaskState } from '../tasks/taskStore.ts';
 import { decideApproval } from '../services/supervision.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { useSupervision } from './useSupervision.ts';
@@ -11,13 +12,26 @@ import { useSupervision } from './useSupervision.ts';
 function Details({ request }: { request: ApprovalRequest }) {
   const { t, format } = useI18n();
   const { fields } = t.supervision;
+  const { tasks } = useTaskState();
+  const task = tasks?.get(request.taskId ?? '');
+  const areas: Readonly<Record<string, string>> = t.files.areas;
   return (
     <>
       <dl className="approval-details">
+        {task && (
+          <div>
+            <dt>{t.supervision.forTask}</dt>
+            <dd>{task.title}</dd>
+          </div>
+        )}
         {Object.entries(request.parameters).map(([key, value]) => (
           <div key={key}>
             <dt>{Object.hasOwn(fields, key) ? fields[key] : key}</dt>
-            <dd>{value}</dd>
+            <dd>
+              {key === 'area' && Object.hasOwn(areas, value)
+                ? areas[value]
+                : value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -101,7 +115,11 @@ function Approval({ request }: { request: ApprovalRequest }) {
             <strong>{title}</strong>
           </p>
           <Details request={request} />
-          <p>{t.supervision.approveHelp}</p>
+          <p>
+            {request.tool === 'file.read'
+              ? t.supervision.approveFileHelp
+              : t.supervision.approveHelp}
+          </p>
         </ConfirmDialog>
       )}
     </li>

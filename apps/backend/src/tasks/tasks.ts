@@ -1,6 +1,7 @@
 import {
   combinationOf,
   type AgentProfile,
+  type ApprovalEvent,
   type Delegates,
   type LeftOut,
   type NewTask,
@@ -18,7 +19,13 @@ import {
 } from '../agents/instructions.ts';
 import type { Roster } from '../agents/roster.ts';
 import { withFiles, weightOf } from '../files/prompt.ts';
-import { NO_FILES, type ReadFile, type Reading } from '../files/reading.ts';
+import {
+  NO_FILES,
+  NONE_APPROVED,
+  type Approved,
+  type ReadFile,
+  type Reading,
+} from '../files/reading.ts';
 import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
 import { AiError, type Origin } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
@@ -41,6 +48,7 @@ import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
 import { isStopReason } from '../audit/events.ts';
 import type { Gateway } from '../security/gateway.ts';
 import type { Storage } from '../storage/database.ts';
+import type { Approvals, Wanted } from '../supervision/approvals.ts';
 import {
   createTaskStore,
   filesBehind,
@@ -73,7 +81,9 @@ class Blocked extends Error {
     | 'unreadable'
     | 'dependency'
     | 'file_revoked'
-    | 'file_unusable';
+    | 'file_unusable'
+    | 'approval_denied'
+    | 'approval_ended';
   constructor(problem: Blocked['problem']) {
     super(problem);
     this.problem = problem;
@@ -94,6 +104,8 @@ interface TasksOptions {
     | undefined;
   /** Opens the files that the CEO has attached. None without it. */
   reader?: Reading;
+  /** Without them, every file that needs one stays closed. */
+  approvals?: Pick<Approvals, 'request' | 'consume' | 'finish'> | undefined;
   audit?: Recorder;
   isPaused: () => boolean;
   now?: (() => number) | undefined;
@@ -110,6 +122,10 @@ interface Active {
   read: readonly ReadFile[];
   /** Memories whose words are in the request. */
   recalled: readonly Recalled[];
+  /** Files for which an approval was used, for this attempt only. */
+  approved: Approved;
+  approvalIds: readonly string[];
+  succeeded?: boolean;
   /** Missing while it only waits for its turn. */
   attempt?: Attempt;
   /** It could not be started, so trying again at once is no use. */
@@ -149,6 +165,7 @@ export function createTasks({
   live,
   memories,
   reader = NO_FILES,
+  approvals,
   audit = NO_AUDIT,
   isPaused,
   now = Date.now,
@@ -210,13 +227,37 @@ export function createTasks({
     try {
       // It may have waited for the model, and the permissions have changed.
       const task = store.find(own.taskId);
-      if (task) check(task, own.given);
+      const asks = task ? asksOf(task) : [];
+      if (task) check(task, own.given, approvedIn(asks));
       // The CEO has changed the words of a memory, so it is asked again.
       if (task && !isCurrent(task, own.recalled)) {
         own.controller.abort();
         return;
       }
-      const attempt = store.begin(own.taskId, ONLY_WRITES, own.given, origin);
+      const start = () =>
+        store.begin(own.taskId, ONLY_WRITES, own.given, origin);
+      let attempt: Attempt | undefined;
+      if (approvals && asks.length > 0) {
+        const wanted = asks.map(({ wanted: one }) => ({
+          ...one,
+          // Exactly what was opened for this request.
+          version: own.read.find(({ id }) => id === one.fileId)?.version ?? 0,
+        }));
+        // Used and started together, or neither of it.
+        const used = approvals.consume(wanted, () => {
+          const started = start();
+          if (!started) throw new Error('The task has changed');
+          return started;
+        });
+        if (!used.ok) {
+          // It asks again, if that is still possible.
+          own.controller.abort();
+          return;
+        }
+        attempt = used.result;
+        own.approved = approvedIn(asks);
+        own.approvalIds = used.approvalIds;
+      } else attempt = start();
       if (attempt) {
         own.attempt = attempt;
         report(attempt.task, 'task-started');
@@ -242,6 +283,86 @@ export function createTasks({
     }
     own.refused = true;
     own.controller.abort();
+  }
+
+  /** What this task has to ask the CEO for before each attempt. */
+  function asksOf(task: Task): { wanted: Wanted; print: string }[] {
+    const { id: taskId, assigneeId: agentId, files = [] } = task;
+    if (!approvals || files.length === 0) return [];
+    return reader
+      .toApprove({ agentId, workId: taskId }, files)
+      .map(({ print, ...one }) => ({
+        wanted: { caller: { agentId, taskId }, ...one },
+        print,
+      }));
+  }
+
+  /** As if all of them were approved. Only `consume` decides whether they are. */
+  const approvedIn = (asks: ReturnType<typeof asksOf>): Approved =>
+    new Map(asks.map(({ wanted, print }) => [wanted.fileId ?? '', print]));
+
+  /** Whether an approval is all that it needs, so that it makes sense to ask. */
+  function canAsk(task: Task, asks: ReturnType<typeof asksOf>): boolean {
+    const files = (task.files ?? []).map((id) => ({ id, version: 0 }));
+    try {
+      check(task, { ...NOTHING, files }, approvedIn(asks));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Lets tasks ask for what they need, before it is their turn. Nothing of a
+   * protected file goes to a model here. Returns those that can't start yet.
+   */
+  function prepare(): Set<string> {
+    const waiting = new Set<string>();
+    if (!approvals) return waiting;
+    for (const task of store.toPrepare()) {
+      const { id } = task;
+      try {
+        const asks = asksOf(task);
+        // What can't be asked for stops when it is its turn, with the reason.
+        const answer =
+          asks.length > 0 && canAsk(task, asks)
+            ? approvals.request(asks.map(({ wanted }) => wanted))
+            : 'approved';
+        if (answer === 'refused') {
+          withdraw(id);
+          block(id, 'file_revoked');
+          continue;
+        }
+        if (answer !== 'approved') {
+          waiting.add(id);
+          withdraw(id);
+        }
+        if (answer === 'too_many') continue;
+        const waits = answer === 'waiting';
+        const moved =
+          waits !== (task.state === 'awaiting_approval') &&
+          store.setWaiting(id, waits);
+        if (moved) report(moved);
+      } catch {
+        waiting.add(id);
+        withdraw(id);
+        onProblem('A task could not ask for an approval, so it waits');
+      }
+    }
+    return waiting;
+  }
+
+  /** Says in the history of the approvals how the attempt has ended. */
+  function endApprovals({ approvalIds, succeeded }: Active): void {
+    // At the next start they count as unknown.
+    if (!open) return;
+    for (const id of approvalIds) {
+      try {
+        approvals?.finish(id, succeeded ? 'succeeded' : 'failed');
+      } catch {
+        onProblem('The end of an approved task could not be recorded');
+      }
+    }
   }
 
   /** Nobody but the CEO starts it again. */
@@ -318,6 +439,7 @@ export function createTasks({
   function check(
     task: Task,
     { kind, memories: used, files, messages }: Given,
+    approved = NONE_APPROVED,
   ): void {
     if (
       task.part &&
@@ -337,26 +459,35 @@ export function createTasks({
     if (ids.length > 0 && !memories?.mayUseAll(task.assigneeId, ids)) {
       throw new Blocked('memory_revoked');
     }
-    if (!mayRead(task, files)) throw new Blocked('file_revoked');
+    if (!mayRead(task, files, approved)) throw new Blocked('file_revoked');
   }
 
   const mayRead = (
     { id: workId, assigneeId: agentId }: Task,
     files: Given['files'],
+    // An approval is only for the one who reads the file itself.
+    approved = NONE_APPROVED,
   ) =>
     reader.mayReadAll(
       { agentId, workId },
       files.map(({ id }) => id),
+      approved,
     );
 
   /** Opens what the CEO has attached, as it may be read at this moment. */
-  function readFilesOf(task: Task, others: string, language: OwnLanguage) {
+  function readFilesOf(
+    task: Task,
+    others: string,
+    language: OwnLanguage,
+    approved: Approved,
+  ) {
     const { id: workId, assigneeId: agentId, files = [] } = task;
     const result = reader.read(
       { agentId, workId, missionId: task.part?.missionId },
       files,
       language,
       LONGEST_WITH_FILES - weightOf(others),
+      approved,
     );
     if (typeof result === 'string') throw new Blocked(result);
     return result;
@@ -372,7 +503,9 @@ export function createTasks({
     TaskRefusal | undefined {
     if (files.length === 0) return undefined;
     if (coordinate) return 'not_available';
-    const problem = reader.problemWith({ agentId, workId }, files);
+    const problem = reader.problemWith({ agentId, workId }, files, {
+      canAsk: approvals !== undefined,
+    });
     return problem === 'file_revoked' ? 'no_access' : problem;
   }
 
@@ -428,12 +561,13 @@ export function createTasks({
   function revocationOf({
     taskId,
     given,
+    approved,
   }: Active): Blocked['problem'] | undefined {
     try {
       const task = store.find(taskId);
       // Deleted or damaged, so nobody can say what is allowed.
       if (!task) return 'not_allowed';
-      check(task, given);
+      check(task, given, approved);
       return given.kind === 'plan' && !canCoordinate(task)
         ? 'not_allowed'
         : undefined;
@@ -655,7 +789,9 @@ export function createTasks({
       contributions,
       usual,
     );
-    const files = readFilesOf(task, asked, usual);
+    // Opened here, but no model gets it before `begin` has used the approvals.
+    const approved = approvedIn(asksOf(task));
+    const files = readFilesOf(task, asked, usual, approved);
     const given: Given = {
       kind: 'text',
       // Also what the others were given, for whoever needs this result.
@@ -667,7 +803,7 @@ export function createTasks({
       files: filesBehind(files, contributions),
       messages: contributions,
     };
-    check(task, given);
+    check(task, given, approved);
     return {
       given,
       read: files,
@@ -717,6 +853,7 @@ export function createTasks({
       else {
         const done = store.finish(attempt, 'completed', outcome);
         if (done) {
+          own.succeeded = true;
           report(
             done,
             done.partial ? 'task-completed-partly' : 'task-completed',
@@ -752,8 +889,13 @@ export function createTasks({
 
   /** Gives the next task to the AI, if there is one for a free employee. */
   function advance(): void {
-    if (!open || active || isPaused()) return;
-    const task = store.next(new Set(ai.queue().map(({ agentId }) => agentId)));
+    if (!open || isPaused()) return;
+    const waiting = prepare();
+    if (active) return;
+    const task = store.next(
+      new Set(ai.queue().map(({ agentId }) => agentId)),
+      waiting,
+    );
     if (!task) return;
     const own: Active = {
       taskId: task.id,
@@ -761,6 +903,8 @@ export function createTasks({
       given: NOTHING,
       read: [],
       recalled: [],
+      approved: NONE_APPROVED,
+      approvalIds: [],
     };
     active = own;
     void work(task, own)
@@ -770,6 +914,7 @@ export function createTasks({
       })
       .finally(() => {
         active = undefined;
+        endApprovals(own);
         if (!own.refused) plan();
       });
   }
@@ -964,6 +1109,7 @@ export function createTasks({
      * like this any more.
      */
     revalidate(): void {
+      if (open) plan();
       const own = active;
       if (!open || !own?.attempt) return;
       const problem = revocationOf(own);
@@ -975,6 +1121,35 @@ export function createTasks({
       } catch {
         onProblem('A task that had to stop could not be saved');
       }
+    },
+
+    /**
+     * After something has happened with a request of this task. What the CEO
+     * has refused or not answered stops it. Otherwise it is checked again, and
+     * asks again if that is still possible.
+     */
+    followApproval(
+      id: string,
+      event: ApprovalEvent,
+      reason: string | null,
+    ): void {
+      if (!open) return;
+      try {
+        const state = store.find(id)?.state;
+        if (state === 'queued' || state === 'awaiting_approval') {
+          if (event === 'approval-denied') block(id, 'approval_denied');
+          else if (event === 'approval-expired' || reason === 'signed_out') {
+            block(id, 'approval_ended');
+          }
+          if (event !== 'approval-requested' && event !== 'approval-approved') {
+            withdraw(id);
+          }
+        }
+      } catch {
+        // Without an approval it can't start, whatever its state says.
+        onProblem('A task could not follow the decision about it');
+      }
+      plan();
     },
 
     /** Whom each employee may give parts of a task. */
@@ -1015,7 +1190,13 @@ export function createTasks({
     /** Everything that runs or waits for the AI, but no drafts. */
     cancelAll() {
       for (const { id, state } of store.list()) {
-        if (state === 'running' || state === 'queued') cancel(id);
+        if (
+          state === 'running' ||
+          state === 'queued' ||
+          state === 'awaiting_approval'
+        ) {
+          cancel(id);
+        }
       }
     },
 

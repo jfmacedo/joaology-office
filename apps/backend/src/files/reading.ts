@@ -38,13 +38,30 @@ interface Refusal {
 }
 const GONE: Refusal = { reason: 'file_revoked' };
 
+/** Files that the CEO has approved, each exactly as it was then. */
+export type Approved = ReadonlyMap<string, string>;
+export const NONE_APPROVED: Approved = new Map();
+
+/** A file for which only the approval of the CEO is missing. */
+export interface Protected {
+  fileId: string;
+  version: number;
+  /** Changes with the version and the content. */
+  print: string;
+  /** What the gateway and the CEO decide about. */
+  modelText: string;
+}
+
 interface ReadingOptions {
-  files: Pick<Files, 'find' | 'content' | 'sourcesOf'>;
+  files: Pick<Files, 'find' | 'content' | 'sourcesOf' | 'identityOf'>;
   gateway: Gateway;
   /** Whether somebody may know these memories now. */
   mayUseMemories: (agentId: string, ids: readonly string[]) => boolean;
   audit?: Recorder;
 }
+
+const requestFor = ({ area, path }: Pick<OfficeFile, 'area' | 'path'>) =>
+  JSON.stringify({ tool: 'file.read', parameters: { area, path } });
 
 /** Less would say nothing, so a long message gets a little more room. */
 const LEAST_ROOM = 1_000;
@@ -52,7 +69,8 @@ const LEAST_ROOM = 1_000;
 /**
  * The only way in which the words of a file reach an employee. The CEO chooses
  * the files: nobody can look for one or ask for it. Each time, the gateway
- * decides with the permissions of that moment.
+ * decides with the permissions of that moment. What needs an approval is open
+ * only for whoever names it as approved, and that is only a task.
  */
 export function createReading({
   files,
@@ -82,16 +100,15 @@ export function createReading({
     seen: readonly string[],
   ): Pick<Refusal, 'reason' | 'scope'> | undefined {
     const { agentId, workId } = reader;
-    const { id, area: scope, path } = file;
+    const { id, area: scope } = file;
     const decision = gateway.decide(
       { agentId, taskId: workId },
-      JSON.stringify({ tool: 'file.read', parameters: { area: scope, path } }),
+      requestFor(file),
     );
     if (decision.outcome === 'denied') {
       return { reason: decision.reason, scope };
     }
-    // Said last, because an approval can't replace anything else. Until
-    // approvals can be used, such a file stays closed.
+    // Said last, because an approval can't replace anything else.
     const missing =
       decision.outcome === 'allowed'
         ? undefined
@@ -109,8 +126,47 @@ export function createReading({
       : { reason: 'memory_revoked', scope };
   }
 
-  const mayReadAll = (reader: Reader, ids: readonly (string | null)[]) =>
-    ids.every((id) => !refusalOf(reader, id));
+  const printOf = (id: string) => {
+    const file = files.identityOf(id);
+    return file && `${String(file.version)} ${file.checksum}`;
+  };
+
+  /** The same, if the CEO has approved some of them. */
+  function problemOf(reader: Reader, id: string | null, approved: Approved) {
+    const refusal = refusalOf(reader, id);
+    if (refusal?.reason !== 'approval_required' || id === null) return refusal;
+    try {
+      const print = approved.get(id);
+      return print !== undefined && print === printOf(id) ? undefined : refusal;
+    } catch {
+      return GONE;
+    }
+  }
+
+  const mayReadAll = (
+    reader: Reader,
+    ids: readonly (string | null)[],
+    approved = NONE_APPROVED,
+  ) => ids.every((id) => !problemOf(reader, id, approved));
+
+  /** Those for which an approval is missing, and nothing else. */
+  const toApprove = (
+    reader: Reader,
+    ids: readonly (string | null)[],
+  ): Protected[] =>
+    ids.flatMap((fileId) => {
+      if (
+        fileId === null ||
+        refusalOf(reader, fileId)?.reason !== 'approval_required'
+      ) {
+        return [];
+      }
+      const file = files.find(fileId);
+      const print = printOf(fileId);
+      if (!file || print === undefined) return [];
+      const { version } = file;
+      return [{ fileId, version, print, modelText: requestFor(file) }];
+    });
 
   /** In this order, and all or nothing. `room` is for all of them together. */
   function read(
@@ -118,11 +174,12 @@ export function createReading({
     ids: readonly (string | null)[],
     language: OwnLanguage,
     room = LONGEST_ATTACHED,
+    approved = NONE_APPROVED,
   ): readonly ReadFile[] | FileProblem {
     if (ids.length === 0) return [];
     // First all permissions, so that nothing is opened in vain.
     for (const fileId of ids) {
-      const refusal = refusalOf(reader, fileId);
+      const refusal = problemOf(reader, fileId, approved);
       if (!refusal) continue;
       const { agentId, workId, isConversation, missionId } = reader;
       audit.record({
@@ -177,13 +234,23 @@ export function createReading({
     onlyNeedsApproval: (reader: Reader, id: string) =>
       refusalOf(reader, id)?.reason === 'approval_required',
     mayReadAll,
+    toApprove,
     read,
-    /** Why the CEO can't attach these for somebody now, if there is a reason. */
+    /**
+     * Why the CEO can't attach these for somebody now, if there is a reason. A
+     * task can also have those for which it will ask.
+     */
     problemWith(
       reader: Reader,
       ids: readonly (string | null)[],
+      { canAsk = false } = {},
     ): FileProblem | undefined {
-      const result = read(reader, ids, 'en');
+      const approved = new Map(
+        canAsk
+          ? toApprove(reader, ids).map(({ fileId, print }) => [fileId, print])
+          : [],
+      );
+      const result = read(reader, ids, 'en', undefined, approved);
       return typeof result === 'string' ? result : undefined;
     },
   };
@@ -194,6 +261,7 @@ export type Reading = ReturnType<typeof createReading>;
 /** For an office without files, such as in tests. */
 export const NO_FILES: Reading = {
   onlyNeedsApproval: () => false,
+  toApprove: () => [],
   mayReadAll: (_reader, ids) => ids.length === 0,
   read: (_reader, ids) => (ids.length === 0 ? [] : 'file_revoked'),
   problemWith: (_reader, ids) =>

@@ -438,6 +438,9 @@ export const ptBR: Messages = {
     approveTitle: 'Aprovar exatamente isto?',
     approveHelp:
       'Sua decisão vale uma vez e só para estes detalhes. As ações externas ainda estão desligadas, então nada é enviado ou alterado.',
+    approveFileHelp:
+      'O funcionário lê exatamente esta versão uma vez, para uma tentativa desta tarefa. Uma nova tentativa pergunta de novo. O modelo de IA neste computador recebe o texto, e o resultado pode repeti-lo.',
+    forTask: 'Para a tarefa',
     confirmApprove: 'Sim, aprovar uma vez',
     expires: (time) => `Expira às ${time}`,
     tryApproval: 'Testar uma aprovação',
@@ -1069,6 +1072,10 @@ export const ptBR: Messages = {
         'Um arquivo usado nesta tarefa, ou em um resultado de que ela precisa, foi excluído ou não é para este funcionário. Edite a tarefa, ou mude a permissão ou a área do arquivo.',
       file_unusable:
         'Um arquivo anexado está danificado, ou nada nele pode ser usado. Edite a tarefa e escolha outro.',
+      approval_denied:
+        'Você não permitiu a leitura de um arquivo anexado. Inicie a tarefa de novo para receber um novo pedido, ou edite-a e remova o arquivo.',
+      approval_ended:
+        'O pedido de aprovação expirou, ou você saiu. Inicie a tarefa de novo para receber um novo pedido.',
     },
     failures: {
       model_unavailable:
@@ -1091,6 +1098,8 @@ export const ptBR: Messages = {
       file_unusable:
         'Um arquivo anexado está danificado, ou nada nele pode ser usado. Remova-o.',
     },
+    asksApproval:
+      'Esta tarefa precisa da sua aprovação para ler um arquivo protegido. O pedido está nas notificações.',
     attemptKinds: { text: 'texto', plan: 'plano', report: 'relatório final' },
     attemptStates: {
       running: 'em execução',
@@ -1312,6 +1321,7 @@ export const ptBR: Messages = {
       help: (most, longest) =>
         `Até ${most} arquivos e ${longest} caracteres no total, menos em tabelas com muitos números. O que é cortado fica marcado. Linhas que parecem um segredo são omitidas.`,
       refused: (name) => `${name} não pode ler isto agora.`,
+      asks: '(pede sua aprovação a cada vez)',
       deleted: 'arquivo excluído',
       shortened: 'incompleto',
       indirect: 'por meio de um colega',

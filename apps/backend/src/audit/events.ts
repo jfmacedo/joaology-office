@@ -210,7 +210,7 @@ export const AUDIT_EVENTS = {
   'approval-consumed': APPROVAL,
   'approval-finished': {
     needs: [...APPROVAL.needs, 'outcome'],
-    may: [],
+    may: ['taskId', 'missionId', 'fileId'],
   },
   /** Changed from outside, or missing. They no longer count. */
   'approvals-damaged': { needs: ['count'], may: [] },

@@ -92,7 +92,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Every control needs the CEO's session, a trusted origin and the CSRF token. Resuming and approving need a confirmation. |
 | T08 | The activity says who asked and what was decided, never the details. |
 
-**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but no employee uses it: the new check of the permissions and the binding to the session are [built since P19 C](#controls-built-in-p19-c), and tasks use them from P19 D. Everything that needs one stays off until then. Decisions and refusals are in the audit log since P19 B.
+**Not covered yet:** links inside a workspace (T04) are checked since P14 D. Approvals are bound to the session and checked again since [P19 C](#controls-built-in-p19-c), and tasks use them for protected files since [P19 D](#controls-built-in-p19-d). Every other tool that needs one stays off. Decisions and refusals are in the audit log since P19 B.
 
 ## Controls built in P13 B
 
@@ -433,7 +433,7 @@ The [audit log](../architecture/ARCHITECTURE.md#audit-log). What it records came
 
 ## Controls built in P19 C
 
-Stored [approvals](../architecture/ARCHITECTURE.md#approvals). No employee can ask for one until P19 D.
+Stored [approvals](../architecture/ARCHITECTURE.md#approvals). Tasks use them since [P19 D](#controls-built-in-p19-d).
 
 | Risk | Control |
 |---|---|
@@ -455,6 +455,29 @@ Stored [approvals](../architecture/ARCHITECTURE.md#approvals). No employee can a
 - If the clock is far ahead, requests end and their history is deleted too early.
 - Whoever has the database file can read which employee asked for which tool and area, and when.
 - Backups and copies keep the history of their time, and the encrypted details of what was open then.
+
+## Controls built in P19 D
+
+[Approvals in tasks](../architecture/ARCHITECTURE.md#approvals-in-tasks), only for reading a file that the CEO has attached.
+
+| Risk | Control |
+|---|---|
+| T01, T02 (SEC02) | No model can ask for a file or approve one. The backend asks, only for attached files, and only if the approval is all that is missing. Private files, foreign workspaces and areas without a permission can't be asked for. |
+| T07 (SEC09) | All approvals of an attempt are used in the same transaction as its start. Each attempt needs new ones, also after a failure, a pause or a crash. |
+| T07 | The file is compared with the approved version and checksum before the model gets it, while it works and before the result is saved. |
+| T03 | An approval is not passed on with a result. Colleagues, final reports, conversations and meetings need a permission of their own. |
+| T08 | Words of files and their names are in no entry of the audit log. Only a model on this computer gets the words. |
+| T10 | A task that waits doesn't keep the model from others. At most 20 requests are open. |
+
+**Checked** with synthetic data: changes of the permission, the file and the task before the decision, before the start and during the work, each with and without a notice about it. Also refusals, time limits, sessions, the pause, restarts, failed writes, missions, and a real process that was killed during an approved attempt.
+
+**Residual risks:**
+
+- The result of an approved task can repeat the file. It stays readable in the task for the CEO, and a file made of it keeps its origin. If the CEO moves that file to a shared area, others can read it.
+- A model that has started has already read the file. Ending the attempt only keeps its text from being used.
+- If the office is killed between the start and the model, the approval is used up although nothing was read.
+- The CEO sees the name, the area and the task of a file in the request, but not its content or whether it has changed since the last look.
+- One approval is for all that fits into the request. Lines that look like a secret are left out as before, but not everything that is confidential looks like one.
 
 ## Residual risks
 

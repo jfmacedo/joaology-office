@@ -114,6 +114,9 @@ export function createOfficeServer(options: OfficeOptions) {
     onEvent: ({ agentId, test }, event) => {
       live.add({ agentId, event, test });
     },
+    onTaskEvent: (taskId, event, reason) => {
+      tasks.followApproval(taskId, event, reason);
+    },
     onProblem: options.onApprovalProblem,
   });
   const control = createControl({
@@ -164,6 +167,7 @@ export function createOfficeServer(options: OfficeOptions) {
     live,
     memories,
     reader,
+    approvals,
     isPaused: () => control.state().paused,
     onProblem: options.onTaskProblem,
   });

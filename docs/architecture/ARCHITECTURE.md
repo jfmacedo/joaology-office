@@ -291,7 +291,7 @@ A permission, a memory or a file can be taken away while work waits or runs. Eve
 | Meeting | The next speaker isn't asked, and the meeting waits | The speaker stops, the contribution isn't kept, and the meeting waits |
 | Answer in a conversation | The request is put together only when the model is free, so it never holds what was taken away meanwhile | Ends at once. The CEO still sees what was written, and no later request contains it |
 | Suggestion of a memory | Isn't asked if its source or the employee is gone | Goes on, because it reads only the CEO's own words and never a memory or an answer |
-| Request for an approval | Is withdrawn | – |
+| Request for an approval | Is withdrawn. A task asks again if it still may | The attempt that used it ends like every other |
 
 - **Earlier answers:** an answer can repeat a memory or a file, and a later answer can repeat that one. So if one memory or file behind them was deleted or taken away, the employee no longer reads any earlier message of that conversation and starts afresh with the new one. The CEO still sees everything. This stays so if it is given back.
 - **Corrected memories** are not taken away. A task or meeting that still waits is prepared again with the present words.
@@ -495,15 +495,15 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 | From | To |
 |---|---|
 | `draft` | `queued`, `cancelled` |
-| `queued` | `running`, `waiting_input`, `cancelled` |
+| `queued` | `running`, `waiting_input`, `awaiting_approval`, `cancelled` |
 | `running` | `completed`, `failed`, `cancelled`, `waiting_input`, and `queued` only after a restart |
 | `waiting_dependency` | `queued`, `waiting_input`, `cancelled` |
 | `waiting_input` | `queued`, `waiting_dependency`, `cancelled` |
-| `awaiting_approval` | `cancelled` |
+| `awaiting_approval` | `queued`, `waiting_input`, `cancelled` |
 | `failed`, `cancelled` | `queued`, `waiting_dependency` |
 | `completed` | Nothing |
 
-`waiting_dependency` is a task whose parts are not finished, or a part that needs others. `awaiting_approval` follows with P19 D, and until then nothing sets it. In the interface, `waiting_input` is called *Waiting for you*.
+`waiting_dependency` is a task whose parts are not finished, or a part that needs others. `awaiting_approval` is a task that needs the CEO to [approve a protected file](#approvals-in-tasks). In the interface, `waiting_input` is called *Waiting for you*.
 
 ### Missions
 
@@ -706,7 +706,7 @@ Built in P18 D, in `files/reading.ts` and `files/prompt.ts`. The choices are rec
 - **Kinds:** text, Markdown, CSV and JSON. PDF, Office files and pictures can't be attached.
 - **Limits:** 3 files and 5,000 characters for all of them together. The local models have room for 4,096 tokens, and need more of it for digits, signs and other scripts. So these count three times, and a table with many numbers is cut earlier. Short files leave their room to the longer ones. With files, a task has less room for its description and for texts of colleagues, and a conversation for earlier messages.
 - **Marks:** where a text was cut or a line left out, a mark in the text says so, and the interface says *not complete*.
-- **Every read asks the gateway,** with the stored permissions of that moment, for each file. All permissions are checked before the first file is opened, and if one is missing, nothing is read. Areas that need an approval each time stay closed until P19 D.
+- **Every read asks the gateway,** with the stored permissions of that moment, for each file. All permissions are checked before the first file is opened, and if one is missing, nothing is read. Areas that need an approval each time are open only to a task whose approval was used, see [Approvals in tasks](#approvals-in-tasks).
 - **Checked again:** when it is attached, when it is this request's turn, at every change of permissions or files while the model works, and before the result is saved. A task then waits for the CEO with the reason, and a message is stopped.
 - **Untrusted:** files are never part of the instructions. They come before the words of the CEO, with `>` in front of every line, so a file can't pretend to end and go on as the CEO. Nothing that a file says can use a tool.
 - **Secrets:** lines that look like a password, key, token or card number are left out.
@@ -864,11 +864,11 @@ The code is in `apps/backend/src/supervision`. Only the CEO's session with its C
 - **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
 - **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
 - **Approvals** are stored since P19 C, see [below](#approvals).
-- **Test request:** no employee can ask for an approval yet. The owner can create a labelled test request, which goes through the same steps and can never be used.
+- **Test request:** the owner can create a labelled test request for an e-mail, which goes through the same steps and can never be used.
 
 ### Approvals
 
-Built in P19 C, in `approvals.ts` and `approvalStore.ts`. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). **No employee uses this yet:** letting a task wait for an approval and then use it follows in P19 D. Until then, what needs an approval each time is refused.
+Built in P19 C, in `approvals.ts` and `approvalStore.ts`. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). Since P19 D [tasks use them](#approvals-in-tasks) to read protected files, and nothing else does.
 
 | State | Meaning | Next |
 |---|---|---|
@@ -888,6 +888,24 @@ Built in P19 C, in `approvals.ts` and `approvalStore.ts`. The choices are in [OD
 - **Afterwards** the details are erased. The rest is deleted 90 days after it ended, at the start and once a day.
 - **If nothing can be saved,** nothing is asked, approved or used. A pause and signing out still work, and until they are saved no approval counts.
 - **Upgrade to version 20:** two new tables. Nothing stored before is written again.
+
+### Approvals in tasks
+
+Built in P19 D, without a change of the database. The CEO attaches a file to a task, and the permission of the employee for its area is *Ask me each time*. At the start that is only Sophie for security logs.
+
+1. **Asking:** before it is the turn of a queued task, it asks for each such file, also while the model works for somebody else. It is then `awaiting_approval`, and other tasks go on. It doesn't ask if something else is missing too, such as a permission in its mission or another file.
+2. **Deciding:** the request stands under the bell, with the task, the area and the name of the file. When all of them are approved, the task is `queued` again at its old place. After a refusal, 60 minutes or signing out, it waits for the CEO with the reason, and asks again only when the CEO starts it.
+3. **Starting:** when the model is free, `begin` in `tasks.ts` checks the mission, the permissions, the memories and the files again. Then the use of all approvals, their audit entries and the new attempt are one transaction. Only after that the model gets the words. The backend has opened the file shortly before, and a version other than the approved one is refused.
+4. **While it runs,** and again before its result is saved, every file is compared with exactly the version and checksum that were approved. After any change the attempt ends and nothing of it is kept.
+5. **Afterwards** the history and the audit log say whether the attempt succeeded, failed or ended in an unknown way.
+
+- **One attempt:** every new one needs new approvals. This also counts for the one that is repeated by itself after a restart.
+- **If a task or a file changes** before the start, its approval ends and the task asks again, if it still may.
+- **Signing out** doesn't stop an attempt that already runs, like for every other task.
+- **Only for who reads it:** a colleague or a final report that would get the text of such a file with a result needs an own permission for its area. Otherwise that result is left out with the known reason. An approval is never passed on.
+- **Only in tasks:** conversations, meetings and plans refuse such a file as before.
+- **Missions:** a part that waits for an approval counts as going on, so the others keep waiting for it.
+- **If nothing can be saved,** the task stays in the queue and doesn't start.
 
 ## Audit log
 

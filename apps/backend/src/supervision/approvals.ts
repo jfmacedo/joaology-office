@@ -52,6 +52,8 @@ export interface Wanted {
   modelText: string;
   /** For every tool that works with a file. */
   fileId?: string;
+  /** The one that was opened, if it was. Any other is refused. */
+  version?: number;
 }
 
 /** A file as it is now. */
@@ -63,8 +65,11 @@ export interface FileIdentity {
   agentId: string | null;
 }
 
+/** Whether everything that a task needs is approved. */
+export type Answer = 'approved' | 'waiting' | 'refused' | 'too_many';
+
 export type Consumption<Result> =
-  | { ok: true; approvalId: string; result: Result }
+  | { ok: true; approvalIds: readonly string[]; result: Result }
   | { ok: false; reason: Refusal | 'no_approval' };
 
 interface ApprovalsOptions {
@@ -80,6 +85,12 @@ interface ApprovalsOptions {
   /** Everything that waits, after every change. */
   onChange: (pending: readonly ApprovalRequest[]) => void;
   onEvent: (request: ApprovalRequest, event: ApprovalEvent) => void;
+  /** The same for the task that waits for it, with the reason of its end. */
+  onTaskEvent?: (
+    taskId: string,
+    event: ApprovalEvent,
+    reason: string | null,
+  ) => void;
   audit?: Recorder;
   onProblem?: ((problem: string) => void) | undefined;
   now?: () => number;
@@ -147,6 +158,7 @@ export const approvalEntry = (
 const requestOf = ({ details, ...approval }: Approval): ApprovalRequest => ({
   id: approval.id,
   agentId: approval.agentId,
+  ...(approval.taskId !== null && { taskId: approval.taskId }),
   tool: approval.tool,
   scope: approval.scope,
   parameters: details?.parameters ?? {},
@@ -174,6 +186,7 @@ export function createApprovals({
   onlyNeedsApproval,
   onChange,
   onEvent,
+  onTaskEvent = () => {},
   audit = NO_AUDIT,
   onProblem = () => {},
   now = Date.now,
@@ -208,7 +221,7 @@ export function createApprovals({
    * the employee, the task, the tool with all its parameters, and the ID, the
    * version and the checksum of the file.
    */
-  function examine({ caller, modelText, fileId }: Wanted): Decision {
+  function examine({ caller, modelText, fileId, version }: Wanted): Decision {
     const decision = gateway.decide(caller, modelText);
     if (decision.outcome !== 'approval_required') return decision;
     const deny = (reason: DenialReason): Decision => ({
@@ -228,7 +241,8 @@ export function createApprovals({
       const file = fileOf(fileId);
       if (
         file?.area !== operation.scope ||
-        file.path !== operation.parameters.path
+        file.path !== operation.parameters.path ||
+        (version !== undefined && file.version !== version)
       ) {
         return deny('invalid_parameters');
       }
@@ -339,7 +353,11 @@ export function createApprovals({
 
   function keepOutcome(approval: Approval, outcome: ApprovalOutcome) {
     store.change(approval, { outcome });
-    audit.record({ type: 'approval-finished', ...ids(approval), outcome });
+    audit.record({
+      ...entry(approval, 'approval-consumed'),
+      type: 'approval-finished',
+      outcome,
+    } as AuditEvent);
   }
 
   /** Everything or nothing, and told only when it is saved. */
@@ -377,6 +395,9 @@ export function createApprovals({
       for (const { approval, event, wasApproved } of happened) {
         if (event && !(approval.test && wasApproved)) {
           onEvent(requestOf(approval), event);
+        }
+        if (event && approval.taskId !== null) {
+          onTaskEvent(approval.taskId, event, approval.reason);
         }
       }
     }
@@ -486,6 +507,42 @@ export function createApprovals({
     });
   }
 
+  /** Only after a step, which has ended whatever no longer counts. */
+  const isApproved = (digest: string) =>
+    store
+      .open()
+      .some(
+        (one) =>
+          one.state === 'approved' &&
+          !one.test &&
+          one.details?.digest === digest,
+      );
+
+  /**
+   * The answer if all of it was asked already, without checking everything
+   * that is open. Good enough to wait or to get ready, because only `consume`
+   * lets anything start. Undefined if there is something to do.
+   */
+  function look(all: readonly Wanted[]): Answer | undefined {
+    if (restarted || ending || isPaused()) return undefined;
+    const at = now();
+    const open = store.open();
+    const states = all.map((wanted) => {
+      const decision = examine(wanted);
+      if (decision.outcome !== 'approval_required') return undefined;
+      return open.find(
+        (one) =>
+          !one.test &&
+          at < one.expiresAt &&
+          one.details?.digest === decision.digest,
+      )?.state;
+    });
+    if (states.includes(undefined)) return undefined;
+    return states.every((state) => state === 'approved')
+      ? 'approved'
+      : 'waiting';
+  }
+
   /** What is over is deleted after the same time as the audit log. */
   function clean(): void {
     try {
@@ -556,34 +613,61 @@ export function createApprovals({
     },
 
     /**
-     * Uses an approval for exactly this, and starts the work in the same
+     * For everything that one task needs. Asks for what was not asked yet, and
+     * says whether it can start.
+     */
+    request(all: readonly Wanted[]): Answer {
+      const known = look(all);
+      if (known) return known;
+      let answer: Answer = 'approved';
+      for (const wanted of all) {
+        const proposal = propose(wanted, false);
+        if (proposal.outcome === 'allowed') continue;
+        if (proposal.outcome === 'denied') {
+          if (proposal.reason === 'paused') return 'waiting';
+          if (proposal.reason !== 'too_many') return 'refused';
+          if (answer === 'approved') answer = 'too_many';
+        } else if (!isApproved(proposal.digest)) answer = 'waiting';
+      }
+      return answer;
+    },
+
+    /**
+     * Uses one approval for each of these, and starts the work in the same
      * transaction. Everything is checked again first. If anything fails,
      * nothing has started and nothing is used. `work` must not open a
      * transaction of its own, and only prepare what acts outside.
      */
     consume<Result>(
-      wanted: Wanted,
-      work: (approvalId: string) => Result,
+      all: readonly Wanted[],
+      work: (approvalIds: readonly string[]) => Result,
     ): Consumption<Result> {
       return step((open, at, happened): Consumption<Result> => {
         if (isPaused()) return { ok: false, reason: 'paused' };
-        const decision = examine(wanted);
-        if (decision.outcome === 'denied') {
-          return { ok: false, reason: decision.reason };
+        const found: Approval[] = [];
+        for (const wanted of all) {
+          const decision = examine(wanted);
+          if (decision.outcome === 'denied') {
+            return { ok: false, reason: decision.reason };
+          }
+          const known =
+            decision.outcome === 'approval_required' &&
+            open.find(
+              (one) =>
+                one.state === 'approved' &&
+                !one.test &&
+                one.details?.digest === decision.digest,
+            );
+          if (!known) return { ok: false, reason: 'no_approval' };
+          found.push(known);
         }
-        const known =
-          decision.outcome === 'approval_required' &&
-          open.find(
-            (one) =>
-              one.state === 'approved' &&
-              !one.test &&
-              one.details?.digest === decision.digest,
-          );
-        if (!known) return { ok: false, reason: 'no_approval' };
-        const used = store.change(known, { state: 'consumed', endedAt: at });
-        audit.demand(entry(used, 'approval-consumed'));
-        happened.push({ approval: used, wasApproved: true });
-        return { ok: true, approvalId: used.id, result: work(used.id) };
+        const approvalIds = found.map((one) => {
+          const used = store.change(one, { state: 'consumed', endedAt: at });
+          audit.demand(entry(used, 'approval-consumed'));
+          happened.push({ approval: used, wasApproved: true });
+          return used.id;
+        });
+        return { ok: true, approvalIds, result: work(approvalIds) };
       });
     },
 

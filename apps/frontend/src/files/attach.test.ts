@@ -90,6 +90,28 @@ describe('choosing files for an employee', () => {
     expect(markup).toContain('3 files and 5,000 characters');
   });
 
+  it('offers files that need an approval only in a task, and says so', () => {
+    const inTask = (value: string[], locale?: Locale) =>
+      render(
+        createElement(FilePicker, {
+          agentId: WILL,
+          value,
+          onChange: () => {},
+          withApproval: true,
+        }),
+        locale,
+      );
+    expect(picker([])).not.toContain('Summary.txt');
+    expect(picker(['asks'])).toContain('Will may not read this now');
+    expect(inTask([])).toContain('Summary.txt');
+    expect(inTask([])).not.toContain('Private.txt');
+    expect(inTask(['asks'])).toContain('asks for your approval each time');
+    expect(inTask(['asks'])).not.toContain('may not read');
+    expect(inTask(['asks'], 'pt-BR')).toContain('pede sua aprovação');
+    expect(inTask(['rent'])).not.toContain('approval');
+    expect(inTask(['study'])).toContain('Will may not read this now');
+  });
+
   it('has no field for a path or for a file of the computer', () => {
     expect(picker([])).not.toContain('<input');
   });
@@ -170,6 +192,11 @@ describe('a task with files', () => {
         t.tasks.problems[problem],
       );
       expect(t.chat.problems[problem]).toBeTruthy();
+    }
+    for (const problem of ['approval_denied', 'approval_ended'] as const) {
+      expect(taskProblemText(t, { state: 'waiting_input', problem })).toBe(
+        t.tasks.problems[problem],
+      );
     }
     expect(taskProblemText(t, { state: 'failed', problem: 'local_only' })).toBe(
       t.chat.problems.local_only,
