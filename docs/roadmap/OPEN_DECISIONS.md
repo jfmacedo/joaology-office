@@ -396,6 +396,10 @@ The owner asked for a review of whether this is possible without a redesign and 
 
 - **Built in P18 A:** see [Permissions of employees](../architecture/ARCHITECTURE.md#permissions-of-employees).
 
+**Decided by the owner on 1 January 2027, with the start of P18 B:** running code stays off for all employees, also if every experiment succeeds (B2). The deprecated tool of macOS is used for this experiment only (B1).
+
+- **Built in P18 B:** see [Isolated code runner](../architecture/ARCHITECTURE.md#isolated-code-runner) and [what it does not show](../security/THREAT_MODEL.md#controls-built-in-p18-b). Turning it on would need a decision of its own.
+
 ## Requests for later interface checkpoints
 
 The owner asked for these on 29 December 2026. They are not discrepancies. The suggested places follow the roadmap and are confirmed when each checkpoint starts.

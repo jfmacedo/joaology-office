@@ -537,6 +537,7 @@ Checkpoint A — feat: harden resource permissions and workspace validation
 Checkpoint B — feat: add and verify isolated execution capability
 - S07-03: add isolated runner capability behind disabled default. Checks: Disabled-by-default typed isolation interface for Alex/Daniel; fail closed if no compatible containment; no arbitrary shell.
 - S07-04: validate execution containment and fail-closed behavior. Checks: Harmless private fixture, resource limits and unexpected network tests in verified isolated environment; keep disabled if it fails.
+- Built as an experiment that stays off, see [Isolated code runner](../architecture/ARCHITECTURE.md#isolated-code-runner) and [OD-26](OPEN_DECISIONS.md#od-26-permissions-isolation-and-employee-settings).
 - Proposed owner commit: feat: add and verify isolated execution capability
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

@@ -44,7 +44,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
 | [Orchestrator](#missions) | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 A (plans and delegation), P16 B (dependencies, passing on results), P17 B (final reports) |
 | [Meetings](#meetings) | Custom deterministic code | Agenda, order of speakers, remarks of the CEO, minutes and action items | P17 A, in the conference room from P17 C |
-| Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
+| Isolated code runner | `sandbox-exec` of macOS, as an experiment | Runs invented test suites only. Off for all employees and not connected to anything, see [Isolated code runner](#isolated-code-runner) | P18 |
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
 | External connectors | Undecided | Opt-in and individually verified | P24 |
 
@@ -291,6 +291,31 @@ A permission or a memory can be taken away while work waits or runs. Every chang
 - **The second folder for backups** is checked again each time. If a link leads elsewhere since it was chosen, it counts as not connected, and nothing is written or deleted there.
 - **No AI in here:** no table names a provider or model. [Choosing models](#choosing-models) stays in the AI settings, by the same stable IDs. So a new model, Claude or OpenAI changes no employee. This differs from the specification, which puts `model_ref` in `agents`.
 - **Not stored:** expertise, way of working and the safety rules of the instructions are part of the program, because they are tested together with it.
+
+### Isolated code runner
+
+Built in P18 B, in `apps/backend/src/runner`. It is an experiment that shows whether code could be contained on this Mac. **No employee can run code:** the runner is off by default, the gateway still refuses `tests.run` and `code.edit` to everybody, and no other part of the backend uses it.
+
+- **Only known suites:** a caller gives a name from the list in `suites.ts`. There is no way to give a command, a path or code. All suites are invented, harmless and part of the repository.
+- **Sandbox:** `/usr/bin/sandbox-exec` with a profile that refuses everything except what Node needs to start: its own program, one file for OpenSSL, random numbers and seven values about the system. The suite can read its own folder and create, change and delete files in one folder below it. It gets no environment variables and no open files or connections of the backend.
+- **Checked before every suite:** a probe tries 18 ways out at invented targets, such as a file outside, a link, another program, a signal, and connections to this and another computer. Each one must be refused with `EPERM` by the sandbox. Another error counts as a failure, because it could be chance. Two things must work, so that a sandbox in which nothing works isn't taken for a safe one.
+- **Closed if in doubt:** the suite doesn't run if the probe finds a hole or gives no complete report, if the tool is missing or doesn't belong to the system, or on another system than macOS. After something couldn't be removed, the runner refuses everything until a restart.
+
+| Limit | Value | Kept by |
+|---|---|---|
+| Time | 10 seconds | The runner |
+| Memory | 256 MB | The runner, which measures it about every 25 ms |
+| Output | 64 KB | The runner |
+| Folder | 5 MB and 200 entries | The runner |
+| One file | 2 MB | macOS |
+| Open files | 64 | macOS |
+| Processor time | 10 seconds | macOS, but code can ignore it. The limit for time is the one that counts |
+| Suites at once | 1 | The runner |
+
+- **Ending:** the suite is in a process group of its own, which is always killed as a whole. It can't start other programs. If the backend itself is killed, a small helper outside the sandbox notices and kills the group.
+- **Try it:** `npm run verify-isolation` shows each result on this Mac. It opens no database and turns nothing on. The automated tests do the same and also make holes in the sandbox, to see that the runner then refuses. On other systems, such as the CI, the tests of the sandbox itself are skipped and only the refusals are tested.
+
+**Limits of this sandbox:** see [Controls built in P18 B](../security/THREAT_MODEL.md#controls-built-in-p18-b).
 
 ## AI models
 

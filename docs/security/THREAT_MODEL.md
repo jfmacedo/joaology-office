@@ -302,6 +302,31 @@ Permissions that the CEO can change, work that stops when something is taken awa
 
 **Residual risk:** see the last entries below. The isolated execution of code is not part of this and stays off.
 
+## Controls built in P18 B
+
+An experiment with the sandbox of macOS. See [Isolated code runner](../architecture/ARCHITECTURE.md#isolated-code-runner). Nothing can be run by an employee, whatever the experiment shows.
+
+| Risk | Control |
+|---|---|
+| T05 | `tests.run` and `code.edit` stay off in the gateway for everybody. The runner is off by default, and a test checks that nothing else in the backend uses it. |
+| T05 | Only the name of a suite in the repository is accepted, never a command, a path or code. The text that starts it is fixed, and values are given as separate arguments. |
+| T05 | Everything is refused by default: files outside, other programs, signals and every kind of network. A probe tries this before each suite, and one unexpected answer is enough to refuse. |
+| T05 | Limits for time, memory, output, files and folder. Something that can't be measured is stopped. |
+| T05 | Processes and folders are removed after every run, also after a stop. If that fails, nothing more is run. |
+
+**Checked:** on one Intel Mac with macOS 14.5 and Node.js 22.20.0. All ways out were refused, each limit stopped the suite made for it, and 10 holes made on purpose in the sandbox led to a refusal. In 24 runs, half of them with all cores busy, memory passed the limit of 256 MB by at most 33 MB.
+
+**What this does not show, and why it stays off:**
+
+- **`sandbox-exec` is deprecated.** Apple doesn't document the language of its profiles and can change or remove it with any update. Other versions of macOS and Macs with Apple chips were not tested.
+- **It is no virtual machine.** The code uses the same kernel and the same user account. A flaw in macOS or Node.js could let it out, and the probe wouldn't notice. The probe shows that 18 known ways are closed, not that no other way exists. Services of macOS that are reached without files or network are refused by the profile, but not tried out.
+- **macOS has no fixed limit for memory here.** Memory is measured from outside and can pass the limit for a moment. Memory that macOS has compressed isn't counted. If the backend is stopped but not ended, for example in a debugger, nobody measures.
+- **The limit for processor time can be ignored** by the code. Only the limit for time of the runner counts.
+- **Some things can be seen:** the name of the computer, the version of macOS, the path of Node.js, and whether a file with a guessed path exists. Its content, size and dates can't be read.
+- **Time between the checks:** the probe and the suite run one after the other. A change of the system between them isn't noticed. The folder is measured at intervals too, so more than 5 MB can be written for a moment.
+- **After a forced stop** of the backend, the code is ended, but its temporary folder stays until macOS removes it. Today it holds invented content only.
+- **The suites are harmless and known.** Code that was written to attack was not tried, so this is no result about such code.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -356,7 +381,7 @@ These remain even if every planned control works:
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.
-- Implementation errors and weaknesses in code isolation.
+- Implementation errors and weaknesses in code isolation. Running code is off for this reason, see [Controls built in P18 B](#controls-built-in-p18-b).
 - Compromised external services, once connectors are enabled.
 - The database as a whole is not encrypted. Names, permissions, dates and the length of texts stay readable, and so does the password hash, which can only be guessed slowly.
 - Ignore rules can't recognise a secret in an unexpected file or remove one already committed.

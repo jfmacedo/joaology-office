@@ -63,6 +63,7 @@ Requires Node.js 22.18 or later and npm. Run from the repository root:
 | `npm run typecheck` | Check types in every package |
 | `npm test` | Run the automated tests |
 | `npm run test:ai` | Ask the real local model, with Ollama running. Not part of the ordinary tests |
+| `npm run verify-isolation` | Show whether code could be contained on this Mac, with invented tests only. Turns nothing on |
 | `npm run build` | Build the frontend |
 | `npm run build:characters` | Sculpt the 3D characters again after changing `scripts/characters` |
 
