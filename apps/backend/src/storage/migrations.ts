@@ -561,6 +561,48 @@ function addProfilesAndModels(database: DatabaseSync, cipher: Cipher): void {
 }
 
 /**
+ * Which files the CEO gives to an employee, and which of them were really read.
+ * Never their names or words. Files that only belong to a task stay unread: the
+ * upgrade attaches nothing.
+ */
+const ATTACHMENTS = `
+  CREATE TABLE task_attachments (
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    -- A deleted file leaves an empty place, so the task doesn't just go on.
+    file_id TEXT REFERENCES files (id) ON DELETE SET NULL,
+    PRIMARY KEY (task_id, position),
+    UNIQUE (task_id, file_id)
+  ) STRICT;
+
+  CREATE INDEX task_attachments_by_file ON task_attachments (file_id)
+    WHERE file_id IS NOT NULL;
+
+  -- Everything behind a text, also what came with the texts of colleagues.
+  CREATE TABLE execution_files (
+    execution_id TEXT NOT NULL REFERENCES task_executions (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    -- Empty after it was deleted. Then nobody else gets the text.
+    file_id TEXT REFERENCES files (id) ON DELETE SET NULL,
+    version INTEGER NOT NULL CHECK (version > 0),
+    direct INTEGER NOT NULL CHECK (direct IN (0, 1)),
+    shortened INTEGER NOT NULL CHECK (shortened IN (0, 1)),
+    PRIMARY KEY (execution_id, position),
+    UNIQUE (execution_id, file_id)
+  ) STRICT;
+
+  CREATE INDEX execution_files_by_file ON execution_files (file_id)
+    WHERE file_id IS NOT NULL;
+
+  -- For a document in a message, once it was read.
+  ALTER TABLE message_parts ADD COLUMN file_version INTEGER
+    CHECK (file_version IS NULL OR (file_version > 0 AND kind = 'document'));
+  ALTER TABLE message_parts ADD COLUMN shortened INTEGER
+    CHECK (shortened IN (0, 1) AND
+      (shortened IS NULL) = (file_version IS NULL));
+`;
+
+/**
  * Changes to the database, in order. Never edit one that has been released:
  * add another at the end.
  */
@@ -1212,4 +1254,6 @@ export const MIGRATIONS: readonly Migration[] = [
   sealPermissions,
   // Profiles in two languages, and which model was chosen (P18).
   addProfilesAndModels,
+  // Files that employees read (P18 D).
+  ATTACHMENTS,
 ];

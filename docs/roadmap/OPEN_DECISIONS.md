@@ -204,10 +204,20 @@ A cloud provider would also send prompts outside this computer, so it needs its 
 - **Question:** P14 D keeps files and knows who may read each area, but `file.read` is switched off. No work item says when it is switched on.
 - **Decision:** on 30 December 2026 the owner approved switching it on only after the improved permissions and path checks of P18 checkpoint A.
 - **Where it is built:** the new work item S07-13, as the new checkpoint P18 D. It comes last in P18, so the CEO can already see and change permissions in the employee editor (P18 C).
-- **Until then** no name or content of a file reaches a model, and the interface says so.
+- **Until then** no name or content of a file reached a model, and the interface said so.
 - **Rules:** every read goes through the security gateway, with the stored permissions of that moment. Reading is all it allows: an employee can't change, delete, run or send a file. What a file says is untrusted and never gives a permission. The CEO sees which files were read for a task.
 - **Areas that need approval each time**, such as security logs for Sophie, stay closed until approved operations can be carried out (P19 A).
 - **Cloud models:** a file would leave this computer. That needs its own privacy decision in P24, so P18 D works with local models only.
+
+**Decided by the owner on 1 January 2027, with the start of P18 D:**
+
+1. Employees read only files that the CEO attaches to a task or message (D1). They can't look for files.
+2. Text, Markdown, CSV and JSON. No PDF and Office files (D2), because reading them needs a new dependency.
+3. A result based on a file goes only to colleagues who may read that file. The CEO can release one by saving it as a file in a shared area (D3).
+4. At most 3 files and 5,000 characters together, with a visible mark where something is missing.
+
+- **Found while building:** the local models are asked with room for 4,096 tokens. Tables with many numbers need more of it, so they are cut before 5,000 characters. More room needs more memory, so this was not changed.
+- **Built in P18 D:** see [Files that employees read](../architecture/ARCHITECTURE.md#files-that-employees-read).
 
 ## OD-21: Who saves memories
 

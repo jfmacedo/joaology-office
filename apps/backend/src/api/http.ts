@@ -13,6 +13,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   csrf_failed: 403,
   file_damaged: 409,
   file_too_large: 413,
+  file_unusable: 409,
   folder_missing: 409,
   folder_protected: 409,
   folder_refused: 409,

@@ -6,6 +6,7 @@ import {
   type ConversationChange,
   type ConversationSummary,
   type NewConversation,
+  type UsedFile,
 } from '@office/shared';
 import type { Origin } from '../ai/provider.ts';
 import type { OwnLanguage } from '../agents/instructions.ts';
@@ -32,6 +33,9 @@ export interface StoredTurn extends ChatTurn {
   usual: OwnLanguage;
   given: readonly GivenMemory[];
 }
+
+/** A file that was read for a message. */
+export type GivenFile = UsedFile & { id: string; version: number };
 
 export interface StoredConversation extends ConversationSummary {
   context: string;
@@ -126,6 +130,25 @@ export function createConversationStore(
        (SELECT count(*) FROM turn_memories WHERE turn_id = turns.id)
      LIMIT 1`,
   );
+  /** Files that were read for the answers since a turn. */
+  const selectFilesSince = database.prepare(
+    `SELECT DISTINCT file_id FROM message_parts
+       JOIN messages ON messages.id = message_id
+     WHERE messages.conversation_id = ? AND turn_id >= ?
+       AND file_version IS NOT NULL
+       AND EXISTS (SELECT 1 FROM messages AS replies
+         WHERE replies.turn_id = messages.turn_id AND role = 'assistant')`,
+  );
+  const insertFile = database.prepare(
+    `INSERT INTO message_parts (message_id, position, kind, file_id)
+     SELECT id, ?, 'document', ? FROM messages
+     WHERE turn_id = ? AND role = 'user'`,
+  );
+  const markRead = database.prepare(
+    `UPDATE message_parts SET file_version = ?, shortened = ?
+     WHERE file_id = ? AND message_id IN
+       (SELECT id FROM messages WHERE turn_id = ? AND role = 'user')`,
+  );
   const takeBack = database.prepare(
     `DELETE FROM turn_memories WHERE turn_id = ?
        AND memory_id NOT IN (SELECT value FROM json_each(?))`,
@@ -159,7 +182,8 @@ export function createConversationStore(
      WHERE id = ?`,
   );
   const selectParts = database.prepare(
-    `SELECT id, role, message_parts.position, kind, content, for_model
+    `SELECT id, role, message_parts.position, kind, content, for_model,
+       file_id, file_version, shortened
      FROM messages JOIN message_parts ON message_id = id
      WHERE turn_id = ? ORDER BY messages.position, message_parts.position`,
   );
@@ -239,7 +263,17 @@ export function createConversationStore(
     const question: string[] = [];
     const sent: string[] = [];
     const answer: string[] = [];
+    const files: UsedFile[] = [];
     for (const part of selectParts.all(id)) {
+      if (part.kind === 'document') {
+        files.push({
+          id: part.file_id === null ? null : String(part.file_id),
+          ...(part.file_version !== null && {
+            version: Number(part.file_version),
+          }),
+          ...(part.shortened === 1 && { shortened: true }),
+        });
+      }
       // Nothing writes the other kinds yet.
       if (part.kind !== 'text') continue;
       const role = part.role as MessageRole;
@@ -264,6 +298,7 @@ export function createConversationStore(
       state: row.state === RUNNING ? 'waiting' : row.state,
       createdAt: row.created_at,
       ...(Number(row.memories) > 0 && { memories: row.memories }),
+      ...(files.length > 0 && { files }),
       ...(row.model !== null && { model: row.model }),
       ...(row.simulated !== null && { simulated: row.simulated === 1 }),
     };
@@ -375,24 +410,34 @@ export function createConversationStore(
       lost: selectLost.get(id, turnId) !== undefined,
     }),
 
+    /** Null stands for one that is deleted now. */
+    filesSince: (id: string, turnId: number) =>
+      selectFilesSince
+        .all(id, turnId)
+        .map(({ file_id }) => (file_id === null ? null : String(file_id))),
+
     /** What the model is really given, decided when it is asked. */
     settle: (
       conversationId: string,
       turnId: number,
       {
         given,
+        files,
         readFrom,
         cleanFrom,
-      }: { given: readonly GivenMemory[] } & Pick<
-        StoredConversation,
-        'readFrom' | 'cleanFrom'
-      >,
+      }: {
+        given: readonly GivenMemory[];
+        files: readonly GivenFile[];
+      } & Pick<StoredConversation, 'readFrom' | 'cleanFrom'>,
       origin?: Origin,
     ): void =>
       inTransaction(database, () => {
         setReading.run(readFrom, cleanFrom, conversationId);
         takeBack.run(turnId, JSON.stringify(given.map(({ id }) => id)));
         setCount.run(given.length, turnId);
+        for (const { id, version, shortened } of files) {
+          markRead.run(version, Number(shortened === true), id, turnId);
+        }
         if (!origin) return;
         const { provider, model, simulated } = origin;
         chooseOrigin.run(provider, model, Number(simulated), turnId);
@@ -448,11 +493,15 @@ export function createConversationStore(
       { readFrom, replaces }: { readFrom: number; replaces?: number },
     ): void {
       inTransaction(database, () => {
-        const { id, question, sent, usual, given, createdAt } = turn;
+        const { id, question, sent, usual, given, files, createdAt } = turn;
         if (replaces !== undefined) eraseTurn.run(replaces);
         insertTurn.run(id, usual, given.length, createdAt, conversationId);
         const words = { content: question, forModel: sent };
         addMessage(conversationId, id, 'user', words, createdAt);
+        // The words are at 0.
+        for (const [index, file] of (files ?? []).entries()) {
+          insertFile.run(index + 1, file.id, id);
+        }
         for (const memory of given) {
           insertGiven.run(id, memory.id, memory.version);
         }

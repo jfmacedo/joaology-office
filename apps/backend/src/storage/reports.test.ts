@@ -215,6 +215,7 @@ describe('a backup of a report that was being written', () => {
     store.begin(ROOT, true, {
       kind: 'report',
       memories: [],
+      files: [],
       messages: [],
       report: { partial: true, parts },
     });

@@ -7,6 +7,7 @@ import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createBackups, type BackupPlace } from './backups/backups.ts';
 import { createFigures } from './figures/figures.ts';
 import { createFiles } from './files/files.ts';
+import { createReading } from './files/reading.ts';
 import type { Vault } from './files/vault.ts';
 import { createConversations } from './conversations/conversations.ts';
 import { createLive } from './live/live.ts';
@@ -116,6 +117,18 @@ export function createOfficeServer(options: OfficeOptions) {
       }
     },
   });
+  const files = createFiles({
+    storage,
+    vault: options.vault,
+    roster,
+    live,
+    onProblem: options.onFileProblem,
+  });
+  const reader = createReading({
+    files,
+    gateway,
+    mayUseMemories: (agentId, ids) => memories.mayUseAll(agentId, ids),
+  });
   const memories = createMemories({
     storage,
     ai,
@@ -134,6 +147,7 @@ export function createOfficeServer(options: OfficeOptions) {
     gateway,
     live,
     memories,
+    reader,
     isPaused: () => control.state().paused,
     onProblem: options.onTaskProblem,
   });
@@ -147,13 +161,6 @@ export function createOfficeServer(options: OfficeOptions) {
     tasks,
     isPaused: () => control.state().paused,
     onProblem: options.onMeetingProblem,
-  });
-  const files = createFiles({
-    storage,
-    vault: options.vault,
-    roster,
-    live,
-    onProblem: options.onFileProblem,
   });
   const backups =
     options.backups &&
@@ -182,7 +189,9 @@ export function createOfficeServer(options: OfficeOptions) {
   });
   // Whatever was taken away counts at once, also for what is running.
   live.subscribe(({ type }) => {
-    if (type !== 'permissions' && type !== 'memories') return;
+    if (type !== 'permissions' && type !== 'memories' && type !== 'files') {
+      return;
+    }
     for (const check of [
       () => {
         conversations.revalidate();
@@ -218,6 +227,7 @@ export function createOfficeServer(options: OfficeOptions) {
     roster,
     live,
     memories,
+    reader,
     onProblem: options.onChatProblem,
   });
   const search = createSearch({ conversations, tasks, files });

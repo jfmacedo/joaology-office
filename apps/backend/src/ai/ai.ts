@@ -57,6 +57,11 @@ export interface AiJob {
    */
   onStart?: (origin: Origin) => readonly AiMessage[] | undefined;
   onText?: (text: string) => void;
+  /**
+   * Whether words of a file can be in the messages, also through an earlier
+   * answer. Asked after `onStart`. Then only a model on this computer gets them.
+   */
+  holdsFiles?: () => boolean;
 }
 
 export interface AiResult extends AiAnswer, Origin {}
@@ -276,6 +281,9 @@ export function createAi(
             // Never a model without what the employee has to know.
             if (!stopping.aborted && messages.length === 0) {
               throw new AiError('failed');
+            }
+            if (!provider.local && job.holdsFiles?.()) {
+              throw new AiError('local_only');
             }
             const answer = await limited(answerMs, stopping, (ownSignal) =>
               provider.generate(

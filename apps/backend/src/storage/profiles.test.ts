@@ -172,16 +172,17 @@ function expectUpgraded(storage: Storage) {
 describe('the upgrade that adds profiles in two languages and models', () => {
   it('keeps everything, in exactly the same bytes', () => {
     const before = makeOld();
-    const storage = openDatabase(folder, keys, UPGRADED);
-    const { database } = storage;
+    const { database } = openDatabase(folder, keys, UPGRADED);
     expect(version(database)).toBe(17);
     expect(everything(database)).toEqual(before);
     expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     expect(database.prepare('PRAGMA integrity_check').get()).toEqual({
       integrity_check: 'ok',
     });
-    expectUpgraded(storage);
     database.close();
+    const latest = openDatabase(folder, keys);
+    expectUpgraded(latest);
+    latest.database.close();
   });
 
   it('leaves nothing readable', () => {

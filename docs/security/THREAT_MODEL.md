@@ -141,7 +141,7 @@ This changes one control of P12 A: tasks go on when no page is open or the CEO h
 | T04 | Only listed kinds, checked by ending and content, at most 25 MB each and 2 GB together. The session is checked before a content is received. |
 | T08 | Contents, names, folders and checksums are encrypted. The activity and the terminal never name a file. |
 | T09 | Reading needs the session, and every change also a trusted origin and the CSRF token. |
-| T01, T02 | No employee can open a file, because `file.read` is off. Who may read one later follows only from the stored permissions, and new files are for the CEO only. A model can't add, change or delete a file. |
+| T01, T02 | An employee reads a file only since P18 D, and only if the CEO attaches it. Who may read one later follows only from the stored permissions, and new files are for the CEO only. A model can't add, change or delete a file. |
 | T13 | A content is only sent as something to save, never as a page. The interface shows text as text. A changed or swapped content is not opened. |
 
 ## Controls built in P14 E
@@ -348,6 +348,31 @@ The CEO changes employees, permissions and models in the interface. See [Stored 
 - The check for passwords finds usual forms, not every secret.
 - The settings file isn't encrypted or sealed. Somebody with the owner's account can name another installed model in it. It holds no secrets, and addresses outside this computer are refused.
 - The name of a model is what the provider says. The office doesn't check whether the model behind a name was exchanged.
+
+## Controls built in P18 D
+
+Employees read text files that the CEO attaches. See [Files that employees read](../architecture/ARCHITECTURE.md#files-that-employees-read).
+
+| Risk | Control |
+|---|---|
+| T01 | The words of a file are marked line by line as material and are never part of the instructions. A model has no tool that could open, change or send a file, so an instruction in a file can't cause an action. |
+| T02, T03 | Every read asks the gateway with the permissions of that moment: when attached, when it is asked, on every change while it runs, and before the result is saved. The employee and the task come from the backend, never from a model. |
+| T03 | A text based on a file reaches a colleague only if the colleague may read that file. This is recorded for every attempt and followed through missions, final reports and kept results. |
+| T04 | Files are named by their random ID only. Paths, addresses and lists of more than three are refused. |
+| T08 | Lines that look like a secret are left out. Requests with words of a file are refused for a provider outside this computer. Events, the activity and the terminal never hold words of a file. |
+| T10 | 3 files and 5,000 characters, less with many numbers, and only the beginning of a large file is searched. The queue, the time limit and the emergency pause hold as before. |
+| T13 | The upgrade to version 18 is one transaction with an encrypted copy before it, and attaches nothing. A damaged file is refused. |
+
+**Checked** with synthetic data: withdrawn permissions and deleted files while waiting, while writing and at the end; other areas; results through one and several colleagues; files that contain instructions or secrets; a provider that isn't local; the upgrade with its copy, with a backup of version 17, and with 24 forced stops.
+
+**Residual risks:**
+
+- **Instructions in a file** can still change what an answer says, because a model can follow them. They can't do more than that, so the CEO should read results based on files from others with care.
+- **Wrong answers:** a small model can misread a table or calculate wrongly, also if the file is complete.
+- **Secrets** in an unusual form aren't noticed and reach the local model.
+- **Already read:** after a permission is taken away, the CEO still sees what was written of an answer until then. No employee gets it.
+- **Room:** how much a text needs is estimated, not measured with the tokens of a model. The office was not tested with a real model in this checkpoint.
+- **The CEO's own words:** what the CEO copies from a file or an answer into a message, task or memory isn't recognised as coming from that file.
 
 ## Residual risks
 

@@ -12,6 +12,7 @@ import { Dialog } from '../app/Dialog.tsx';
 import { SessionContext } from '../auth/useSession.ts';
 import { usualFor } from '../employees/ModelForm.tsx';
 import { ModelSelect } from '../employees/ModelSelect.tsx';
+import { FilePicker } from '../files/FilePicker.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
 import { GROUPS } from '../people/roster.ts';
@@ -52,6 +53,10 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
   const [model, setModel] = useState<ModelChoice | undefined>(
     task?.model ?? undefined,
   );
+  /** Without one that was deleted. */
+  const [files, setFiles] = useState<readonly string[]>(
+    task?.files?.filter((one) => one !== null) ?? [],
+  );
   /** Missing while nobody knows which models there are. */
   const [models, setModels] = useState<AiSettingsView>();
   /** Missing until the backend has said who can plan with whom. */
@@ -86,12 +91,17 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
     if (busy) return;
     setBusy(true);
     const { due, ...others } = content;
-    const coordinate = others.coordinate && canPlan !== false;
+    const coordinate =
+      others.coordinate && canPlan !== false && files.length === 0;
     const texts = {
       ...others,
       coordinate,
       dueAt: fromDateField(due),
       model: model ?? null,
+      // Otherwise they stay as they are, also if somebody has lost the access.
+      ...(JSON.stringify(files) !== JSON.stringify(task?.files ?? []) && {
+        files,
+      }),
     };
     const answer = await (task
       ? changeTask(task.id, { ...texts, version }, csrfToken)
@@ -207,12 +217,23 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
             onChange={setModel}
           />
         )}
+        {!(canPlan && content.coordinate && files.length === 0) && (
+          <fieldset className="file-choice">
+            <legend>{t.files.attach.title}</legend>
+            <FilePicker
+              agentId={content.assigneeId}
+              value={files}
+              onChange={setFiles}
+            />
+          </fieldset>
+        )}
         {canPlan && (
           <label className="task-choice">
             <input
               type="checkbox"
               name="coordinate"
-              checked={content.coordinate}
+              checked={content.coordinate && files.length === 0}
+              disabled={files.length > 0}
               aria-describedby="coordinate-help"
               onChange={({ target }) => {
                 change({ coordinate: target.checked });
@@ -222,9 +243,11 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
           </label>
         )}
         <p className="secondary" id="coordinate-help">
-          {canPlan && content.coordinate
-            ? t.tasks.plan.chooseHelp
-            : t.tasks.onlyText}
+          {canPlan && files.length > 0
+            ? t.tasks.plan.noFiles
+            : canPlan && content.coordinate
+              ? t.tasks.plan.chooseHelp
+              : t.tasks.onlyText}
         </p>
         {paused && !task && <p className="secondary">{t.tasks.pausedHelp}</p>}
         <div role="alert" className="problem">

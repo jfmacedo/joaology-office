@@ -51,6 +51,7 @@ export const API_ERRORS = [
   /** The model isn't installed, or the provider doesn't answer. */
   'model_unavailable',
   /** This employee may not read the file. */
+  'file_unusable',
   'no_access',
   /** Prepared, but it can't be chosen yet. */
   /** The final report above it is being written or finished. */

@@ -70,7 +70,7 @@ describe('running code', () => {
         });
       }
     }
-    expect([...ENABLED_TOOLS]).toEqual(['task.create']);
+    expect(ENABLED_TOOLS.has('tests.run')).toBe(false);
   });
 
   it('is used by nothing else in the backend', () => {

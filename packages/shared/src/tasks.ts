@@ -5,6 +5,7 @@ import {
   type ModelChoice,
 } from './ai.ts';
 import type { ChatLanguage } from './chat.ts';
+import { isUsedFile, type UsedFile } from './files.ts';
 import {
   isAgentMessage,
   isPlan,
@@ -141,7 +142,9 @@ export function isClosed(
  * one that they need has stopped (`dependency`), nobody may give this employee
  * the work any more (`not_allowed`), or a needed result can't be given: a memory
  * behind it was deleted or taken away from this employee (`memory_revoked`), it
- * looks like a secret (`not_shared`), or it is damaged (`unreadable`).
+ * looks like a secret (`not_shared`), or it is damaged (`unreadable`). A file
+ * behind it was deleted or is not for this employee (`file_revoked`), or
+ * nothing in it can be used (`file_unusable`).
  */
 export type TaskProblem =
   | AiProblem
@@ -152,7 +155,9 @@ export type TaskProblem =
   | 'not_allowed'
   | 'memory_revoked'
   | 'not_shared'
-  | 'unreadable';
+  | 'unreadable'
+  | 'file_revoked'
+  | 'file_unusable';
 
 export const isTaskProblem = (value: unknown): value is TaskProblem =>
   value === 'cut_off' ||
@@ -163,6 +168,8 @@ export const isTaskProblem = (value: unknown): value is TaskProblem =>
   value === 'memory_revoked' ||
   value === 'not_shared' ||
   value === 'unreadable' ||
+  value === 'file_revoked' ||
+  value === 'file_unusable' ||
   isAiProblem(value);
 
 /** Below a task: `POST` combines its results into the final report. */
@@ -202,6 +209,11 @@ export interface TaskContent {
    * null if the usual one counts. Its parts have none of their own at first.
    */
   model?: ModelChoice | null;
+  /**
+   * Files that the employee reads for it, in this order. Null stands for one
+   * that was deleted. Such a task can't be divided among the team.
+   */
+  files?: readonly (string | null)[];
 }
 
 /** `id` comes from the page, so that sending it twice adds one task. */
@@ -303,6 +315,8 @@ export interface TaskExecution {
   kind?: ExecutionKind;
   /** What a final report is based on. */
   report?: Report;
+  /** Every file whose words can be in it, also through colleagues. */
+  files?: readonly UsedFile[];
 }
 
 export interface TaskDetails {
@@ -352,6 +366,9 @@ export function isTask(value: unknown): value is Task {
     (value.model === undefined ||
       value.model === null ||
       isModelChoice(value.model)) &&
+    (value.files === undefined ||
+      (Array.isArray(value.files) &&
+        value.files.every((one) => one === null || typeof one === 'string'))) &&
     (value.plan === undefined || isPlanState(value.plan)) &&
     isOptional(value.partial, 'boolean') &&
     (value.part === undefined ||
@@ -412,7 +429,9 @@ function isExecution(value: unknown): value is TaskExecution {
     isOptional(value.simulated, 'boolean') &&
     (value.kind === undefined ||
       EXECUTION_KINDS.some((one) => one === value.kind)) &&
-    (value.report === undefined || isReport(value.report))
+    (value.report === undefined || isReport(value.report)) &&
+    (value.files === undefined ||
+      (Array.isArray(value.files) && value.files.every(isUsedFile)))
   );
 }
 

@@ -8,6 +8,7 @@ import {
 } from '@office/shared';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Icon } from '../app/Icon.tsx';
+import { FilePicker, UsedFiles } from '../files/FilePicker.tsx';
 import { SuggestMemories } from '../memories/SuggestMemories.tsx';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
@@ -56,7 +57,7 @@ interface TurnProps {
 
 function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
   const { t, format } = useI18n();
-  const { question, answer, state, memories, simulated } = turn;
+  const { question, answer, state, memories, files, simulated } = turn;
   return (
     <li>
       <div className="bubble" data-from="ceo">
@@ -85,6 +86,14 @@ function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
           {t.memories.used(format.number(memories), memories === 1)}
         </p>
       )}
+      {files && (
+        <p className="chat-note">
+          <Icon name="document" />
+          <span>
+            <UsedFiles files={files} />
+          </span>
+        </p>
+      )}
       {simulated && (
         <p className="chat-note">
           <Icon name="chip" />
@@ -96,14 +105,19 @@ function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
           {t.chat.cutOff}
         </p>
       )}
-      {(isAiProblem(state) || state === 'interrupted') && (
+      {(isAiProblem(state) ||
+        state === 'interrupted' ||
+        state === 'file_revoked' ||
+        state === 'file_unusable') && (
         <p
           className="chat-note"
           data-problem={state !== 'cancelled' && state !== 'paused'}
         >
           {state === 'interrupted'
             ? t.chat.interrupted
-            : problemText(t, state, ai)}
+            : state === 'file_revoked' || state === 'file_unusable'
+              ? t.chat.problems[state]
+              : problemText(t, state, ai)}
           {onRetry && (
             <button type="button" onClick={onRetry}>
               {t.chat.tryAgain}
@@ -174,7 +188,7 @@ export function ChatPanel({
 }: ChatPanelProps) {
   const { t, locale, format } = useI18n();
   const { id, name, role, avatarId, teaches } = person;
-  const { conversation, draft, asking, failure } = chat;
+  const { conversation, draft, files, asking, failure } = chat;
   const work = workOf(useQueue(), id);
   const listRef = useRef<HTMLDivElement>(null);
   /** Follows the answer, unless the owner has scrolled up to read. */
@@ -188,6 +202,7 @@ export function ChatPanel({
   );
   const answering = last !== undefined && isAnswering(last);
   const paused = useControl()?.paused === true;
+  const [showsFiles, setShowsFiles] = useState(false);
   /** The queue takes one request for each employee. */
   const onTask = work?.taskId !== undefined;
   const inMeeting = work?.meetingId !== undefined;
@@ -226,11 +241,13 @@ export function ChatPanel({
     } else if (followRef.current) list.scrollTop = list.scrollHeight;
   }, [conversation]);
 
-  const ask = (text: string) => {
+  const ask = (text: string, files?: readonly string[]) => {
     const question = text.trim();
     if (!question || !free || chatId === undefined) return;
     followRef.current = true;
-    void report(chatStore.ask(chatId, question, locale, csrfToken));
+    // Makes room for the answer. How many there are stays visible.
+    setShowsFiles(false);
+    void report(chatStore.ask(chatId, question, locale, csrfToken, files));
   };
 
   return (
@@ -350,7 +367,10 @@ export function ChatPanel({
                 onRetry={
                   turn === last && free
                     ? () => {
-                        ask(turn.question);
+                        ask(
+                          turn.question,
+                          turn.files?.flatMap(({ id }) => id ?? []) ?? [],
+                        );
                       }
                     : undefined
                 }
@@ -403,6 +423,29 @@ export function ChatPanel({
             {t.conversations.unarchive}
           </button>
         </p>
+      )}
+      {conversation && chatId !== undefined && !archived && (
+        <details
+          className="chat-files"
+          open={showsFiles}
+          onToggle={({ currentTarget }) => {
+            setShowsFiles(currentTarget.open);
+          }}
+        >
+          <summary>
+            {files.length > 0
+              ? t.files.attach.count(format.number(files.length))
+              : t.files.attach.title}
+          </summary>
+          <FilePicker
+            key={chatId}
+            agentId={id}
+            value={files}
+            onChange={(chosen) => {
+              chatStore.attach(chatId, chosen);
+            }}
+          />
+        </details>
       )}
       <form
         className="chat-form"

@@ -4,6 +4,7 @@ import {
   type AiProblem,
   type AiStatus,
 } from './ai.ts';
+import { isUsedFile, type UsedFile } from './files.ts';
 
 /**
  * GET lists the saved conversations, POST adds one and DELETE removes all. On
@@ -33,6 +34,10 @@ export type TurnState =
   | 'complete'
   | 'cut_off'
   | 'interrupted'
+  /** The employee may not read an attached file any more. */
+  | 'file_revoked'
+  /** An attached file is damaged, or nothing in it can be used. */
+  | 'file_unusable'
   | AiProblem;
 
 const TURN_STATES = [
@@ -42,6 +47,8 @@ const TURN_STATES = [
   'complete',
   'cut_off',
   'interrupted',
+  'file_revoked',
+  'file_unusable',
 ];
 
 /** One message of the CEO, and what the employee answered. */
@@ -54,6 +61,8 @@ export interface ChatTurn {
   createdAt: number;
   /** How many memories the employee was given with it. */
   memories?: number;
+  /** What the CEO has attached, and what of it was read. */
+  files?: readonly UsedFile[];
   /** Which model was chosen. Missing while the message waits. */
   model?: string;
   /** Invented by the mock for tests. Must always be labelled. */
@@ -116,6 +125,8 @@ export interface NewMessage {
   text: string;
   language: ChatLanguage;
   after: number;
+  /** Files that the employee reads for this one message. */
+  files?: readonly string[];
 }
 
 /** A change in one conversation, sent as it happens. */
@@ -148,6 +159,8 @@ export function isTurn(value: unknown): value is ChatTurn {
     typeof value.answer === 'string' &&
     typeof value.createdAt === 'number' &&
     (value.memories === undefined || typeof value.memories === 'number') &&
+    (value.files === undefined ||
+      (Array.isArray(value.files) && value.files.every(isUsedFile))) &&
     (value.model === undefined || typeof value.model === 'string') &&
     (value.simulated === undefined || typeof value.simulated === 'boolean') &&
     isTurnState(value.state)

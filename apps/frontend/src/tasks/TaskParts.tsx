@@ -36,7 +36,9 @@ export function taskProblemText(
     problem === 'not_allowed' ||
     problem === 'memory_revoked' ||
     problem === 'not_shared' ||
-    problem === 'unreadable'
+    problem === 'unreadable' ||
+    problem === 'file_revoked' ||
+    problem === 'file_unusable'
   ) {
     return t.tasks.problems[problem];
   }

@@ -399,7 +399,9 @@ function prepared() {
     more: { file?: string; call?: string } = {},
   ) =>
     database
-      .prepare('INSERT INTO message_parts VALUES (?, ?, ?, ?, NULL, ?, ?)')
+      .prepare(
+        'INSERT INTO message_parts VALUES (?, ?, ?, ?, NULL, ?, ?, NULL, NULL)',
+      )
       .run(
         id,
         position,

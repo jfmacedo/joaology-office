@@ -17,6 +17,8 @@ import {
   type OwnLanguage,
 } from '../agents/instructions.ts';
 import type { Roster } from '../agents/roster.ts';
+import { withFiles, weightOf } from '../files/prompt.ts';
+import { NO_FILES, type Reading } from '../files/reading.ts';
 import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
 import { AiError, type Origin } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
@@ -36,6 +38,7 @@ import type { Gateway } from '../security/gateway.ts';
 import type { Storage } from '../storage/database.ts';
 import {
   createTaskStore,
+  filesBehind,
   type Attempt,
   type Given,
   type PartOutcome,
@@ -49,7 +52,12 @@ const RESULT_TOKENS = 1024;
  * act outside must use false, so that a restart never repeats what they did.
  */
 const ONLY_WRITES = true;
-const NOTHING: Given = { kind: 'text', memories: [], messages: [] };
+const NOTHING: Given = { kind: 'text', memories: [], files: [], messages: [] };
+/**
+ * How much a model can read for a task with files, as `weightOf` counts it.
+ * The local one then still has room for its own text.
+ */
+const LONGEST_WITH_FILES = 6_500;
 
 /** It must not start now. The CEO decides what happens with it. */
 class Blocked extends Error {
@@ -58,7 +66,9 @@ class Blocked extends Error {
     | 'memory_revoked'
     | 'not_shared'
     | 'unreadable'
-    | 'dependency';
+    | 'dependency'
+    | 'file_revoked'
+    | 'file_unusable';
   constructor(problem: Blocked['problem']) {
     super(problem);
     this.problem = problem;
@@ -77,6 +87,8 @@ interface TasksOptions {
   memories?:
     | Pick<Memories, 'recall' | 'recallShared' | 'mayUseAll' | 'stillValid'>
     | undefined;
+  /** Opens the files that the CEO has attached. None without it. */
+  reader?: Reading;
   isPaused: () => boolean;
   now?: (() => number) | undefined;
   onProblem?: ((problem: string) => void) | undefined;
@@ -107,6 +119,9 @@ export type TaskRefusal =
   | 'dependency_open'
   /** Its final report would have gaps, and the CEO has not agreed to that. */
   | 'needs_approval'
+  /** An attached file is not for this employee, or can't be used. */
+  | 'no_access'
+  | 'file_unusable'
   /** The final report above it is being written or finished. */
   | 'mission_closed';
 
@@ -125,6 +140,7 @@ export function createTasks({
   rules = DELEGATION_RULES,
   live,
   memories,
+  reader = NO_FILES,
   isPaused,
   now = Date.now,
   onProblem = () => {},
@@ -219,6 +235,8 @@ export function createTasks({
       roomIn(mission) > 0 &&
       // The words of a colleague must never lead to a plan.
       !store.needsOthers(task.id) &&
+      // Nor may those of a file.
+      !task.files?.length &&
       delegation.canCoordinate(lineOf(task, mission), task.part?.depth ?? 0)
     );
   }
@@ -245,10 +263,14 @@ export function createTasks({
   /**
    * A part starts only if everyone above it may still give this work. The
    * employee must still be allowed to see every memory that has gone into it,
-   * also through the meeting that a task comes from. Whoever writes a final
+   * also through the meeting that a task comes from, and to read every file
+   * whose words can be in it. Whoever writes a final
    * report must still be allowed to work with everyone whose text is in it.
    */
-  function check(task: Task, { kind, memories: used, messages }: Given): void {
+  function check(
+    task: Task,
+    { kind, memories: used, files, messages }: Given,
+  ): void {
     if (
       task.part &&
       !delegation.canGive(lineOf(task).slice(1), task.assigneeId)
@@ -267,6 +289,43 @@ export function createTasks({
     if (ids.length > 0 && !memories?.mayUseAll(task.assigneeId, ids)) {
       throw new Blocked('memory_revoked');
     }
+    if (!mayRead(task, files)) throw new Blocked('file_revoked');
+  }
+
+  const mayRead = (
+    { id: workId, assigneeId: agentId }: Task,
+    files: Given['files'],
+  ) =>
+    reader.mayReadAll(
+      { agentId, workId },
+      files.map(({ id }) => id),
+    );
+
+  /** Opens what the CEO has attached, as it may be read at this moment. */
+  function readFilesOf(task: Task, others: string, language: OwnLanguage) {
+    const { id: workId, assigneeId: agentId, files = [] } = task;
+    const result = reader.read(
+      { agentId, workId },
+      files,
+      language,
+      LONGEST_WITH_FILES - weightOf(others),
+    );
+    if (typeof result === 'string') throw new Blocked(result);
+    return result;
+  }
+
+  /** Why these can't be attached for this employee, if there is a reason. */
+  function refusalOf({
+    id: workId,
+    assigneeId: agentId,
+    files = [],
+    coordinate,
+  }: Pick<Task, 'id' | 'assigneeId' | 'files' | 'coordinate'>):
+    TaskRefusal | undefined {
+    if (files.length === 0) return undefined;
+    if (coordinate) return 'not_available';
+    const problem = reader.problemWith({ agentId, workId }, files);
+    return problem === 'file_revoked' ? 'no_access' : problem;
   }
 
   /**
@@ -282,7 +341,9 @@ export function createTasks({
       throw new Blocked('unreadable');
     }
     const line = lineOf(task).slice(1);
-    const longest = Math.floor(rules.longestInput / Math.max(1, found.length));
+    // Files of its own need room too.
+    const room = rules.longestInput / (task.files?.length ? 2 : 1);
+    const longest = Math.floor(room / Math.max(1, found.length));
     return found.map(({ task: source, result, ...others }) => {
       // Those above must still be able to reach the other side as well.
       if (!canReach(line, others.authors)) {
@@ -351,6 +412,7 @@ export function createTasks({
     const given: Given = {
       kind: 'plan',
       memories: [...store.meetingMemories(task), ...recalled],
+      files: [],
       messages: [],
     };
     check(task, given);
@@ -407,7 +469,12 @@ export function createTasks({
   function problemWith(
     task: Task,
     line: readonly Task[],
-    { authors, result, memories: used }: NonNullable<PartOutcome['finished']>,
+    {
+      authors,
+      result,
+      memories: used,
+      files,
+    }: NonNullable<PartOutcome['finished']>,
   ): Blocked['problem'] | undefined {
     if (!canReach(line, authors)) return 'not_allowed';
     if (result === undefined) return 'unreadable';
@@ -415,6 +482,7 @@ export function createTasks({
     if (ids.length > 0 && !memories?.mayUseAll(task.assigneeId, ids)) {
       return 'memory_revoked';
     }
+    if (!mayRead(task, files)) return 'file_revoked';
     return shareable(result, result.length, 'en') ? undefined : 'not_shared';
   }
 
@@ -501,6 +569,7 @@ export function createTasks({
         ...recalled,
         ...used.flatMap((one) => one.memories),
       ],
+      files: filesBehind([], used),
       messages: contributions,
       report: { partial: isPartial, parts: parts.map(({ record }) => record) },
     };
@@ -528,6 +597,12 @@ export function createTasks({
     const { content, usual } = wordsFor(task, employee);
     const recalled = recall(task);
     const contributions = task.part ? contributionsFor(task, usual) : [];
+    const asked = withContributions(
+      withMemories(content, recalled, usual),
+      contributions,
+      usual,
+    );
+    const files = readFilesOf(task, asked, usual);
     const given: Given = {
       kind: 'text',
       // Also what the others were given, for whoever needs this result.
@@ -536,19 +611,16 @@ export function createTasks({
         ...recalled,
         ...contributions.flatMap((one) => one.memories),
       ],
+      files: filesBehind(files, contributions),
       messages: contributions,
     };
     check(task, given);
-    const asked = withMemories(content, recalled, usual);
     return {
       given,
       recalled,
       messages: [
         { role: 'system', content: instructionsFor(employee) },
-        {
-          role: 'user',
-          content: withContributions(asked, contributions, usual),
-        },
+        { role: 'user', content: withFiles(asked, files, usual) },
       ],
     };
   }
@@ -566,6 +638,7 @@ export function createTasks({
         ...asked,
         maxTokens: RESULT_TOKENS,
         signal: own.controller.signal,
+        holdsFiles: () => given.files.length > 0,
         onStart: (origin) => {
           begin(own, origin);
           return undefined;
@@ -737,6 +810,9 @@ export function createTasks({
       if (task.coordinate && !delegation.canCoordinate([task], 0)) {
         return 'not_available';
       }
+      // Sent twice, it is the same task, whatever has become of its files.
+      const refusal = store.find(task.id) ? undefined : refusalOf(task);
+      if (refusal) return refusal;
       const result = store.add(task);
       if (typeof result === 'string') return result;
       if (result.added) {
@@ -771,6 +847,14 @@ export function createTasks({
       ) {
         return 'not_available';
       }
+      // What is already attached can stay, and is checked when it is read.
+      const isForFiles =
+        change.files !== undefined ||
+        change.assigneeId !== undefined ||
+        change.coordinate === true;
+      const refusal =
+        before && isForFiles ? refusalOf({ ...before, ...change }) : undefined;
+      if (refusal) return refusal;
       const task = store.change(id, change);
       if (typeof task === 'string') return task;
       // The AI may still hold the earlier text.
@@ -819,7 +903,7 @@ export function createTasks({
     cancel,
 
     /**
-     * After a permission or a memory was taken away. What only waits is
+     * After a permission, a memory or a file was taken away. What only waits is
      * checked when it starts. What runs now ends at once if it could not start
      * like this any more.
      */

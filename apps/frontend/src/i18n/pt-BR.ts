@@ -87,6 +87,10 @@ export const ptBR: Messages = {
       secret:
         'Isto parece uma senha ou chave. Remova: os funcionários não devem receber nenhuma.',
       storage_full: 'Há conversas demais. Exclua algumas primeiro.',
+      file_refused:
+        'Este funcionário não pode ler um arquivo anexado agora, ou ele foi excluído. Remova-o.',
+      file_unusable:
+        'Um arquivo anexado está danificado, ou nada nele pode ser usado. Remova-o.',
     },
   },
 
@@ -250,8 +254,8 @@ export const ptBR: Messages = {
       help: 'Uma mudança vale imediatamente, também para trabalho em andamento. O que não é permitido é negado.',
       limits:
         'Seus arquivos privados, suas senhas e esta página ficam fora do alcance de todos os funcionários. A execução de código está desligada para todos.',
-      filesOff:
-        'Os funcionários ainda não podem abrir arquivos. Esta escolha vale quando isso existir.',
+      filesHelp:
+        'Isto só permite. Um funcionário lê um arquivo quando você o anexa a uma tarefa ou mensagem.',
       notBuilt:
         'O escritório ainda não sabe fazer isto. Pode ser retirado, mas por enquanto não pode ser devolvido aqui.',
       damaged:
@@ -361,8 +365,14 @@ export const ptBR: Messages = {
       cloud_model: 'Este modelo roda na nuvem, o que não é permitido.',
       disabled: 'A IA está desligada no arquivo de configurações.',
       failed: 'A resposta foi interrompida ou não pôde ser lida.',
+      local_only:
+        'Arquivos só podem ser usados com um modelo neste computador, então nada foi enviado.',
       model_missing: 'O modelo de IA escolhido não está instalado.',
       paused: 'Interrompida pela pausa de emergência.',
+      file_revoked:
+        'Sem resposta, porque um arquivo anexado foi excluído ou este funcionário não pode mais lê-lo.',
+      file_unusable:
+        'Sem resposta, porque um arquivo anexado está danificado ou nada nele pode ser usado.',
       timeout: 'A resposta demorou demais e foi interrompida.',
       queue_full: 'Há pedidos demais na fila. Tente mais tarde.',
       too_long: 'Isto é longo demais para o modelo. Encurte sua mensagem.',
@@ -940,6 +950,8 @@ export const ptBR: Messages = {
       choose: 'Planejar com a equipe',
       chooseHelp:
         'Primeiro o funcionário sugere como dividir isto entre a equipe. Nada começa antes de você aceitar o plano. Memórias privadas não são usadas, porque outros leem os textos.',
+      noFiles:
+        'Uma tarefa com arquivos não pode ser planejada com a equipe. Anexe-os a uma das partes dela.',
       title: 'Plano sugerido',
       help: 'Desmarque as partes que você não quer. As partes aceitas viram tarefas e começam logo.',
       helpLinked:
@@ -1004,6 +1016,8 @@ export const ptBR: Messages = {
         not_shared:
           'Um texto pronto parece conter um segredo, então não é usado.',
         unreadable: 'Um texto pronto está danificado e não pode ser lido.',
+        file_revoked:
+          'Um texto pronto se baseia em um arquivo que foi excluído ou que quem escreve o relatório não pode ler.',
       },
     },
     problems: {
@@ -1027,6 +1041,10 @@ export const ptBR: Messages = {
         'Um resultado de que esta parte precisa parece um segredo, então não foi dado a este funcionário.',
       unreadable:
         'Um resultado de que esta parte precisa está danificado e não pode ser lido.',
+      file_revoked:
+        'Um arquivo usado nesta tarefa, ou em um resultado de que ela precisa, foi excluído ou não é para este funcionário. Edite a tarefa, ou mude a permissão ou a área do arquivo.',
+      file_unusable:
+        'Um arquivo anexado está danificado, ou nada nele pode ser usado. Edite a tarefa e escolha outro.',
     },
     failures: {
       model_unavailable:
@@ -1044,6 +1062,10 @@ export const ptBR: Messages = {
       incomplete: 'Falta algo para o relatório. Feche isto e verifique.',
       closed:
         'O relatório final está sendo escrito ou está pronto, então esta parte fica como está.',
+      file_refused:
+        'Este funcionário não pode ler um arquivo anexado, ou ele foi excluído. Remova-o ou escolha outra pessoa.',
+      file_unusable:
+        'Um arquivo anexado está danificado, ou nada nele pode ser usado. Remova-o.',
     },
     attemptKinds: { text: 'texto', plan: 'plano', report: 'relatório final' },
     attemptStates: {
@@ -1251,9 +1273,28 @@ export const ptBR: Messages = {
     onlyYou: 'só você',
     youToo: 'você',
     withApproval: (name) => `${name} (só com a sua aprovação)`,
-    notReadYet:
-      'Os funcionários ainda não conseguem abrir arquivos. Isto só define quem terá permissão.',
-    notUsedYet: 'O funcionário ainda não consegue abrir estes arquivos.',
+    readHelp:
+      'Eles só leem um arquivo de texto quando você o anexa a uma tarefa ou mensagem.',
+    belongsOnly: 'Só os arquivos anexados são lidos. Anexe-os com “Editar”.',
+    attach: {
+      title: 'Arquivos para ler',
+      count: (count) => `Arquivos para ler (${count})`,
+      choose: 'Escolha um arquivo…',
+      add: 'Anexar',
+      remove: (path) => `Não anexar ${path}`,
+      chooseEmployee: 'Escolha primeiro o funcionário.',
+      none: (name) =>
+        `Não há arquivo de texto, Markdown, CSV ou JSON que ${name} possa ler.`,
+      help: (most, longest) =>
+        `Até ${most} arquivos e ${longest} caracteres no total, menos em tabelas com muitos números. O que é cortado fica marcado. Linhas que parecem um segredo são omitidas.`,
+      refused: (name) => `${name} não pode ler isto agora.`,
+      deleted: 'arquivo excluído',
+      shortened: 'incompleto',
+      indirect: 'por meio de um colega',
+      read: (names) => `Arquivos lidos: ${names}.`,
+      unread: (names) => `Anexados, não lidos: ${names}.`,
+      reads: (name) => `${name} lê para esta tarefa:`,
+    },
     hiddenFrom: (name) =>
       `${name} não pode ler todos estes arquivos, por causa da área deles.`,
     keepResult: 'Salvar resultado como arquivo',

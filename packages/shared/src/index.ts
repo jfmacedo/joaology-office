@@ -92,6 +92,7 @@ export {
   type TurnState,
 } from './chat.ts';
 export {
+  canAttach,
   cleanFileName,
   FILE_AREAS,
   FILE_DETAILS_HEADER,
@@ -105,8 +106,11 @@ export {
   isPictureType,
   isSafePath,
   isTextType,
+  isUsedFile,
   LARGEST_FILE,
+  LONGEST_ATTACHED,
   LONGEST_PATH,
+  MOST_ATTACHED,
   MOST_TASKS_OF_FILE,
   pathOf,
   readersOf,
@@ -122,6 +126,7 @@ export {
   type NewFile,
   type OfficeFile,
   type ResultFile,
+  type UsedFile,
 } from './files.ts';
 export {
   FIGURE_KEYS,

@@ -199,7 +199,7 @@ export function FileDetail({ file, access, onEdit, onClose }: FileDetailProps) {
             </time>
           </Fact>
         </dl>
-        <p className="secondary">{t.files.notReadYet}</p>
+        <p className="secondary">{t.files.readHelp}</p>
         {confirming && <p role="status">{t.files.removeHelp}</p>}
       </div>
       <div role="alert" className="problem">

@@ -34,7 +34,10 @@ export type TaskFailure =
   /** Something is missing for the final report, and the CEO has to agree. */
   | 'incomplete'
   /** The final report above it is being written or finished. */
-  | 'closed';
+  | 'closed'
+  /** An attached file is not for this employee, or can't be used. */
+  | 'file_refused'
+  | 'file_unusable';
 
 async function failureOf(response: Response): Promise<TaskFailure> {
   const { status } = response;
@@ -49,6 +52,8 @@ async function failureOf(response: Response): Promise<TaskFailure> {
   if (body.error === 'dependency_open') return 'blocked';
   if (body.error === 'needs_approval') return 'incomplete';
   if (body.error === 'mission_closed') return 'closed';
+  if (body.error === 'no_access') return 'file_refused';
+  if (body.error === 'file_unusable') return 'file_unusable';
   return body.error === 'not_available' ? 'not_allowed' : 'outdated';
 }
 

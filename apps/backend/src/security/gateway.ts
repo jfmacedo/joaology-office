@@ -13,6 +13,7 @@ import {
 /** Who is really asking. Set by the backend, never read from model output. */
 export interface Caller {
   agentId: string;
+  /** What it is for. Files are also read for a conversation. */
   taskId: string;
 }
 
@@ -49,9 +50,14 @@ const LONGEST_PROPOSAL = 100_000;
 /**
  * Tools that exist and are safe to use. All others are refused, whatever the
  * policy says. Each is added with its own checkpoint. `task.create` only
- * suggests a part of a task: it is saved when the CEO accepts the plan.
+ * suggests a part of a task: it is saved when the CEO accepts the plan. With
+ * `file.read`, the backend asks for the files that the CEO has attached. The
+ * text of a model never gets there.
  */
-export const ENABLED_TOOLS: ReadonlySet<ToolName> = new Set(['task.create']);
+export const ENABLED_TOOLS: ReadonlySet<ToolName> = new Set([
+  'task.create',
+  'file.read',
+]);
 
 export interface GatewayOptions {
   /** Asked for every decision, so that new employees count too. */

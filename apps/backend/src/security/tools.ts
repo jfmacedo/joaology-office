@@ -1,4 +1,4 @@
-// What agents may ask for. This only describes the tools: none can run yet.
+// What agents may ask for. This only describes the tools.
 import { isSafePath, LONGEST_PART, type Employee } from '@office/shared';
 
 type Check = (text: string) => boolean;

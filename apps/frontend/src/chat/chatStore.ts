@@ -21,7 +21,7 @@ import {
   type ChatFailure,
 } from '../services/chat.ts';
 
-type Sent = Pick<NewMessage, 'text' | 'after'>;
+type Sent = Pick<NewMessage, 'text' | 'after' | 'files'>;
 
 /** What the interface knows about one conversation. */
 export interface Chat {
@@ -29,6 +29,8 @@ export interface Chat {
   conversation?: Conversation;
   /** Kept while another conversation is shown. */
   draft: string;
+  /** They stay attached for the next messages, until the CEO removes them. */
+  files: readonly string[];
   /** A message is on its way to the backend. */
   asking: boolean;
   /** A message whose arrival is not confirmed, and the one it follows. */
@@ -53,7 +55,7 @@ export interface Details {
   context: string;
 }
 
-const NEW: Chat = { draft: '', asking: false };
+const NEW: Chat = { draft: '', files: [], asking: false };
 
 const newWith = (agentId: string) => `new:${agentId}`;
 /** Whether it exists only on this page, until something is written. */
@@ -93,10 +95,15 @@ function withTurn(turns: readonly ChatTurn[], turn: ChatTurn) {
  */
 function hasArrived(
   conversation: Conversation | undefined,
-  { text, after }: Sent,
+  { text, after, files = [] }: Sent,
 ): boolean | undefined {
   const next = conversation?.turns.find(({ id }) => id > after);
-  return next && next.question === text;
+  const given = next?.files?.map(({ id }) => id) ?? [];
+  return (
+    next &&
+    next.question === text &&
+    JSON.stringify(given) === JSON.stringify(files)
+  );
 }
 
 const withoutText = (draft: string, text: string) =>
@@ -278,11 +285,12 @@ export function createChatStore() {
     if (typeof saved === 'string') return saved;
     newIds.delete(agentId);
     // It goes on in the saved one, with what is already typed.
-    const { conversation, draft, asking } = chatOf(state, id);
+    const { conversation, draft, files, asking } = chatOf(state, id);
     const chats = new Map(state.chats);
     chats.delete(id);
     chats.set(savedId, {
       draft,
+      files,
       asking,
       ...(conversation && {
         conversation: {
@@ -384,6 +392,9 @@ export function createChatStore() {
     setDraft: (id: string, draft: string) => {
       change(id, () => ({ draft }));
     },
+    attach: (id: string, files: readonly string[]) => {
+      change(id, () => ({ files }));
+    },
 
     /**
      * The text stays in the draft until the backend has it. The first message
@@ -395,6 +406,8 @@ export function createChatStore() {
       text: string,
       language: ChatLanguage,
       csrfToken: string,
+      /** What was attached, or for an earlier message the same as then. */
+      files = chatOf(state, from).files,
     ): Promise<ChatFailure | undefined> {
       // A second press of the key must not ask twice.
       if (chatOf(state, from).asking) return undefined;
@@ -404,7 +417,11 @@ export function createChatStore() {
       if (before !== version) return undefined;
       const id = typeof saved === 'string' ? from : saved.id;
       const { conversation } = chatOf(state, id);
-      const sent = { text, after: conversation?.turns.at(-1)?.id ?? 0 };
+      const sent = {
+        text,
+        after: conversation?.turns.at(-1)?.id ?? 0,
+        ...(files.length > 0 && { files }),
+      };
       let failure: ChatFailure | undefined;
       if (typeof saved === 'string') failure = saved;
       else {

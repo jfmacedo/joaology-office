@@ -198,7 +198,7 @@ export function PermissionFields({
               </label>
             ))}
           {tool === 'file.read' && (
-            <p className="secondary">{texts.filesOff}</p>
+            <p className="secondary">{texts.filesHelp}</p>
           )}
           {shown.some((one) => one.tool === tool && !one.canAdd) && (
             <p className="secondary">{texts.notBuilt}</p>

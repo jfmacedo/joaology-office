@@ -80,6 +80,8 @@ export const AI_PROBLEMS = [
   'cloud_model',
   'disabled',
   'failed',
+  /** It holds words of a file, and the model isn't on this computer. */
+  'local_only',
   'model_missing',
   /** Stopped or refused by the emergency pause. */
   'paused',

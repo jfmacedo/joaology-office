@@ -22,6 +22,10 @@ const MARKS = {
   },
 };
 
+/** The first part with a mark, and not cut in the middle of a word. */
+export const cutText = (text: string, longest: number, language: OwnLanguage) =>
+  `${text.slice(0, longest).replace(/\s+\S*$/, '')}\n${MARKS[language].cut}`;
+
 /**
  * The part of a result that a colleague may read. Lines that look like a
  * password or a key stay out, also if a model has invented them, and a mark
@@ -50,10 +54,7 @@ export function shareable(
     .join('\n')
     .trim();
   const isCut = marked.length > longest;
-  const text = isCut
-    ? // Not in the middle of a word.
-      `${marked.slice(0, longest).replace(/\s+\S*$/, '')}\n${marks.cut}`
-    : marked;
+  const text = isCut ? cutText(marked, longest, language) : marked;
   return { text, shortened: isCut || allowed.length < lines.length };
 }
 

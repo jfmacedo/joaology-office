@@ -268,14 +268,14 @@ Built in P18 A, in `security/grants.ts` and `agents/roster.ts`. The choices are 
 - **More needs a confirmation.** The page lists in words what is added, and the backend only accepts a change whose confirmation names exactly that. This also counts for *Allowed* instead of *Ask me each time*. Taking something away needs none and counts at once.
 - **Nobody gets any by themselves.** Only the very first start of a new database copies the approved ones from `policy.ts`. An employee who is added later starts with none, whatever the ID.
 - **Limits that no grant can exceed** are in code, by tool and area and never by person. So they also hold for employees who are recruited later. The CEO's own files and the forbidden tools can't be given at all. Deleting, publishing and sending mail can never go further than an approval each time.
-- **What can be given today:** work for a department (`task.create`) and reading an area of files (`file.read`). The other tools don't exist yet, so their permissions can only be taken away, and can be given back once the tool is built. Reading files still does nothing until P18 D.
+- **What can be given today:** work for a department (`task.create`) and reading an area of files (`file.read`). The other tools don't exist yet, so their permissions can only be taken away, and can be given back once the tool is built. An area of files only says what an employee may read. The CEO still [attaches each file](#files-that-employees-read).
 - **Sealed:** each set is encrypted for one employee, one version and one origin (`initial`, `upgrade` or `ceo`). A second sealed entry says which version counts. A set that was changed, moved, removed or exchanged for an earlier one is noticed.
 - **Closed if in doubt:** whoever has a set that can't be trusted has no permissions at all, and the backend says so once in its terminal. The office still starts, and everyone else keeps working. The CEO can then set them anew.
 - **Upgrade to version 16:** exactly what counted in version 15 is carried over: what was stored, within the approved list. Entries beyond that list never counted and are left out. They stay in the encrypted copy of version 15.
 
 ### When something is taken away
 
-A permission or a memory can be taken away while work waits or runs. Every change is checked against all work at once, and again at three moments: when a request is prepared, when the model is really asked, and before a result is saved.
+A permission, a memory or a file can be taken away while work waits or runs. Every change is checked against all work at once, and again at three moments: when a request is prepared, when the model is really asked, and before a result is saved.
 
 | Work | While it waits | While it runs |
 |---|---|---|
@@ -285,7 +285,7 @@ A permission or a memory can be taken away while work waits or runs. Every chang
 | Suggestion of a memory | Isn't asked if its source or the employee is gone | Goes on, because it reads only the CEO's own words and never a memory or an answer |
 | Request for an approval | Is withdrawn | – |
 
-- **Earlier answers:** an answer can repeat a memory, and a later answer can repeat that one. So if one memory behind them was deleted or taken away, the employee no longer reads any earlier message of that conversation and starts afresh with the new one. The CEO still sees everything. This stays so if the memory is given back.
+- **Earlier answers:** an answer can repeat a memory or a file, and a later answer can repeat that one. So if one memory or file behind them was deleted or taken away, the employee no longer reads any earlier message of that conversation and starts afresh with the new one. The CEO still sees everything. This stays so if it is given back.
 - **Corrected memories** are not taken away. A task or meeting that still waits is prepared again with the present words.
 - **Missions:** everyone above in the mission must still be allowed to give the work, and to reach everyone whose text is used. This is checked along the whole line, also for a part that is already running.
 - **Not possible:** a model that has read something can't forget it during that request. It is stopped, and what it wrote isn't used.
@@ -667,7 +667,7 @@ The [emergency pause](#supervision) puts running and queued tasks, and those tha
 Built in P14 D, in `files` of the backend and of the interface.
 
 - **Contents** are in the folder `files` of the private data folder, outside the source tree. Each is encrypted for its own ID, so two that were swapped are noticed. The ID is random and is the only name on the disk.
-- **Names and folders are labels** in the database. They are never part of a real path, so no name can lead out of the folder. They still have to be plain relative paths, because the tool `file.read` will ask for them.
+- **Names and folders are labels** in the database. They are never part of a real path, so no name can lead out of the folder. They still have to be plain relative paths, because the tool `file.read` asks for them.
 - **Paths:** the [rules for folders](#folders-and-paths) are the same for files, the database and backups.
 - **Opening** refuses links, files with a second name elsewhere, another size and changed content. If the folder itself is replaced while the office runs, nothing is read or written.
 - **Kinds:** text, Markdown, CSV, JSON, PDF, Word, Excel, PowerPoint, PNG, JPEG, WebP and GIF. The content must match the ending. Programs, HTML, SVG and Office files with macros are refused.
@@ -688,7 +688,27 @@ Every file is in one area. The areas are the scopes of `file.read` in the [permi
 
 - **From the stored permissions:** if one is taken away, the interface and the checks follow at once.
 - **Belonging:** a file can only be given to an employee who may read it, or to a task of such an employee. It can always be moved to a stricter area.
-- **No employee opens files yet.** `file.read` is switched off in the gateway until P18 D ([OD-20](../roadmap/OPEN_DECISIONS.md#od-20-when-employees-may-read-files)), and no name or content of a file reaches a model. The interface says so.
+- **Permission is not enough:** an employee reads a file only when the CEO attaches it.
+
+### Files that employees read
+
+Built in P18 D, in `files/reading.ts` and `files/prompt.ts`. The choices are recorded in [OD-20](../roadmap/OPEN_DECISIONS.md#od-20-when-employees-may-read-files).
+
+- **Only the CEO chooses.** A file is attached to a task or to a message, by its ID. No employee or model can list files, look for one or ask for one, and no path is accepted. A file that only *belongs* to a task is not read.
+- **Kinds:** text, Markdown, CSV and JSON. PDF, Office files and pictures can't be attached.
+- **Limits:** 3 files and 5,000 characters for all of them together. The local models have room for 4,096 tokens, and need more of it for digits, signs and other scripts. So these count three times, and a table with many numbers is cut earlier. Short files leave their room to the longer ones. With files, a task has less room for its description and for texts of colleagues, and a conversation for earlier messages.
+- **Marks:** where a text was cut or a line left out, a mark in the text says so, and the interface says *not complete*.
+- **Every read asks the gateway,** with the stored permissions of that moment, for each file. All permissions are checked before the first file is opened, and if one is missing, nothing is read. Areas that need an approval each time stay closed until P19 A.
+- **Checked again:** when it is attached, when it is this request's turn, at every change of permissions or files while the model works, and before the result is saved. A task then waits for the CEO with the reason, and a message is stopped.
+- **Untrusted:** files are never part of the instructions. They come before the words of the CEO, with `>` in front of every line, so a file can't pretend to end and go on as the CEO. Nothing that a file says can use a tool.
+- **Secrets:** lines that look like a password, key, token or card number are left out.
+- **This computer only:** a request that holds words of a file, or earlier answers based on one, is refused with `local_only` if its provider isn't local. No other provider steps in.
+- **What was read is recorded:** the version of every file, and whether it was complete, in `execution_files` for an attempt and as a part of the message. Names are shown as they are now. The words of a file are not copied there.
+- **Colleagues:** a result based on a file carries this with it, through every part of a mission. It is given on only to somebody who may read all those files. The final report names them too, as *through a colleague*.
+- **Kept results:** a result in the workspace of an employee can be attached only if this employee may also use the files and memories behind it. The CEO releases it for others by moving it to a shared area such as *Approved summaries*.
+- **Deleted files:** it stays recorded that there was one, without its name. Nobody can be given a text that was based on it.
+- **Not with a divided task:** a task with files can't be planned with the team. Files can be attached to its parts.
+- **Upgrade to version 18:** two new tables and two columns. Nothing stored before is written again, and no file is attached by it.
 
 ### Results and later generated files
 
@@ -784,7 +804,7 @@ A memory is one short text of at most 600 characters. Its kind is preference, pr
 
 - **Filtered first:** the database selects what an employee may use before any text is decrypted, compared or given to a model. A department counts as it is at that moment.
 - **No tool:** a memory needs no permission of the [gateway](#security-gateway) and gives none.
-- **Text only:** a memory can't point to a file. Files stay closed for employees until P18 D ([OD-20](../roadmap/OPEN_DECISIONS.md#od-20-when-employees-may-read-files)).
+- **Text only:** a memory can't point to a file. An answer is never a source of a suggestion, so no words of a file get into a memory that way.
 
 ### Suggestions
 

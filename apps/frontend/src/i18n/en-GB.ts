@@ -85,6 +85,10 @@ export const enGB = {
       secret:
         'This looks like a password or key. Remove it: employees must not get any.',
       storage_full: 'There are too many conversations. Delete some first.',
+      file_refused:
+        'This employee may not read an attached file now, or it was deleted. Remove it.',
+      file_unusable:
+        'An attached file is damaged, or nothing in it can be used. Remove it.',
     },
   },
 
@@ -248,8 +252,8 @@ export const enGB = {
       help: 'A change counts at once, also for work that is already running. Whatever is not allowed is denied.',
       limits:
         'Your private files, passwords and this page are out of reach for every employee. Running code is switched off for everybody.',
-      filesOff:
-        'Employees can’t open files yet. This choice counts once that is built.',
+      filesHelp:
+        'This only allows it. An employee reads a file when you attach it to a task or a message.',
       notBuilt:
         'The office can’t do this yet. It can be taken away, but not given back here for now.',
       damaged:
@@ -360,8 +364,14 @@ export const enGB = {
       cloud_model: 'This model runs in the cloud, which is not allowed.',
       disabled: 'AI is switched off in the settings file.',
       failed: 'The answer was interrupted or could not be read.',
+      local_only:
+        'Files may only be used with a model on this computer, so nothing was sent.',
       model_missing: 'The chosen AI model is not installed.',
       paused: 'Stopped by the emergency pause.',
+      file_revoked:
+        'Not answered, because an attached file was deleted or this employee may not read it any more.',
+      file_unusable:
+        'Not answered, because an attached file is damaged or nothing in it can be used.',
       timeout: 'The answer took too long and was stopped.',
       queue_full: 'Too many requests are waiting. Try again later.',
       too_long: 'This is too long for the model. Shorten your message.',
@@ -962,6 +972,8 @@ export const enGB = {
       choose: 'Plan with the team',
       chooseHelp:
         'The employee first suggests how to divide this among the team. Nothing starts before you accept the plan. Private memories are not used, because others read the texts.',
+      noFiles:
+        'A task with files can’t be planned with the team. Attach them to one of its parts instead.',
       title: 'Suggested plan',
       help: 'Remove the tick from parts that you don’t want. Accepted parts become tasks and start at once.',
       helpLinked:
@@ -1026,6 +1038,8 @@ export const enGB = {
           'A finished text is based on a memory that was deleted or taken away from the employee who writes the report.',
         not_shared: 'A finished text looks like a secret, so it is not used.',
         unreadable: 'A finished text is damaged and can’t be read.',
+        file_revoked:
+          'A finished text is based on a file that was deleted, or that the employee who writes the report may not read.',
       },
     },
     /** Why it has stopped or waits. */
@@ -1049,6 +1063,10 @@ export const enGB = {
       not_shared:
         'A result that this part needs looks like a secret, so it was not given to this employee.',
       unreadable: 'A result that this part needs is damaged and can’t be read.',
+      file_revoked:
+        'A file behind this task, or behind a result it needs, was deleted or is not for this employee. Edit the task, or change the permission or the area of the file.',
+      file_unusable:
+        'An attached file is damaged, or nothing in it can be used. Edit the task and choose another one.',
     },
     /** Why the backend didn't do it. */
     failures: {
@@ -1066,6 +1084,10 @@ export const enGB = {
       incomplete: 'Something is missing for the report. Close this and check.',
       closed:
         'The final report is being written or finished, so this part stays as it is.',
+      file_refused:
+        'This employee may not read an attached file, or it was deleted. Remove it or choose somebody else.',
+      file_unusable:
+        'An attached file is damaged, or nothing in it can be used. Remove it.',
     },
     attemptKinds: { text: 'text', plan: 'plan', report: 'final report' },
     attemptStates: {
@@ -1275,9 +1297,29 @@ export const enGB = {
     onlyYou: 'only you',
     youToo: 'you',
     withApproval: (name: string) => `${name} (only with your approval)`,
-    notReadYet:
-      'Employees can’t open files yet. This only sets who will be allowed to.',
-    notUsedYet: 'The employee can’t open these files yet.',
+    readHelp:
+      'They read a text file only when you attach it to a task or a message.',
+    belongsOnly: 'Only attached files are read. Attach them with “Edit”.',
+    /** Files that an employee reads for one task or message. */
+    attach: {
+      title: 'Files to read',
+      count: (count: string) => `Files to read (${count})`,
+      choose: 'Choose a file…',
+      add: 'Attach',
+      remove: (path: string) => `Don’t attach ${path}`,
+      chooseEmployee: 'Choose the employee first.',
+      none: (name: string) =>
+        `There is no text, Markdown, CSV or JSON file that ${name} may read.`,
+      help: (most: string, longest: string) =>
+        `Up to ${most} files and ${longest} characters in total, less for tables with many numbers. What is cut is marked. Lines that look like a secret are left out.`,
+      refused: (name: string) => `${name} may not read this now.`,
+      deleted: 'deleted file',
+      shortened: 'not complete',
+      indirect: 'through a colleague',
+      read: (names: string) => `Files read: ${names}.`,
+      unread: (names: string) => `Attached, not read: ${names}.`,
+      reads: (name: string) => `${name} reads for this task:`,
+    },
     hiddenFrom: (name: string) =>
       `${name} may not read all of these files, because of their area.`,
     keepResult: 'Save result as a file',

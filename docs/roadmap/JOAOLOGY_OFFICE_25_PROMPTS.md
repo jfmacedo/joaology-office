@@ -395,7 +395,7 @@ Checkpoint C — feat: implement tasks and execution recovery
 
 Checkpoint D — feat: implement scoped workspace import and output export
 - S05-05: implement scoped workspace import and output export. Checks: Scoped workspace imports and exports, path validation; traversal, symlink, size and grant negative cases. Stored content is protected with the encryption of checkpoint B.
-- Built, see [Files](../architecture/ARCHITECTURE.md#files). Employees can't open files yet: `file.read` stays off until P18 D (OD-20).
+- Built, see [Files](../architecture/ARCHITECTURE.md#files). Employees read files since P18 D (OD-20).
 - Proposed owner commit: feat: implement scoped workspace import and output export
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -550,6 +550,7 @@ Checkpoint C — feat: manage employee profiles and AI models
 
 Checkpoint D — feat: let employees read permitted files
 - S07-13: let employees read permitted files. Checks: Only after checkpoint A (OD-20); every read through the gateway with the permissions of that moment, for tasks and conversations; other areas, withdrawn permissions and damaged files refused; areas that need approval stay closed until P19 A; instructions inside a file give no permission; limits for size and kinds; the CEO sees which files were read; local models only until the privacy decision of P24; the emergency pause stops it
+- Built, see [Files that employees read](../architecture/ARCHITECTURE.md#files-that-employees-read) and [OD-20](OPEN_DECISIONS.md#od-20-when-employees-may-read-files).
 - Proposed owner commit: feat: let employees read permitted files
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
