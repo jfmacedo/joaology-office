@@ -19,6 +19,7 @@ import {
   STAGING,
 } from '../storage/restoreJournal.ts';
 import { createMeetingStore } from '../meetings/meetingStore.ts';
+import { endApprovals } from '../supervision/endApprovals.ts';
 import { createTaskStore } from '../tasks/taskStore.ts';
 import { CONFIG_FILES } from './create.ts';
 import {
@@ -120,6 +121,8 @@ function settle(folder: string, store: KeyStore, now: number): Set<string> {
     createTaskStore(storage, options).recover(true);
     createMeetingStore(storage, options).holdAll('paused');
     database.exec('UPDATE interface_settings SET restored = 1');
+    // Without entries, because the present log is the one that goes on.
+    endApprovals(storage, () => now, { recorded: false });
     return new Set(
       database
         .prepare(`SELECT id FROM files WHERE state = 'stored'`)
@@ -230,7 +233,8 @@ export async function prepareRestore(
 /**
  * The last step before the data are replaced: the audit log goes on. The
  * office is closed, so nothing is added to the present one any more. Until the
- * data are replaced, this changes only what was prepared.
+ * data are replaced, this changes only what was prepared, except that open
+ * requests for approval end in the present data too.
  */
 export async function keepAudit({
   base,
@@ -252,6 +256,12 @@ export async function keepAudit({
   const folder = join(base, STAGING, 'database');
   const prepared = openDatabase(folder, store);
   let log: KeptLog;
+  try {
+    // First, so that the log that goes on says how they ended.
+    if (present) endApprovals(present, now ?? Date.now, { recorded: true });
+  } catch {
+    onProblem?.('Open requests could not be withdrawn in the earlier data');
+  }
   try {
     log = carryAudit(
       present,

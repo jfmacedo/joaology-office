@@ -415,6 +415,7 @@ it('has no field for words, names, places or secrets', () => {
     'meetingId',
     'missing',
     'missionId',
+    'outcome',
     'reason',
     'removed',
     'restoredFrom',

@@ -195,6 +195,8 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `execution_memories` | Which memories have gone into an attempt at a task, directly or with a colleague's result, by ID and version |
 | `agent_messages` | What an attempt was given from a colleague's finished part: both attempts and the encrypted text |
 | `task_reports`, `task_report_parts` | What a final report is based on: each part with its author and state at that moment, the attempt whose text was used, and the CEO's approval if something was missing |
+| `approvals` | Requests for approval: employee, task, tool, area, file by ID, state, reason and times. The details are encrypted, and erased once it is over |
+| `approval_state` | An encrypted marker: the open requests and the latest time that was seen |
 | `task_executions` | Every attempt to carry out a task, with what it was for, its state, times, problem code, result and model |
 | `ai_requests` | Every request to the AI: employee, whether for a task, a conversation, suggested memories or a meeting, times, state and length. Never a word of it |
 | `meetings` | Each meeting: encrypted title, purpose, agenda and reason of a proposal, its task, state, limit of contributions, whether the CEO attends, and version |
@@ -790,7 +792,8 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 | Sign-in | Stays, for as long as the session lasts | Everyone is signed out |
 | Emergency pause | Stays | Not part of a backup. The present one stays |
 | Audit log | The same. After a crash, refusals that were only counted until then are missing | The present one goes on |
-| Suggested memories, requests for approval, activity feed | Gone. They are only in the backend's memory | Gone |
+| Requests for approval | Waiting ones stay until they expire. Approved ones that were not used are withdrawn | All withdrawn |
+| Suggested memories, activity feed | Gone. They are only in the backend's memory | Gone |
 
 **Nothing twice:** the page chooses the ID of every task, file, memory, conversation and meeting. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message names the one that it follows instead, see [Messages sent again](#messages-sent-again).
 
@@ -860,10 +863,31 @@ The code is in `apps/backend/src/supervision`. Only the CEO's session with its C
 - **Emergency pause:** `control.ts` first stops the [queue](#queue), then lets all queued and running tasks wait for the CEO, withdraws open approvals and saves the pause. A problem while saving tasks can't delay it. While paused, the API answers new messages with 423, and the queue refuses them too.
 - **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
 - **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
-- **Approvals:** `approvals.ts` asks the [gateway](#security-gateway) first. A denied operation never becomes a request. Each request has every detail, a digest, and 60 minutes. A decision counts once.
-- **Nothing is carried out:** an approval is only recorded in the activity. Using one to run an operation, with a new check of the permissions, comes in P19 C and D. Until then only `task.create` and `file.read` are on, and what needs an approval each time is refused.
-- **Test request:** because no tool that needs approval is on, no employee can ask for approval yet. The owner can create a labelled test request, which goes through the same checks and can never do anything.
-- **Memory only:** open requests and the activity end with the backend. Signing out withdraws open requests.
+- **Approvals** are stored since P19 C, see [below](#approvals).
+- **Test request:** no employee can ask for an approval yet. The owner can create a labelled test request, which goes through the same steps and can never be used.
+
+### Approvals
+
+Built in P19 C, in `approvals.ts` and `approvalStore.ts`. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). **No employee uses this yet:** letting a task wait for an approval and then use it follows in P19 D. Until then, what needs an approval each time is refused.
+
+| State | Meaning | Next |
+|---|---|---|
+| `pending` | Waits for the CEO | `approved`, `denied`, `expired`, `withdrawn` |
+| `approved` | May be used once | `consumed`, `expired`, `withdrawn` |
+| `consumed` | Was used. Later also whether the work succeeded, failed or ended in an unknown way | – |
+| `denied`, `expired`, `withdrawn` | Over. A withdrawn one has a reason | – |
+
+- **For one exact operation:** a digest covers the employee, the task with its words, files and model, the tool with every parameter, the area, and the ID, version and checksum of the file. Approving adds the session of the CEO.
+- **60 minutes from the request.** Approving doesn't make it longer.
+- **Never more than a permission:** the [gateway](#security-gateway) must say that an approval is needed, before the request, before the decision and again before the use. What it denies, or what is missing for another reason, can't be approved.
+- **Used once:** the check, the use, its audit entry and the start of the work are one transaction. If one of them fails, none has happened.
+- **Withdrawn at once** when the permission, the file, the task or whoever works on it changes, when the task ends, when the CEO signs out, and by the emergency pause or a restore. A task that only makes progress keeps it. Every step checks all of this again first, so nothing depends on a timer. While something is open, it is also checked every minute.
+- **After a restart** requests that wait stay, with the time at which they end. Approved ones that were not used are withdrawn.
+- **Clock:** the latest time that was seen is stored. If the clock is more than five seconds behind it, everything open is withdrawn. A smaller correction makes nothing last longer. An impossible time is refused.
+- **Protected:** each request is sealed together with its state and its times. An encrypted marker knows which ones are open and how often each has changed. Whatever doesn't fit is deleted and recorded as damage. Agent, tool, area, IDs, state and times are readable in the database, the details are not.
+- **Afterwards** the details are erased. The rest is deleted 90 days after it ended, at the start and once a day.
+- **If nothing can be saved,** nothing is asked, approved or used. A pause and signing out still work, and until they are saved no approval counts.
+- **Upgrade to version 20:** two new tables. Nothing stored before is written again.
 
 ## Audit log
 
@@ -889,14 +913,14 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 | Requests | Refused because of another origin, a missing session or a missing CSRF token, for the API and the WebSocket |
 | Employees | Permissions changed (how many were added and removed), refused, or changed from outside. Profile changed or brought back. Choice of AI models changed |
 | Work | A file was read, with its version and area. A file or a part of a plan was refused, and why. Work had to stop because something was taken away |
-| Approvals | Requested, approved, denied, expired and withdrawn, by ID |
+| Approvals | Requested, approved, denied, expired, withdrawn with the reason, used and how that ended, by ID with the task and the file. Damaged requests, and a clock that was set back |
 | Office | Emergency pause and its end |
 | Backups | Made, failed, deleted, damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
 
 - **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
 - **Repeated refusals:** the first one is an entry at once. The same one again is only counted, and after ten minutes an entry says how often. This also happens before a successful sign-in and at the end. With more than 200 different ones at the same time, further ones are counted without their details. So nobody can fill the log.
 - **If nothing can be saved,** there are two rules:
-  - `demand` is for changes of permissions and for approving. Without an entry they are refused, and nothing changes. Denying always works.
+  - `demand` is for changes of permissions, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
   - `record` is for everything else, such as the pause, signing in and out, passwords, tasks and restoring. It never fails. Up to 500 entries wait in memory and keep their time. It is tried again every minute, so a blocked database delays only the first one. The terminal says so, and later an entry says how many were lost.
 - **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
 - **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.

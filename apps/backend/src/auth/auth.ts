@@ -167,6 +167,13 @@ export function createAuth({
   return {
     needsSetup,
     findSession,
+    /** Whether this session can still be used. */
+    isOpen: (sessionId: string): boolean =>
+      database
+        .prepare(
+          'SELECT 1 FROM sessions WHERE id = ? AND revoked_at IS NULL AND expires_at > ?',
+        )
+        .get(sessionId, now()) !== undefined,
     /** For a step that needs more than an open session. */
     confirm,
 

@@ -1,10 +1,8 @@
 import { createServer } from 'node:http';
-import type { ApprovalEvent, ApprovalRequest } from '@office/shared';
 import type { Ai } from './ai/ai.ts';
 import { createModelSettings } from './ai/modelSettings.ts';
 import { createSettingsMemory, type SettingsStore } from './ai/settingsFile.ts';
 import type { Audit } from './audit/audit.ts';
-import type { AuditEvent } from './audit/events.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createBackups, type BackupPlace } from './backups/backups.ts';
@@ -56,24 +54,12 @@ export interface OfficeOptions
   onMemoryProblem?: (problem: string) => void;
   onChatProblem?: (problem: string) => void;
   onBackupProblem?: (problem: string) => void;
+  onApprovalProblem?: (problem: string) => void;
   /** Where backups go. Without it there are none. */
   backups?: BackupPlace;
   /** Milliseconds for which the end of a request is shown. */
   showOutcome?: number;
 }
-
-/** Without the details of the operation, such as an address or a text. */
-const approvalEntry = (
-  { id: approvalId, agentId, tool, scope, test }: ApprovalRequest,
-  type: ApprovalEvent,
-): AuditEvent => ({
-  type,
-  approvalId,
-  agentId,
-  tool,
-  scope,
-  ...(test && { test: 1 }),
-});
 
 /** The API and its live events, without starting them. */
 export function createOfficeServer(options: OfficeOptions) {
@@ -113,21 +99,22 @@ export function createOfficeServer(options: OfficeOptions) {
     policy: { get: roster.grantsOf },
   });
   const approvals = createApprovals({
+    storage,
     gateway,
+    audit,
     isPaused: () => control.state().paused,
+    isSessionOpen: auth.isOpen,
+    taskOf: (taskId) => tasks.find(taskId),
+    fileOf: (fileId) => files.identityOf(fileId),
+    onlyNeedsApproval: ({ agentId, taskId: workId }, fileId) =>
+      reader.onlyNeedsApproval({ agentId, workId }, fileId),
     onChange: (pending) => {
       live.publish({ type: 'approvals', approvals: pending });
     },
-    onEvent: (request, event) => {
-      const { agentId, test } = request;
+    onEvent: ({ agentId, test }, event) => {
       live.add({ agentId, event, test });
-      if (event !== 'approval-approved') {
-        audit.record(approvalEntry(request, event));
-      }
     },
-    beforeApproval: (request) => {
-      audit.demand(approvalEntry(request, 'approval-approved'));
-    },
+    onProblem: options.onApprovalProblem,
   });
   const control = createControl({
     ai,
@@ -138,7 +125,7 @@ export function createOfficeServer(options: OfficeOptions) {
       if (state.paused) {
         tasks.hold();
         meetings.hold();
-        approvals.cancelAll();
+        approvals.withdrawAll('paused');
       }
       // Last, so that nothing has to wait for it before it stops.
       audit.record({ type: state.paused ? 'office-paused' : 'office-resumed' });
@@ -243,6 +230,10 @@ export function createOfficeServer(options: OfficeOptions) {
       }
     }
   });
+  // An approval is for a task as the CEO has seen it.
+  live.subscribe((event) => {
+    if (event.type === 'task') approvals.followTask(event.task.id);
+  });
   roster.onPermissionsChange(() => {
     live.publish({ type: 'permissions' });
   });
@@ -268,7 +259,7 @@ export function createOfficeServer(options: OfficeOptions) {
     conversations.stopAll();
     memories.forgetSuggestions();
     meetings.stopProposals();
-    approvals.cancelAll();
+    approvals.withdrawAll('signed_out');
     presence.clear();
   });
   const server = createServer(
@@ -300,6 +291,7 @@ export function createOfficeServer(options: OfficeOptions) {
   // Not before: listening proves that no other backend is running.
   server.once('listening', () => {
     audit.start();
+    approvals.start();
     files.start();
     figures.start();
     conversations.start();
@@ -322,6 +314,7 @@ export function createOfficeServer(options: OfficeOptions) {
       meetings.stop();
       figures.stop();
       events.close();
+      approvals.stop();
       audit.stop();
       server.close();
       server.closeIdleConnections();

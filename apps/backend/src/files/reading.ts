@@ -90,11 +90,13 @@ export function createReading({
     if (decision.outcome === 'denied') {
       return { reason: decision.reason, scope };
     }
-    // What needs an approval each time stays closed until there are approvals.
-    if (decision.outcome !== 'allowed') {
-      return { reason: 'approval_required', scope };
-    }
-    if (scope !== 'own-workspace') return undefined;
+    // Said last, because an approval can't replace anything else. Until
+    // approvals can be used, such a file stays closed.
+    const missing =
+      decision.outcome === 'allowed'
+        ? undefined
+        : ({ reason: 'approval_required', scope } as const);
+    if (scope !== 'own-workspace') return missing;
     if (file.agentId !== agentId) return { reason: 'out_of_scope', scope };
     // A kept result can repeat what it was made of. Only the CEO releases it,
     // by moving it to an area that others share.
@@ -103,7 +105,7 @@ export function createReading({
       return { reason: 'file_revoked', scope };
     }
     return memoryIds.length === 0 || mayUseMemories(agentId, memoryIds)
-      ? undefined
+      ? missing
       : { reason: 'memory_revoked', scope };
   }
 
@@ -171,6 +173,9 @@ export function createReading({
   }
 
   return {
+    /** Whether the CEO only has to approve it, and nothing else is missing. */
+    onlyNeedsApproval: (reader: Reader, id: string) =>
+      refusalOf(reader, id)?.reason === 'approval_required',
     mayReadAll,
     read,
     /** Why the CEO can't attach these for somebody now, if there is a reason. */
@@ -188,6 +193,7 @@ export type Reading = ReturnType<typeof createReading>;
 
 /** For an office without files, such as in tests. */
 export const NO_FILES: Reading = {
+  onlyNeedsApproval: () => false,
   mayReadAll: (_reader, ids) => ids.length === 0,
   read: (_reader, ids) => (ids.length === 0 ? [] : 'file_revoked'),
   problemWith: (_reader, ids) =>

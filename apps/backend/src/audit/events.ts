@@ -8,6 +8,10 @@ import {
 import type { DenialReason } from '../security/gateway.ts';
 import { fixedScopes } from '../security/grants.ts';
 import { isToolName, TOOLS, type ToolName } from '../security/tools.ts';
+import type {
+  ApprovalOutcome,
+  WithdrawalReason,
+} from '../supervision/approvalStore.ts';
 
 /** Why work had to stop that was allowed before, or is no longer safe. */
 const STOPS = [
@@ -23,9 +27,27 @@ export type StopReason = (typeof STOPS)[number];
 export const isStopReason = (problem: unknown): problem is StopReason =>
   STOPS.some((one) => one === problem);
 
+/** Why a request for approval was withdrawn. */
+const WITHDRAWALS = [
+  'paused',
+  'signed_out',
+  'restarted',
+  'restored',
+  'not_allowed',
+  'changed',
+  'clock_changed',
+] as const satisfies WithdrawalReason[];
+
+const OUTCOMES = [
+  'succeeded',
+  'failed',
+  'unknown',
+] as const satisfies ApprovalOutcome[];
+
 /** Why something was refused. Only codes, never the text of an error. */
 const REASONS: readonly string[] = [
   ...STOPS,
+  ...WITHDRAWALS,
   'approval_required',
   ...([
     'forbidden_tool',
@@ -93,6 +115,7 @@ const TEXTS = {
   backupId: (text: string) =>
     /^office-backup-\d{8}-\d{6}-[\da-f]{8}$/.test(text),
   kind: (text: string) => BACKUP_KINDS.some((one) => one === text),
+  outcome: (text: string) => OUTCOMES.some((one) => one === text),
   /** Which audit log counts after a restore. */
   log: (text: string) => KEPT_LOGS.some((one) => one === text),
   tool: isToolName,
@@ -127,10 +150,10 @@ interface Shape {
 
 /** What a piece of work belongs to, so that its entries can be found. */
 const WORK = ['taskId', 'missionId', 'conversationId', 'meetingId'] as const;
-const APPROVAL: {
-  needs: readonly ['approvalId', 'agentId', 'tool', 'scope'];
-  may: readonly ['test'];
-} = { needs: ['approvalId', 'agentId', 'tool', 'scope'], may: ['test'] };
+const APPROVAL = {
+  needs: ['approvalId', 'agentId', 'tool', 'scope'],
+  may: ['taskId', 'missionId', 'fileId', 'reason', 'test'],
+} as const;
 
 /**
  * What can be recorded. The first three are about the log itself. In the
@@ -182,7 +205,16 @@ export const AUDIT_EVENTS = {
   'approval-approved': APPROVAL,
   'approval-denied': APPROVAL,
   'approval-expired': APPROVAL,
+  /** Withdrawn, with the reason. */
   'approval-cancelled': APPROVAL,
+  'approval-consumed': APPROVAL,
+  'approval-finished': {
+    needs: [...APPROVAL.needs, 'outcome'],
+    may: [],
+  },
+  /** Changed from outside, or missing. They no longer count. */
+  'approvals-damaged': { needs: ['count'], may: [] },
+  'clock-set-back': { needs: [], may: [] },
 
   'office-paused': { needs: [], may: [] },
   'office-resumed': { needs: [], may: [] },

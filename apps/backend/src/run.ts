@@ -100,6 +100,9 @@ export function runOffice({ port, trustedOrigins, store: given }: RunOptions) {
       onChatProblem: (problem) => {
         console.error(`Conversations: ${problem}`);
       },
+      onApprovalProblem: (problem) => {
+        console.error(`Approvals: ${problem}`);
+      },
       onBackupProblem: (problem) => {
         console.error(`Backups: ${problem}`);
       },

@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import {
+  APPROVALS_PATH,
   EVENTS_PATH,
   isLiveEvent,
   LOGOUT_PATH,
@@ -591,6 +592,39 @@ describe.concurrent('an ordinary restart', () => {
       control: { paused: true },
     });
     await mac.stop();
+  });
+
+  it('keeps open requests, and ends what was approved but not used', async () => {
+    const mac = await createMac(await createModel());
+    await mac.start();
+    await mac.setUp();
+    const open = async () => {
+      const heard = await listen(mac);
+      const [first] = heard;
+      heard.close();
+      if (first?.type !== 'snapshot') throw new Error('No snapshot');
+      return first.approvals;
+    };
+    await mac.send('POST', `${APPROVALS_PATH}/test`, {});
+    const [request] = await open();
+    await mac.send('POST', `${APPROVALS_PATH}/${request!.id}/decision`, {
+      decision: 'approve',
+      digest: request!.digest,
+    });
+    await mac.send('POST', `${APPROVALS_PATH}/test`, {});
+    const waiting = await open();
+    expect(waiting).toHaveLength(1);
+    await mac.kill();
+    await mac.start();
+    // With the time at which it ends, and every detail.
+    expect(await open()).toEqual(waiting);
+    await mac.stop();
+    expect(auditOf(mac).filter((type) => type.startsWith('approval'))).toEqual([
+      'approval-requested',
+      'approval-approved',
+      'approval-requested',
+      'approval-cancelled',
+    ]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Cipher } from '../storage/cipher.ts';
 import { inTransaction, type Storage } from '../storage/database.ts';
+import { endApprovals } from '../supervision/endApprovals.ts';
 import { createAudit } from './audit.ts';
 import type { AuditEvent, KeptLog } from './events.ts';
 
@@ -116,16 +117,21 @@ export function carryIntoCopy(
   };
   try {
     const to = open(copy);
+    const from = open(present);
+    // Nothing that was approved or asked then counts now, in neither of them.
+    endApprovals(to, Date.now, { recorded: false });
+    try {
+      endApprovals(from, Date.now, { recorded: true });
+    } catch {
+      onProblem?.('Open requests could not be withdrawn in the earlier data');
+    }
     const hasLog = to.database
       .prepare("SELECT 1 FROM sqlite_schema WHERE name = 'audit_state'")
       .get();
     if (!hasLog) return undefined;
-    return carryAudit(
-      open(present),
-      to,
-      (log) => ({ type: 'copy-restored', log }),
-      { ...(onProblem && { onProblem }) },
-    );
+    return carryAudit(from, to, (log) => ({ type: 'copy-restored', log }), {
+      ...(onProblem && { onProblem }),
+    });
   } finally {
     for (const database of opened) database.close();
   }

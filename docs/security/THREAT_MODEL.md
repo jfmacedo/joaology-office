@@ -92,7 +92,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Every control needs the CEO's session, a trusted origin and the CSRF token. Resuming and approving need a confirmation. |
 | T08 | The activity says who asked and what was decided, never the details. |
 
-**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 C and D, and everything that needs one stays off until then. Decisions and refusals are in the audit log since P19 B.
+**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but no employee uses it: the new check of the permissions and the binding to the session are [built since P19 C](#controls-built-in-p19-c), and tasks use them from P19 D. Everything that needs one stays off until then. Decisions and refusals are in the audit log since P19 B.
 
 ## Controls built in P13 B
 
@@ -430,6 +430,31 @@ The [audit log](../architecture/ARCHITECTURE.md#audit-log). What it records came
 - After a restore with the key of another office, the log of that office counts. The present one stays in the backup *Before a restore*.
 - A wrong recovery key in `use-recovery-key` is not recorded, because nothing can be opened at that moment.
 - The end of a session by time is not recorded.
+
+## Controls built in P19 C
+
+Stored [approvals](../architecture/ARCHITECTURE.md#approvals). No employee can ask for one until P19 D.
+
+| Risk | Control |
+|---|---|
+| T07 (SEC09) | An approval fits one employee, task, tool, set of parameters, file with its version and checksum, and session. It ends 60 minutes after the request and is used once, in the same transaction as the start of the work. |
+| T07 | Changed, invented, deleted or earlier requests in the database don't count, and are recorded. One that was used in this run can't come back, not even together with its marker. After a restart no earlier approval counts. |
+| T07 | A clock that was set back withdraws everything open, also after a restart. |
+| T01, T02 (SEC02) | The gateway decides three times. Forbidden tools, tools that are off, and missing permissions can't be approved. Only the CEO's session decides. |
+| T08 | The details are encrypted and erased once the request is over. The audit log holds only IDs, the tool, the area and the reason. |
+| T10 | At most 20 requests are open, and the same one is asked once. |
+| T13 | The upgrade to version 20 is one transaction with an encrypted copy before it. Backups and copies that come back have no open request. |
+
+**Checked** with synthetic data: every way from one state to another, the exact limits of 60 minutes and 90 days, changes of the permission, file, task and session, nine kinds of manipulation and two kinds of putting back, a second use during the first, failed writes, wrong clocks, a killed process, and the upgrade with its copy and with a backup of version 19.
+
+**Residual risks:**
+
+- Somebody with the owner's account can reach the key and write valid approvals.
+- Somebody who puts back an older request that still waited, together with its marker, while the office is closed, brings it back until it expires. The CEO would have to approve it again.
+- If the clock was set back while the office was closed, but not before the latest stored time, nobody can notice it. This concerns only requests that wait.
+- If the clock is far ahead, requests end and their history is deleted too early.
+- Whoever has the database file can read which employee asked for which tool and area, and when.
+- Backups and copies keep the history of their time, and the encrypted details of what was open then.
 
 ## Residual risks
 

@@ -582,6 +582,7 @@ Checkpoint B — feat: record permission and security events
 
 Checkpoint C — feat: store scoped and expiring approvals
 - S07-05, first part: store approvals and their states. Checks: exact digest, 60 minutes, bound to task, session and version of the file; no second decision; restart, restore and a clock that was set back
+- Built, see [Approvals](../architecture/ARCHITECTURE.md#approvals). Using them in tasks follows in checkpoint D.
 - Proposed owner commit: feat: store scoped and expiring approvals
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

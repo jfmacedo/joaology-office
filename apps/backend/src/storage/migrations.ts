@@ -1,5 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { INITIAL_RESPONSIBILITIES_PT, INITIAL_TEAM } from '@office/shared';
+import {
+  APPROVAL_MINUTES,
+  INITIAL_RESPONSIBILITIES_PT,
+  INITIAL_TEAM,
+} from '@office/shared';
 import { INITIAL_POLICY, type Permission } from '../security/policy.ts';
 import type { Cipher } from './cipher.ts';
 
@@ -60,6 +64,65 @@ export interface AuditState {
   known: readonly (readonly [number, number])[];
 }
 export const EMPTY_AUDIT: AuditState = { first: 1, last: 0, known: [] };
+
+/** What everybody with the database can read about a request (P19 C). */
+export interface ApprovalRow {
+  id: string;
+  agentId: string;
+  /** Null for a test of the CEO. */
+  taskId: string | null;
+  tool: string;
+  scope: string;
+  fileId: string | null;
+  test: boolean;
+  state:
+    'pending' | 'approved' | 'denied' | 'expired' | 'consumed' | 'withdrawn';
+  /** Why it was withdrawn. */
+  reason: string | null;
+  /** How the work ended for which it was used. */
+  outcome: string | null;
+  requestedAt: number;
+  expiresAt: number;
+  decidedAt: number | null;
+  /** When it was used or stopped counting. */
+  endedAt: number | null;
+  /** Counts the changes. */
+  revision: number;
+}
+/** The same for a request. Everything about it is part of its seal. */
+export const approvalPlace = (row: ApprovalRow) => [
+  'approvals',
+  row.id,
+  JSON.stringify([
+    row.agentId,
+    row.taskId,
+    row.tool,
+    row.scope,
+    row.fileId,
+    row.test,
+    row.state,
+    row.reason,
+    row.outcome,
+    row.requestedAt,
+    row.expiresAt,
+    row.decidedAt,
+    row.endedAt,
+    row.revision,
+  ]),
+  'content',
+];
+/** The same for their marker. */
+export const approvalStatePlace = ['approval_state', 'content'];
+
+/** What the marker of the requests knows. */
+export interface ApprovalMarker {
+  /** The latest time at which anything happened with them. */
+  seen: number;
+  /** The open ones, and how often each has changed. */
+  open: readonly (readonly [string, number])[];
+}
+export const EMPTY_APPROVALS: ApprovalMarker = { seen: 0, open: [] };
+export const APPROVAL_LIFETIME = APPROVAL_MINUTES * 60_000;
 
 /** The same for the parts and questions of a plan. */
 export const planPlace = (planId: string) => ['task_plans', planId, 'content'];
@@ -642,6 +705,57 @@ function addAudit(database: DatabaseSync, cipher: Cipher): void {
   database
     .prepare('INSERT INTO audit_state (id, content) VALUES (1, ?)')
     .run(cipher.seal(auditStatePlace, JSON.stringify(EMPTY_AUDIT)));
+}
+
+/**
+ * Requests for the approval of the CEO (P19 C). Before, they were only in
+ * memory. A file is named without a reference, so that the history stays when
+ * it is deleted. The number in the check is `APPROVAL_LIFETIME`.
+ */
+function addApprovals(database: DatabaseSync, cipher: Cipher): void {
+  database.exec(`
+    CREATE TABLE approvals (
+      id TEXT PRIMARY KEY,
+      agent_id TEXT NOT NULL REFERENCES agents (id),
+      task_id TEXT REFERENCES tasks (id),
+      tool TEXT NOT NULL,
+      scope TEXT NOT NULL,
+      file_id TEXT,
+      test INTEGER NOT NULL CHECK (test IN (0, 1)),
+      state TEXT NOT NULL CHECK (state IN ('pending', 'approved', 'denied',
+        'expired', 'consumed', 'withdrawn')),
+      reason TEXT,
+      outcome TEXT CHECK (outcome IN ('succeeded', 'failed', 'unknown')),
+      requested_at INTEGER NOT NULL CHECK (requested_at > 0),
+      expires_at INTEGER NOT NULL,
+      decided_at INTEGER,
+      ended_at INTEGER,
+      revision INTEGER NOT NULL CHECK (revision > 0),
+      -- The details while it is open. Afterwards only the seal.
+      content BLOB NOT NULL CHECK (length(content) > 29),
+      CHECK (expires_at = requested_at + 3600000),
+      CHECK ((test = 1) = (task_id IS NULL)),
+      CHECK ((state IN ('pending', 'approved')) = (ended_at IS NULL)),
+      CHECK (state NOT IN ('approved', 'denied', 'consumed')
+        OR decided_at IS NOT NULL),
+      CHECK (state <> 'pending' OR decided_at IS NULL),
+      CHECK ((state = 'withdrawn') = (reason IS NOT NULL)),
+      CHECK (outcome IS NULL OR state = 'consumed'),
+      CHECK (state <> 'consumed' OR test = 0)
+    ) STRICT;
+
+    CREATE INDEX approvals_by_task ON approvals (task_id)
+      WHERE task_id IS NOT NULL;
+    CREATE INDEX approvals_by_end ON approvals (ended_at);
+
+    CREATE TABLE approval_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      content BLOB NOT NULL CHECK (length(content) > 29)
+    ) STRICT;
+  `);
+  database
+    .prepare('INSERT INTO approval_state (id, content) VALUES (1, ?)')
+    .run(cipher.seal(approvalStatePlace, JSON.stringify(EMPTY_APPROVALS)));
 }
 
 /**
@@ -1300,4 +1414,6 @@ export const MIGRATIONS: readonly Migration[] = [
   ATTACHMENTS,
   // The audit log (P19 A).
   addAudit,
+  // Requests for approval (P19 C).
+  addApprovals,
 ];

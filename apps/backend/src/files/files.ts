@@ -321,6 +321,15 @@ export function createFiles({
     list: (): FileList => ({ files: readAll(), access: access() }),
     find,
 
+    /** Exactly which file it is now, for an approval. Without its content. */
+    identityOf(id: string) {
+      const row = selectOne.get(id);
+      if (!row) return undefined;
+      const { version, area, path, agentId } = read(row);
+      const checksum = cipher.open(filePlace(id, 'checksum'), row.checksum);
+      return { version, checksum, area, path, agentId };
+    },
+
     /** What a kept result was made of. Nothing for other files. */
     sourcesOf: (id: string) => ({
       fileIds: selectSourceFiles

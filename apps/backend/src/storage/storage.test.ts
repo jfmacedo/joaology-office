@@ -89,6 +89,8 @@ describe('migrations', () => {
       'agent_profiles',
       'agents',
       'ai_requests',
+      'approval_state',
+      'approvals',
       'audit_events',
       'audit_state',
       'conversation_turns',
