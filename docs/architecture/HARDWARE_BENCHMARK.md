@@ -339,6 +339,15 @@ Measured on 31 December 2026 for P16 A, through the office's own API with invent
 
 All four answers had the right form. Two of the three plans were weak, so the CEO's review matters. Four runs say little about how often that happens.
 
+**With dependencies (P16 B)**, measured on the same day with the same model. The first wording of the question called the field for needed parts `needs`. The model then often wrote an amount such as 900 there, or the part's own number, and all five plans of a repeated test were refused. Now the parts are numbered, the field is called `uses_results_of`, and the form allows only possible numbers. After that, all nine plans of six different tasks were valid. The eight that were timed took 16 to 54 seconds.
+
+| What was seen | |
+|---|---|
+| Tasks that name an order | In two of four, the model used a dependency. In the others it gave both steps to one person, which is also possible |
+| A text about passwords and its translation, carried out | The second part waited, was given exactly the first text and translated it |
+
+A plan is still refused if the model makes a mistake in the numbers. The CEO then lets it be planned again.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

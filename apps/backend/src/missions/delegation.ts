@@ -56,6 +56,14 @@ export function createDelegation({
   return {
     rules,
     isAllowed,
+
+    /**
+     * Whether everyone in the line may give work to this employee now. The
+     * words don't matter, because the CEO may have changed them.
+     */
+    canGive: (line: readonly Coordinator[], assigneeId: string) =>
+      isAllowed(line, { ...ANY_WORK, assigneeId }),
+
     candidates,
 
     /** Planning needs somebody else, and room for another level. */

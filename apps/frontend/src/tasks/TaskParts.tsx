@@ -20,7 +20,12 @@ export function taskProblemText(
     problem === 'paused' ||
     problem === 'cut_off' ||
     problem === 'too_long' ||
-    problem === 'invalid_plan'
+    problem === 'invalid_plan' ||
+    problem === 'dependency' ||
+    problem === 'not_allowed' ||
+    problem === 'memory_revoked' ||
+    problem === 'not_shared' ||
+    problem === 'unreadable'
   ) {
     return t.tasks.problems[problem];
   }

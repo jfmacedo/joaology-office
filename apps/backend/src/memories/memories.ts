@@ -499,6 +499,19 @@ export function createMemories({
       }, []),
 
     /**
+     * Whether this employee may use all of these now, in any version. One that
+     * was deleted counts as no, because nobody can say who might know it.
+     */
+    mayUseAll: (agentId: string, ids: readonly string[]): boolean =>
+      safely(() => {
+        const employee = roster.find(agentId);
+        return ids.every((id) => {
+          const memory = find(id);
+          return memory && employee && mayUse(memory.audience, employee);
+        });
+      }, false),
+
+    /**
      * What was given before, without what was changed, deleted or taken away
      * since then.
      */

@@ -27,6 +27,13 @@ export const resultPlace = (executionId: string) => [
 /** The same for the parts and questions of a plan. */
 export const planPlace = (planId: string) => ['task_plans', planId, 'content'];
 
+/** The same for what an employee was given from a colleague. */
+export const messagePlace = (messageId: string) => [
+  'agent_messages',
+  messageId,
+  'content',
+];
+
 /** The same for a file. Its content is not in the database. */
 export const filePlace = (fileId: string, column: 'path' | 'checksum') => [
   'files',
@@ -709,5 +716,39 @@ export const MIGRATIONS: readonly Migration[] = [
   CREATE INDEX tasks_by_parent ON tasks (parent_id);
   CREATE INDEX tasks_by_mission ON tasks (mission_id);
   CREATE UNIQUE INDEX one_task_per_part ON tasks (plan_id, plan_position);
+  `,
+  // What parts of a plan need from each other (P16). The code refuses circles.
+  // An attempt also records which memories have gone into it, directly or with a
+  // result of somebody else. They stay recorded after a memory was deleted,
+  // because then nobody can say any more who may know it.
+  `
+  CREATE TABLE task_dependencies (
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    depends_on_id TEXT NOT NULL REFERENCES tasks (id),
+    PRIMARY KEY (task_id, depends_on_id),
+    CHECK (task_id <> depends_on_id)
+  ) STRICT;
+
+  CREATE INDEX dependencies_by_needed ON task_dependencies (depends_on_id);
+
+  CREATE TABLE execution_memories (
+    execution_id TEXT NOT NULL REFERENCES task_executions (id),
+    memory_id TEXT NOT NULL CHECK (length(memory_id) = 36),
+    version INTEGER NOT NULL CHECK (version > 0),
+    PRIMARY KEY (execution_id, memory_id)
+  ) STRICT;
+
+  -- What one attempt was given from another one. Both say who and when.
+  CREATE TABLE agent_messages (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    from_execution_id TEXT NOT NULL REFERENCES task_executions (id),
+    to_execution_id TEXT NOT NULL REFERENCES task_executions (id),
+    kind TEXT NOT NULL CHECK (kind IN ('result')),
+    content BLOB NOT NULL CHECK (length(content) > 29),
+    shortened INTEGER NOT NULL CHECK (shortened IN (0, 1)),
+    created_at INTEGER NOT NULL,
+    UNIQUE (to_execution_id, from_execution_id),
+    CHECK (from_execution_id <> to_execution_id)
+  ) STRICT;
   `,
 ];

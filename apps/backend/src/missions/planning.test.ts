@@ -20,10 +20,24 @@ const part = (change: object = {}) => ({
   employee: 'Will',
   title: 'Budget',
   description: 'Write a budget of 900 euros.',
+  uses_results_of: [],
   ...change,
 });
+/** Numbers the parts as a model has to, unless a test says something else. */
+const numbered = (value: unknown): unknown => {
+  const { parts } = value as { parts?: unknown };
+  return Array.isArray(parts)
+    ? {
+        ...(value as object),
+        parts: parts.map((one: object, index) => ({
+          number: index + 1,
+          ...one,
+        })),
+      }
+    : value;
+};
 const read = (value: unknown, more: object = {}) =>
-  readPlan(JSON.stringify(value), { ...options, ...more });
+  readPlan(JSON.stringify(numbered(value)), { ...options, ...more });
 
 describe('a suggested plan', () => {
   it('is read with stable IDs, in order', () => {
@@ -93,6 +107,7 @@ describe('a suggested plan', () => {
     ],
     ['hidden text', { questions: [], parts: [part({ title: 'a\u202eb' })] }],
     ['a secret', { questions: [], parts: [part({ description: secret })] }],
+    ['a wrong number', { questions: [], parts: [part({ number: 2 })] }],
     ['the same work twice', { questions: [], parts: [part(), part()] }],
     [
       'too many parts',
@@ -116,9 +131,65 @@ describe('a suggested plan', () => {
   it('may not repeat what the mission already has', () => {
     const value = { questions: [], parts: [part({ title: 'budget!' })] };
     const known = [{ assigneeId: will.id, title: 'Budget' }];
-    expect(readPlan(JSON.stringify(value), options, known)).toBeUndefined();
+    expect(
+      readPlan(JSON.stringify(numbered(value)), options, known),
+    ).toBeUndefined();
     const others = [{ assigneeId: julia.id, title: 'Budget' }];
-    expect(readPlan(JSON.stringify(value), options, others)).toBeDefined();
+    expect(
+      readPlan(JSON.stringify(numbered(value)), options, others),
+    ).toBeDefined();
+  });
+});
+
+describe('what the parts of a plan need', () => {
+  const chain = (...needs: unknown[]) =>
+    read({
+      questions: [],
+      parts: needs.map((one, index) =>
+        part({ title: `Part ${index}`, uses_results_of: one }),
+      ),
+    });
+
+  it('is read as positions, in any order', () => {
+    const plan = chain([], [1], [2, 1]);
+    expect(plan?.parts.map(({ needs }) => needs)).toEqual([
+      undefined,
+      [0],
+      [0, 1],
+    ]);
+    expect(planText(plan!, () => 'Name')).toContain('(← 1, 2)');
+    // A later part can be needed too.
+    expect(chain([2], [])).toBeDefined();
+  });
+
+  it.each<[string, unknown[]]>([
+    ['itself', [[1]]],
+    ['a circle of two', [[2], [1]]],
+    ['a circle of three beside a good part', [[], [4], [2], [3]]],
+    ['a part that does not exist', [[], [3]]],
+    ['part zero', [[], [0]]],
+    ['a negative part', [[], [-1]]],
+    ['a fraction', [[], [1.5]]],
+    ['a word', [[], ['1']]],
+    ['the same twice', [[], [1, 1]]],
+    ['no list', [[], 1]],
+    ['nothing at all', [[], null]],
+  ])('is refused with %s', (_, needs) => {
+    expect(chain(...needs)).toBeUndefined();
+  });
+
+  it('has a limit', () => {
+    const limits = { ...DELEGATION_RULES, mostNeeds: 1 };
+    const value = {
+      questions: [],
+      parts: [
+        part({ title: 'a' }),
+        part({ title: 'b' }),
+        part({ title: 'c', uses_results_of: [1, 2] }),
+      ],
+    };
+    expect(read(value)).toBeDefined();
+    expect(read(value, { limits })).toBeUndefined();
   });
 });
 
@@ -135,7 +206,7 @@ describe('the limits of a plan', () => {
       [6, 5],
       [10, 8],
     ] as const) {
-      const limits = { mostPartsAtOnce, mostQuestions };
+      const limits = { ...DELEGATION_RULES, mostPartsAtOnce, mostQuestions };
       const more = { limits, room: 12 };
       expect(read(answer(mostPartsAtOnce, mostQuestions), more)).toBeDefined();
       expect(read(answer(mostPartsAtOnce + 1, 0), more)).toBeUndefined();
@@ -151,7 +222,7 @@ describe('the limits of a plan', () => {
       expect(system?.content).toContain(`at most ${mostPartsAtOnce}.`);
     }
     // What is left in the mission still counts.
-    const limits = { mostPartsAtOnce: 10, mostQuestions: 5 };
+    const limits = { ...DELEGATION_RULES, mostPartsAtOnce: 10 };
     expect(read(answer(4, 0), { limits, room: 3 })).toBeUndefined();
   });
 });

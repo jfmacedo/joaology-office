@@ -47,6 +47,8 @@ const LEVELS: Record<Activity['event'], Level> = {
   'task-plan-rejected': 'info',
   'task-delegated': 'info',
   'task-parts-ended': 'success',
+  'task-ready': 'info',
+  'task-blocked': 'warning',
   'file-added': 'success',
   'file-changed': 'info',
   'file-deleted': 'info',

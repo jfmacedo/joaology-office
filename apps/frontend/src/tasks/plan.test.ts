@@ -4,7 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enGB } from '../i18n/en-GB.ts';
 import { acceptPlan, loadDelegates, rejectPlan } from '../services/tasks.ts';
-import { PartList, PartOf, PlanReview } from './PlanParts.tsx';
+import {
+  choose,
+  Contributions,
+  PartList,
+  PartOf,
+  PlanReview,
+} from './PlanParts.tsx';
 import { TaskBoard } from './TaskBoard.tsx';
 import { planNote, taskProblemText } from './TaskParts.tsx';
 import { taskStore } from './taskStore.ts';
@@ -128,6 +134,91 @@ describe('parts', () => {
   });
 });
 
+describe('parts that need each other', () => {
+  const chain = [undefined, [0], [1], undefined].map((needs, position) => ({
+    position,
+    assigneeId: 'agent-02',
+    title: `Part ${position}`,
+    description: 'x',
+    ...(needs && { needs }),
+  }));
+  const all = new Set([0, 1, 2, 3]);
+
+  it('are only chosen together with what they need', () => {
+    const left = choose(chain, all, 0, false);
+    expect([...left]).toEqual([3]);
+    expect([...choose(chain, left, 2, true)].toSorted()).toEqual([0, 1, 2, 3]);
+    expect([...choose(chain, all, 2, false)]).toEqual([0, 1, 3]);
+    expect([...choose(chain, new Set(), 1, true)].toSorted()).toEqual([0, 1]);
+  });
+
+  it('say so before and after the plan is accepted', () => {
+    expect(review({ plan: { ...plan, parts: chain } })).toContain(
+      words.needs('Part 0'),
+    );
+    expect(review()).not.toContain(words.helpLinked);
+    const second = part({
+      id: 'three',
+      title: 'Summary',
+      state: 'waiting_dependency',
+      part: { parentId: 'one', missionId: 'one', depth: 1, needs: ['two'] },
+    });
+    const list = renderToStaticMarkup(
+      createElement(PartList, { parts: [part(), second] }),
+    );
+    expect(list).toContain(words.needs('Budget'));
+  });
+
+  it('show what was passed on, as text', () => {
+    const html = renderToStaticMarkup(
+      createElement(Contributions, {
+        messages: [
+          {
+            fromTaskId: 'two',
+            fromAgentId: 'agent-02',
+            text: '<img src=x>',
+            shortened: true,
+            at: 1,
+          },
+        ],
+      }),
+    );
+    expect(html).toContain(words.from('Will'));
+    expect(html).toContain('&lt;img src=x&gt;');
+    expect(html).toContain(words.shortened);
+    expect(html).toContain(`${words.contributions} (${words.incomplete})`);
+  });
+
+  it('show in the list which one has stopped, and why', () => {
+    const stopped = part({
+      state: 'waiting_input',
+      problem: 'memory_revoked',
+    });
+    const next = part({
+      id: 'three',
+      state: 'waiting_input',
+      problem: 'dependency',
+    });
+    const list = renderToStaticMarkup(
+      createElement(PartList, { parts: [stopped, next] }),
+    );
+    expect(list).toContain(enGB.tasks.problems.memory_revoked);
+    expect(list).toContain(enGB.tasks.problems.dependency);
+  });
+
+  it.each([
+    'dependency',
+    'not_allowed',
+    'memory_revoked',
+    'not_shared',
+    'unreadable',
+  ] as const)('explain why they stop: %s', (problem) => {
+    expect(taskProblemText(enGB, { state: 'waiting_input', problem })).toBe(
+      enGB.tasks.problems[problem],
+    );
+  });
+});
+
 describe('plan requests', () => {
   it('send exactly what was chosen, with the token', async () => {
     const fetched = reply(task({ plan: 'accepted' }));
@@ -142,6 +233,8 @@ describe('plan requests', () => {
     );
     reply({ error: 'not_available' }, 409);
     expect(await rejectPlan('one', 'plan', 'token')).toBe('not_allowed');
+    reply({ error: 'dependency_open' }, 409);
+    expect(await rejectPlan('one', 'plan', 'token')).toBe('blocked');
   });
 
   it('know who can plan only from a valid answer', async () => {

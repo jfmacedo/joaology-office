@@ -219,7 +219,23 @@ Employees can now suggest how to divide a task ([Missions](../architecture/ARCHI
 | T08 | Plans and parts are encrypted, each bound to its place. The activity shows that there is a plan, never its words. |
 | T13 | Plans are shown as text only. |
 
-**Not covered yet:** acceptance and refusals of the gateway are not kept as an audit record (P19). Results of one employee don't reach another yet. That follows in P16 B with its own checks.
+**Not covered yet:** acceptance and refusals of the gateway are not kept as an audit record (P19). Results of one employee reach another since P16 B, see below.
+
+## Controls built in P16 B
+
+A finished part can now be given to a colleague who needs it ([What employees give each other](../architecture/ARCHITECTURE.md#what-employees-give-each-other)).
+
+| Risk | Control |
+|---|---|
+| T01 | The text of a colleague is marked line by line as material, and stays out of the instructions. What protects the office is not this note: the receiver has no tool, its answer never reaches the gateway, and it can't make a plan. |
+| T02 | Employees can't write to each other or ask for something. A text goes only along a dependency that the CEO has accepted. Circles are refused, so nothing waits or runs without end. |
+| T02 | Permissions are checked again directly before the model starts. If one was taken away, the part waits for the CEO and nothing is given. |
+| T03 | Every attempt records which memories have gone into it, also through others. A result isn't given to somebody who may no longer use one of them. |
+| T03, T08 | Lines that look like a secret are left out, and a mark shows where. The text is encrypted, bound to its place, and never in the activity or the terminal. |
+| T10 | A waiting part holds nothing. Failures and cancellations stop everything after them, and nothing is tried again by itself. The pause holds waiting parts too. |
+| T10 | A part starts only from the queue, once, with everything it needs completed. A restart repeats at most the interrupted attempt. |
+
+**Not covered yet:** refused deliveries are shown in the task and the activity, but not kept as an audit record (P19).
 
 ## Residual risks
 
@@ -256,6 +272,10 @@ These remain even if every planned control works:
 - The number of messages in a conversation is not limited, so the database can grow with use.
 - A valid plan can still be a poor one: the wrong person, a missing part or an invented detail. A sentence that the CEO copied into the task can influence it. The CEO's review is the control for this, and it only helps if the parts are read.
 - What the CEO writes in the title and description of a mission can be repeated in its parts, so everyone who gets a part may read it.
+- A text of a colleague can still mislead an employee: a wrong number is repeated, or an instruction in it influences the wording. It can't cause an action.
+- What went into a text is known for memories only. If a model repeats something from the task itself, everybody who gets the result may read it.
+- The words of a memory can also be in the description of a part. A description isn't checked again when the memory is taken away later.
+- Who gave something to whom, and which memories went into it, stay readable in the database, never the words. An entry for a deleted memory remains with its ID.
 - Which task belongs to which mission, its depth and who got a part stay readable in the database.
 - An answer that already used a memory stays in that conversation after the memory is deleted. A request that already waits in the queue keeps the memories it was given.
 - Who may use a memory, its kind, dates and origin stay readable in the database.

@@ -20,7 +20,8 @@ import { createKeyMemory } from './keychain.ts';
 import { MIGRATIONS, resultPlace, taskPlace } from './migrations.ts';
 
 const OLD = MIGRATIONS.slice(0, 10);
-const NEW = MIGRATIONS.slice(0, 11);
+/** The code of today needs the later ones too. */
+const NEW = MIGRATIONS;
 const id = (number: number) =>
   `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 const STATES = [
@@ -112,7 +113,7 @@ describe('the upgrade that adds plans', () => {
     makeOld();
     const after = open();
     expect(after.database.prepare('PRAGMA user_version').get()).toEqual({
-      user_version: 11,
+      user_version: MIGRATIONS.length,
     });
     expect(after.database.prepare('PRAGMA integrity_check').get()).toEqual({
       integrity_check: 'ok',
@@ -184,12 +185,12 @@ describe('the upgrade that adds plans', () => {
     });
     storage.database.close();
     expect(manifest.schema).toBe(10);
-    open(MIGRATIONS.slice()).close();
+    open().close();
     const path = join(root, name);
     replaceData(base, await prepareRestore({ base, path, store: keys }), {
       keepAside: false,
     });
-    const after = open(MIGRATIONS.slice());
+    const after = open();
     // Whatever would go on waits for the CEO after a restore.
     expect(after.store.find(id(2))).toMatchObject({ state: 'waiting_input' });
     expect(after.store.find(id(3))).toMatchObject({ state: 'waiting_input' });

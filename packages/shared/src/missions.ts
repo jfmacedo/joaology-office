@@ -27,6 +27,8 @@ export interface PlanPart {
   assigneeId: string;
   title: string;
   description: string;
+  /** The positions of the parts whose results it needs first. */
+  needs?: readonly number[];
 }
 
 export interface Plan {
@@ -42,6 +44,22 @@ export interface Plan {
 export interface PlanAcceptance {
   planId: string;
   parts: readonly number[];
+}
+
+/**
+ * What an employee was given from a colleague's finished part, exactly as it
+ * was given. Untrusted text of a model.
+ */
+export interface AgentMessage {
+  fromTaskId: string;
+  /** Who wrote it. */
+  fromAgentId: string;
+  text: string;
+  /** Not all of the result. Marks in the text say where and why. */
+  shortened?: boolean;
+  model?: string;
+  simulated?: boolean;
+  at: number;
 }
 
 /** Whom an employee may give parts of a task, as the backend allows it now. */
@@ -66,7 +84,10 @@ const isPart = (value: unknown): value is PlanPart =>
   typeof value.position === 'number' &&
   typeof value.assigneeId === 'string' &&
   typeof value.title === 'string' &&
-  typeof value.description === 'string';
+  typeof value.description === 'string' &&
+  (value.needs === undefined ||
+    (Array.isArray(value.needs) &&
+      value.needs.every((one) => typeof one === 'number')));
 
 /** Validates untrusted data before it is used. */
 export const isPlan = (value: unknown): value is Plan =>
@@ -77,6 +98,19 @@ export const isPlan = (value: unknown): value is Plan =>
   value.parts.every(isPart) &&
   areTexts(value.questions) &&
   typeof value.createdAt === 'number';
+
+const isMaybe = (value: unknown, type: 'string' | 'boolean') =>
+  value === undefined || typeof value === type;
+
+export const isAgentMessage = (value: unknown): value is AgentMessage =>
+  isObject(value) &&
+  typeof value.fromTaskId === 'string' &&
+  typeof value.fromAgentId === 'string' &&
+  typeof value.text === 'string' &&
+  isMaybe(value.shortened, 'boolean') &&
+  isMaybe(value.model, 'string') &&
+  isMaybe(value.simulated, 'boolean') &&
+  typeof value.at === 'number';
 
 export const isDelegatesList = (
   value: unknown,

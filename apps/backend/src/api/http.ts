@@ -25,6 +25,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   name_taken: 409,
   no_access: 409,
   not_available: 409,
+  dependency_open: 409,
   not_authenticated: 401,
   not_found: 404,
   office_paused: 423,

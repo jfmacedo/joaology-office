@@ -7,7 +7,11 @@ import type {
   TaskDetails,
   TaskEvent,
 } from '@office/shared';
-import { instructionsFor, withReminders } from '../agents/instructions.ts';
+import {
+  instructionsFor,
+  withReminders,
+  type OwnLanguage,
+} from '../agents/instructions.ts';
 import type { Roster } from '../agents/roster.ts';
 import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
@@ -15,6 +19,7 @@ import type { Live } from '../live/live.ts';
 import type { Memories } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
 import { createDelegation } from '../missions/delegation.ts';
+import { shareable, withContributions } from '../missions/messages.ts';
 import {
   planMessages,
   planSchema,
@@ -24,7 +29,12 @@ import {
 import { DELEGATION_RULES, type DelegationRules } from '../missions/rules.ts';
 import type { Gateway } from '../security/gateway.ts';
 import type { Storage } from '../storage/database.ts';
-import { createTaskStore, type Attempt, type TaskStore } from './taskStore.ts';
+import {
+  createTaskStore,
+  type Attempt,
+  type Given,
+  type TaskStore,
+} from './taskStore.ts';
 
 /** The most that the AI allows, for a complete text. */
 const RESULT_TOKENS = 1024;
@@ -33,6 +43,17 @@ const RESULT_TOKENS = 1024;
  * act outside must use false, so that a restart never repeats what they did.
  */
 const ONLY_WRITES = true;
+const NOTHING: Given = { memories: [], messages: [] };
+
+/** It must not start now. The CEO decides what happens with it. */
+class Blocked extends Error {
+  readonly problem:
+    'not_allowed' | 'memory_revoked' | 'not_shared' | 'unreadable';
+  constructor(problem: Blocked['problem']) {
+    super(problem);
+    this.problem = problem;
+  }
+}
 
 interface TasksOptions {
   storage: Storage;
@@ -43,7 +64,8 @@ interface TasksOptions {
   rules?: DelegationRules;
   live: Pick<Live, 'publish' | 'add'>;
   /** What the employees remember. Nothing without it. */
-  memories?: Pick<Memories, 'recall' | 'recallShared'> | undefined;
+  memories?:
+    Pick<Memories, 'recall' | 'recallShared' | 'mayUseAll'> | undefined;
   isPaused: () => boolean;
   now?: (() => number) | undefined;
   onProblem?: ((problem: string) => void) | undefined;
@@ -53,6 +75,8 @@ interface TasksOptions {
 interface Active {
   taskId: string;
   controller: AbortController;
+  /** What goes into it from colleagues and memories. */
+  given: Given;
   /** Missing while it only waits for its turn. */
   attempt?: Attempt;
   /** It could not be started, so trying again at once is no use. */
@@ -65,7 +89,9 @@ export type TaskRefusal =
   | 'office_paused'
   | 'too_many_tasks'
   /** This employee can't divide this task, or not in this way. */
-  | 'not_available';
+  | 'not_available'
+  /** Something that it needs has stopped. */
+  | 'dependency_open';
 
 /**
  * The CEO's tasks. They are saved, and given to the AI one after the other,
@@ -97,26 +123,44 @@ export function createTasks({
     const { id: taskId, assigneeId: agentId } = task;
     if (event)
       live.add({ agentId, taskId, event, ...(problem && { problem }) });
-    // Whatever was divided into this task may have changed with it.
-    for (const { task: parent, ended } of store.takeTouched()) {
-      report(parent, ended ? 'task-parts-ended' : undefined);
+    // What waits for this task, or was divided into it, may have changed too.
+    for (const { task: other, event } of store.takeTouched()) {
+      report(
+        other,
+        event,
+        event === 'task-blocked' ? other.problem : undefined,
+      );
     }
   };
 
   /** Started by the queue at the moment when the model is asked. */
   function begin(own: Active): void {
     try {
-      const attempt = store.begin(own.taskId, ONLY_WRITES);
+      // It may have waited for the model, and the permissions have changed.
+      const task = store.find(own.taskId);
+      if (task?.part) check(task, own.given);
+      const attempt = store.begin(own.taskId, ONLY_WRITES, own.given);
       if (attempt) {
         own.attempt = attempt;
         report(attempt.task, 'task-started');
         return;
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof Blocked) {
+        block(own.taskId, error.problem);
+        own.controller.abort();
+        return;
+      }
       onProblem('A task could not be started');
     }
     own.refused = true;
     own.controller.abort();
+  }
+
+  /** Nobody but the CEO starts it again. */
+  function block(id: string, problem: Blocked['problem']) {
+    const task = store.block(id, problem);
+    if (task) report(task, 'task-blocked', problem);
   }
 
   function fail(attempt: Attempt, outcome: Parameters<TaskStore['finish']>[2]) {
@@ -146,6 +190,8 @@ export function createTasks({
     const mission = store.mission(task);
     return (
       roomIn(mission) > 0 &&
+      // The words of a colleague must never lead to a plan.
+      !store.isLinked(task.id) &&
       delegation.canCoordinate(lineOf(task, mission), task.part?.depth ?? 0)
     );
   }
@@ -169,10 +215,50 @@ export function createTasks({
     );
   }
 
+  /**
+   * A part starts only if everyone above it may still give this work, and if
+   * the employee may still see every memory that has gone into it.
+   */
+  function check(task: Task, { memories: used }: Given): void {
+    if (!delegation.canGive(lineOf(task).slice(1), task.assigneeId)) {
+      throw new Blocked('not_allowed');
+    }
+    const ids = used.map(({ id }) => id);
+    if (ids.length > 0 && !memories?.mayUseAll(task.assigneeId, ids)) {
+      throw new Blocked('memory_revoked');
+    }
+  }
+
+  /**
+   * The results that a part needs, for exactly this employee. Only results of
+   * parts that the CEO has linked with it, and only as text.
+   */
+  function contributionsFor(task: Task, language: OwnLanguage) {
+    let found;
+    try {
+      found = store.contributionsTo(task.id);
+    } catch {
+      onProblem("A needed result can't be read, so its task waits for the CEO");
+      throw new Blocked('unreadable');
+    }
+    const line = lineOf(task).slice(1);
+    const longest = Math.floor(rules.longestInput / Math.max(1, found.length));
+    return found.map(({ task: source, result, ...others }) => {
+      // Those above must still be able to reach the other side as well.
+      if (!delegation.canGive(line, others.agentId)) {
+        throw new Blocked('not_allowed');
+      }
+      const shared = shareable(result, longest, language);
+      if (!shared) throw new Blocked('not_shared');
+      const name = roster.find(others.agentId)?.displayName ?? others.agentId;
+      return { ...others, ...shared, name, title: source.title };
+    });
+  }
+
   /** Who could get a part now, and how many there can be. */
   function planningFor(task: Task) {
     const coordinator = roster.find(task.assigneeId);
-    if (!coordinator || !canCoordinate(task)) throw new AiError('failed');
+    if (!coordinator || !canCoordinate(task)) throw new Blocked('not_allowed');
     const mission = store.mission(task);
     return {
       coordinator,
@@ -185,18 +271,22 @@ export function createTasks({
     };
   }
 
-  type Asked = Pick<AiJob, 'messages' | 'schema'>;
+  type Asked = Pick<AiJob, 'messages' | 'schema'> & { given: Given };
 
   function plannedJob(task: Task): Asked {
     const planning = planningFor(task);
     const others = planning.candidates.map(({ id }) => id);
+    const recalled = recall(task, others);
+    const given = { memories: task.part ? recalled : [], messages: [] };
+    if (task.part) check(task, given);
     return {
+      given,
       schema: planSchema(planning),
       messages: planMessages(
         planning,
         textOf(task),
         store.languageOf(task.id) ?? 'en-GB',
-        recall(task, others),
+        recalled,
       ),
     };
   }
@@ -238,20 +328,40 @@ export function createTasks({
       employee,
       language === 'pt-BR' ? 'pt' : 'en',
     );
+    const recalled = recall(task);
+    const contributions = task.part ? contributionsFor(task, usual) : [];
+    const given = task.part
+      ? {
+          // Also what the others were given, for whoever needs this result.
+          memories: [
+            ...recalled,
+            ...contributions.flatMap((one) => one.memories),
+          ],
+          messages: contributions,
+        }
+      : NOTHING;
+    if (task.part) check(task, given);
+    const asked = withMemories(content, recalled, usual);
     return {
+      given,
       messages: [
         { role: 'system', content: instructionsFor(employee) },
-        { role: 'user', content: withMemories(content, recall(task), usual) },
+        {
+          role: 'user',
+          content: withContributions(asked, contributions, usual),
+        },
       ],
     };
   }
 
   async function work(task: Task, own: Active): Promise<void> {
     try {
+      const { given, ...asked } = jobFor(task);
+      own.given = given;
       const answer = await ai.generate({
         agentId: task.assigneeId,
         taskId: task.id,
-        ...jobFor(task),
+        ...asked,
         maxTokens: RESULT_TOKENS,
         signal: own.controller.signal,
         onStart: () => {
@@ -273,7 +383,14 @@ export function createTasks({
     } catch (error) {
       // Cancelled by the CEO, or changed while it waited. That is saved.
       if (!open || own.controller.signal.aborted) return;
-      const problem = error instanceof AiError ? error.problem : 'failed';
+      if (error instanceof Blocked && !own.attempt) {
+        block(task.id, error.problem);
+        return;
+      }
+      const problem =
+        error instanceof AiError || error instanceof Blocked
+          ? error.problem
+          : 'failed';
       if (problem === 'paused') {
         hold();
         return;
@@ -295,7 +412,11 @@ export function createTasks({
     if (!open || active || isPaused()) return;
     const task = store.next(new Set(ai.queue().map(({ agentId }) => agentId)));
     if (!task) return;
-    const own: Active = { taskId: task.id, controller: new AbortController() };
+    const own: Active = {
+      taskId: task.id,
+      controller: new AbortController(),
+      given: NOTHING,
+    };
     active = own;
     void work(task, own)
       .catch(() => {
@@ -398,6 +519,13 @@ export function createTasks({
       ) {
         return 'not_available';
       }
+      if (
+        before?.part &&
+        change.assigneeId !== undefined &&
+        !delegation.canGive(lineOf(before).slice(1), change.assigneeId)
+      ) {
+        return 'not_available';
+      }
       const task = store.change(id, change);
       if (typeof task === 'string') return task;
       // The AI may still hold the earlier text.
@@ -413,7 +541,8 @@ export function createTasks({
       if (known?.coordinate && !canCoordinate(known)) return 'not_available';
       const task = store.enqueue(id, version);
       if (typeof task === 'string') return task;
-      report(task, 'task-queued');
+      // It may have to wait for another part first.
+      report(task, task.state === 'queued' ? 'task-queued' : undefined);
       plan();
       return task;
     },

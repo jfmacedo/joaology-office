@@ -22,7 +22,13 @@ import {
   startTask,
   type TaskFailure,
 } from '../services/tasks.ts';
-import { PartList, PartOf, PlanReview } from './PlanParts.tsx';
+import {
+  Contributions,
+  NeededParts,
+  PartList,
+  PartOf,
+  PlanReview,
+} from './PlanParts.tsx';
 import { taskStore } from './taskStore.ts';
 import { Deadline, planNote, taskProblemText, useNow } from './TaskParts.tsx';
 
@@ -95,7 +101,7 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<TaskFailure>();
   const { id, version, state, title, description, assigneeId, priority } = task;
-  const { executions, plan, parts } = details ?? {};
+  const { executions, plan, parts, messages } = details ?? {};
 
   // Again after every change, because an attempt may have ended.
   useEffect(() => {
@@ -170,7 +176,9 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
               }}
             />
           )}
+        {task.part?.needs && <NeededParts ids={task.part.needs} />}
         {parts && <PartList parts={parts} />}
+        {messages && <Contributions messages={messages} />}
         {withResult && <Result execution={withResult} />}
         <TaskFiles
           key={withResult?.attempt}

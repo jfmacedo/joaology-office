@@ -24,7 +24,9 @@ export type TaskFailure =
   | 'paused'
   | 'too_many'
   /** The employee can't divide this task, or no longer in this way. */
-  | 'not_allowed';
+  | 'not_allowed'
+  /** Something that it needs has stopped. */
+  | 'blocked';
 
 async function failureOf(response: Response): Promise<TaskFailure> {
   const { status } = response;
@@ -35,6 +37,7 @@ async function failureOf(response: Response): Promise<TaskFailure> {
   const body: unknown = await response.json();
   if (!isApiError(body)) return 'outdated';
   if (body.error === 'too_many_tasks') return 'too_many';
+  if (body.error === 'dependency_open') return 'blocked';
   return body.error === 'not_available' ? 'not_allowed' : 'outdated';
 }
 

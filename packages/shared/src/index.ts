@@ -208,12 +208,14 @@ export {
 } from './supervision.ts';
 export {
   DELEGATES_PATH,
+  isAgentMessage,
   isDelegatesList,
   isPlan,
   isPlanState,
   LONGEST_PART,
   PLAN_PATH,
   PLAN_STATES,
+  type AgentMessage,
   type Delegates,
   type Plan,
   type PlanAcceptance,

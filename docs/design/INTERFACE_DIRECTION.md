@@ -99,6 +99,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Files page, files of a task and of an employee | P14 D (S05-05), built |
 | Memories on the Files page, suggestions in conversations and tasks | P15 A (S05-06, S05-07), built |
 | *Plan with the team*, the review of a plan and the parts of a task, in the Task Manager | P16 A (S06-01, S06-02), built |
+| Which parts need each other, and what was used from colleagues | P16 B (S06-03, S06-04), built |
 | Backups in Settings | P15 B (S05-09), built |
 | CEO Dashboard, employee performance, "AI usage", locate and follow an employee | P14 E (S05-11 to S05-13), built |
 | Conversations page with saved conversations, several for each employee, search in the top bar | P15 C (S05-14, S05-15), built |

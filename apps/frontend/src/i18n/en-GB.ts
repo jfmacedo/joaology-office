@@ -714,6 +714,10 @@ export const enGB = {
       `${name} got a part of a plan: ${task}`,
     'task-parts-ended': (name: string, task: string) =>
       `All parts of ${task} have ended (${name})`,
+    'task-ready': (name: string, task: string) =>
+      `${name} can go on with ${task}`,
+    'task-blocked': (name: string, task: string) =>
+      `${name} can’t go on with ${task}. It waits for you`,
   },
 
   /** What the CEO did with a file. */
@@ -785,6 +789,16 @@ export const enGB = {
         'The employee first suggests how to divide this among the team. Nothing starts before you accept the plan. Private memories are not used, because others read the texts.',
       title: 'Suggested plan',
       help: 'Remove the tick from parts that you don’t want. Accepted parts become tasks and start at once.',
+      helpLinked:
+        'A part that needs another one is chosen together with it, and waits for its result.',
+      needs: (titles: string) => `Needs first: ${titles}`,
+      needed: 'Needs first',
+      contributions: 'Used from colleagues',
+      contributionsHelp:
+        'Exactly this was given to the employee for the latest attempt.',
+      from: (name: string) => `From ${name}`,
+      shortened: 'Not complete. Marks in the text show where and why.',
+      incomplete: 'not complete',
       questions: 'Open questions',
       answer:
         'To answer, edit the description of the task and let it be planned again.',
@@ -810,6 +824,15 @@ export const enGB = {
       too_long: 'This is too long for the model. Shorten the description.',
       invalid_plan:
         'The suggested plan could not be used, so nothing was created. Plan it again, or describe the task more clearly.',
+      dependency:
+        'A part that this one needs has stopped. Start that part again, or cancel this one.',
+      not_allowed:
+        'The permissions no longer allow this work for this employee. Choose somebody else, or cancel it.',
+      memory_revoked:
+        'A memory behind this part, or behind a result it needs, was deleted or taken away from this employee. Choose somebody who may use it, or cancel this part.',
+      not_shared:
+        'A result that this part needs looks like a secret, so it was not given to this employee.',
+      unreadable: 'A result that this part needs is damaged and can’t be read.',
     },
     /** Why the backend didn't do it. */
     failures: {
@@ -820,7 +843,8 @@ export const enGB = {
       paused: 'The office is paused.',
       too_many: 'There are too many open tasks. Finish or cancel some first.',
       not_allowed:
-        'This employee can’t divide the task like this. The permissions or the limits don’t allow it.',
+        'The permissions or the limits don’t allow this for this employee.',
+      blocked: 'A part that this one needs has stopped. Start that one first.',
     },
     attemptStates: {
       running: 'running',

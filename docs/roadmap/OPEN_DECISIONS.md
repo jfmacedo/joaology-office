@@ -269,9 +269,15 @@ Decided by the owner on 31 December 2026, for P24. They apply to Claude, OpenAI 
   - One plan has at most 6 parts and 5 questions, so that the CEO can review it and the small local model can write it completely.
   - The 12 parts of a mission count for its whole life, also cancelled ones. A cancelled part can be started again without counting twice. Parts that the CEO left out never count.
   - A part can be divided again only if the CEO chooses that for it, with a new review, down to 3 levels. All levels share the same 12 parts.
-- **Limits stay adjustable:** the owner wants to be able to change them for more capable AI providers. They are all in `missions/rules.ts`, and a change needs no new database version up to 10 levels. There is no setting for them in the interface.
+- **Limits stay adjustable:** the owner wants to be able to change them for more capable AI providers. They are all in `missions/rules.ts`, also those for dependencies and passed-on texts, and a change needs no new database version up to 10 levels. There is no setting for them in the interface.
 - **Also required by the owner:** permissions are enforced in the backend, the emergency pause and cancelling keep working, and the code doesn't depend on certain employees, so that the employees and departments of P22 fit in.
 - **Built in P16 A:** see [Missions](../architecture/ARCHITECTURE.md#missions). `task.create` is the first tool that is on. The database has version 11.
+- **Built in P16 B:** see [Dependencies](../architecture/ARCHITECTURE.md#dependencies) and [What employees give each other](../architecture/ARCHITECTURE.md#what-employees-give-each-other). The database has version 12. The owner approved these choices on 31 December 2026, after the review:
+  - A part can need at most 3 others, and is given at most 5,000 characters from them. Both numbers stay adjustable for later AI providers, like the other limits.
+  - **Temporary:** a part that needs others, or is needed, can't be divided again. This narrows the approved choice above. It is reviewed in P17 B, together with the combined results.
+  - A part never runs without what it needs. The way out is to start the needed part again, or to cancel.
+  - If a memory behind a result was deleted or taken away from the receiver, the result isn't given.
+- **Clearly shown, as the owner asked:** a result that was cut or had lines left out has a mark at that place with the reason. A part that can't go on names its own reason: a needed part has stopped, a permission is missing, a memory was deleted or taken away, a result looks like a secret, or a result is damaged.
 - **Prepared, not built:** how independent an employee may be. Every plan records its level, and `review` is the only one that exists. A level without review needs a decision by the owner first.
 - **Open:** whether finished missions can be deleted belongs to privacy (P20).
 

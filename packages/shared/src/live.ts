@@ -65,6 +65,10 @@ export const TASK_EVENTS = [
   'task-delegated',
   /** Nothing of a divided task is left to do. */
   'task-parts-ended',
+  /** Everything it needs is there, so it is in the queue. */
+  'task-ready',
+  /** It can't go on, and the CEO has to look at it. */
+  'task-blocked',
 ] as const;
 export type TaskEvent = (typeof TASK_EVENTS)[number];
 

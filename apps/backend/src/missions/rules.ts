@@ -18,6 +18,10 @@ export interface DelegationRules {
   mostPartsAtOnce: number;
   /** Questions of one plan. */
   mostQuestions: number;
+  /** Other parts that one part can need. */
+  mostNeeds: number;
+  /** Characters of all results together that one part is given. */
+  longestInput: number;
   autonomyOf: (agentId: string) => Autonomy;
 }
 
@@ -27,5 +31,8 @@ export const DELEGATION_RULES: DelegationRules = {
   mostParts: 12,
   mostPartsAtOnce: 6,
   mostQuestions: 5,
+  mostNeeds: 3,
+  // Leaves the local model room for the task and its own text.
+  longestInput: 5_000,
   autonomyOf: () => 'review',
 };

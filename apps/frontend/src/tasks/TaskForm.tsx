@@ -55,9 +55,11 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
       left = true;
     };
   }, []);
-  const canPlan = delegates?.some(
-    ({ agentId }) => agentId === content.assigneeId,
-  );
+  // A part that builds on another one can't be divided.
+  const canPlan =
+    delegates &&
+    !task?.part?.needs &&
+    delegates.some(({ agentId }) => agentId === content.assigneeId);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<TaskFailure>();
   const change = (part: Partial<typeof content>) => {

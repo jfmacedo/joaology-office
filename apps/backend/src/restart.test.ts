@@ -79,10 +79,13 @@ async function createModel() {
       requests.push(body);
       // Whoever wants a form is planning.
       if (body.includes('"format"') && !holding) {
-        const part = (employee: string) => ({
+        const part = (employee: string, index: number) => ({
+          number: index + 1,
           employee,
           title: `${MARK} part of ${employee}`,
           description: `${MARK} write a text`,
+          // The second one builds on the first.
+          uses_results_of: employee === 'Julia' ? [1] : [],
         });
         const plan = { questions: [], parts: ['Will', 'Julia'].map(part) };
         response.end(
@@ -718,6 +721,19 @@ describe.concurrent('a forced stop in the middle of the work', () => {
     }, 10_000);
     const { tasks } = await mac.json<{ tasks: Task[] }>('/api/tasks');
     expect(tasks).toHaveLength(3);
+    // The second one had to wait, and was given the text of the first one.
+    const { parts: [first, second] = [] } = await details();
+    const [one, other] = await Promise.all(
+      [first!, second!].map((part) =>
+        mac.json<TaskDetails>(`/api/tasks/${part.id}`),
+      ),
+    );
+    expect(one!.executions.map(({ state }) => state)).toEqual([
+      'completed',
+      'interrupted',
+    ]);
+    expect(other!.executions).toHaveLength(1);
+    expect(other!.messages).toMatchObject([{ fromTaskId: first!.id }]);
     await mac.stop();
     for (const file of readdirSync(join(mac.base, 'database'))) {
       const content = readFileSync(join(mac.base, 'database', file));

@@ -11,6 +11,7 @@ import { languageOf } from '../agents/language.ts';
 import type { AiMessage, AiRequest } from '../ai/provider.ts';
 import { withMemories } from '../memories/prompt.ts';
 import { looksLikeSecret } from '../security/secrets.ts';
+import { canBeOrdered } from './dependencies.ts';
 import type { DelegationRules } from './rules.ts';
 
 const LONGEST_QUESTION = 300;
@@ -27,7 +28,10 @@ interface PlanningOptions {
   candidates: readonly AgentProfile[];
   /** How many more parts this mission can have. */
   room: number;
-  limits: Pick<DelegationRules, 'mostPartsAtOnce' | 'mostQuestions'>;
+  limits: Pick<
+    DelegationRules,
+    'mostPartsAtOnce' | 'mostQuestions' | 'mostNeeds'
+  >;
 }
 
 /** How many parts this plan can have. */
@@ -37,11 +41,27 @@ const mostParts = ({
 }: Pick<PlanningOptions, 'room' | 'limits'>) =>
   Math.min(room, limits.mostPartsAtOnce);
 
+/**
+ * The names that a model reads. With `needs`, a small one wrote the euros that
+ * a part needs.
+ */
+const PART_FIELDS = [
+  'number',
+  'employee',
+  'title',
+  'description',
+  'uses_results_of',
+];
+
 /** The form of the answer. It helps the model and proves nothing. */
 export const planSchema = (
   planning: PlanningOptions,
 ): NonNullable<AiRequest['schema']> => {
   const text = { type: 'string' };
+  const numbers = Array.from(
+    { length: mostParts(planning) },
+    (_, index) => index + 1,
+  );
   return {
     type: 'object',
     properties: {
@@ -56,6 +76,7 @@ export const planSchema = (
         items: {
           type: 'object',
           properties: {
+            number: { type: 'integer', enum: numbers },
             // Unique in the office, and easier for a small model than an ID.
             employee: {
               type: 'string',
@@ -63,8 +84,13 @@ export const planSchema = (
             },
             title: text,
             description: text,
+            uses_results_of: {
+              type: 'array',
+              items: { type: 'integer', enum: numbers },
+              maxItems: planning.limits.mostNeeds,
+            },
           },
-          required: ['employee', 'title', 'description'],
+          required: PART_FIELDS,
           additionalProperties: false,
         },
       },
@@ -99,12 +125,13 @@ export function planMessages(
         'The team:',
         ...team,
         `Use as few parts as possible, at most ${String(mostParts(planning))}. Give each part to the one person whose work it is, and leave out everyone who isn't needed.`,
-        'Every part must be possible at once and without the other parts. Its description is all that this person gets, so repeat every detail, number and date of the task that the part needs, in two or three sentences.',
+        'The description is all that this person gets, so repeat every detail, number and date of the task that the part needs, in two or three sentences.',
+        'Number the parts from 1. All parts are done at the same time, so uses_results_of is normally empty: []. Only if a person must first read the finished text of another part, for example to translate or summarise it, write the number of that other part there. Never write the own number of the part or an amount.',
         'The team only writes texts. Nobody can look something up, send, book or buy anything, so never ask for that.',
         'Use only details from the task and never invent any. If something is missing but a sensible assumption is possible, plan with it and write it as a question. Only if no useful plan is possible, leave the parts empty and write what you need to know as questions. Otherwise leave the questions empty.',
         `Write titles, descriptions and questions in ${own === 'pt' ? 'Brazilian Portuguese' : 'English'}.`,
         `Today is ${longDate(today, 'en')}.`,
-        'Answer only with JSON: {"questions": [""], "parts": [{"employee": "", "title": "", "description": ""}]}',
+        'Answer only with JSON: {"questions": [""], "parts": [{"number": 1, "employee": "", "title": "", "description": "", "uses_results_of": []}]}',
       ].join('\n'),
     },
     { role: 'user', content: withMemories(text, memories, own) },
@@ -129,12 +156,25 @@ function readText(value: unknown, longest: number): string | undefined {
     : undefined;
 }
 
+/** The parts that one needs, as positions. The model counts from 1. */
+function readNeeds(value: unknown, most: number): number[] | undefined {
+  if (!Array.isArray(value) || value.length > most) return undefined;
+  const needs = (value as unknown[]).map((one) =>
+    Number.isSafeInteger(one) ? Number(one) - 1 : -1,
+  );
+  return needs.toSorted((one, other) => one - other);
+}
+
 /** For noticing the same work again. */
 const workOf = ({
   assigneeId,
   title,
 }: Pick<PlanPart, 'assigneeId' | 'title'>) =>
   `${assigneeId} ${title.toLowerCase().replaceAll(/[^\p{L}\d]+/gu, ' ')}`.trim();
+
+/** By position, for checking whether all of it can be done. */
+export const needsOf = (parts: readonly PlanPart[]) =>
+  new Map(parts.map(({ position, needs = [] }) => [position, needs]));
 
 /**
  * Reads what a model has answered, which is untrusted. One mistake makes all
@@ -173,7 +213,11 @@ export function readPlan(
   const work = new Set(known.map(workOf));
   const parts: PlanPart[] = [];
   for (const one of suggested as unknown[]) {
-    if (!isObject(one) || !hasOnly(one, ['employee', 'title', 'description'])) {
+    if (
+      !isObject(one) ||
+      !hasOnly(one, PART_FIELDS) ||
+      one.number !== parts.length + 1
+    ) {
       return undefined;
     }
     const assignee = planning.candidates.find(
@@ -181,15 +225,25 @@ export function readPlan(
     );
     const title = readText(one.title, LONGEST_TITLE);
     const description = readText(one.description, LONGEST_PART);
+    const needs = readNeeds(one.uses_results_of, planning.limits.mostNeeds);
     if (!assignee || !title || /[\t\n]/.test(title) || !description) {
       return undefined;
     }
+    if (!needs) return undefined;
     const position = parts.length;
-    const part = { position, assigneeId: assignee.id, title, description };
+    const part = {
+      position,
+      assigneeId: assignee.id,
+      title,
+      description,
+      ...(needs.length > 0 && { needs }),
+    };
     if (work.has(workOf(part))) return undefined;
     work.add(workOf(part));
     parts.push(part);
   }
+  // Unknown parts and circles.
+  if (!canBeOrdered(needsOf(parts))) return undefined;
   return parts.length + questions.length > 0 ? { parts, questions } : undefined;
 }
 
@@ -200,8 +254,12 @@ export const planText = (
 ): string =>
   [
     ...parts.map(
-      ({ position, assigneeId, title, description }) =>
-        `${String(position + 1)}. ${nameOf(assigneeId)}: ${title}\n${description}`,
+      ({ position, assigneeId, title, description, needs = [] }) =>
+        `${String(position + 1)}. ${nameOf(assigneeId)}: ${title}${
+          needs.length > 0
+            ? ` (← ${needs.map((one) => one + 1).join(', ')})`
+            : ''
+        }\n${description}`,
     ),
     ...questions.map((question) => `- ${question}`),
   ].join('\n\n');

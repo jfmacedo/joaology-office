@@ -1,6 +1,13 @@
 import { isAiProblem, type AiProblem } from './ai.ts';
 import type { ChatLanguage } from './chat.ts';
-import { isPlan, isPlanState, type Plan, type PlanState } from './missions.ts';
+import {
+  isAgentMessage,
+  isPlan,
+  isPlanState,
+  type AgentMessage,
+  type Plan,
+  type PlanState,
+} from './missions.ts';
 
 /**
  * `GET` lists the tasks and `POST` adds one. Below it, by the task's ID:
@@ -36,7 +43,8 @@ export const LONGEST_DESCRIPTION = 4_000;
  * Every allowed change of state. Nothing leaves `completed`, and only a
  * running task gets there. A running task goes back to `queued` only when a
  * restart has interrupted it. A task that was planned with the team waits for
- * its parts, and for the CEO when none of them goes on by itself.
+ * its parts, and for the CEO when none of them goes on by itself. A part waits
+ * in the same way for the other parts whose results it needs.
  */
 const TRANSITIONS: Readonly<Record<TaskState, readonly TaskState[]>> = {
   draft: ['queued', 'cancelled'],
@@ -46,8 +54,8 @@ const TRANSITIONS: Readonly<Record<TaskState, readonly TaskState[]>> = {
   waiting_input: ['queued', 'waiting_dependency', 'cancelled'],
   awaiting_approval: ['cancelled'],
   completed: [],
-  failed: ['queued'],
-  cancelled: ['queued'],
+  failed: ['queued', 'waiting_dependency'],
+  cancelled: ['queued', 'waiting_dependency'],
 };
 
 export const canBecome = (from: TaskState, to: TaskState) =>
@@ -70,15 +78,32 @@ export const canEdit = (task: Pick<Task, 'state' | 'plan'>) =>
 /**
  * Why a task has stopped or waits. `cut_off` reached the length limit, and
  * `interrupted` was running when the backend ended. With `invalid_plan` the
- * model has suggested something that can't be used.
+ * model has suggested something that can't be used. The others are for parts:
+ * one that they need has stopped (`dependency`), nobody may give this employee
+ * the work any more (`not_allowed`), or a needed result can't be given: a memory
+ * behind it was deleted or taken away from this employee (`memory_revoked`), it
+ * looks like a secret (`not_shared`), or it is damaged (`unreadable`).
  */
 export type TaskProblem =
-  AiProblem | 'cut_off' | 'interrupted' | 'invalid_plan';
+  | AiProblem
+  | 'cut_off'
+  | 'interrupted'
+  | 'invalid_plan'
+  | 'dependency'
+  | 'not_allowed'
+  | 'memory_revoked'
+  | 'not_shared'
+  | 'unreadable';
 
 export const isTaskProblem = (value: unknown): value is TaskProblem =>
   value === 'cut_off' ||
   value === 'interrupted' ||
   value === 'invalid_plan' ||
+  value === 'dependency' ||
+  value === 'not_allowed' ||
+  value === 'memory_revoked' ||
+  value === 'not_shared' ||
+  value === 'unreadable' ||
   isAiProblem(value);
 
 /** What the CEO decides about a task. */
@@ -121,6 +146,8 @@ export interface Task extends TaskContent {
     missionId: string;
     /** 1 for a part of that task, 2 for a part of a part. */
     depth: number;
+    /** The parts of the same plan that must be completed first. */
+    needs?: readonly string[];
   };
   createdAt: number;
   updatedAt: number;
@@ -158,6 +185,8 @@ export interface TaskDetails {
   plan?: Plan;
   /** The tasks that came from its accepted plan. */
   parts?: readonly Task[];
+  /** What colleagues have contributed to the latest attempt. */
+  messages?: readonly AgentMessage[];
 }
 
 export const isOverdue = (
@@ -194,7 +223,10 @@ export function isTask(value: unknown): value is Task {
       (isObject(value.part) &&
         typeof value.part.parentId === 'string' &&
         typeof value.part.missionId === 'string' &&
-        typeof value.part.depth === 'number')) &&
+        typeof value.part.depth === 'number' &&
+        (value.part.needs === undefined ||
+          (Array.isArray(value.part.needs) &&
+            value.part.needs.every((one) => typeof one === 'string'))))) &&
     typeof value.createdAt === 'number' &&
     typeof value.updatedAt === 'number'
   );
@@ -232,6 +264,8 @@ export function isTaskDetails(value: unknown): value is TaskDetails {
     value.executions.every(isExecution) &&
     (value.plan === undefined || isPlan(value.plan)) &&
     (value.parts === undefined ||
-      (Array.isArray(value.parts) && value.parts.every(isTask)))
+      (Array.isArray(value.parts) && value.parts.every(isTask))) &&
+    (value.messages === undefined ||
+      (Array.isArray(value.messages) && value.messages.every(isAgentMessage)))
   );
 }

@@ -703,6 +703,9 @@ export const ptBR: Messages = {
       `${name} recebeu uma parte de um plano: ${task}`,
     'task-parts-ended': (name, task) =>
       `Todas as partes terminaram: ${task} (${name})`,
+    'task-ready': (name, task) => `${name} pode continuar com ${task}`,
+    'task-blocked': (name, task) =>
+      `${name} não pode continuar com ${task}. Espera por você`,
   },
 
   fileEvents: {
@@ -773,6 +776,16 @@ export const ptBR: Messages = {
         'Primeiro o funcionário sugere como dividir isto entre a equipe. Nada começa antes de você aceitar o plano. Memórias privadas não são usadas, porque outros leem os textos.',
       title: 'Plano sugerido',
       help: 'Desmarque as partes que você não quer. As partes aceitas viram tarefas e começam logo.',
+      helpLinked:
+        'Uma parte que precisa de outra é escolhida junto com ela e espera pelo resultado.',
+      needs: (titles) => `Precisa antes de: ${titles}`,
+      needed: 'Precisa antes de',
+      contributions: 'Usado de colegas',
+      contributionsHelp:
+        'Foi exatamente isto que o funcionário recebeu na última tentativa.',
+      from: (name) => `De ${name}`,
+      shortened: 'Incompleto. Marcas no texto mostram onde e por quê.',
+      incomplete: 'incompleto',
       questions: 'Perguntas em aberto',
       answer:
         'Para responder, edite a descrição da tarefa e peça um novo plano.',
@@ -797,6 +810,16 @@ export const ptBR: Messages = {
       too_long: 'Isto é longo demais para o modelo. Encurte a descrição.',
       invalid_plan:
         'O plano sugerido não pôde ser usado, então nada foi criado. Peça um novo plano ou descreva a tarefa com mais clareza.',
+      dependency:
+        'Uma parte de que esta precisa parou. Inicie aquela parte de novo ou cancele esta.',
+      not_allowed:
+        'As permissões não permitem mais este trabalho para este funcionário. Escolha outra pessoa ou cancele.',
+      memory_revoked:
+        'Uma memória usada nesta parte, ou em um resultado de que ela precisa, foi apagada ou não é mais permitida para este funcionário. Escolha alguém que possa usá-la ou cancele esta parte.',
+      not_shared:
+        'Um resultado de que esta parte precisa parece um segredo, então não foi dado a este funcionário.',
+      unreadable:
+        'Um resultado de que esta parte precisa está danificado e não pode ser lido.',
     },
     failures: {
       signed_out: 'Sua sessão terminou. Entre novamente.',
@@ -807,7 +830,8 @@ export const ptBR: Messages = {
       too_many:
         'Há tarefas abertas demais. Conclua ou cancele algumas primeiro.',
       not_allowed:
-        'Este funcionário não pode dividir a tarefa assim. As permissões ou os limites não permitem.',
+        'As permissões ou os limites não permitem isto para este funcionário.',
+      blocked: 'Uma parte de que esta precisa parou. Inicie aquela primeiro.',
     },
     attemptStates: {
       running: 'em execução',

@@ -52,6 +52,8 @@ export const API_ERRORS = [
   'no_access',
   /** Prepared, but it can't be chosen yet. */
   'not_available',
+  /** Something that it needs has to be done first. */
+  'dependency_open',
   'not_authenticated',
   'not_found',
   /** All AI work is stopped until the CEO resumes it. */
