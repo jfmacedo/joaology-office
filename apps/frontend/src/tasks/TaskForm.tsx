@@ -2,15 +2,21 @@ import {
   LONGEST_DESCRIPTION,
   LONGEST_TITLE,
   PRIORITIES,
+  type Delegates,
   type Task,
 } from '@office/shared';
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { Dialog } from '../app/Dialog.tsx';
 import { SessionContext } from '../auth/useSession.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
 import { GROUPS } from '../people/roster.ts';
-import { addTask, changeTask, type TaskFailure } from '../services/tasks.ts';
+import {
+  addTask,
+  changeTask,
+  loadDelegates,
+  type TaskFailure,
+} from '../services/tasks.ts';
 import { fromDateField, toDateField } from './dates.ts';
 import { taskStore } from './taskStore.ts';
 
@@ -36,7 +42,22 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
     assigneeId: task?.assigneeId ?? assigneeId,
     priority: task?.priority ?? 'medium',
     due: toDateField(task?.dueAt ?? null),
+    coordinate: task?.coordinate === true,
   });
+  /** Missing until the backend has said who can plan with whom. */
+  const [delegates, setDelegates] = useState<readonly Delegates[]>();
+  useEffect(() => {
+    let left = false;
+    void loadDelegates().then((answer) => {
+      if (!left) setDelegates(answer);
+    });
+    return () => {
+      left = true;
+    };
+  }, []);
+  const canPlan = delegates?.some(
+    ({ agentId }) => agentId === content.assigneeId,
+  );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<TaskFailure>();
   const change = (part: Partial<typeof content>) => {
@@ -50,7 +71,8 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
     if (busy) return;
     setBusy(true);
     const { due, ...others } = content;
-    const texts = { ...others, dueAt: fromDateField(due) };
+    const coordinate = others.coordinate && canPlan !== false;
+    const texts = { ...others, coordinate, dueAt: fromDateField(due) };
     const answer = await (task
       ? changeTask(task.id, { ...texts, version }, csrfToken)
       : addTask({ ...texts, id, language: locale, start }, csrfToken));
@@ -153,7 +175,25 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
             />
           </label>
         </div>
-        <p className="secondary">{t.tasks.onlyText}</p>
+        {canPlan && (
+          <label className="task-choice">
+            <input
+              type="checkbox"
+              name="coordinate"
+              checked={content.coordinate}
+              aria-describedby="coordinate-help"
+              onChange={({ target }) => {
+                change({ coordinate: target.checked });
+              }}
+            />
+            {t.tasks.plan.choose}
+          </label>
+        )}
+        <p className="secondary" id="coordinate-help">
+          {canPlan && content.coordinate
+            ? t.tasks.plan.chooseHelp
+            : t.tasks.onlyText}
+        </p>
         {paused && !task && <p className="secondary">{t.tasks.pausedHelp}</p>}
         <div role="alert" className="problem">
           {failure && t.tasks.failures[failure]}

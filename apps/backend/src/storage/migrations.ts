@@ -24,6 +24,9 @@ export const resultPlace = (executionId: string) => [
   'result',
 ];
 
+/** The same for the parts and questions of a plan. */
+export const planPlace = (planId: string) => ['task_plans', planId, 'content'];
+
 /** The same for a file. Its content is not in the database. */
 export const filePlace = (fileId: string, column: 'path' | 'checksum') => [
   'files',
@@ -662,4 +665,49 @@ export const MIGRATIONS: readonly Migration[] = [
   `,
   // Every message in a row of its own (P15).
   separateMessages,
+  // Plans (P16). What a model has suggested for a task, encrypted, and what the
+  // CEO decided. A part becomes a task only once, which the last index ensures.
+  // The depth has a wide limit here. The one that counts is in the code.
+  `
+  CREATE TABLE task_plans (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    -- The attempt that suggested it, with its model.
+    execution_id TEXT NOT NULL UNIQUE REFERENCES task_executions (id),
+    status TEXT NOT NULL CHECK (status IN
+      ('proposed', 'incomplete', 'accepted', 'rejected', 'replaced')),
+    -- Who had to agree. Only the CEO's review exists.
+    autonomy TEXT NOT NULL CHECK (autonomy IN ('review', 'automatic')),
+    content BLOB NOT NULL CHECK (length(content) > 29),
+    decided_by TEXT,
+    decided_at INTEGER,
+    created_at INTEGER NOT NULL,
+    CHECK ((status IN ('accepted', 'rejected')) = (decided_at IS NOT NULL)),
+    CHECK ((decided_by IS NULL) = (decided_at IS NULL))
+  ) STRICT;
+
+  CREATE INDEX plans_by_task ON task_plans (task_id);
+  CREATE UNIQUE INDEX one_open_plan ON task_plans (task_id)
+    WHERE status IN ('proposed', 'incomplete');
+  CREATE UNIQUE INDEX one_accepted_plan ON task_plans (task_id)
+    WHERE status = 'accepted';
+
+  ALTER TABLE tasks ADD COLUMN coordinate INTEGER NOT NULL DEFAULT 0
+    CHECK (coordinate IN (0, 1));
+  ALTER TABLE tasks ADD COLUMN parent_id TEXT REFERENCES tasks (id);
+  ALTER TABLE tasks ADD COLUMN mission_id TEXT REFERENCES tasks (id);
+  ALTER TABLE tasks ADD COLUMN depth INTEGER NOT NULL DEFAULT 0
+    CHECK (depth BETWEEN 0 AND 10 AND (depth = 0) = (parent_id IS NULL)
+      AND (parent_id IS NULL) = (mission_id IS NULL) AND parent_id IS NOT id);
+  ALTER TABLE tasks ADD COLUMN plan_id TEXT REFERENCES task_plans (id);
+  ALTER TABLE tasks ADD COLUMN plan_position INTEGER
+    -- Without NULL as a result, which would count as correct.
+    CHECK (coalesce(plan_position, 0) >= 0
+      AND (plan_position IS NULL) = (plan_id IS NULL)
+      AND (plan_id IS NULL) = (parent_id IS NULL));
+
+  CREATE INDEX tasks_by_parent ON tasks (parent_id);
+  CREATE INDEX tasks_by_mission ON tasks (mission_id);
+  CREATE UNIQUE INDEX one_task_per_part ON tasks (plan_id, plan_position);
+  `,
 ];

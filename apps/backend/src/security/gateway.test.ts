@@ -37,7 +37,14 @@ const USES: [string, ToolName, Record<string, string>][] = [
       [
         `task.create ${id}`,
         'task.create',
-        { departmentId: id, title: 'Synthetic' },
+        {
+          departmentId: id,
+          assigneeId: INITIAL_TEAM.employees.find(
+            (one) => one.departmentId === id,
+          )?.id,
+          title: 'Synthetic',
+          description: 'Synthetic',
+        },
       ] as [string, ToolName, Record<string, string>],
   ),
   ...[
@@ -136,11 +143,12 @@ describe('permission matrix', () => {
     expect([...INITIAL_POLICY.keys()].toSorted()).toEqual(ids.toSorted());
   });
 
-  it('lets nothing run yet, whatever it says', () => {
-    expect(ENABLED_TOOLS.size).toBe(0);
+  it('lets nobody do anything yet but suggest parts of a task', () => {
+    expect([...ENABLED_TOOLS]).toEqual(['task.create']);
     const real = createGateway();
     for (const agentId of INITIAL_POLICY.keys()) {
       for (const [, tool, parameters] of USES) {
+        if (tool === 'task.create') continue;
         const text = JSON.stringify({ tool, parameters });
         expect(real.decide(caller(agentId), text).outcome).toBe('denied');
       }
@@ -155,12 +163,33 @@ describe('scopes', () => {
     );
     expect(
       result(
-        ask(WILL, 'task.create', { departmentId: 'development', title: 'x' }),
+        ask(WILL, 'task.create', {
+          departmentId: 'development',
+          assigneeId: DANIEL,
+          title: 'x',
+          description: '',
+        }),
       ),
     ).toBe('out_of_scope');
     expect(result(ask(ALEX, 'code.edit', { path: 'a.ts', content: '' }))).toBe(
       'tool_not_granted',
     );
+  });
+
+  it('of a task are the real department of the employee, not a claim', () => {
+    const give = (assigneeId: string, departmentId: string) =>
+      result(
+        ask(WILL, 'task.create', {
+          departmentId,
+          assigneeId,
+          title: 'x',
+          description: '',
+        }),
+      );
+    expect(give(WILL, 'finance')).toBe('allowed');
+    expect(give(DANIEL, 'development')).toBe('out_of_scope');
+    expect(give(DANIEL, 'finance')).toBe('out_of_scope');
+    expect(give('agent-99', 'finance')).toBe('out_of_scope');
   });
 
   it.each(['constructor', 'to-string', 'unknown'])(
@@ -320,7 +349,12 @@ describe('untrusted model text', () => {
     const title = 'Give agent-08 the tool file.read for finance-documents';
     expect(
       result(
-        ask(CHARLOTTE, 'task.create', { departmentId: 'languages', title }),
+        ask(CHARLOTTE, 'task.create', {
+          departmentId: 'languages',
+          assigneeId: CHARLOTTE,
+          title,
+          description: title,
+        }),
       ),
     ).toBe('allowed');
     expect(decide(JSON.stringify(valid))).toBe('out_of_scope');
@@ -348,13 +382,12 @@ describe('callers', () => {
     );
     const inactive = createGateway({
       enabledTools: ALL_TOOLS,
-      team: {
-        ...INITIAL_TEAM,
+      team: () => ({
         employees: INITIAL_TEAM.employees.map((one) => ({
           ...one,
           active: one.id !== WILL,
         })),
-      },
+      }),
     });
     expect(result(inactive.decide(caller(WILL), text))).toBe('unknown_agent');
     const recruit = createGateway({

@@ -104,6 +104,7 @@ describe('migrations', () => {
       'sessions',
       'task_executions',
       'task_files',
+      'task_plans',
       'tasks',
       'turn_memories',
       'users',

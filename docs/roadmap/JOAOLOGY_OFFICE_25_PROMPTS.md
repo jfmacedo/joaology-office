@@ -464,6 +464,7 @@ Implement P16: Agent orchestration and communication for Joaology Office. Read C
 Checkpoint A — feat: implement agent orchestration and bounded delegation
 - S06-01: implement agent orchestrator. Checks: Validate model-proposed plan with deterministic task orchestrator; invalid plan and missing data tests.
 - S06-02: implement bounded task delegation. Checks: Bound parent-child delegation, max depth/children and scope intersection; test denied scope and limit.
+- Built with the CEO's review of every plan, see [Missions](../architecture/ARCHITECTURE.md#missions) and [OD-24](OPEN_DECISIONS.md#od-24-how-employees-plan-and-delegate).
 - Proposed owner commit: feat: implement agent orchestration and bounded delegation
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

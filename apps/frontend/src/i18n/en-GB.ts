@@ -702,6 +702,18 @@ export const enGB = {
       `The backend was restarted. ${name} writes ${task} once more`,
     'task-interrupted': (name: string, task: string) =>
       `The backend was restarted. ${task} (${name}) waits for you`,
+    'task-planned': (name: string, task: string) =>
+      `${name} suggests a plan for ${task}`,
+    'task-unclear': (name: string, task: string) =>
+      `${name} has questions about ${task}`,
+    'task-plan-accepted': (name: string, task: string) =>
+      `You accepted the plan for ${task} (${name})`,
+    'task-plan-rejected': (name: string, task: string) =>
+      `You rejected the plan for ${task} (${name})`,
+    'task-delegated': (name: string, task: string) =>
+      `${name} got a part of a plan: ${task}`,
+    'task-parts-ended': (name: string, task: string) =>
+      `All parts of ${task} have ended (${name})`,
   },
 
   /** What the CEO did with a file. */
@@ -766,6 +778,26 @@ export const enGB = {
     unnamed: 'a task',
     inProgressHelp: 'Tasks that an employee works on now',
     completedHelp: 'Tasks that have a complete result',
+    /** Dividing a task among the team. */
+    plan: {
+      choose: 'Plan with the team',
+      chooseHelp:
+        'The employee first suggests how to divide this among the team. Nothing starts before you accept the plan. Private memories are not used, because others read the texts.',
+      title: 'Suggested plan',
+      help: 'Remove the tick from parts that you don’t want. Accepted parts become tasks and start at once.',
+      questions: 'Open questions',
+      answer:
+        'To answer, edit the description of the task and let it be planned again.',
+      accept: 'Accept plan',
+      reject: 'Reject plan',
+      again: 'Plan again',
+      parts: 'Parts',
+      partOf: (title: string) => `Part of “${title}”`,
+      waits: 'A plan waits for your decision.',
+      unclear: 'There are questions before this can be planned.',
+      ended:
+        'No part goes on by itself. Open the parts to read the results or to start one again.',
+    },
     /** Why it has stopped or waits. */
     problems: {
       paused: 'Stopped by the emergency pause. Start it when you are ready.',
@@ -776,6 +808,8 @@ export const enGB = {
       cut_off:
         'The result reached the length limit. Ask for less, or split the task.',
       too_long: 'This is too long for the model. Shorten the description.',
+      invalid_plan:
+        'The suggested plan could not be used, so nothing was created. Plan it again, or describe the task more clearly.',
     },
     /** Why the backend didn't do it. */
     failures: {
@@ -785,6 +819,8 @@ export const enGB = {
         'The task has changed meanwhile. Close this and check it again.',
       paused: 'The office is paused.',
       too_many: 'There are too many open tasks. Finish or cancel some first.',
+      not_allowed:
+        'This employee can’t divide the task like this. The permissions or the limits don’t allow it.',
     },
     attemptStates: {
       running: 'running',

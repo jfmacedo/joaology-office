@@ -1697,6 +1697,52 @@ time {
   white-space: pre-wrap;
 }
 
+.task-form .task-choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.task-form .task-choice input {
+  width: auto;
+}
+
+.plan,
+.plan-parts,
+.plan-parts li {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.plan-parts,
+.plan-questions {
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.plan-parts {
+  list-style: none;
+}
+
+.plan-parts li {
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--sidebar);
+}
+
+.plan-parts label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.plan-questions {
+  padding-left: 1.25rem;
+}
+
 .task-history {
   display: grid;
   gap: 0.4rem;

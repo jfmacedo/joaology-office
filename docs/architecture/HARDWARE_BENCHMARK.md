@@ -326,6 +326,19 @@ Measured on 30 December 2026 in Chrome at 1440 × 900, with synthetic data:
 - With 100,000 stored requests to the AI, the figures since the beginning took about 110 ms, and those of one day 5 ms.
 - For three real tasks, the counted time and the times of the attempts differed by 3 ms in 89 seconds.
 
+### Plans for the team
+
+Measured on 31 December 2026 for P16 A, through the office's own API with invented tasks, `qwen3:4b-instruct` and one run of each. The first time includes loading the model.
+
+| Task | Time | Result |
+|---|---|---|
+| A weekend in Lisbon, with three wishes | 47 s | Three parts, for Will, Paul and Charlotte, as one would expect |
+| A lesson about passwords, in Portuguese | 21 s | One part for Charlotte, although it belongs to Julia or Alex. Written in Portuguese |
+| Two ways to save, planned by Will | 30 s | One part for Paul, although Will could do it. The model invented the interest rates |
+| "Organise the thing we need for then" | 12 s | No parts, but five questions |
+
+All four answers had the right form. Two of the three plans were weak, so the CEO's review matters. Four runs say little about how often that happens.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

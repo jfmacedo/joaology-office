@@ -11,12 +11,11 @@ import {
   type Caller,
   type Decision,
   type DenialReason,
+  type Gateway,
 } from '../security/gateway.ts';
 
 /** Few enough to read. More are refused. */
 const MOST_PENDING = 20;
-
-type Gateway = ReturnType<typeof createGateway>;
 
 export type Proposal =
   | Exclude<Decision, { outcome: 'denied' }>

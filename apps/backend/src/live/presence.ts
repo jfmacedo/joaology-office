@@ -30,6 +30,8 @@ function outcomeOf(event: LiveEvent): (Outcome & { agentId: string }) | void {
   switch (activity.event) {
     case 'request-answered':
     case 'task-completed':
+    case 'task-planned':
+    case 'task-unclear':
       return { agentId, state: 'completed' };
     case 'request-cancelled':
     case 'task-cancelled':

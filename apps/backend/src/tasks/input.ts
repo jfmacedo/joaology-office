@@ -4,6 +4,7 @@ import {
   LONGEST_TITLE,
   PRIORITIES,
   type NewTask,
+  type PlanAcceptance,
   type TaskChange,
   type TaskContent,
 } from '@office/shared';
@@ -24,7 +25,7 @@ const HIDDEN = /[^\P{Cc}\t\n]/u;
 type Reader = (value: unknown) => unknown;
 
 /** The checked value of each part, or undefined if it is wrong. */
-const READERS: { [Name in keyof TaskContent]: Reader } = {
+const READERS: { [Name in keyof TaskContent]-?: Reader } = {
   title(value) {
     if (typeof value !== 'string') return undefined;
     const text = value.normalize('NFC').trim();
@@ -48,7 +49,10 @@ const READERS: { [Name in keyof TaskContent]: Reader } = {
       Number(value) < LATEST_DEADLINE)
       ? value
       : undefined,
+  coordinate: (value) => (typeof value === 'boolean' ? value : undefined),
 };
+/** A new task needs all of these. */
+const NEEDED = Object.keys(READERS).filter((name) => name !== 'coordinate');
 
 function readContent(
   given: Record<string, unknown>,
@@ -78,7 +82,7 @@ export function readNewTask(value: unknown): NewTask | undefined {
     !spoken ||
     typeof start !== 'boolean' ||
     !content ||
-    Object.keys(content).length !== Object.keys(READERS).length
+    !NEEDED.every((name) => Object.hasOwn(content, name))
   ) {
     return undefined;
   }
@@ -98,4 +102,21 @@ export function readTaskChange(value: unknown): TaskChange | undefined {
   if (!content || Object.keys(content).length === 0) return undefined;
   const seen = readVersion({ version });
   return seen === undefined ? undefined : { ...content, version: seen };
+}
+
+export function readPlanId(value: unknown): string | undefined {
+  const { planId, ...others } = asObject(value);
+  return isId(planId) && Object.keys(others).length === 0 ? planId : undefined;
+}
+
+export function readAcceptance(value: unknown): PlanAcceptance | undefined {
+  const { parts, ...others } = asObject(value);
+  const planId = readPlanId(others);
+  const isValid =
+    Array.isArray(parts) &&
+    parts.length > 0 &&
+    parts.length <= 100 &&
+    new Set(parts).size === parts.length &&
+    parts.every((one) => Number.isSafeInteger(one) && Number(one) >= 0);
+  return planId && isValid ? { planId, parts: parts as number[] } : undefined;
 }

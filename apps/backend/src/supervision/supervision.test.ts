@@ -108,7 +108,7 @@ describe('approvals', () => {
   });
 
   it('never override a refusal of the gateway', () => {
-    expect(ENABLED_TOOLS.size).toBe(0);
+    expect(ENABLED_TOOLS.has('email.send')).toBe(false);
     const off = approvalsWith({ enabled: false }).approvals;
     expect(off.propose(caller, email('a@example.com'))).toEqual({
       outcome: 'denied',

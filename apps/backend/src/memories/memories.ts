@@ -474,6 +474,31 @@ export function createMemories({
       }, []),
 
     /**
+     * For work that others will read. Only what every one of them may use, so
+     * that nothing private comes out in a text. The private memories of the
+     * others are not even opened.
+     */
+    recallShared: (
+      agentIds: readonly string[],
+      message: string,
+    ): readonly Recalled[] =>
+      safely(() => {
+        const readers = [...new Set(agentIds)].map((id) => roster.find(id));
+        const [first] = readers;
+        if (!first) return [];
+        const alone = readers.length === 1;
+        const rows = selectFor
+          .all({ agent: first.id, department: first.departmentId })
+          .filter((row) => alone || row.owner_agent_id === null);
+        const usable = readRows(rows).filter(({ audience }) =>
+          readers.every((one) => one && mayUse(audience, one)),
+        );
+        return chooseRelevant(usable, message).map(
+          ({ id, version, kind, text }) => ({ id, version, kind, text }),
+        );
+      }, []),
+
+    /**
      * What was given before, without what was changed, deleted or taken away
      * since then.
      */

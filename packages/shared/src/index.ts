@@ -207,6 +207,20 @@ export {
   type Control,
 } from './supervision.ts';
 export {
+  DELEGATES_PATH,
+  isDelegatesList,
+  isPlan,
+  isPlanState,
+  LONGEST_PART,
+  PLAN_PATH,
+  PLAN_STATES,
+  type Delegates,
+  type Plan,
+  type PlanAcceptance,
+  type PlanPart,
+  type PlanState,
+} from './missions.ts';
+export {
   canBecome,
   canCancel,
   canEdit,

@@ -1,11 +1,16 @@
 import {
   CSRF_HEADER,
+  DELEGATES_PATH,
   isApiError,
+  isDelegatesList,
   isTask,
   isTaskDetails,
   isTaskList,
+  PLAN_PATH,
   TASKS_PATH,
+  type Delegates,
   type NewTask,
+  type PlanAcceptance,
   type Task,
   type TaskChange,
   type TaskDetails,
@@ -13,7 +18,13 @@ import {
 
 /** `outdated`: it changed meanwhile, for example in another window. */
 export type TaskFailure =
-  'signed_out' | 'unreachable' | 'outdated' | 'paused' | 'too_many';
+  | 'signed_out'
+  | 'unreachable'
+  | 'outdated'
+  | 'paused'
+  | 'too_many'
+  /** The employee can't divide this task, or no longer in this way. */
+  | 'not_allowed';
 
 async function failureOf(response: Response): Promise<TaskFailure> {
   const { status } = response;
@@ -22,9 +33,9 @@ async function failureOf(response: Response): Promise<TaskFailure> {
   if (status === 423) return 'paused';
   if (status !== 409) return 'unreachable';
   const body: unknown = await response.json();
-  return isApiError(body) && body.error === 'too_many_tasks'
-    ? 'too_many'
-    : 'outdated';
+  if (!isApiError(body)) return 'outdated';
+  if (body.error === 'too_many_tasks') return 'too_many';
+  return body.error === 'not_available' ? 'not_allowed' : 'outdated';
 }
 
 /** The answer, checked, or why there is none. */
@@ -79,3 +90,21 @@ export const startTask = ({ id, version }: Task, csrfToken: string) =>
 
 export const cancelTask = (id: string, csrfToken: string) =>
   send('POST', `/${id}/cancel`, {}, csrfToken);
+
+/** Who can plan with whom. Undefined if that isn't known. */
+export async function loadDelegates(): Promise<
+  readonly Delegates[] | undefined
+> {
+  const answer = await ask(DELEGATES_PATH, isDelegatesList);
+  return typeof answer === 'string' ? undefined : answer.delegates;
+}
+
+/** Exactly the parts that were shown and chosen. */
+export const acceptPlan = (
+  id: string,
+  acceptance: PlanAcceptance,
+  csrfToken: string,
+) => send('POST', `/${id}${PLAN_PATH}/accept`, acceptance, csrfToken);
+
+export const rejectPlan = (id: string, planId: string, csrfToken: string) =>
+  send('POST', `/${id}${PLAN_PATH}/reject`, { planId }, csrfToken);

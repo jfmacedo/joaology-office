@@ -125,7 +125,7 @@ export function createOllama(address: string): AiProvider {
       return { version, digest };
     },
 
-    async generate({ model, messages, maxTokens }, signal, onText) {
+    async generate({ model, messages, maxTokens, schema }, signal, onText) {
       await findModel(model, signal);
       const response = await call('/api/chat', signal, {
         model,
@@ -134,6 +134,7 @@ export function createOllama(address: string): AiProvider {
         // Too long is an error. Otherwise the start would be lost silently.
         truncate: false,
         shift: false,
+        ...(schema && { format: schema }),
         options: {
           num_ctx: CONTEXT_TOKENS,
           num_predict: maxTokens,

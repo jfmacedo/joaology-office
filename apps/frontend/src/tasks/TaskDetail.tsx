@@ -3,7 +3,7 @@ import {
   canEdit,
   canStart,
   type Task,
-  type TaskExecution,
+  type TaskDetails,
 } from '@office/shared';
 import { use, useEffect, useState } from 'react';
 import { Dialog } from '../app/Dialog.tsx';
@@ -15,13 +15,18 @@ import { useControl } from '../live/liveStore.ts';
 import { SuggestMemories } from '../memories/SuggestMemories.tsx';
 import { findPerson } from '../people/roster.ts';
 import {
+  acceptPlan,
   cancelTask,
   loadTask,
+  rejectPlan,
   startTask,
   type TaskFailure,
 } from '../services/tasks.ts';
+import { PartList, PartOf, PlanReview } from './PlanParts.tsx';
 import { taskStore } from './taskStore.ts';
-import { Deadline, taskProblemText, useNow } from './TaskParts.tsx';
+import { Deadline, planNote, taskProblemText, useNow } from './TaskParts.tsx';
+
+type TaskExecution = TaskDetails['executions'][number];
 
 /** The latest text, and whether it is all of it. */
 function Result({ execution }: { execution: TaskExecution }) {
@@ -86,10 +91,11 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
   const { csrfToken, refresh } = use(SessionContext);
   const paused = useControl()?.paused === true;
   const now = useNow();
-  const [executions, setExecutions] = useState<readonly TaskExecution[]>();
+  const [details, setDetails] = useState<TaskDetails>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<TaskFailure>();
   const { id, version, state, title, description, assigneeId, priority } = task;
+  const { executions, plan, parts } = details ?? {};
 
   // Again after every change, because an attempt may have ended.
   useEffect(() => {
@@ -100,9 +106,11 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
         setFailure(answer);
         return;
       }
-      setExecutions(answer.executions);
+      setDetails(answer);
       setFailure(undefined);
-      taskStore.apply(answer.task);
+      for (const one of [answer.task, ...(answer.parts ?? [])]) {
+        taskStore.apply(one);
+      }
     });
     return () => {
       left = true;
@@ -122,8 +130,12 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
     if (answer === 'signed_out') await refresh();
   };
 
-  const reason = taskProblemText(t, task);
-  const withResult = executions?.find(({ result }) => result);
+  const reason = taskProblemText(t, task) ?? planNote(t, task);
+  // A plan is shown below, and is no result.
+  const withResult = task.coordinate
+    ? undefined
+    : executions?.find(({ result }) => result);
+  const isOpen = task.plan === 'proposed' || task.plan === 'incomplete';
   return (
     <Dialog title={title} className="task-dialog" onClose={onClose}>
       <div className="task-detail">
@@ -137,8 +149,28 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
           </span>
           <Deadline task={task} now={now} />
         </p>
+        {task.part && <PartOf parentId={task.part.parentId} />}
         {reason && <p className="chat-note">{reason}</p>}
         {description && <p className="task-text">{description}</p>}
+        {isOpen &&
+          plan &&
+          plan.state === task.plan &&
+          state === 'waiting_input' && (
+            <PlanReview
+              key={plan.id}
+              plan={plan}
+              busy={busy}
+              paused={paused}
+              onAccept={(chosen) => {
+                const acceptance = { planId: plan.id, parts: chosen };
+                void act(acceptPlan(id, acceptance, csrfToken));
+              }}
+              onReject={() => {
+                void act(rejectPlan(id, plan.id, csrfToken));
+              }}
+            />
+          )}
+        {parts && <PartList parts={parts} />}
         {withResult && <Result execution={withResult} />}
         <TaskFiles
           key={withResult?.attempt}
@@ -146,13 +178,16 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
           execution={withResult}
           onLeave={onClose}
         />
-        <SuggestMemories
-          key={assigneeId}
-          agentId={assigneeId}
-          name={findPerson(assigneeId, locale)?.name ?? ''}
-          source={{ type: 'task', taskId: id }}
-          onLeave={onClose}
-        />
+        {/* Only the CEO's own words can become a memory. */}
+        {!task.part && (
+          <SuggestMemories
+            key={assigneeId}
+            agentId={assigneeId}
+            name={findPerson(assigneeId, locale)?.name ?? ''}
+            source={{ type: 'task', taskId: id }}
+            onLeave={onClose}
+          />
+        )}
         {executions && executions.length > 0 && (
           <History executions={executions} />
         )}
@@ -162,7 +197,7 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
             {format.shortDateTime(new Date(task.createdAt))}
           </time>
         </p>
-        {paused && canStart(state) && (
+        {paused && (canStart(task) || isOpen) && (
           <p className="secondary">{t.tasks.pausedHelp}</p>
         )}
       </div>
@@ -184,21 +219,26 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
             {t.tasks.cancelTask}
           </button>
         )}
-        {canEdit(state) && (
+        {canEdit(task) && (
           <button type="button" onClick={onEdit}>
             {t.tasks.edit}
           </button>
         )}
-        {canStart(state) && (
+        {canStart(task) && (
           <button
             type="button"
-            className="primary"
+            // While a plan waits, accepting it is the main thing to do.
+            className={isOpen ? undefined : 'primary'}
             disabled={busy || paused}
             onClick={() => {
               void act(startTask(task, csrfToken));
             }}
           >
-            {executions?.length ? t.tasks.startAgain : t.tasks.start}
+            {task.coordinate && executions?.length
+              ? t.tasks.plan.again
+              : executions?.length
+                ? t.tasks.startAgain
+                : t.tasks.start}
           </button>
         )}
       </div>

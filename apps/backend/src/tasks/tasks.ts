@@ -1,5 +1,7 @@
 import type {
+  Delegates,
   NewTask,
+  PlanAcceptance,
   Task,
   TaskChange,
   TaskDetails,
@@ -7,11 +9,20 @@ import type {
 } from '@office/shared';
 import { instructionsFor, withReminders } from '../agents/instructions.ts';
 import type { Roster } from '../agents/roster.ts';
-import type { Ai } from '../ai/ai.ts';
-import { AiError, type AiMessage } from '../ai/provider.ts';
+import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
+import { AiError } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
 import type { Memories } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
+import { createDelegation } from '../missions/delegation.ts';
+import {
+  planMessages,
+  planSchema,
+  planText,
+  readPlan,
+} from '../missions/planning.ts';
+import { DELEGATION_RULES, type DelegationRules } from '../missions/rules.ts';
+import type { Gateway } from '../security/gateway.ts';
 import type { Storage } from '../storage/database.ts';
 import { createTaskStore, type Attempt, type TaskStore } from './taskStore.ts';
 
@@ -26,10 +37,13 @@ const ONLY_WRITES = true;
 interface TasksOptions {
   storage: Storage;
   ai: Pick<Ai, 'generate' | 'queue' | 'onQueueChange'>;
-  roster: Pick<Roster, 'find'>;
+  roster: Pick<Roster, 'find' | 'all'>;
+  /** Decides who may give work to whom. */
+  gateway: Gateway;
+  rules?: DelegationRules;
   live: Pick<Live, 'publish' | 'add'>;
   /** What the employees remember. Nothing without it. */
-  memories?: Pick<Memories, 'recall'> | undefined;
+  memories?: Pick<Memories, 'recall' | 'recallShared'> | undefined;
   isPaused: () => boolean;
   now?: (() => number) | undefined;
   onProblem?: ((problem: string) => void) | undefined;
@@ -46,17 +60,25 @@ interface Active {
 }
 
 export type TaskRefusal =
-  'not_found' | 'outdated' | 'office_paused' | 'too_many_tasks';
+  | 'not_found'
+  | 'outdated'
+  | 'office_paused'
+  | 'too_many_tasks'
+  /** This employee can't divide this task, or not in this way. */
+  | 'not_available';
 
 /**
  * The CEO's tasks. They are saved, and given to the AI one after the other,
- * so that a conversation can come in between. The result is only a text: it
- * never reaches the gateway or a tool.
+ * so that a conversation can come in between. The result is only a text. A plan
+ * for the team is checked by the gateway, and becomes tasks only when the CEO
+ * accepts it.
  */
 export function createTasks({
   storage,
   ai,
   roster,
+  gateway,
+  rules = DELEGATION_RULES,
   live,
   memories,
   isPaused,
@@ -64,6 +86,7 @@ export function createTasks({
   onProblem = () => {},
 }: TasksOptions) {
   const store: TaskStore = createTaskStore(storage, { now, onProblem });
+  const delegation = createDelegation({ roster, gateway, rules });
   let active: Active | undefined;
   /** Nothing runs before `start`, and nothing is saved after `stop`. */
   let open = false;
@@ -71,9 +94,13 @@ export function createTasks({
 
   const report = (task: Task, event?: TaskEvent, problem?: Task['problem']) => {
     live.publish({ type: 'task', task });
-    if (!event) return;
     const { id: taskId, assigneeId: agentId } = task;
-    live.add({ agentId, taskId, event, ...(problem && { problem }) });
+    if (event)
+      live.add({ agentId, taskId, event, ...(problem && { problem }) });
+    // Whatever was divided into this task may have changed with it.
+    for (const { task: parent, ended } of store.takeTouched()) {
+      report(parent, ended ? 'task-parts-ended' : undefined);
+    }
   };
 
   /** Started by the queue at the moment when the model is asked. */
@@ -97,7 +124,107 @@ export function createTasks({
     if (task) report(task, 'task-failed', task.problem);
   }
 
-  function messagesFor(task: Task): AiMessage[] {
+  /** The task and everything above it, up to the one of the CEO. */
+  function lineOf(task: Task, mission = store.mission(task)): Task[] {
+    const line = [task];
+    for (let at = task; at.part;) {
+      const { parentId } = at.part;
+      const parent = mission.find(({ id }) => id === parentId);
+      // Without the whole line, nobody can say what is allowed.
+      if (!parent || line.includes(parent)) throw new AiError('failed');
+      line.push(parent);
+      at = parent;
+    }
+    return line;
+  }
+
+  const roomIn = (mission: readonly Task[]) =>
+    rules.mostParts - mission.filter(({ part }) => part).length;
+
+  /** Whether this employee could divide this task now. */
+  function canCoordinate(task: Task): boolean {
+    const mission = store.mission(task);
+    return (
+      roomIn(mission) > 0 &&
+      delegation.canCoordinate(lineOf(task, mission), task.part?.depth ?? 0)
+    );
+  }
+
+  const textOf = ({ title, description }: Task) =>
+    [title, description].filter(Boolean).join('\n\n');
+
+  /**
+   * What is written in a mission is read by the others in it, so only
+   * memories count that all of them may use.
+   */
+  function recall(task: Task, others: readonly string[] = []) {
+    const text = textOf(task);
+    if (!task.part && !task.coordinate) {
+      return memories?.recall(task.assigneeId, text) ?? [];
+    }
+    const readers = store.mission(task).map(({ assigneeId }) => assigneeId);
+    return (
+      memories?.recallShared([task.assigneeId, ...readers, ...others], text) ??
+      []
+    );
+  }
+
+  /** Who could get a part now, and how many there can be. */
+  function planningFor(task: Task) {
+    const coordinator = roster.find(task.assigneeId);
+    if (!coordinator || !canCoordinate(task)) throw new AiError('failed');
+    const mission = store.mission(task);
+    return {
+      coordinator,
+      candidates: delegation.candidates(lineOf(task, mission)),
+      room: roomIn(mission),
+      limits: rules,
+      known: mission
+        .filter(({ part }) => part)
+        .map(({ assigneeId, title }) => ({ assigneeId, title })),
+    };
+  }
+
+  type Asked = Pick<AiJob, 'messages' | 'schema'>;
+
+  function plannedJob(task: Task): Asked {
+    const planning = planningFor(task);
+    const others = planning.candidates.map(({ id }) => id);
+    return {
+      schema: planSchema(planning),
+      messages: planMessages(
+        planning,
+        textOf(task),
+        store.languageOf(task.id) ?? 'en-GB',
+        recall(task, others),
+      ),
+    };
+  }
+
+  /** Checks the plan, and keeps it for the CEO. Nothing starts here. */
+  function finishPlan(attempt: Attempt, { text, model, simulated }: AiResult) {
+    const { task } = attempt;
+    const origin = { model, simulated };
+    const planning = planningFor(task);
+    const plan = readPlan(text, planning, planning.known);
+    const line = lineOf(task);
+    if (!plan?.parts.every((part) => delegation.isAllowed(line, part))) {
+      fail(attempt, { ...origin, problem: 'invalid_plan' });
+      return;
+    }
+    const nameOf = (id: string) => roster.find(id)?.displayName ?? id;
+    const planned = store.finishPlan(
+      attempt,
+      plan,
+      rules.autonomyOf(task.assigneeId),
+      { ...origin, result: planText(plan, nameOf) },
+    );
+    if (!planned) return;
+    report(planned, plan.parts.length > 0 ? 'task-planned' : 'task-unclear');
+  }
+
+  function jobFor(task: Task): Asked {
+    if (task.coordinate) return plannedJob(task);
     const employee = roster.find(task.assigneeId);
     if (!employee) throw new AiError('failed');
     const { preferredLanguage } = employee;
@@ -105,43 +232,40 @@ export function createTasks({
       preferredLanguage === 'auto'
         ? store.languageOf(task.id)
         : preferredLanguage;
-    const text = [task.title, task.description].filter(Boolean).join('\n\n');
+    const text = textOf(task);
     const { content, usual } = withReminders(
       text,
       employee,
       language === 'pt-BR' ? 'pt' : 'en',
     );
-    return [
-      { role: 'system', content: instructionsFor(employee) },
-      {
-        role: 'user',
-        content: withMemories(
-          content,
-          memories?.recall(employee.id, text) ?? [],
-          usual,
-        ),
-      },
-    ];
+    return {
+      messages: [
+        { role: 'system', content: instructionsFor(employee) },
+        { role: 'user', content: withMemories(content, recall(task), usual) },
+      ],
+    };
   }
 
   async function work(task: Task, own: Active): Promise<void> {
     try {
-      const { text, complete, model, simulated } = await ai.generate({
+      const answer = await ai.generate({
         agentId: task.assigneeId,
         taskId: task.id,
-        messages: messagesFor(task),
+        ...jobFor(task),
         maxTokens: RESULT_TOKENS,
         signal: own.controller.signal,
         onStart: () => {
           begin(own);
         },
       });
+      const { text, complete, model, simulated } = answer;
       const { attempt } = own;
       if (!open || !attempt) return;
       const result = text.trim();
       const outcome = { result, model, simulated };
       if (!result) fail(attempt, { problem: 'failed', model, simulated });
       else if (!complete) fail(attempt, { ...outcome, problem: 'cut_off' });
+      else if (task.coordinate) finishPlan(attempt, answer);
       else {
         const done = store.finish(attempt, 'completed', outcome);
         if (done) report(done, 'task-completed');
@@ -216,12 +340,14 @@ export function createTasks({
   }
 
   function cancel(id: string): Task | TaskRefusal {
-    const task = store.cancel(id);
-    if (typeof task === 'string') return task;
-    withdraw(id);
-    report(task, 'task-cancelled');
+    const cancelled = store.cancel(id);
+    if (typeof cancelled === 'string') return cancelled;
+    for (const task of cancelled) {
+      withdraw(task.id);
+      report(task, 'task-cancelled');
+    }
     plan();
-    return task;
+    return cancelled[0] ?? 'not_found';
   }
 
   return {
@@ -231,7 +357,8 @@ export function createTasks({
     /** What the CEO has written for a task of this employee. */
     wordsOf(id: string, agentId: string): readonly string[] | undefined {
       const task = store.details(id)?.task;
-      return task?.assigneeId === agentId
+      // The words of a part come from a model.
+      return task?.assigneeId === agentId && !task.part
         ? [task.title, task.description].filter(Boolean)
         : undefined;
     },
@@ -241,6 +368,9 @@ export function createTasks({
     add(task: NewTask): Task | TaskRefusal {
       if (task.start && isPaused()) return 'office_paused';
       if (!roster.find(task.assigneeId)) return 'not_found';
+      if (task.coordinate && !delegation.canCoordinate([task], 0)) {
+        return 'not_available';
+      }
       const result = store.add(task);
       if (typeof result === 'string') return result;
       if (result.added) {
@@ -254,6 +384,20 @@ export function createTasks({
       if (change.assigneeId !== undefined && !roster.find(change.assigneeId)) {
         return 'not_found';
       }
+      const before = store.find(id);
+      const { assigneeId, coordinate } = { ...before, ...change };
+      // Only if this is what changes, so that the rest can still be edited.
+      const isNew =
+        change.coordinate === true || change.assigneeId !== undefined;
+      if (
+        before &&
+        assigneeId &&
+        coordinate &&
+        isNew &&
+        !canCoordinate({ ...before, assigneeId })
+      ) {
+        return 'not_available';
+      }
       const task = store.change(id, change);
       if (typeof task === 'string') return task;
       // The AI may still hold the earlier text.
@@ -265,6 +409,8 @@ export function createTasks({
 
     enqueue(id: string, version: number): Task | TaskRefusal {
       if (isPaused()) return 'office_paused';
+      const known = store.find(id);
+      if (known?.coordinate && !canCoordinate(known)) return 'not_available';
       const task = store.enqueue(id, version);
       if (typeof task === 'string') return task;
       report(task, 'task-queued');
@@ -273,6 +419,37 @@ export function createTasks({
     },
 
     cancel,
+
+    /** Whom each employee may give parts of a task. */
+    delegates: (): Delegates[] => delegation.delegates(),
+
+    /** Only for the CEO. The chosen parts become tasks and go to the queue. */
+    acceptPlan(id: string, acceptance: PlanAcceptance): Task | TaskRefusal {
+      if (isPaused()) return 'office_paused';
+      const result = store.acceptPlan(id, acceptance, (task, parts) => {
+        const mission = store.mission(task);
+        const line = lineOf(task, mission);
+        return (
+          parts.length <= roomIn(mission) &&
+          (task.part?.depth ?? 0) < rules.mostDepth &&
+          parts.every((part) => delegation.isAllowed(line, part))
+        );
+      });
+      if (typeof result === 'string') return result;
+      if (result.added) {
+        report(result.task, 'task-plan-accepted');
+        for (const part of result.parts) report(part, 'task-delegated');
+        plan();
+      }
+      return result.task;
+    },
+
+    rejectPlan(id: string, planId: string): Task | TaskRefusal {
+      const result = store.rejectPlan(id, planId);
+      if (typeof result === 'string') return result;
+      if (result.changed) report(result.task, 'task-plan-rejected');
+      return result.task;
+    },
 
     /** Everything that runs or waits for the AI, but no drafts. */
     cancelAll() {

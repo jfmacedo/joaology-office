@@ -51,7 +51,7 @@ Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 | T09 | Choosing the first password needs a one-time code from the terminal, so another page or program cannot claim the office first. |
 | T09 | Sessions last 12 hours at most and end on the server. The database holds only a hash of each session token. The cookie is `HttpOnly` and `SameSite=Strict`. |
 | T09 | Every request must name this computer as host, which stops DNS rebinding. Changes also need a trusted origin and the session's CSRF token. The WebSocket needs host, origin and session. |
-| T01, T02 | The [gateway](../architecture/ARCHITECTURE.md#security-gateway) decides about tools in code. No tool is enabled yet. |
+| T01, T02 | The [gateway](../architecture/ARCHITECTURE.md#security-gateway) decides about tools in code. The only tool that is enabled is `task.create`, since P16 A. |
 
 ## Controls built in P11 B
 
@@ -203,6 +203,24 @@ P15 D added tests and no new control. The whole office is stopped, killed, resto
 
 After P15, a message that is sent again is recognised by its text and the message it follows (T10). This happens after the checks of the session, the origin and the CSRF token, and only within the named conversation. The answer says no more than that the message has arrived, and nothing about it is logged.
 
+## Controls built in P16 A
+
+Employees can now suggest how to divide a task ([Missions](../architecture/ARCHITECTURE.md#missions)). This is the first time that the answer of a model leads to something other than a text.
+
+| Risk | Control |
+|---|---|
+| T01 | The answer is read strictly by ordinary code. Anything unexpected makes the whole plan invalid, and nothing is created. A plan can't name a permission, a tool, a file or its own approval. |
+| T02 | Nothing starts before the CEO accepts the parts that are shown. Accepting needs the session, a trusted origin and the CSRF token, and names the exact plan and parts. |
+| T02 | Every part is checked by the gateway for the employee who plans and for everyone above in the mission, again when the CEO accepts. The CEO's acceptance can't replace a missing permission. |
+| T02, T10 | At most 3 levels, 12 parts in a mission and 6 in a plan. Parts only point down from their task, so there can be no circle. Nothing is planned again by itself. |
+| T03 | A plan and its parts use only memories that everyone in the mission may use. Private ones are left out before they are decrypted. |
+| T12 | The words of a part come from a model, so they are never a source for suggested memories. |
+| T10 (SEC08) | The emergency pause stops planning and every part, and no plan can be accepted meanwhile. Resuming starts none. Cancelling a task cancels everything below it. |
+| T08 | Plans and parts are encrypted, each bound to its place. The activity shows that there is a plan, never its words. |
+| T13 | Plans are shown as text only. |
+
+**Not covered yet:** acceptance and refusals of the gateway are not kept as an audit record (P19). Results of one employee don't reach another yet. That follows in P16 B with its own checks.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -236,6 +254,9 @@ These remain even if every planned control works:
 - The tests end the process, not the power. What a disk loses in a power cut depends on the Mac and the disk.
 - The CEO's messages are not checked for passwords or keys. They stay on this Mac today. Before P24 may send anything outside, [OD-23](../roadmap/OPEN_DECISIONS.md#requirements-for-external-providers) requires that check and the CEO's consent.
 - The number of messages in a conversation is not limited, so the database can grow with use.
+- A valid plan can still be a poor one: the wrong person, a missing part or an invented detail. A sentence that the CEO copied into the task can influence it. The CEO's review is the control for this, and it only helps if the parts are read.
+- What the CEO writes in the title and description of a mission can be repeated in its parts, so everyone who gets a part may read it.
+- Which task belongs to which mission, its depth and who got a part stay readable in the database.
 - An answer that already used a memory stays in that conversation after the memory is deleted. A request that already waits in the queue keeps the memories it was given.
 - Who may use a memory, its kind, dates and origin stay readable in the database.
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.

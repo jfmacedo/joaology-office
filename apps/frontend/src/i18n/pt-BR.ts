@@ -693,6 +693,16 @@ export const ptBR: Messages = {
       `O backend foi reiniciado. ${name} escreve ${task} mais uma vez`,
     'task-interrupted': (name, task) =>
       `O backend foi reiniciado. Espera por você: ${task} (${name})`,
+    'task-planned': (name, task) => `${name} sugere um plano para ${task}`,
+    'task-unclear': (name, task) => `${name} tem perguntas sobre ${task}`,
+    'task-plan-accepted': (name, task) =>
+      `Você aceitou o plano para ${task} (${name})`,
+    'task-plan-rejected': (name, task) =>
+      `Você recusou o plano para ${task} (${name})`,
+    'task-delegated': (name, task) =>
+      `${name} recebeu uma parte de um plano: ${task}`,
+    'task-parts-ended': (name, task) =>
+      `Todas as partes terminaram: ${task} (${name})`,
   },
 
   fileEvents: {
@@ -757,6 +767,25 @@ export const ptBR: Messages = {
     unnamed: 'uma tarefa',
     inProgressHelp: 'Tarefas em que um funcionário trabalha agora',
     completedHelp: 'Tarefas com um resultado completo',
+    plan: {
+      choose: 'Planejar com a equipe',
+      chooseHelp:
+        'Primeiro o funcionário sugere como dividir isto entre a equipe. Nada começa antes de você aceitar o plano. Memórias privadas não são usadas, porque outros leem os textos.',
+      title: 'Plano sugerido',
+      help: 'Desmarque as partes que você não quer. As partes aceitas viram tarefas e começam logo.',
+      questions: 'Perguntas em aberto',
+      answer:
+        'Para responder, edite a descrição da tarefa e peça um novo plano.',
+      accept: 'Aceitar plano',
+      reject: 'Recusar plano',
+      again: 'Planejar de novo',
+      parts: 'Partes',
+      partOf: (title) => `Parte de “${title}”`,
+      waits: 'Um plano espera pela sua decisão.',
+      unclear: 'Há perguntas antes de poder planejar isto.',
+      ended:
+        'Nenhuma parte continua sozinha. Abra as partes para ler os resultados ou iniciar uma de novo.',
+    },
     problems: {
       paused: 'Interrompida pela pausa de emergência. Inicie quando quiser.',
       interrupted:
@@ -766,6 +795,8 @@ export const ptBR: Messages = {
       cut_off:
         'O resultado atingiu o limite de tamanho. Peça menos ou divida a tarefa.',
       too_long: 'Isto é longo demais para o modelo. Encurte a descrição.',
+      invalid_plan:
+        'O plano sugerido não pôde ser usado, então nada foi criado. Peça um novo plano ou descreva a tarefa com mais clareza.',
     },
     failures: {
       signed_out: 'Sua sessão terminou. Entre novamente.',
@@ -775,6 +806,8 @@ export const ptBR: Messages = {
       paused: 'O escritório está pausado.',
       too_many:
         'Há tarefas abertas demais. Conclua ou cancele algumas primeiro.',
+      not_allowed:
+        'Este funcionário não pode dividir a tarefa assim. As permissões ou os limites não permitem.',
     },
     attemptStates: {
       running: 'em execução',

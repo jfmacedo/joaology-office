@@ -65,11 +65,12 @@ export function createOfficeServer(options: OfficeOptions) {
     states: presence.current(),
     approvals: approvals.pending(),
   }));
+  const gateway = createGateway({
+    team: roster.team,
+    policy: { get: roster.grantsOf },
+  });
   const approvals = createApprovals({
-    gateway: createGateway({
-      team: roster.team(),
-      policy: { get: roster.grantsOf },
-    }),
+    gateway,
     isPaused: () => control.state().paused,
     onChange: (pending) => {
       live.publish({ type: 'approvals', approvals: pending });
@@ -105,6 +106,7 @@ export function createOfficeServer(options: OfficeOptions) {
     storage,
     ai,
     roster,
+    gateway,
     live,
     memories,
     isPaused: () => control.state().paused,
