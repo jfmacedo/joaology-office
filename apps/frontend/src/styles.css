@@ -1917,6 +1917,10 @@ time {
   font-size: 0.8125rem;
 }
 
+.security-page h3 {
+  font-size: 0.9375rem;
+}
+
 .security-page h2:focus-visible {
   outline-offset: 4px;
 }

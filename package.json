@@ -17,6 +17,7 @@
     "dev:backend": "npm run dev --workspace @office/backend",
     "dev:frontend": "npm run dev --workspace @office/frontend",
     "reset-password": "npm run reset-password --workspace @office/backend",
+    "pause-office": "npm run pause-office --workspace @office/backend",
     "recovery-key": "npm run recovery-key --workspace @office/backend",
     "check-recovery-key": "npm run check-recovery-key --workspace @office/backend",
     "use-recovery-key": "npm run use-recovery-key --workspace @office/backend",

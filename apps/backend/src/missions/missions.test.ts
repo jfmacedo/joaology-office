@@ -511,12 +511,17 @@ describe('after a restart', () => {
     expect(again.count()).toBe(2);
   });
 
-  it('parts go on, and the interrupted one once more', async () => {
+  it('parts go on, and the interrupted one when the CEO wants it', async () => {
     const before = openOffice();
     const { id } = await before.divided();
     await settle();
     const after = restart(before);
+    await settle();
     expect(after.of(id).task.state).toBe('waiting_dependency');
+    const [part] = after.of(id).parts!;
+    expect(part?.state).toBe('waiting_input');
+    after.tasks.enqueue(part!.id, part!.version);
+    await settle();
     await after.answer('First');
     await after.answer('Second');
     expect(states(after.of(id).parts)).toEqual(['completed', 'completed']);
@@ -538,11 +543,14 @@ describe('after a restart', () => {
     expect(after.requests).toHaveLength(0);
   });
 
-  it('planning that was interrupted happens once more', async () => {
+  it('planning that was interrupted waits for the CEO', async () => {
     const before = openOffice();
     const { id } = before.add();
     await settle();
     const after = restart(before);
+    await settle();
+    expect(after.requests).toHaveLength(0);
+    after.tasks.enqueue(id, after.of(id).task.version);
     await after.planFor(id, [[WILL, 'Budget']]);
     expect(after.of(id).task.plan).toBe('proposed');
     expect(after.of(id).executions.map(({ state }) => state)).toEqual([

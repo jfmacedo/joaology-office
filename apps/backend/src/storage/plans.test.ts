@@ -123,9 +123,12 @@ describe('the upgrade that adds plans', () => {
       [],
     );
     expectAll(after);
-    // The one that ran is repeated once, as always.
+    // The one that ran waits for the CEO, as always.
     expect(after.store.recover(false)).toMatchObject([
-      { event: 'task-recovered', task: { id: id(3), state: 'queued' } },
+      {
+        event: 'task-interrupted',
+        task: { id: id(3), state: 'waiting_input' },
+      },
     ]);
     after.close();
     open().close();

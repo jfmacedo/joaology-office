@@ -431,6 +431,52 @@ export const ptBR: Messages = {
     resumeHelp:
       'Os funcionários podem responder de novo. Os pedidos interrompidos não recomeçam sozinhos.',
     confirmResume: 'Sim, retomar',
+    unconfirmed: 'Não é certo que tudo parou. Veja em Segurança.',
+    stop: {
+      title: 'Parada de emergência',
+      help: 'A pausa interrompe tudo isto de uma vez. Os backups continuam, porque só acrescentam algo. O que já terminou não é desfeito.',
+      everywhere: 'Pausar e sair em todos os lugares…',
+      everywhereNow: 'Sair em todos os lugares…',
+      everywhereTitle: 'Pausar e sair em todos os lugares?',
+      everywhereHelp:
+        'Tudo para, e a sessão termina em todos os navegadores, também neste. Para continuar, entre com sua senha e retome o escritório.',
+      confirmEverywhere: 'Sim, pausar e sair',
+      terminal:
+        'Se esta página não responder, execute isto no seu próprio terminal, na pasta do projeto:',
+      report: 'O que a pausa interrompeu',
+      waiting: 'Tudo está recebendo a ordem de parar…',
+      columns: ['O quê', 'Resultado', 'Encerrados', 'Ainda terminando'],
+      parts: {
+        ai: 'Pedidos à IA',
+        deletion: 'Exclusão automática',
+        approvals: 'Aprovações',
+        tasks: 'Tarefas',
+        meetings: 'Reuniões',
+        sessions: 'Sessões',
+        state: 'Mantida após reiniciar',
+      },
+      results: {
+        stopped: 'Parado',
+        saved: 'Salva',
+        pending: 'Ainda terminando',
+        unconfirmed: 'Não confirmado',
+      },
+      unconfirmed: {
+        ai: 'O modelo não terminou a tempo, então talvez ainda esteja trabalhando. A resposta dele não é usada. Para ter certeza, feche o Ollama.',
+        deletion:
+          'Uma exclusão não terminou normalmente. Veja no registro de auditoria o que foi excluído.',
+        approvals:
+          'Isto ainda não pôde ser salvo e será tentado de novo. Até lá, nenhuma aprovação pode ser usada.',
+        tasks:
+          'Isto ainda não pôde ser salvo e será tentado de novo. Até lá, nenhuma tarefa começa, e o escritório não pode ser retomado.',
+        meetings:
+          'Isto ainda não pôde ser salvo e será tentado de novo. Até lá, nenhuma reunião continua, e o escritório não pode ser retomado.',
+        sessions:
+          'Isto ainda não pôde ser salvo e será tentado de novo. Até lá, nenhuma sessão está aberta.',
+        state:
+          'A pausa não pôde ser salva e será tentado de novo. Não reinicie o escritório até isso ser resolvido. O disco está cheio?',
+      },
+    },
     approvals: 'Pedidos que aguardam sua aprovação',
     waiting: (count) => `Pedidos que aguardam sua aprovação: ${count}`,
     bell: (approvals, unread) =>
@@ -469,6 +515,8 @@ export const ptBR: Messages = {
         'O backend não confirmou isto. Verifique o status e tente novamente.',
       outdated: 'Isto mudou nesse meio-tempo. Verifique de novo.',
       paused: 'O escritório está pausado.',
+      unconfirmed:
+        'O escritório continua pausado, porque ainda não pôde salvar que tudo parou. Tente de novo em um momento.',
     },
   },
 
@@ -554,6 +602,15 @@ export const ptBR: Messages = {
       title: 'Se algo der errado',
       help: 'Os comandos são para o seu próprio terminal, na pasta do projeto. Nunca digite sua chave de recuperação em uma página da web, em um chat ou em um e-mail. O mesmo guia está em docs/RECOVERY.md, em inglês, para quando o escritório não iniciar.',
       cases: [
+        {
+          title: 'Tudo precisa parar agora',
+          steps: [
+            'Clique em “Pausar” no alto. Se outra pessoa puder estar conectada, escolha “Pausar e sair em todos os lugares” acima.',
+            'Se a página não responder, execute: npm run pause-office. Não precisa de senha, e diz se o escritório confirmou.',
+            'Se isso não for confirmado, pressione Control-C no terminal em que o escritório roda. Ele continua pausado quando iniciar de novo.',
+            'Veja o que foi interrompido antes de retomar. Nada recomeça sozinho.',
+          ],
+        },
         {
           title: 'Esqueci minha senha',
           steps: [
@@ -919,6 +976,7 @@ export const ptBR: Messages = {
       'password-reset': 'A senha foi redefinida no terminal',
       'signed-in': 'Entrada na sessão',
       'signed-out': 'Saída da sessão',
+      'signed-out-everywhere': 'Todas as sessões encerradas',
       'sign-in-refused': 'Entrada recusada',
       'password-refused': 'Senha recusada',
       'request-refused': 'Pedido ao escritório recusado',
@@ -940,6 +998,8 @@ export const ptBR: Messages = {
       'approvals-damaged': 'Pedidos foram alterados por fora',
       'clock-set-back': 'O relógio foi atrasado',
       'office-paused': 'Pausa de emergência',
+      'office-paused-in-terminal': 'Pausa de emergência no terminal',
+      'stop-unconfirmed': 'A pausa não pôde confirmar que tudo parou',
       'office-resumed': 'Escritório retomado',
       'backup-created': 'Backup feito',
       'backup-failed': 'Backup falhou',
@@ -1418,8 +1478,6 @@ export const ptBR: Messages = {
     'task-failed': (name, task) => `${name} não conseguiu concluir ${task}.`,
     'task-cancelled': (name, task) => `Você cancelou ${task} (${name})`,
     'task-held': (name, task) => `A pausa interrompeu ${task} (${name})`,
-    'task-recovered': (name, task) =>
-      `O backend foi reiniciado. ${name} escreve ${task} mais uma vez`,
     'task-interrupted': (name, task) =>
       `O backend foi reiniciado. Espera por você: ${task} (${name})`,
     'task-planned': (name, task) => `${name} sugere um plano para ${task}`,
@@ -1610,8 +1668,6 @@ export const ptBR: Messages = {
       paused: 'Interrompida pela pausa de emergência. Inicie quando quiser.',
       interrupted:
         'O backend parou durante esta tarefa. Verifique antes de iniciar de novo.',
-      repeated:
-        'O backend parou durante esta tarefa, então ela é escrita mais uma vez.',
       cut_off:
         'O resultado atingiu o limite de tamanho. Peça menos ou divida a tarefa.',
       too_long: 'Isto é longo demais para o modelo. Encurte a descrição.',
@@ -1739,6 +1795,8 @@ export const ptBR: Messages = {
         'Algo mudou, então nada foi excluído. Veja primeiro a nova lista.',
       running: 'Algo está em andamento de novo, então nada foi excluído.',
       busy: 'Um backup ou uma verificação ainda está em andamento, então nada foi excluído. Tente de novo daqui a pouco.',
+      paused:
+        'O escritório está pausado, então nada foi excluído nem ativado. Retome primeiro.',
       gone: 'Isto não existe mais ou não pode ser excluído sozinho.',
     },
   },

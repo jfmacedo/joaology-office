@@ -38,6 +38,17 @@ interface Item {
   start: () => void;
   /** Ends it whether it waits or runs, and says why. */
   stopping: AbortController;
+  /** The pause that stopped it, until it has left. */
+  pausedBy?: Stops | undefined;
+  /** It didn't end in time, so nobody waits for it any more. */
+  givenUp?: Stops | undefined;
+}
+
+/** What became of the requests that one pause has stopped. */
+interface Stops {
+  stopped: number;
+  pending: number;
+  unconfirmed: number;
 }
 
 /**
@@ -50,6 +61,7 @@ export function createQueue({
 } = {}) {
   let items: readonly Item[] = [];
   let paused = false;
+  let stops: Stops = { stopped: 0, pending: 0, unconfirmed: 0 };
   const listeners = new Set<(queue: Queue) => void>();
 
   const isWaiting = ({ state }: Item) => state === 'waiting';
@@ -68,7 +80,14 @@ export function createQueue({
 
   const publish = () => {
     const queue = entries();
-    for (const listener of listeners) listener(queue);
+    for (const listener of listeners) {
+      // One that fails must not keep the others from stopping.
+      try {
+        listener(queue);
+      } catch {
+        console.error('A change of the queue could not be passed on');
+      }
+    }
   };
 
   /** Fills the free places. */
@@ -89,6 +108,10 @@ export function createQueue({
   const leave = (item: Item) => {
     if (!items.includes(item)) return;
     items = items.filter((one) => one !== item);
+    if (item.pausedBy) {
+      item.pausedBy.pending--;
+      item.pausedBy[item.givenUp ? 'unconfirmed' : 'stopped']++;
+    }
     publish();
     // Afterwards, so that the end of this request is reported first.
     setImmediate(advance);
@@ -110,8 +133,14 @@ export function createQueue({
      */
     pause: () => {
       paused = true;
-      for (const { stopping } of items) stopping.abort(new AiError('paused'));
+      stops = { stopped: 0, pending: items.length, unconfirmed: 0 };
+      for (const item of items) {
+        item.pausedBy = stops;
+        item.stopping.abort(new AiError('paused'));
+      }
     },
+    /** How far the latest pause has come. */
+    stops: () => ({ ...stops, unconfirmed: stops.unconfirmed > 0 }),
     /** Takes requests again. Nothing that was stopped comes back. */
     resume: () => {
       paused = false;
@@ -185,6 +214,7 @@ export function createQueue({
         const stuck = new Promise<never>((_resolve, reject) => {
           const giveUp = () => {
             late = setTimeout(() => {
+              item.givenUp = item.pausedBy;
               reject(stopping.signal.reason as AiError);
             }, stopMs);
           };
@@ -196,6 +226,14 @@ export function createQueue({
           item.state = 'writing';
           publish();
         }, stopping.signal);
+        // It ended after all, so now that is known.
+        const settled = () => {
+          if (!item.givenUp) return;
+          item.givenUp.unconfirmed--;
+          item.givenUp.stopped++;
+          publish();
+        };
+        result.then(settled, settled);
         return await Promise.race([result, stuck]);
       } finally {
         clearTimeout(late);

@@ -1,4 +1,5 @@
 import {
+  STOP_PARTS,
   AUDIT_EVENT_TYPES,
   AUDIT_OUTCOMES,
   AUDIT_REASONS,
@@ -119,6 +120,43 @@ describe('the overview', () => {
     expect(markup).not.toMatch(/Needs attention|score|%/i);
   });
 
+  it('shows how far the emergency stop has come, in both languages', () => {
+    for (const locale of ['en-GB', 'pt-BR'] as const) {
+      const { stop } = I18N[locale].t.supervision;
+      liveStore.set({ control: { paused: false } });
+      const running = overview({}, locale);
+      expect(running).toContain(stop.everywhere);
+      expect(running).toContain('npm run pause-office');
+      expect(running).not.toContain(stop.report);
+      const pause = { paused: true, id: 'x', since: 0 } as const;
+      liveStore.set({ control: pause });
+      expect(overview({}, locale)).toContain(stop.waiting);
+      liveStore.set({
+        control: {
+          ...pause,
+          report: STOP_PARTS.map((part, index) => ({
+            part,
+            stopped: 31 + index,
+            pending: part === 'ai' ? 57 : 0,
+            unconfirmed: part === 'tasks',
+          })),
+        },
+      });
+      const markup = overview({}, locale);
+      expect(markup).toContain(stop.everywhereNow);
+      for (const part of STOP_PARTS) expect(markup).toContain(stop.parts[part]);
+      for (const text of Object.values(stop.results)) {
+        expect(markup).toContain(text);
+      }
+      expect(markup).toContain('>31<');
+      expect(markup).toContain('>57<');
+      expect(markup).toContain(stop.unconfirmed.tasks.slice(0, 40));
+      expect(markup).not.toContain(stop.unconfirmed.meetings.slice(-60));
+      // Saving has no number.
+      expect(markup).not.toContain('>37<');
+    }
+  });
+
   it('says when recovering was tried, and what to do', () => {
     for (const locale of ['en-GB', 'pt-BR'] as const) {
       const { guide, status } = I18N[locale].t.security;
@@ -131,7 +169,7 @@ describe('the overview', () => {
       );
       expect(never).toContain(status.keyUnchecked);
       expect(never).toContain(status.restoreTestNone);
-      expect(guide.cases).toHaveLength(5);
+      expect(guide.cases).toHaveLength(6);
       const text = guide.cases.flatMap(({ steps }) => steps).join();
       for (const command of [
         'reset-password',

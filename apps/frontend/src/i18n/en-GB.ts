@@ -430,6 +430,52 @@ export const enGB = {
     resumeHelp:
       'Employees can answer again. Requests that were stopped do not start again by themselves.',
     confirmResume: 'Yes, resume',
+    unconfirmed: 'Not everything has certainly stopped. See Security.',
+    stop: {
+      title: 'Emergency stop',
+      help: 'The pause stops all of this at once. Backups go on, because they only add something. What has already ended is not undone.',
+      everywhere: 'Pause and sign out everywhere…',
+      everywhereNow: 'Sign out everywhere…',
+      everywhereTitle: 'Pause and sign out everywhere?',
+      everywhereHelp:
+        'Everything stops, and every browser is signed out, also this one. To go on, you sign in with your password and resume the office.',
+      confirmEverywhere: 'Yes, pause and sign out',
+      terminal:
+        'If this page doesn’t answer, run this in your own terminal, in the project folder:',
+      report: 'What the pause has stopped',
+      waiting: 'Everything is being told to stop…',
+      columns: ['What', 'Result', 'Ended', 'Still ending'],
+      parts: {
+        ai: 'Requests to the AI',
+        deletion: 'Automatic deletion',
+        approvals: 'Approvals',
+        tasks: 'Tasks',
+        meetings: 'Meetings',
+        sessions: 'Sessions',
+        state: 'Kept after a restart',
+      },
+      results: {
+        stopped: 'Stopped',
+        saved: 'Saved',
+        pending: 'Still ending',
+        unconfirmed: 'Not confirmed',
+      },
+      unconfirmed: {
+        ai: 'The model did not end in time, so it may still be working. Its answer is not used. To be sure, quit Ollama.',
+        deletion:
+          'A deletion did not end normally. Check the audit log for what was deleted.',
+        approvals:
+          'This could not be saved yet, and is tried again. Until then no approval can be used.',
+        tasks:
+          'This could not be saved yet, and is tried again. Until then no task can start, and the office can’t be resumed.',
+        meetings:
+          'This could not be saved yet, and is tried again. Until then no meeting goes on, and the office can’t be resumed.',
+        sessions:
+          'This could not be saved yet, and is tried again. Until then nobody is signed in.',
+        state:
+          'The pause could not be saved, and is tried again. Don’t restart the office until this is solved. Is the disk full?',
+      },
+    },
     approvals: 'Requests that wait for your approval',
     waiting: (count: string) =>
       `Requests that wait for your approval: ${count}`,
@@ -469,6 +515,8 @@ export const enGB = {
         'The backend did not confirm this. Check the status and try again.',
       outdated: 'This has changed meanwhile. Check it again.',
       paused: 'The office is paused.',
+      unconfirmed:
+        'The office stays paused, because it could not save yet that everything has stopped. Try again in a moment.',
     },
   },
 
@@ -554,6 +602,15 @@ export const enGB = {
       title: 'If something goes wrong',
       help: 'The terminal commands are for your own terminal, in the project folder. Never type your recovery key into a web page, a chat or an email. The same guide is in docs/RECOVERY.md, for when the office doesn’t start.',
       cases: [
+        {
+          title: 'Everything must stop now',
+          steps: [
+            'Press “Pause” at the top. If someone else may be signed in, choose “Pause and sign out everywhere” above.',
+            'If the page doesn’t answer, run: npm run pause-office. It needs no password, and says whether the office has confirmed it.',
+            'If that is not confirmed, press Control-C in the terminal where the office runs. It stays paused when it starts again.',
+            'Look at what was stopped before you resume. Nothing starts again by itself.',
+          ],
+        },
         {
           title: 'I forgot my password',
           steps: [
@@ -912,6 +969,7 @@ export const enGB = {
       'password-reset': 'The password was reset in the terminal',
       'signed-in': 'Signed in',
       'signed-out': 'Signed out',
+      'signed-out-everywhere': 'Signed out everywhere',
       'sign-in-refused': 'Sign-in refused',
       'password-refused': 'Password refused',
       'request-refused': 'Request to the office refused',
@@ -933,6 +991,8 @@ export const enGB = {
       'approvals-damaged': 'Requests were changed from outside',
       'clock-set-back': 'The clock was set back',
       'office-paused': 'Emergency pause',
+      'office-paused-in-terminal': 'Emergency pause in the terminal',
+      'stop-unconfirmed': 'The pause could not confirm that everything stopped',
       'office-resumed': 'Office resumed',
       'backup-created': 'Backup made',
       'backup-failed': 'Backup failed',
@@ -1421,8 +1481,6 @@ export const enGB = {
       `You cancelled ${task} (${name})`,
     'task-held': (name: string, task: string) =>
       `The pause stopped ${task} (${name})`,
-    'task-recovered': (name: string, task: string) =>
-      `The backend was restarted. ${name} writes ${task} once more`,
     'task-interrupted': (name: string, task: string) =>
       `The backend was restarted. ${task} (${name}) waits for you`,
     'task-planned': (name: string, task: string) =>
@@ -1626,8 +1684,6 @@ export const enGB = {
       paused: 'Stopped by the emergency pause. Start it when you are ready.',
       interrupted:
         'The backend stopped during this task. Check it before you start it again.',
-      repeated:
-        'The backend stopped during this task, so it is written once more.',
       cut_off:
         'The result reached the length limit. Ask for less, or split the task.',
       too_long: 'This is too long for the model. Shorten the description.',
@@ -1755,6 +1811,8 @@ export const enGB = {
         'Something has changed, so nothing was deleted. Look at the new list first.',
       running: 'Something is going on again, so nothing was deleted.',
       busy: 'A backup or check is still running, so nothing was deleted. Try again in a moment.',
+      paused:
+        'The office is paused, so nothing was deleted or turned on. Resume it first.',
       gone: 'This no longer exists, or can’t be deleted alone.',
     },
   },

@@ -15,6 +15,7 @@ import {
   MEETINGS_PATH,
   MEMORIES_PATH,
   PASSWORD_PATH,
+  PAUSE_EVERYWHERE_PATH,
   PRIVACY_PATH,
   QUEUE_CANCEL_PATH,
   SEARCH_PATH,
@@ -275,6 +276,14 @@ export function createApp({
     const body: SessionState = { status: 'signed_out' };
     response.json(body);
     audit.record({ type: 'signed-out' });
+  });
+
+  // Without the password, because it only makes everything safer.
+  app.post(PAUSE_EVERYWHERE_PATH, (_request, response) => {
+    control.pause({ signOut: true });
+    response.clearCookie(SESSION_COOKIE, COOKIE);
+    const body: SessionState = { status: 'signed_out' };
+    response.json(body);
   });
 
   app.post(PASSWORD_PATH, async (request, response) => {

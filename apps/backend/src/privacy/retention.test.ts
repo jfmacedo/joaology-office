@@ -35,6 +35,7 @@ import { prepareRestore, replaceData } from '../backups/restore.ts';
 import { createConversationStore } from '../conversations/conversationStore.ts';
 import { keepCopy, listCopies, restoreCopy } from '../storage/copies.ts';
 import { openDatabase, type Storage } from '../storage/database.ts';
+import { NOTHING_TO_STOP } from '../supervision/control.ts';
 import { createKeyMemory } from '../storage/keychain.ts';
 import { MIGRATIONS } from '../storage/migrations.ts';
 import { RETENTION_FILE } from '../storage/restoreJournal.ts';
@@ -94,6 +95,7 @@ function open() {
   const clock = { now: Date.now() };
   const state = { setUp: true };
   const told: string[] = [];
+  let halted = 0;
   const problems: string[] = [];
   const backups = createBackups({
     base,
@@ -117,6 +119,7 @@ function open() {
     live: { publish: (event) => work.events.push(event) },
     isPaused: () => work.control.paused,
     isSetUp: () => state.setUp,
+    onHalted: () => halted++,
     onProblem: (problem) => problems.push(problem),
     now: () => clock.now,
   });
@@ -124,6 +127,7 @@ function open() {
     ...work,
     backups,
     retention,
+    halted: () => halted,
     time: clock,
     state,
     told,
@@ -682,6 +686,53 @@ describe('old backups', () => {
     await retention.check();
     expect(readdirSync(outside)).toHaveLength(3);
     expect(readdirSync(outside)).not.toContain(old.name);
+  });
+
+  it('stop going in the middle when the office is paused', async () => {
+    const office = open();
+    const { time, retention, control, audit, halted } = office;
+    for (const age of [600, 500, 400, 300, 200, 100]) {
+      await back(time.now - age * DAY);
+    }
+    const { digest } = await retention.preview(rules);
+    expect(retention.stops()).toEqual(NOTHING_TO_STOP);
+    audit.onChange(() => {
+      if (halted() > 0 || deletions(office).length !== 2) return;
+      control.paused = true;
+      retention.halt();
+      expect(retention.stops()).toMatchObject({ pending: 1, stopped: 0 });
+    });
+    expect(await retention.activate({ rules, digest })).toBeUndefined();
+    // One was already gone, and none followed.
+    expect(backupNames()).toHaveLength(5);
+    expect(halted()).toBe(1);
+    expect(retention.stops()).toEqual({
+      stopped: 1,
+      pending: 0,
+      unconfirmed: false,
+    });
+    expect(await retention.activate({ rules, digest })).toBe('office_paused');
+    await retention.check();
+    expect(backupNames()).toHaveLength(5);
+    control.paused = false;
+    await retention.check();
+    expect(backupNames()).toHaveLength(3);
+  });
+
+  it('are not certain if they fail while they are stopped', async () => {
+    const office = open();
+    const { time, retention, backups, control } = office;
+    for (const age of [500, 400, 300, 200]) {
+      await back(time.now - age * DAY);
+    }
+    expect(await turnOn(office, { ...KEEP, work: 30 })).toBeUndefined();
+    vi.spyOn(backups, 'removeOlder').mockImplementationOnce(() => {
+      control.paused = true;
+      retention.halt();
+      return Promise.reject(new Error('the disk is gone'));
+    });
+    await expect(retention.check()).rejects.toThrow();
+    expect(retention.stops()).toMatchObject({ stopped: 0, unconfirmed: true });
   });
 
   it('are tried again after a failure, and the rules stay', async () => {

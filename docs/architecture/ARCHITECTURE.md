@@ -171,8 +171,9 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET`, `PUT /api/interface-settings` | The copy of the browser's settings |
 | `GET /api/figures?since=` | The figures of every employee since a time, in milliseconds since 1970. 0 means from the beginning |
 | `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running. A running meeting waits |
-| `POST /api/control/pause` | Emergency pause |
-| `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409 |
+| `POST /api/control/pause` | [Emergency stop](#emergency-stop). Its report comes with the live events |
+| `POST /api/control/pause-everywhere` | The same, and every session ends, also this one |
+| `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409, and with 503 and `stop_unconfirmed` while stored work could go on by itself |
 | `POST /api/approvals/:id/decision` | `approve` or `deny`, with the `digest` of what was shown. Refused with 409 if it was decided, has expired or is different |
 | `POST /api/approvals/test` | Create a harmless test request |
 | `/api/events` | WebSocket for live events |
@@ -554,7 +555,7 @@ Built in P17 B. When a divided task has its results, the employee who divided it
 
 - **The backend knows what is missing, not the model.** Each report records every part as it was at that moment: its author, its state, the attempt whose text was used, or why there is none. The interface shows this below the report. The model is told what is missing too, but nothing depends on whether it says so.
 - **A report with gaps** begins with a note that names each missing part, its employee and whether it failed, was cancelled or wasn't finished. The backend writes the note into the saved text, so it stays there in a file and when the text is given to a colleague. The board and the task show the gap as well.
-- **The approval** counts for exactly the version and the gaps that the CEO saw, and for one report. If another text can't be used when the report starts, the task waits again with the reason. A pause, a failure or a part that is started again ends it. Only a restart that repeats an interrupted report keeps it. The database refuses a report with gaps that has no approval.
+- **The approval** counts for exactly the version and the gaps that the CEO saw, and for one report. If another text can't be used when the report starts, the task waits again with the reason. A pause, a failure, an interruption or a part that is started again ends it. The database refuses a report with gaps that has no approval.
 - **On more levels:** a divided part writes its own report, which then goes into the one above. If it had gaps, the report above has a gap too and needs an approval of its own.
 - **Left out for safety:** a finished text is used under the same rules as [between employees](#what-employees-give-each-other): permission to work with its author and with everyone whose text went into it, memories that the writer may use, nothing that is only a secret, and not damaged. Otherwise the task waits with the reason, and the CEO can agree to a report without that text. All of this is checked again when the model starts.
 - **Closed afterwards:** while a report waits, is written or is completed, no part below it can be started, changed or divided (`mission_closed`). Otherwise the record would no longer be true. When a report is completed, parts that were still open are cancelled. The CEO confirms this separately for exactly the parts that are listed, on all levels. A report that starts by itself never cancels anything.
@@ -660,9 +661,7 @@ Built in P17 C. **The backend never waits for the 3D office.** It holds a whole 
 | What was left | What happens |
 |---|---|
 | Queued | Stays in the queue and goes on |
-| Running, only writes a text, first interruption | The attempt counts as interrupted. The task is queued again once, in its old place |
-| Running, second interruption in a row | Waits for the CEO |
-| Running, and may have had an effect outside | Waits for the CEO, always. This is `repeatable = 0` of the attempt. No such work exists yet. The first tool that acts must set it |
+| Running | The attempt counts as interrupted. Waits for the CEO, always |
 | A plan that waits for the CEO | Still waits |
 | A task with unfinished parts, or a part that needs others | Goes on waiting for them. Completed parts are not repeated |
 | Anything, while the office is paused | Waits for the CEO |
@@ -801,7 +800,7 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 |---|---|---|
 | Employees, permissions, memories, files | The same | As at the time of the backup |
 | Conversations | The same. An unfinished answer keeps what was saved, is marked as *interrupted* and is never repeated | As then. An answer that was being written then is *interrupted* |
-| Tasks | Waiting ones go on. A running one is [repeated once](#after-a-restart) | Finished ones and drafts as then. Everything queued or running waits for the CEO |
+| Tasks | Waiting ones go on. A running one [waits for the CEO](#after-a-restart) | Finished ones and drafts as then. Everything queued or running waits for the CEO |
 | Meetings | A running one waits for the CEO, with everything said until then | Ended ones and drafts as then. A running one waits for the CEO |
 | Sign-in | Stays, for as long as the session lasts | Everyone is signed out |
 | Emergency pause | Stays | Not part of a backup. The present one stays |
@@ -876,11 +875,34 @@ Built in P14 E, in `figures` of the backend and of the interface.
 
 The code is in `apps/backend/src/supervision`. Only the CEO's session with its CSRF token reaches it. No agent, model answer or tool can.
 
-- **Emergency pause:** `control.ts` first stops the [queue](#queue), then lets all queued and running tasks wait for the CEO, withdraws open approvals and saves the pause. A problem while saving tasks can't delay it. While paused, the API answers new messages with 423, and the queue refuses them too.
-- **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
-- **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
+- **Emergency pause:** see [below](#emergency-stop). While paused, the API answers new messages with 423, and the queue refuses them too.
 - **Approvals** are stored since P19 C, see [below](#approvals).
 - **Test request:** the owner can create a labelled test request for an e-mail, which goes through the same steps and can never be used.
+
+### Emergency stop
+
+Built in P13 A and expanded in P20 E, in `control.ts`. The choices are in [OD-28](../roadmap/OPEN_DECISIONS.md#od-28-privacy-data-protection-and-security-recovery).
+
+| Part | What the stop does | When it is not confirmed |
+|---|---|---|
+| Requests to the AI: answers, tasks, plans, meetings, suggested memories | The connection to the model is closed, the queue is emptied, and nothing new is taken | The model hasn't ended after three seconds. Its answer isn't used, but it may still be working |
+| Automatic deletion | Ends before the next backup that it would delete. What is in the database goes completely or not at all | It ended with an error |
+| Approvals | Open and unused ones are withdrawn | It couldn't be saved. Until then none can be used |
+| Tasks | Running, queued and waiting ones wait for the CEO | It couldn't be saved. Nothing starts anyway |
+| Meetings | A running one waits for the CEO | The same |
+| Sessions, only with *Pause and sign out everywhere* | Every session ends at once | It couldn't be saved. Nobody is signed in anyway |
+| The pause itself | Saved in the file `paused.json` | It couldn't be saved. A restart would end it |
+
+- **Order:** first everything that runs is told to stop, then the pause is saved, and only then follows what needs the database. Each part is on its own, so one that fails never keeps the others from stopping.
+- **Report:** how many of each part have stopped, are still ending, or are not confirmed. It holds only numbers. It comes with the live events, is saved with the pause, and is shown in the Security Center. If something is not confirmed, the pause button in the top bar has a warning sign and says so, as does the dialog for resuming.
+- **A blocked database:** during the stop, writing gives up after a quarter of a second instead of five. What couldn't be saved is tried again every five seconds.
+- **Backups go on,** also automatic ones, because they only add something. So does what the CEO deletes personally.
+- **Stays paused:** `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. It is replaced as a whole. A file that can't be read also means paused. It works without the database.
+- **After a restart** everything that wasn't saved as stopped is stopped before anything else can begin. What was still ending counts as not confirmed, because nobody saw the end. Sessions that should have ended are ended.
+- **Resume:** only the CEO, in the office. It names the pause that it ends, so an old window can't end a newer one. It is refused while tasks, meetings or approvals aren't saved as stopped, because they would go on by themselves. Nothing that was stopped starts again.
+- **Signing out everywhere** needs the session and its CSRF token, but no password, because it only makes everything safer.
+
+**`npm run pause-office`** pauses from a terminal, without the page, the password, the database or the Keychain. It only writes `paused.json`. The running office looks for it every second and does the same as above. The command waits up to 15 seconds for the report and shows it. It ends with an error if the office doesn't answer or something isn't confirmed. If the office isn't running, it will be paused when it starts. It can't resume.
 
 ### Approvals
 
@@ -948,7 +970,7 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 | Employees | Permissions changed (how many were added and removed), refused, or changed from outside. Profile changed or brought back. Choice of AI models changed |
 | Work | A file was read, with its version and area. A file or a part of a plan was refused, and why. Work had to stop because something was taken away |
 | Approvals | Requested, approved, denied, expired, withdrawn with the reason, used and how that ended, by ID with the task and the file. Damaged requests, and a clock that was set back |
-| Office | Emergency pause and its end |
+| Office | Emergency pause, in the office or in the terminal, its end, and once for each pause that not everything could be confirmed |
 | Privacy | A kind of data was exported, since P20 A, or deleted for good, since P20 B, and how many entries. For a deletion also the ID of the task, meeting or employee, or that it went by age. Automatic deletion was turned on or off, and older upgrade copies were deleted, since P20 C. Never a name or a text |
 | Backups | Made, failed, deleted (since P20 C also those that the office deletes by itself), damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry. Since P20 D also test restores, and right and wrong recovery keys in a check |
 
@@ -958,7 +980,7 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 - **If nothing can be saved,** there are two rules:
   - `demand` is for changes of permissions, for exports, for permanent deletion of tasks, meetings and profile versions, for turning on deletion by age and what it deletes from the database, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
   - `record` is for everything else, such as the pause, signing in and out, passwords, tasks and restoring. It never fails. Up to 500 entries wait in memory and keep their time. It is tried again every minute, so a blocked database delays only the first one. The terminal says so, and later an entry says how many were lost.
-- **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
+- **The pause comes first:** everything was told to stop before its entry is written. Signing in and out is answered before.
 - **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.
 
 ## Security Center
@@ -967,7 +989,7 @@ Built in P19 E, without a change of the database. Its own entry in the sidebar o
 
 | Part | What it shows | Where it comes from |
 |---|---|---|
-| Overview | Audit log, permissions, pause, open requests, running code, recovery key and when it was last checked, last backup, last test restore, the latest eight entries, and the [recovery guide](../RECOVERY.md) | Each is checked when the page asks for it |
+| Overview | Audit log, permissions, pause, the report of the [emergency stop](#emergency-stop), open requests, running code, recovery key and when it was last checked, last backup, last test restore, the latest eight entries, and the [recovery guide](../RECOVERY.md) | Each is checked when the page asks for it |
 | Approvals | Open requests with the same controls as under the bell, and how each earlier one went on | Requests of the last 90 days, without their erased details |
 | Audit log | Entries with filters for employee, category, outcome and days | The audit log, 25 on a page |
 | Alerts | What is wrong now, and entries that the CEO should look at | The checks of the overview, and fixed rules in `classify.ts` |
@@ -1044,7 +1066,7 @@ Built in P20 C, in `privacy/retention.ts`, without a change of the database. It 
 
 - **Times:** 30, 90, 180, 365 or 730 days for each rule, or never. Days begin at midnight on this Mac.
 - **Turning it on** needs a preview, the password and a `digest` that is still true. What was shown is deleted at once, in one transaction with the entries in the audit log. If these can't be written, nothing is deleted and it stays off.
-- **Then** the backend checks two minutes after its start and every hour. During the emergency pause, and while a backup, a check or a restore goes on, it waits.
+- **Then** the backend checks two minutes after its start and every hour. While a backup, a check or a restore goes on, it waits. During the emergency pause it deletes nothing and can't be turned on, and a deletion that runs ends before the next backup.
 - **Nobody loses access and nobody gets more:** a group with a saved result is left alone, so no file changes. Memories keep their audience and only lose the link to their task.
 - **Backups:** before older ones go, the newest one is read and checked completely. If it can't be used, all stay, and the Security Center shows it.
 - **Off again by itself** after every restore, also in the terminal, and if more than 30 days have passed since the last check. Then either the office wasn't used or the clock is wrong, and nobody can say which. The audit log says so.
@@ -1257,7 +1279,7 @@ These are proposed values, to be validated by tests.
 | Task, memories and results for a final report | 5,500 characters together |
 | Description of a part | 1,000 characters |
 | Model or tool steps per execution | 12 |
-| Retries, for transient and idempotent failures only | 1. Today only a text interrupted by a restart |
+| Retries, for transient and idempotent failures only | At most 1 is approved. Today none happens by itself |
 | Open tasks | 200 |
 | One file, all files together | 25 MB, 2 GB |
 | Number of files | 1,000 |

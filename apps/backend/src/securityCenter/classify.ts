@@ -19,6 +19,7 @@ const KINDS: Record<AuditEventType, readonly [AuditCategory, AuditOutcome]> = {
   'password-reset': ['access', 'done'],
   'signed-in': ['access', 'done'],
   'signed-out': ['access', 'done'],
+  'signed-out-everywhere': ['access', 'done'],
   'sign-in-refused': ['access', 'refused'],
   'password-refused': ['access', 'refused'],
   'request-refused': ['access', 'refused'],
@@ -40,6 +41,8 @@ const KINDS: Record<AuditEventType, readonly [AuditCategory, AuditOutcome]> = {
   'approvals-damaged': ['approvals', 'problem'],
   'clock-set-back': ['approvals', 'problem'],
   'office-paused': ['office', 'done'],
+  'office-paused-in-terminal': ['office', 'done'],
+  'stop-unconfirmed': ['office', 'problem'],
   'office-resumed': ['office', 'done'],
   'backup-created': ['backups', 'done'],
   'backup-failed': ['backups', 'failed'],
@@ -89,6 +92,7 @@ export function severityOf(event: AuditEvent): Severity | undefined {
       return 'critical';
     case 'audit-interrupted':
     case 'clock-set-back':
+    case 'stop-unconfirmed':
     case 'backup-failed':
     case 'backup-refused':
     case 'restore-failed':

@@ -342,11 +342,15 @@ export {
   APPROVAL_MINUTES,
   APPROVALS_PATH,
   isControl,
+  PAUSE_EVERYWHERE_PATH,
   PAUSE_PATH,
   RESUME_PATH,
+  STOP_PARTS,
   type ApprovalDecision,
   type ApprovalRequest,
   type Control,
+  type StopLine,
+  type StopPart,
 } from './supervision.ts';
 export {
   DELEGATES_PATH,

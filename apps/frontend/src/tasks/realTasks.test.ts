@@ -231,7 +231,6 @@ describe('real tasks', () => {
     const text = (state: string, problem?: Task['problem']) =>
       taskProblemText(enGB, { state, problem });
     expect(text('waiting_input', 'paused')).toBe(problems.paused);
-    expect(text('queued', 'interrupted')).toBe(problems.repeated);
     expect(text('waiting_input', 'interrupted')).toBe(problems.interrupted);
     expect(text('failed', 'timeout')).toBe(enGB.chat.problems.timeout);
     expect(text('cancelled', 'cancelled')).toBeUndefined();

@@ -22,11 +22,11 @@ import { createRetention } from './privacy/retention.ts';
 import { createUpgradeCopies } from './privacy/upgradeCopies.ts';
 import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
-import { createControl } from './supervision/control.ts';
+import { createControl, NOTHING_TO_STOP } from './supervision/control.ts';
 import type { PauseStore } from './supervision/pauseFile.ts';
 import { createSearch } from './search/search.ts';
 import { createSecurityCenter } from './securityCenter/securityCenter.ts';
-import type { Storage } from './storage/database.ts';
+import { setPatience, type Storage } from './storage/database.ts';
 import { createTasks } from './tasks/tasks.ts';
 
 /** Milliseconds until open pages know that the audit log has grown. */
@@ -43,6 +43,7 @@ export interface OfficeOptions
     | 'queue'
     | 'onQueueChange'
     | 'pause'
+    | 'stops'
     | 'resume'
     | 'settings'
     | 'choose'
@@ -130,17 +131,22 @@ export function createOfficeServer(options: OfficeOptions) {
   });
   const control = createControl({
     ai,
+    // Backups go on, because they only add something.
+    deletion: {
+      halt: () => cleanup?.retention.halt(),
+      stops: () => cleanup?.retention.stops() ?? NOTHING_TO_STOP,
+    },
+    parts: {
+      approvals: () => approvals.withdrawAll('paused'),
+      tasks: () => tasks.hold(),
+      meetings: () => meetings.hold(),
+    },
+    auth,
     store: pauseStore,
-    onChange: (state) => {
-      live.publish({ type: 'control', control: state });
-      live.add({ event: state.paused ? 'office-paused' : 'office-resumed' });
-      if (state.paused) {
-        tasks.hold();
-        meetings.hold();
-        approvals.withdrawAll('paused');
-      }
-      // Last, so that nothing has to wait for it before it stops.
-      audit.record({ type: state.paused ? 'office-paused' : 'office-resumed' });
+    live,
+    audit,
+    hurry: (isUrgent) => {
+      setPatience(storage.database, !isUrgent);
     },
   });
   const files = createFiles({
@@ -255,6 +261,7 @@ export function createOfficeServer(options: OfficeOptions) {
   });
   ai.onQueueChange((queue) => {
     live.publish({ type: 'queue', queue });
+    control.follow();
   });
   const conversations = createConversations({
     storage,
@@ -288,6 +295,7 @@ export function createOfficeServer(options: OfficeOptions) {
         live,
         isPaused: () => control.state().paused,
         isSetUp: () => !auth.needsSetup(),
+        onHalted: control.follow,
         onProblem: options.onBackupProblem,
       }),
       copies: createUpgradeCopies({
@@ -345,12 +353,15 @@ export function createOfficeServer(options: OfficeOptions) {
   // Not before: listening proves that no other backend is running.
   server.once('listening', () => {
     audit.start();
-    approvals.start();
+    const held = { approvals: approvals.start() };
     files.start();
     figures.start();
     conversations.start();
-    tasks.start();
-    meetings.start();
+    control.start({
+      ...held,
+      tasks: tasks.start(),
+      meetings: meetings.start(),
+    });
     backups?.start();
     cleanup?.retention.start();
   });
@@ -361,6 +372,7 @@ export function createOfficeServer(options: OfficeOptions) {
       await Promise.all([backups?.stop(), conversations.settled()]);
     },
     close: () => {
+      control.stop();
       cleanup?.retention.stop();
       void backups?.stop();
       // Otherwise the backend would run until the last answer is written.

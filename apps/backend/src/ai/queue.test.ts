@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { laneOf } from './ai.ts';
 import { AiError } from './provider.ts';
 import { createQueue, type Lane } from './queue.ts';
@@ -98,6 +98,46 @@ describe('queue', () => {
     expect(await again).toBe('done');
   });
 
+  it('says what the pause has stopped, and what it can not know', async () => {
+    const { queue, finish, run } = setUp({ stopMs: 20 });
+    const all = [run('a'), run('b')];
+    await settle();
+    queue.pause();
+    expect(queue.stops()).toEqual({
+      stopped: 1,
+      pending: 1,
+      unconfirmed: false,
+    });
+    expect(await Promise.all(all)).toEqual(['paused', 'paused']);
+    expect(queue.stops()).toEqual({
+      stopped: 1,
+      pending: 0,
+      unconfirmed: true,
+    });
+    // It ends after all.
+    finish.get('a')!();
+    await settle();
+    expect(queue.stops()).toEqual({
+      stopped: 2,
+      pending: 0,
+      unconfirmed: false,
+    });
+  });
+
+  it('tells everybody, also if one of them fails', async () => {
+    const { queue, run } = setUp();
+    let told = 0;
+    queue.onChange(() => {
+      throw new Error('broken');
+    });
+    queue.onChange(() => told++);
+    const quiet = vi.spyOn(console, 'error').mockReturnValue();
+    void run('a');
+    await settle();
+    quiet.mockRestore();
+    expect(told).toBeGreaterThan(0);
+  });
+
   it('stops everything for the emergency pause, and starts nothing', async () => {
     const queue = createQueue();
     const started: string[] = [];
@@ -117,6 +157,11 @@ describe('queue', () => {
     queue.pause();
     expect(await run('c')).toBe('paused');
     expect(await Promise.all(all)).toEqual(['paused', 'paused']);
+    expect(queue.stops()).toEqual({
+      stopped: 2,
+      pending: 0,
+      unconfirmed: false,
+    });
     await settle();
     expect(queue.entries()).toEqual([]);
     queue.resume();

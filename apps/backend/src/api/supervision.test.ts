@@ -1,17 +1,25 @@
 import {
   APPROVALS_PATH,
+  BACKUPS_PATH,
   CSRF_HEADER,
   EVENTS_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
+  PAUSE_EVERYWHERE_PATH,
   PAUSE_PATH,
   RESUME_PATH,
+  type BackupOverview,
   type LiveEvent,
 } from '@office/shared';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import { openDatabase } from '../storage/database.ts';
+import { createKeyMemory } from '../storage/keychain.ts';
 import { createPauseMemory } from '../supervision/pauseFile.ts';
 import {
   credentials,
@@ -66,6 +74,7 @@ afterEach(async () => {
 describe('supervision', () => {
   it.each([
     PAUSE_PATH,
+    PAUSE_EVERYWHERE_PATH,
     RESUME_PATH,
     `${APPROVALS_PATH}/test`,
     `${APPROVALS_PATH}/x/decision`,
@@ -124,6 +133,64 @@ describe('supervision', () => {
     await expectError(await ask('agent-01'), 423, 'office_paused');
     await send(LOGOUT_PATH);
     expect(store.load()).toMatchObject({ id: 'kept' });
+  });
+
+  it('signs out every browser, and the next one finds the office paused', async () => {
+    const other = await credentials(
+      await office.post(LOGIN_PATH, { password: PASSWORD }),
+    );
+    const response = await send(PAUSE_EVERYWHERE_PATH);
+    expect(response.headers.get('set-cookie')).toMatch(
+      /Expires=Thu, 01 Jan 1970/,
+    );
+    for (const one of [session, other]) {
+      await expectError(
+        await office.post(PAUSE_PATH, {}, one),
+        401,
+        'not_authenticated',
+      );
+    }
+    session = await credentials(
+      await office.post(LOGIN_PATH, { password: PASSWORD }),
+    );
+    const { control } = await snapshot();
+    expect(control).toMatchObject({
+      paused: true,
+      report: expect.arrayContaining([
+        { part: 'sessions', stopped: 2, pending: 0, unconfirmed: false },
+      ]) as unknown,
+    });
+  });
+
+  it('lets automatic backups go on', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'office-test-'));
+    const base = join(root, 'office');
+    for (const name of ['database', 'files']) {
+      mkdirSync(join(base, name), { recursive: true });
+    }
+    const keys = createKeyMemory();
+    await office.stop();
+    office = await startTestOffice({
+      storage: openDatabase(join(base, 'database'), keys),
+      pauseStore: createPauseMemory({ paused: true, id: 'kept', since: 1 }),
+      backups: {
+        base,
+        store: keys,
+        restart: () => undefined,
+        firstCheck: 100,
+        checkEvery: 100,
+      },
+    });
+    session = await office.setUp();
+    await vi.waitFor(async () => {
+      const response = await fetch(office.baseUrl + BACKUPS_PATH, {
+        headers: session,
+      });
+      const { backups } = (await response.json()) as BackupOverview;
+      expect(backups[0]).toMatchObject({ kind: 'automatic', state: 'ok' });
+    }, 10_000);
+    expect((await snapshot()).control.paused).toBe(true);
+    rmSync(root, { recursive: true });
   });
 
   it('shows an approval live, and takes one exact decision', async () => {

@@ -274,6 +274,12 @@ describe.concurrent('an ordinary restart', () => {
   });
 });
 
+/** Only the CEO does this with what was interrupted. */
+async function startAgain(mac: Mac, id: string) {
+  const { version } = await mac.taskOf(id);
+  await mac.send('POST', `/api/tasks/${id}/start`, { version });
+}
+
 describe.concurrent('a protected file', () => {
   it('needs a new approval after a forced stop, and is read once for each', async () => {
     const model = await createModel();
@@ -329,6 +335,7 @@ describe.concurrent('a protected file', () => {
     }, 10_000);
     await mac.kill();
     await mac.start();
+    await startAgain(mac, task.id);
     await untilTask(mac, task.id, 'awaiting_approval');
     expect(asked()).toBe(1);
     model.release();
@@ -357,7 +364,7 @@ describe.concurrent('a protected file', () => {
 });
 
 describe.concurrent('a forced stop in the middle of the work', () => {
-  it('loses nothing that was saved, and repeats only what is harmless', async () => {
+  it('loses nothing that was saved, and repeats nothing by itself', async () => {
     const { mac, model, things } = await createOffice();
     const before = await mac.look();
     model.hold();
@@ -400,7 +407,8 @@ describe.concurrent('a forced stop in the middle of the work', () => {
 
     model.release();
     await mac.start();
-    // A text can be written again without harm, so this happens once.
+    expect((await mac.taskOf(waiting.id)).state).toBe('waiting_input');
+    await startAgain(mac, waiting.id);
     await untilTask(mac, waiting.id, 'completed');
     expect(
       (await mac.json<TaskDetails>(`/api/tasks/${waiting.id}`)).executions.map(
@@ -435,7 +443,7 @@ describe.concurrent('a forced stop in the middle of the work', () => {
     await mac.stop();
   });
 
-  it('keeps the approval of a final report, and writes it once', async () => {
+  it('ends the approval of a final report, and writes none by itself', async () => {
     const model = await createModel();
     const mac = await createMac(model);
     await mac.start();
@@ -472,16 +480,22 @@ describe.concurrent('a forced stop in the middle of the work', () => {
     await mac.kill();
     model.release();
     await mac.start();
-    const { task: whole, executions } = await until('completed');
-    expect(whole.partial).toBe(true);
+    const { task: stopped, executions } = await until('waiting_input');
+    expect(stopped.problem).toBe('interrupted');
     expect(executions).toMatchObject([
-      { kind: 'report', state: 'completed', report: { partial: true } },
       { kind: 'report', state: 'interrupted', report: { partial: true } },
       { kind: 'plan' },
     ]);
-    expect(executions[0]?.report?.approvedAt).toBe(
-      executions[1]?.report?.approvedAt,
-    );
+    const combine = (partial: boolean) =>
+      mac.call('POST', `/api/tasks/${id}/report`, {
+        version: stopped.version,
+        partial,
+        without: [],
+        cancels: [],
+      });
+    expect((await combine(false)).status).toBe(409);
+    expect((await combine(true)).ok).toBe(true);
+    expect((await until('completed')).task.partial).toBe(true);
     await mac.stop();
   });
 
@@ -522,6 +536,10 @@ describe.concurrent('a forced stop in the middle of the work', () => {
     model.release();
     await mac.start();
     await accept();
+    const interrupted = (await details()).parts!.find(
+      ({ problem }) => problem === 'interrupted',
+    );
+    await startAgain(mac, interrupted!.id);
     await vi.waitFor(async () => {
       const { task: whole, parts = [] } = await details();
       expect(parts.map(({ state }) => state)).toEqual([

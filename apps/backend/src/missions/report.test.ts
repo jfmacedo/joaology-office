@@ -718,15 +718,11 @@ describe('the emergency pause and a restart', () => {
     expect(combine(office, id)).toBe('needs_approval');
   });
 
-  it('repeat an interrupted report once, with its approval', async () => {
+  it('never repeat an interrupted report, and end its approval', async () => {
     const { office, id } = await halfDone();
     combine(office, id, true);
     await settle();
-    const after = restart(office);
-    await settle();
-    expect(after.of(id).task.state).toBe('running');
-    expect(after.requests).toHaveLength(1);
-    const again = restart(after);
+    const again = restart(office);
     await settle();
     expect(again.requests).toHaveLength(0);
     expect(again.of(id).task).toMatchObject({

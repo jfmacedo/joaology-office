@@ -93,7 +93,9 @@ export function createAuth({
 }: AuthOptions) {
   const loginAttempts = createAttempts(now);
   const setupAttempts = createAttempts(now);
-  const endListeners = new Set<(sessionId: string) => void>();
+  const endListeners = new Set<() => void>();
+  /** All sessions have ended, and that is not saved yet. None counts. */
+  let isEnding = false;
   let setupCode: string | undefined;
 
   const passwordHash = () => storedPasswordHash(database);
@@ -117,8 +119,32 @@ export function createAuth({
     expiresAt,
   });
 
+  /**
+   * Saves that every session has ended, if that is still to be done. Returns
+   * how many, or undefined if it can't be saved.
+   */
+  const finishSignOut = (): number | undefined => {
+    if (!isEnding) return 0;
+    try {
+      const { changes } = database
+        .prepare(
+          `UPDATE sessions SET revoked_at = ?
+           WHERE revoked_at IS NULL AND expires_at > ?`,
+        )
+        .run(now(), now());
+      isEnding = false;
+      return Number(changes);
+    } catch {
+      return undefined;
+    }
+  };
+
   /** Only a hash of the token is stored, so the database opens no session. */
   const startSession = (): Extract<SignInResult, { ok: true }> => {
+    // Otherwise the new one would end together with the old ones.
+    if (finishSignOut() === undefined) {
+      throw new Error('The end of the sessions could not be saved');
+    }
     const token = randomBytes(32).toString('base64url');
     const id = randomUUID();
     const expiresAt = now() + SESSION_LENGTH;
@@ -139,7 +165,7 @@ export function createAuth({
   };
 
   const findSession = (token: string | undefined): Session | undefined => {
-    if (!token) return undefined;
+    if (!token || isEnding) return undefined;
     const row = database
       .prepare(
         `SELECT id, expires_at FROM sessions
@@ -169,6 +195,7 @@ export function createAuth({
     findSession,
     /** Whether this session can still be used. */
     isOpen: (sessionId: string): boolean =>
+      !isEnding &&
       database
         .prepare(
           'SELECT 1 FROM sessions WHERE id = ? AND revoked_at IS NULL AND expires_at > ?',
@@ -272,9 +299,7 @@ export function createAuth({
         return {
           ...startSession(),
           announce: () => {
-            for (const ended of open) {
-              for (const listener of endListeners) listener(ended);
-            }
+            for (const listener of endListeners) listener();
           },
         };
       });
@@ -289,11 +314,29 @@ export function createAuth({
       database
         .prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?')
         .run(now(), id);
-      for (const listener of endListeners) listener(id);
+      for (const listener of endListeners) listener();
     },
 
+    /**
+     * Ends every session at once, also if that can't be saved yet. Returns how
+     * many, or undefined until it is saved.
+     */
+    signOutEverywhere(): number | undefined {
+      isEnding = true;
+      const ended = finishSignOut();
+      for (const listener of endListeners) {
+        try {
+          listener();
+        } catch {
+          console.error('Something could not follow the end of the sessions');
+        }
+      }
+      return ended;
+    },
+    finishSignOut,
+
     /** Tells when the CEO signs out of a session. */
-    onSignOut(listener: (sessionId: string) => void) {
+    onSignOut(listener: () => void) {
       endListeners.add(listener);
     },
   };

@@ -38,6 +38,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   outdated: 409,
   password_unchanged: 409,
   setup_required: 409,
+  stop_unconfirmed: 503,
   storage_full: 409,
   too_many_attempts: 429,
   too_many_meetings: 409,

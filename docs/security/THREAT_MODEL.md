@@ -128,7 +128,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Reading tasks needs the session, and every change also a trusted origin and the CSRF token. Unknown fields, states and results in a request are refused. |
 | T01, T02 | Only the CEO creates and starts tasks. A result is only a text: it never reaches the gateway, and no tool is enabled. It is shown without HTML, links or pictures. |
 | T07 | An attempt that may have had an effect outside is never repeated by itself. Tasks can't approve anything. |
-| T10 | One task at a time, at most 200 open ones, the limits of the queue for time and length, and one automatic repetition after a restart. The emergency pause stops all of them, and resuming starts none. |
+| T10 | One task at a time, at most 200 open ones, the limits of the queue for time and length, and since P20 E no automatic repetition after a restart. The emergency pause stops all of them, and resuming starts none. |
 | T13 | States change only along fixed ways, and the database refuses a second running attempt and a completed one without a result. A damaged or swapped task is left out and reported, and the others stay usable. |
 
 This changes one control of P12 A: tasks go on when no page is open or the CEO has signed out, because their results are saved. Conversations still stop.
@@ -233,7 +233,7 @@ A finished part can now be given to a colleague who needs it ([What employees gi
 | T03 | Every attempt records which memories have gone into it, also through others. A result isn't given to somebody who may no longer use one of them. |
 | T03, T08 | Lines that look like a secret are left out, and a mark shows where. The text is encrypted, bound to its place, and never in the activity or the terminal. |
 | T10 | A waiting part holds nothing. Failures and cancellations stop everything after them, and nothing is tried again by itself. The pause holds waiting parts too. |
-| T10 | A part starts only from the queue, once, with everything it needs completed. A restart repeats at most the interrupted attempt. |
+| T10 | A part starts only from the queue, once, with everything it needs completed. Since P20 E a restart repeats nothing by itself. |
 
 **Since P19 B** a refused delivery is in the audit log, as work that had to stop.
 
@@ -265,7 +265,7 @@ The results of several employees now go to one of them, who writes the [final re
 | T03 | Before the request and again when the model starts, the backend checks that the writer may still work with each author and use every memory behind each text. A text that fails this is left out only if the CEO agrees. The same counts for a text that was made from it, and its title isn't given to the model. |
 | T02 | Open parts are cancelled by a report only if the CEO confirmed exactly these parts, on all levels. The backend compares the list. |
 | T03, T08 | Lines that look like a secret are left out. Reports are encrypted like every result. The record of the parts holds no words, only who, which attempt and which state. |
-| T10 | The pause, a failure and a new part end an approval. An interrupted report is repeated once. The database refuses a second completed report for a task. |
+| T10 | The pause, a failure and a new part end an approval, and since P20 E an interruption too. The database refuses a second completed report for a task. |
 | T01 | What is missing is recorded by the backend and written above the text, so a model can't hide a gap. |
 
 **Residual risk:** a model can combine correct texts wrongly, leave something out or not notice that two texts contradict each other. The record shows which texts were used, but not whether the report says the same. The full texts of the parts stay available for comparison. Totals can be wrong, so later reports with numbers should be calculated by code. The titles of parts come from the plan. If a memory is deleted later, the title of an unfinished or used part can still contain words from it. Approvals of reports with gaps are stored with the report, but are not yet part of an audit record (P19).
@@ -613,6 +613,31 @@ The CEO can check the recovery key and test a backup, see [Recovery checks](../a
 - The migration to another Mac was tried with a second folder and Keychain on the same Mac, not with a second computer.
 - After 90 days the last success is no longer known.
 
+## Controls built in P20 E
+
+One stop for everything, with a report that never claims more than is known. See [Emergency stop](../architecture/ARCHITECTURE.md#emergency-stop).
+
+| Risk | Control |
+|---|---|
+| T10 (SEC08) | The stop covers requests to the AI, tasks, meetings, approvals and automatic deletion. Each is stopped on its own, so a failure in one leaves the others alone. |
+| A blocked database delays the stop | The AI is stopped first, without the database. Writing gives up after a quarter of a second and is tried again later. |
+| Work goes on by itself afterwards | The office can't be resumed while stored work isn't saved as stopped. An interrupted task or report always waits for the CEO, also after an ordinary restart. |
+| A false feeling of safety | What didn't end in time, couldn't be saved or was cut off by a restart is *not confirmed*. This is also a warning in the Security Center. |
+| T09 | *Pause and sign out everywhere* ends every session at once, also live connections. If that can't be saved, no session counts until it is, also after a restart. It needs the session, the CSRF token and the right origin. |
+| The page can't be used | `npm run pause-office` needs only access to the private folder. It can pause, but not resume. |
+| T08 | The report, the pause file and the audit log hold numbers and fixed words, never titles or texts. |
+
+**Checked** with synthetic data: a failure of each part; a model that doesn't stop; a database blocked by another program; a full disk, as a stand-in; forced stops before and after saving; an office that hangs, runs or is closed, with the command; two browsers; a deletion stopped in the middle; automatic backups during a pause; deliberate mistakes in the code; the real interface in both languages.
+
+**Residual risks:**
+
+- Closing the connection asks Ollama to stop. Whether the model really ends at once is up to Ollama. To be sure, quit it.
+- While the stop waits for a blocked database, the page can answer a second or two late.
+- If neither the file nor the database can be written and the office is then ended, a restart doesn't know of the pause. The report warns about that.
+- The pause doesn't undo anything: finished texts, deleted data and used approvals stay as they are.
+- A program in the owner's account can write or delete `paused.json`. Deleting it while the office runs doesn't end the pause, but the next start would not be paused.
+- Personal deletions by the CEO aren't stopped, because each is confirmed with the password and happens completely or not at all.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -629,7 +654,7 @@ These remain even if every planned control works:
 - Online services can upload a folder that the office doesn't recognise. The backups in it are encrypted, but the owner should choose another place.
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
-- The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.
+- The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. `npm run pause-office` says so. In that case, stop the backend in its terminal.
 - Incorrect or invented model output. *Completed* means that the text is complete, not that it is right.
 - The check of a file notices mistakes and simple disguises. It is no virus scanner, so a harmful PDF or Office document can be kept. It is as dangerous as before once it is saved and opened in another program.
 - A program in the owner's account could exchange the folder between a check and its use. It could read the files anyway.

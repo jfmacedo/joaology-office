@@ -27,6 +27,15 @@ export function inTransaction<Result>(
   }
 }
 
+/** Milliseconds to wait for another program that writes to the database. */
+const PATIENCE = 5_000;
+const IMPATIENCE = 250;
+
+/** Without it, work on a blocked database fails soon instead of waiting. */
+export function setPatience(database: DatabaseSync, isPatient: boolean): void {
+  database.exec(`PRAGMA busy_timeout = ${isPatient ? PATIENCE : IMPATIENCE}`);
+}
+
 const versionOf = (database: DatabaseSync) =>
   Number(database.prepare('PRAGMA user_version').get()?.user_version);
 
@@ -101,7 +110,7 @@ function removeLeftovers(database: DatabaseSync): void {
 
 function prepare(database: DatabaseSync): void {
   database.exec(`
-    PRAGMA busy_timeout = 5000;
+    PRAGMA busy_timeout = ${PATIENCE};
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA secure_delete = ON;

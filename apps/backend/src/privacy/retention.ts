@@ -15,6 +15,7 @@ import type { Backups, OldBackup } from '../backups/backups.ts';
 import type { Conversations } from '../conversations/conversations.ts';
 import type { Live } from '../live/live.ts';
 import { inTransaction, type Storage } from '../storage/database.ts';
+import { NOTHING_TO_STOP } from '../supervision/control.ts';
 import { writePrivateFile } from '../storage/files.ts';
 import { conversationPlace } from '../storage/migrations.ts';
 import { RETENTION_FILE } from '../storage/restoreJournal.ts';
@@ -44,6 +45,8 @@ interface RetentionOptions {
   live: Pick<Live, 'publish'>;
   isPaused: () => boolean;
   isSetUp: () => boolean;
+  /** What the pause has stopped has ended. */
+  onHalted?: () => void;
   onProblem?: ((problem: string) => void) | undefined;
   now?: () => number;
   checkEvery?: number;
@@ -86,6 +89,7 @@ export function createRetention({
   live,
   isPaused,
   isSetUp,
+  onHalted = () => {},
   onProblem = () => {},
   now = Date.now,
   checkEvery = CHECK_EVERY,
@@ -227,15 +231,48 @@ export function createRetention({
   }
 
   /** Only inside `exclusively`, so never during a backup or a restore. */
-  async function clean(rules: RetentionRules): Promise<void> {
+  async function clean(
+    rules: RetentionRules,
+    isStopped: () => boolean,
+  ): Promise<void> {
+    if (isStopped()) return;
     const stored = inTransaction(database, () => {
       const found = findStored(rules);
       eraseStored(found);
       return found;
     });
     tell(stored);
-    await backups.removeOlder(stored.backupsBefore);
+    await backups.removeOlder(stored.backupsBefore, isStopped);
   }
+
+  /** The work that runs now, and whether the pause has stopped it. */
+  let running: { halted: boolean } | undefined;
+  let stops = NOTHING_TO_STOP;
+
+  /** Never beside a backup or a restore. Undefined if one of them runs. */
+  const alone = <Result>(
+    work: (isStopped: () => boolean) => Promise<Result>,
+  ): Promise<Result> | undefined =>
+    backups.exclusively(async () => {
+      const own = { halted: false };
+      running = own;
+      let isDone = false;
+      try {
+        const result = await work(() => own.halted || isPaused());
+        isDone = true;
+        return result;
+      } finally {
+        running = undefined;
+        if (own.halted) {
+          stops = {
+            stopped: Number(isDone),
+            pending: 0,
+            unconfirmed: !isDone,
+          };
+          onHalted();
+        }
+      }
+    });
 
   function turnOff(reason?: 'clock_changed'): void {
     const wasOn = read() !== undefined;
@@ -254,9 +291,9 @@ export function createRetention({
       return;
     }
     // Something else is going on. The next check is soon enough.
-    await backups.exclusively(async () => {
+    await alone(async (isStopped) => {
       save({ ...saved, seenAt: Math.max(saved.seenAt, now()) });
-      await clean(saved.rules);
+      await clean(saved.rules, isStopped);
     });
   }
   const quietly = () => {
@@ -291,8 +328,9 @@ export function createRetention({
       rules,
       digest,
     }: Omit<RetentionRequest, 'password'>): Promise<ApiErrorCode | undefined> {
-      const begun = backups.exclusively(async () => {
+      const begun = alone(async (isStopped) => {
         const old = await backups.olderThan(before(rules.backups));
+        if (isStopped()) return 'office_paused' as const;
         const stored = inTransaction(database, () => {
           const found = findStored(rules);
           const present = { ...found, backups: old };
@@ -309,7 +347,7 @@ export function createRetention({
         if (!stored) return 'outdated' as const;
         tell(stored);
         try {
-          await backups.removeOlder(stored.backupsBefore);
+          await backups.removeOlder(stored.backupsBefore, isStopped);
         } catch {
           // The rules count, so the next check tries it again.
           onProblem('Old backups could not be deleted. It is tried again');
@@ -324,6 +362,14 @@ export function createRetention({
     },
 
     check,
+
+    /** For the emergency pause. It ends before the next backup it would delete. */
+    halt() {
+      stops = { ...NOTHING_TO_STOP, pending: Number(running !== undefined) };
+      if (running) running.halted = true;
+    },
+    stops: () => stops,
+
     /** Only once this is certainly the only backend. */
     start() {
       timers.push(

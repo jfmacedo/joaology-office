@@ -306,6 +306,7 @@ export async function createMac(model: Model) {
     base,
     keys,
     address,
+    port,
     call,
     json,
     send,
@@ -321,6 +322,9 @@ export async function createMac(model: Model) {
     cookie: () => ceo.cookie ?? '',
     stop: () => end('SIGTERM'),
     kill: () => end('SIGKILL'),
+    /** It hangs, but still has its port. */
+    freeze: () => child?.kill('SIGSTOP'),
+    thaw: () => child?.kill('SIGCONT'),
     /** From now on this is the session. */
     use: (session: Record<string, string>) => void (ceo = session),
     choosePassword,

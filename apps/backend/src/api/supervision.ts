@@ -30,8 +30,11 @@ export function createSupervisionRoutes({
   router.post(RESUME_PATH, (request, response) => {
     const texts = readTexts(request, ['id']);
     if (!texts) fail(response, { error: 'invalid_request' });
-    else if (!control.resume(texts.id)) fail(response, { error: 'outdated' });
-    else response.status(204).end();
+    else {
+      const refusal = control.resume(texts.id);
+      if (refusal) fail(response, { error: refusal });
+      else response.status(204).end();
+    }
   });
 
   router.post(`${APPROVALS_PATH}/test`, (_request, response) => {

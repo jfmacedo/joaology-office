@@ -77,7 +77,7 @@ export interface Outcome {
 /** What a restart did with a task that was not finished. */
 export interface Recovered {
   task: Task;
-  event: 'task-recovered' | 'task-interrupted' | 'task-held';
+  event: 'task-interrupted' | 'task-held';
 }
 
 export interface Attempt {
@@ -309,10 +309,6 @@ export function createTaskStore(
        WHERE to_execution_id = (SELECT id FROM task_executions
          WHERE task_id = ? ORDER BY attempt DESC LIMIT 1)
        ORDER BY agent_messages.rowid`,
-    ),
-    lastAttempts: database.prepare(
-      `SELECT status, repeatable FROM task_executions WHERE task_id = ?
-       ORDER BY attempt DESC LIMIT 2`,
     ),
   };
   const addTask = database.prepare(
@@ -567,7 +563,7 @@ export function createTaskStore(
       queuedAt ?? null,
       at,
       isFinished(to) ? at : null,
-      // An approval counts for this one report, also if it is repeated.
+      // An approval counts for this one report, and ends with its attempt.
       ...Array<number>(2).fill(Number(to === 'queued' || to === 'running')),
       id,
       from,
@@ -1379,28 +1375,16 @@ export function createTaskStore(
 
     /**
      * Puts right what the end of the backend has left. An attempt that was
-     * running counts as interrupted and never as completed. It is repeated
-     * by itself once at most, and only if it can have had no effect outside.
-     * Tasks that were only waiting stay in the queue.
+     * running counts as interrupted and never as completed, and only the CEO
+     * starts it again. Tasks that were only waiting stay in the queue.
      */
     recover(paused: boolean): Recovered[] {
       const events = new Map<string, Recovered['event']>();
       inTransaction(database, () => {
         for (const id of idsOf('running')) {
           endRunning(id, 'interrupted', 'interrupted');
-          const [last, before] = select.lastAttempts.all(id);
-          const again =
-            !paused &&
-            last?.status === 'interrupted' &&
-            last.repeatable === 1 &&
-            before?.status !== 'interrupted';
-          move(
-            id,
-            'running',
-            again ? 'queued' : 'waiting_input',
-            'interrupted',
-          );
-          events.set(id, again ? 'task-recovered' : 'task-interrupted');
+          move(id, 'running', 'waiting_input', 'interrupted');
+          events.set(id, 'task-interrupted');
         }
         // The pause was saved, but there was no time left for the tasks.
         if (paused) for (const id of holdAll()) events.set(id, 'task-held');

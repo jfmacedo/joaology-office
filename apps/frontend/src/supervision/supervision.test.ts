@@ -11,6 +11,7 @@ import { liveStore } from '../live/liveStore.ts';
 import { sendMessage } from '../services/chat.ts';
 import {
   decideApproval,
+  pauseEverywhere,
   pauseOffice,
   resumeOffice,
 } from '../services/supervision.ts';
@@ -47,10 +48,12 @@ describe('requests to the backend', () => {
       );
     vi.stubGlobal('fetch', mock);
     await pauseOffice('token');
+    await pauseEverywhere('token');
     await resumeOffice('pause-1', 'token');
     await decideApproval(REQUEST, 'approve', 'token');
     expect(mock.mock.calls.map(([url, init]) => [url, init?.body])).toEqual([
       ['/api/control/pause', '{}'],
+      ['/api/control/pause-everywhere', '{}'],
       ['/api/control/resume', '{"id":"pause-1"}'],
       ['/api/approvals/one/decision', '{"decision":"approve","digest":"abc"}'],
     ]);
@@ -67,6 +70,7 @@ describe('requests to the backend', () => {
       [409, 'outdated'],
       [423, 'paused'],
       [500, 'unreachable'],
+      [503, 'unconfirmed'],
     ] as const) {
       mock.mockResolvedValueOnce(new Response('', { status }));
       expect(await pauseOffice('token')).toBe(failure);
@@ -92,6 +96,23 @@ describe('controls', () => {
     liveStore.set({ control: { paused: true, id: 'x', since: 0 } });
     expect(render(createElement(PauseControl))).toContain('Resume…');
     expect(render(createElement(PauseControl), 'pt-BR')).toContain('Retomar…');
+  });
+
+  it('say if not everything has certainly stopped', () => {
+    const report = (unconfirmed: boolean) => {
+      liveStore.set({
+        control: {
+          paused: true,
+          id: 'x',
+          since: 0,
+          report: [{ part: 'tasks', stopped: 1, pending: 0, unconfirmed }],
+        },
+      });
+      return render(createElement(PauseControl));
+    };
+    const { unconfirmed } = I18N['en-GB'].t.supervision;
+    expect(report(false)).not.toContain(unconfirmed);
+    expect(report(true)).toContain(unconfirmed);
   });
 
   it('show only a state that the backend has reported', () => {

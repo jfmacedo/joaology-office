@@ -53,6 +53,7 @@ Requires Node.js 22.18 or later and npm. Run from the repository root:
 | `npm ci` | Install the locked dependencies |
 | `npm run dev` | Start the backend and frontend, then open http://127.0.0.1:5173 |
 | `npm run reset-password` | Remove the CEO's password and sign out everywhere, for a forgotten password. All data stays |
+| `npm run pause-office` | Emergency pause from the terminal, for when the page doesn't answer |
 | `npm run recovery-key` | Make or replace the recovery key for the encrypted data |
 | `npm run check-recovery-key` | Check your recovery key and your newest backup without changing anything |
 | `npm run use-recovery-key` | Open the data again if the Keychain entry is lost |

@@ -647,6 +647,7 @@ Checkpoint D — feat: add recovery checks and guided restore
 
 Checkpoint E — feat: expand emergency stop and recovery
 - S07-09, second part: expand emergency stop and cancellation recovery. Checks: one list of what stops, a report, everywhere signed out, a stop from the terminal, uncertain results after a restart
+- Built, see [Emergency stop](../architecture/ARCHITECTURE.md#emergency-stop). Without a change of the database. Interrupted tasks no longer repeat by themselves.
 - Proposed owner commit: feat: expand emergency stop and recovery
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

@@ -32,6 +32,7 @@ export type DeletionFailure =
   | 'outdated'
   | 'running'
   | 'busy'
+  | 'paused'
   | 'gone';
 
 const FAILURES: Partial<Record<string, DeletionFailure>> = {
@@ -40,6 +41,7 @@ const FAILURES: Partial<Record<string, DeletionFailure>> = {
   outdated: 'outdated',
   work_running: 'running',
   backup_busy: 'busy',
+  office_paused: 'paused',
   not_found: 'gone',
   not_available: 'gone',
 };

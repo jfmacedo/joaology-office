@@ -184,6 +184,7 @@ export const AUDIT_EVENTS = {
   'password-reset': { needs: [], may: [] },
   'signed-in': { needs: [], may: [] },
   'signed-out': { needs: [], may: [] },
+  'signed-out-everywhere': { needs: [], may: [] },
   'sign-in-refused': { needs: ['reason'], may: ['count'] },
   /** Asked for again before something important. */
   'password-refused': { needs: ['reason'], may: ['count'] },
@@ -228,6 +229,9 @@ export const AUDIT_EVENTS = {
   'clock-set-back': { needs: [], may: [] },
 
   'office-paused': { needs: [], may: [] },
+  'office-paused-in-terminal': { needs: [], may: [] },
+  /** Once for each pause. The report says what it is about. */
+  'stop-unconfirmed': { needs: [], may: [] },
   'office-resumed': { needs: [], may: [] },
 
   'backup-created': { needs: ['backupId', 'kind'], may: [] },

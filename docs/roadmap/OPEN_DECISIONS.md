@@ -486,6 +486,9 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Unchanged:** the rotation of automatic backups from P15 B (7 days and 4 weeks) was approved before and stays on. It is no rule of P20 C.
 - **Built in P20 D:** see [Recovery checks](../architecture/ARCHITECTURE.md#recovery-checks) and the [recovery guide](../RECOVERY.md). Without a change of the database.
 - **Chosen in P20 D, for the owner to review:** checking the key needs no password, so that it also works when the password is forgotten. It also tests the newest backup. A restored backup is now an alert. A key or backup that wasn't checked is shown in the overview, but not as an alert.
+- **Built in P20 E:** see [Emergency stop](../architecture/ARCHITECTURE.md#emergency-stop). Without a change of the database.
+- **Changed in P20 E, as the owner asked:** interrupted tasks never go on by themselves. Before, a task or report that only writes a text was repeated once after a restart, also without a pause. Now it always waits for the CEO, and an interrupted report with gaps needs a new approval. Tasks that only waited in the queue still go on after a restart without a pause.
+- **Chosen in P20 E, for the owner to review:** signing out everywhere needs no password. The office can't be resumed until tasks, meetings and approvals are saved as stopped. The command can pause but not resume. Backups and deletions that the CEO confirms personally go on during a pause.
 
 ## Requests for later interface checkpoints
 

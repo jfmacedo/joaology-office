@@ -291,7 +291,11 @@ export function createBackups({
    * Before the first one goes, the newest one is read completely. If that
    * can't be used, all the others stay.
    */
-  async function removeOlderIn(root: string, before: number): Promise<void> {
+  async function removeOlderIn(
+    root: string,
+    before: number,
+    isStopped: () => boolean,
+  ): Promise<void> {
     const { complete, old } = await tooOld(root, before);
     if (old.length === 0) return;
     const newest = complete.toSorted(
@@ -307,6 +311,7 @@ export function createBackups({
       return;
     }
     for (const { id, kind, createdAt: backupAt } of old) {
+      if (isStopped()) return;
       await deleteBackup(root, id);
       if (root === local) note({ type: 'expired', kind, backupAt });
       audit.record({ type: 'backup-deleted', backupId: id });
@@ -633,10 +638,10 @@ export function createBackups({
       );
     },
 
-    /** Only inside `exclusively`. */
-    async removeOlder(before: number): Promise<void> {
+    /** Only inside `exclusively`. Stops before the next one if it has to. */
+    async removeOlder(before: number, isStopped: () => boolean): Promise<void> {
       for (const root of before > 0 ? await placesNow() : []) {
-        await removeOlderIn(root, before);
+        await removeOlderIn(root, before, isStopped);
       }
     },
 

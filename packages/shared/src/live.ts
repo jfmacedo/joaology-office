@@ -59,8 +59,6 @@ export const TASK_EVENTS = [
   'task-cancelled',
   /** Stopped by the emergency pause, and waits for the CEO. */
   'task-held',
-  /** A restart interrupted it, and it is in the queue again. */
-  'task-recovered',
   /** A restart interrupted it, and the CEO has to look at it. */
   'task-interrupted',
   /** A plan for the team waits for the CEO. */

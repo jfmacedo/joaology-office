@@ -405,18 +405,22 @@ export function createApprovals({
     return result;
   }
 
-  /** For steps that nobody waits for. */
-  function quietly(): void {
-    if (isStopped) return;
+  /**
+   * For steps that nobody waits for. Returns how many have ended by it, or
+   * undefined if that is not saved yet.
+   */
+  function quietly(): number | undefined {
+    if (isStopped) return undefined;
     if (database.isTransaction) {
       setImmediate(quietly);
-      return;
+      return undefined;
     }
     try {
-      step(() => undefined);
+      return step((_open, _at, happened) => happened.length);
     } catch {
       onProblem('Requests could not be checked. Until then none can be used');
       plan();
+      return undefined;
     }
   }
 
@@ -709,16 +713,20 @@ export function createApprovals({
 
     /**
      * For the emergency pause and signing out. Agents have to ask again. Never
-     * throws. If it can't be saved, nothing can be used until it is.
+     * throws. If it can't be saved, nothing can be used until it is. Returns
+     * how many, or undefined if it isn't saved.
      */
-    withdrawAll(reason: WithdrawalReason): void {
+    withdrawAll(reason: WithdrawalReason): number | undefined {
       ending = reason;
-      quietly();
+      return quietly();
     },
 
-    /** Only once this is certainly the only backend. */
-    start(): void {
-      quietly();
+    /**
+     * Only once this is certainly the only backend. Returns how many have ended
+     * with the last one, or undefined if that could not be saved.
+     */
+    start(): number | undefined {
+      const ended = quietly();
       clean();
       daily = setInterval(() => {
         if (
@@ -729,6 +737,7 @@ export function createApprovals({
         }
       }, HOUR);
       daily.unref();
+      return ended;
     },
     stop(): void {
       isStopped = true;

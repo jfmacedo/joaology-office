@@ -183,6 +183,7 @@ export function createAi(
     onQueueChange: queue.onChange,
     /** For the emergency pause. Applies to every provider. */
     pause: queue.pause,
+    stops: queue.stops,
     resume: queue.resume,
 
     settings: () => settings,

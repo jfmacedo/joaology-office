@@ -270,6 +270,8 @@ describe('a task with files', () => {
     office.tasks.stop();
     const { storage, kept } = office;
     const second = openOffice({ storage, kept });
+    // Only the CEO starts it again.
+    second.tasks.enqueue(id, second.of(id).task.version);
     await settle();
     expect(words(second)).toContain(WORDS);
     second.tasks.stop();

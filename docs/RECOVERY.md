@@ -24,6 +24,15 @@ The Security Center shows when both were last successful.
 | The Mac | A backup on another disk **and** the recovery key |
 | The Keychain entry and the recovery key | Nothing. Nobody can open the data or the backups |
 
+## Everything must stop now
+
+1. Press *Pause* at the top of the office. If someone else may be signed in, choose *Pause and sign out everywhere* in *Security*, *Overview*.
+2. If the page doesn't answer, run `npm run pause-office`. It needs no password, and says whether the office has confirmed it.
+3. If that is not confirmed, press Control-C in the terminal where the office runs. It stays paused when it starts again. To be sure that the model has stopped too, quit Ollama.
+4. Look at the report in *Security*, *Overview* before you resume. Nothing starts again by itself.
+
+Backups go on during a pause. What had already ended is not undone.
+
 ## I forgot my password
 
 1. Run `npm run reset-password`. All data stays, and everyone is signed out.

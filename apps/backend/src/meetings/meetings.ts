@@ -524,17 +524,21 @@ export function createMeetings({
 
   ai.onQueueChange(plan);
 
-  /** Never throws, because nothing may delay the emergency pause. */
-  function hold(): void {
+  /**
+   * Never throws, because nothing may delay the emergency pause. Returns how
+   * many it has stopped, or undefined if that could not be saved.
+   */
+  function hold(): number | undefined {
     for (const controller of proposing.values()) controller.abort();
     gathered = undefined;
-    if (!open) return;
+    if (!open) return undefined;
     try {
-      for (const meeting of store.holdAll('paused')) {
-        report(meeting, 'meeting-held');
-      }
+      const held = store.holdAll('paused');
+      for (const meeting of held) report(meeting, 'meeting-held');
+      return held.length;
     } catch {
       onProblem('The meetings could not be saved as paused');
+      return undefined;
     }
   }
 
@@ -888,10 +892,11 @@ export function createMeetings({
 
     /**
      * Whatever ran at the last end waits for the CEO. Only once this is
-     * certainly the only backend.
+     * certainly the only backend. Returns how many, or undefined if they could
+     * not be read.
      */
-    start() {
-      if (open) return;
+    start(): number | undefined {
+      if (open) return 0;
       try {
         const problem = isPaused() ? 'paused' : 'interrupted';
         const held = store.holdAll(problem);
@@ -902,9 +907,11 @@ export function createMeetings({
             problem === 'paused' ? 'meeting-held' : 'meeting-interrupted',
           );
         }
+        return held.length;
       } catch {
         // The rest of the office works without them.
         onProblem('The meetings could not be recovered, so none goes on');
+        return undefined;
       }
     },
 

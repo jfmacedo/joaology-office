@@ -2,6 +2,7 @@ import type { SecurityOverview } from '@office/shared';
 import { Icon, type IconName } from '../app/Icon.tsx';
 import type { Level } from '../events/eventStore.ts';
 import { useI18n, type I18n } from '../i18n/I18n.ts';
+import { EmergencyStop } from './EmergencyStop.tsx';
 import { EventTable } from './SecurityParts.tsx';
 import { securityStore } from './securityStore.ts';
 
@@ -239,6 +240,7 @@ export function OverviewPart({ overview }: { overview: SecurityOverview }) {
           ))}
         </dl>
       </section>
+      <EmergencyStop />
       <section aria-labelledby="security-events" className="dashboard-part">
         <div className="security-heading">
           <h2 id="security-events">{words.events.title}</h2>

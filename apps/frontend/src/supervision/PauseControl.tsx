@@ -18,6 +18,8 @@ export function PauseControl() {
   const [asking, setAsking] = useState<string>();
   const paused = control?.paused === true;
   const problem = failure && t.supervision.problems[failure];
+  const isUnconfirmed =
+    paused && control.report?.some(({ unconfirmed }) => unconfirmed);
   const close = () => {
     setAsking(undefined);
     forget();
@@ -25,19 +27,22 @@ export function PauseControl() {
   return (
     <div className="pause-control">
       <p className="visually-hidden" role="status">
-        {paused && t.supervision.pausedHelp}
+        {paused && t.supervision.pausedHelp}{' '}
+        {isUnconfirmed && t.supervision.unconfirmed}
       </p>
       {paused ? (
         <button
           type="button"
           data-paused="true"
-          title={t.supervision.pausedHelp}
+          title={
+            isUnconfirmed ? t.supervision.unconfirmed : t.supervision.pausedHelp
+          }
           onClick={() => {
             forget();
             setAsking(control.id);
           }}
         >
-          <Icon name="play" />
+          <Icon name={isUnconfirmed ? 'alert' : 'play'} />
           <span>{t.supervision.resume}</span>
         </button>
       ) : (
@@ -77,6 +82,7 @@ export function PauseControl() {
               format.dateTime(new Date(control.since)),
             )}
           </p>
+          {isUnconfirmed && <p>{t.supervision.unconfirmed}</p>}
           <p>{t.supervision.resumeHelp}</p>
         </ConfirmDialog>
       )}

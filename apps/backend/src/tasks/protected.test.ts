@@ -215,7 +215,7 @@ describe('an approval is for one attempt', () => {
     expect(given(office)).toBe(2);
   });
 
-  it('an interrupted one asks again, also if it repeats by itself', async () => {
+  it('an interrupted one waits for the CEO, and asks again', async () => {
     const { office, file } = setUp();
     const id = await start(office, [file]);
     await decide(office);
@@ -223,6 +223,9 @@ describe('an approval is for one attempt', () => {
     office.approvals.stop();
     const next = openOffice({ storage: office.storage, kept: office.kept });
     await settle();
+    expect(stateOf(next, id)).toBe('waiting_input: interrupted');
+    expect(next.approvals.pending()).toEqual([]);
+    await again(next, id);
     expect(stateOf(next, id)).toBe('awaiting_approval');
     expect(next.requests).toEqual([]);
     expect(ended(next)).toEqual(['consumed: unknown']);
