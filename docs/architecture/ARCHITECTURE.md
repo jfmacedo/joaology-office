@@ -105,6 +105,8 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET /api/ai/:agentId` | The same for the model of one employee, before there is a conversation |
 | `GET /api/agents` | The stored employees with their permissions |
 | `PATCH /api/agents/:agentId` | Change `personality` or `preferredLanguage`, with the `version` that was seen. Refused with 409 if the profile has changed since |
+| `GET /api/agents/:agentId/permissions` | What this employee may ask for, and what the CEO could give or take away |
+| `PUT /api/agents/:agentId/permissions` | Replace all of it, with the `version` that was seen. Refused with 409 if it has changed since, or goes beyond the limits. Counts at once |
 | `GET /api/conversations` | All saved conversations without their messages, the latest first |
 | `POST /api/conversations` | Add one for an employee, with an optional title and project. The page chooses the ID, so sending it twice adds one |
 | `DELETE /api/conversations` | Delete all of them |
@@ -177,11 +179,12 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `departments` | The seven departments |
 | `agents` | Who each employee is: name, role, department, workstation and 3D character |
 | `agent_profiles` | Personality, responsibilities, preferred language and languages taught. Every change adds a version |
-| `agent_permissions` | Which tool each employee may ask for, for which scope, and whether the CEO must approve |
+| `permission_sets` | Everything that an employee may ask for, as one encrypted set. Every change adds a version |
+| `current_permissions` | Which version of the set counts for each employee, encrypted too |
 | `tasks` | What the CEO asked for: texts, employee, priority, deadline, state and version |
 | `task_plans` | The plans that employees have suggested: encrypted content, state, level of autonomy and who decided |
 | `task_dependencies` | Which parts of a plan need which others |
-| `execution_memories` | Which memories have gone into an attempt at a part, directly or with a colleague's result, by ID and version |
+| `execution_memories` | Which memories have gone into an attempt at a task, directly or with a colleague's result, by ID and version |
 | `agent_messages` | What an attempt was given from a colleague's finished part: both attempts and the encrypted text |
 | `task_reports`, `task_report_parts` | What a final report is based on: each part with its author and state at that moment, the attempt whose text was used, and the CEO's approval if something was missing |
 | `task_executions` | Every attempt to carry out a task, with what it was for, its state, times, problem code, result and model |
@@ -198,7 +201,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `memories` | What employees may remember: the encrypted words, kind, owner, origin and version |
 | `memory_grants` | Which employees and departments may use shared knowledge |
 | `memory_settings` | Whether suggestions need the CEO's confirmation |
-| `conversations` | Each conversation: employee, encrypted title and project, when it was archived, and from where the model reads |
+| `conversations` | Each conversation: employee, encrypted title and project, when it was archived, from where the model reads, and from where nothing that was taken away is left |
 | `conversation_turns` | The record of one piece of work in a conversation: employee, state, provider, model and times. Never a word |
 | `messages` | Who said something in a turn, in which order and when |
 | `message_parts` | What was said, encrypted, in one or more parts |
@@ -218,8 +221,8 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
 - **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
-- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the titles, projects, messages and answers of conversations, the copy of the browser's settings, backups, the copies made before an upgrade, and `credentials`.
-- **Readable:** names, roles, IDs, permissions, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
+- **Protected:** personalities and responsibilities, the permissions of each employee, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the titles, projects, messages and answers of conversations, the copy of the browser's settings, backups, the copies made before an upgrade, and `credentials`.
+- **Readable:** names, roles, IDs, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
 
 | Key | Where it is |
 |---|---|
@@ -245,9 +248,47 @@ All of them need a real terminal window, so that no key ends in a log.
 
 `agents/roster.ts` is the only code that reads and writes them.
 
-- **First start:** the approved team from `initialTeam.ts`, the personalities from `instructions.ts` and the permissions from `policy.ts` are copied in. Later starts only add an employee who is missing completely. They never overwrite a change or bring back a permission that was taken away.
+- **First start:** the approved team from `initialTeam.ts`, the personalities from `instructions.ts` and the permissions from `policy.ts` are copied in. Later starts only add an employee who is missing completely, and who then has no permissions. They never overwrite a change or bring back a permission that was taken away.
 - **Used by** conversations, for who can be talked to, the personality and the first language, and by the [gateway](#security-gateway), for permissions.
-- **Can be changed** so far: the personality, up to 200 characters on one line, and the preferred language, `auto`, `en-GB` or `pt-BR`. `auto` follows the interface. There is no page for it yet. Identity, role, responsibilities and permissions can't be changed through the API. The interface still shows them from `initialTeam.ts`, with their translations, so they must stay the same in both places.
+- **Can be changed** so far: the personality, up to 200 characters on one line, and the preferred language, `auto`, `en-GB` or `pt-BR`. `auto` follows the interface. There is no page for it yet. Identity, role and responsibilities can't be changed through the API. The interface still shows them from `initialTeam.ts`, with their translations, so they must stay the same in both places.
+
+### Permissions of employees
+
+Built in P18 A, in `security/grants.ts` and `agents/roster.ts`. The choices are recorded in [OD-26](../roadmap/OPEN_DECISIONS.md#od-26-permissions-isolation-and-employee-settings).
+
+- **Only the CEO changes them,** with the session, the CSRF token and the right origin. No tool, model answer or employee can. There is no page for it until P18 C.
+- **Nobody gets any by themselves.** Only the very first start of a new database copies the approved ones from `policy.ts`. An employee who is added later starts with none, whatever the ID.
+- **Limits that no grant can exceed** are in code, by tool and area and never by person. So they also hold for employees who are recruited later. The CEO's own files and the forbidden tools can't be given at all. Deleting, publishing and sending mail can never go further than an approval each time.
+- **What can be given today:** work for a department (`task.create`) and reading an area of files (`file.read`). The other tools don't exist yet, so their permissions can only be taken away, and can be given back once the tool is built. Reading files still does nothing until P18 D.
+- **Sealed:** each set is encrypted for one employee, one version and one origin (`initial`, `upgrade` or `ceo`). A second sealed entry says which version counts. A set that was changed, moved, removed or exchanged for an earlier one is noticed.
+- **Closed if in doubt:** whoever has a set that can't be trusted has no permissions at all, and the backend says so once in its terminal. The office still starts, and everyone else keeps working. The CEO can then set them anew.
+- **Upgrade to version 16:** exactly what counted in version 15 is carried over: what was stored, within the approved list. Entries beyond that list never counted and are left out. They stay in the encrypted copy of version 15.
+
+### When something is taken away
+
+A permission or a memory can be taken away while work waits or runs. Every change is checked against all work at once, and again at three moments: when a request is prepared, when the model is really asked, and before a result is saved.
+
+| Work | While it waits | While it runs |
+|---|---|---|
+| Task, plan, part or report | Doesn't start, and waits for the CEO with the reason | Ends at once and waits for the CEO. What it had written isn't kept |
+| Meeting | The next speaker isn't asked, and the meeting waits | The speaker stops, the contribution isn't kept, and the meeting waits |
+| Answer in a conversation | The request is put together only when the model is free, so it never holds what was taken away meanwhile | Ends at once. The CEO still sees what was written, and no later request contains it |
+| Suggestion of a memory | Isn't asked if its source or the employee is gone | Goes on, because it reads only the CEO's own words and never a memory or an answer |
+| Request for an approval | Is withdrawn | – |
+
+- **Earlier answers:** an answer can repeat a memory, and a later answer can repeat that one. So if one memory behind them was deleted or taken away, the employee no longer reads any earlier message of that conversation and starts afresh with the new one. The CEO still sees everything. This stays so if the memory is given back.
+- **Corrected memories** are not taken away. A task or meeting that still waits is prepared again with the present words.
+- **Missions:** everyone above in the mission must still be allowed to give the work, and to reach everyone whose text is used. This is checked along the whole line, also for a part that is already running.
+- **Not possible:** a model that has read something can't forget it during that request. It is stopped, and what it wrote isn't used.
+
+### Folders and paths
+
+`storage/paths.ts` holds the rules for every folder that the office uses by itself.
+
+- **Where something really leads** counts, and not its name: `..` and links are resolved first. A link that leads to nothing is refused.
+- **No links:** the folders `database`, `files` and `backups` in the private data folder, and the folder *Joaology Office Backups* in the chosen place, must be real folders. Files are opened without following a link, and stored files must have only one name.
+- **Exchanged folders** are noticed: the folder of the files and that of a backup must stay the same one while they are used.
+- **The second folder for backups** is checked again each time. If a link leads elsewhere since it was chosen, it counts as not connected, and nothing is written or deleted there.
 - **No AI in here:** no table names a provider or model. [Choosing models](#choosing-models) stays in the AI settings, by the same stable IDs. So a new model, Claude or OpenAI changes no employee. This differs from the specification, which puts `model_ref` in `agents`.
 - **Not stored:** expertise, way of working and the safety rules of the instructions are part of the program, because they are tested together with it.
 
@@ -325,6 +366,7 @@ Saved since P15 C. `agents/instructions.ts` holds the instructions of the seven 
 - **No powers:** instructions are only words. An answer is shown and never reaches the gateway.
 - **Several with each employee:** a model gets the messages of the one conversation that is asked in, never those of another one, also not with the same employee. What should be known everywhere is a [memory](#memories).
 - **Project:** the CEO can write up to 1,500 characters of background for one conversation. It stands at the end of the instructions, with a note that it allows nothing new. Text that looks like a password or key is refused, as in memories.
+- **Put together at the last moment:** what the model gets is decided when it is free, with the memories that are [allowed then](#when-something-is-taken-away).
 - **Saved while it happens:** the question is saved before the model is asked, the answer about every two seconds and at its end. A new conversation is saved with its first message, so no empty ones are left over.
 - **After a restart** everything is there again. An answer that was not finished keeps what was saved and is marked as *interrupted*. It is never repeated by itself.
 - **Title:** the beginning of the first message, until the CEO chooses one.
@@ -496,7 +538,7 @@ If a part can't go on, the task, the list of parts and the board name the reason
 | `not_shared` | A needed result looks like a secret as a whole |
 | `unreadable` | A needed result is damaged |
 
-Permissions and memories are checked when the request is prepared, and again at the moment when the model starts. The permission of the employee is checked in this way for every part, also for one that needs nothing. A result that was given stays with the task that used it, also if a permission changes later.
+Permissions and memories are checked when the request is prepared, and again at the moment when the model starts. The permission of the employee is checked in this way for every part, also for one that needs nothing. They are checked once more before a result is saved, and at once when [something is taken away](#when-something-is-taken-away). A result that was given stays on record with the task that used it, also if a permission changes later.
 
 ### Meetings
 
@@ -584,6 +626,7 @@ Built in P14 D, in `files` of the backend and of the interface.
 
 - **Contents** are in the folder `files` of the private data folder, outside the source tree. Each is encrypted for its own ID, so two that were swapped are noticed. The ID is random and is the only name on the disk.
 - **Names and folders are labels** in the database. They are never part of a real path, so no name can lead out of the folder. They still have to be plain relative paths, because the tool `file.read` will ask for them.
+- **Paths:** the [rules for folders](#folders-and-paths) are the same for files, the database and backups.
 - **Opening** refuses links, files with a second name elsewhere, another size and changed content. If the folder itself is replaced while the office runs, nothing is read or written.
 - **Kinds:** text, Markdown, CSV, JSON, PDF, Word, Excel, PowerPoint, PNG, JPEG, WebP and GIF. The content must match the ending. Programs, HTML, SVG and Office files with macros are refused.
 - **Nothing is run or sent.** The interface shows text and pictures itself and saves everything else to the computer. There is no upload to other services.
@@ -641,7 +684,7 @@ A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` 
 
 - **Automatically** once a day by default, or twice a day or once a week. The backend checks a minute after its start and then every 10 minutes. It only works while the office runs, and what was missed is made up at the next start. After a failure it tries again an hour later and shows a notification.
 - **Kept:** the newest automatic one of each of 7 days and of each of 4 weeks by default. Those that the CEO made, and those made before a restore, stay until the CEO deletes them.
-- **Second folder:** the CEO can choose one, for example on an external disk. If the disk is missing, the backup on this Mac is made anyway and copied later. The office's own folder, code repositories and folders that a known online service uploads are refused. Nothing is ever uploaded by the office.
+- **Second folder:** the CEO can choose one, for example on an external disk. If the disk is missing, the backup on this Mac is made anyway and copied later. The [rules for folders](#folders-and-paths) hold for it too. The office's own folder, code repositories and folders that a known online service uploads are refused. Nothing is ever uploaded by the office.
 - **Records:** `backup-settings.json`, `backup-destination.json` and `backup-history.json` are beside the database, so that a restore doesn't take back what happened since. They hold no private words.
 
 ### Restoring
@@ -717,7 +760,7 @@ A memory is one short text of at most 600 characters. Its kind is preference, pr
 - **Only what fits:** `relevance.ts` compares the words of the message with those of each memory, without a model. It takes at most 5 memories and 1,200 characters. General preferences and instructions may come along without a common word, at most 3.
 - **Part of the message, not of the instructions:** the memories stand below the CEO's words, with a note that they allow nothing new. Personality and expertise stay in the unchanged instructions.
 - **Not repeated** while the model can still read them further up in the conversation.
-- **Up to date:** a memory that was changed, deleted or taken away is also removed from the earlier messages that the model reads. An answer that already used it stays until the conversation is deleted.
+- **Up to date:** a memory that was changed, deleted or taken away is also removed from the earlier messages that the model reads. If it was deleted or taken away, the model no longer reads any [earlier message](#when-something-is-taken-away) of that conversation. The CEO still sees them until the conversation is deleted.
 - **Tasks** use memories in the same way, chosen by title and description.
 - **Missions** use only memories that everyone in the mission may use. While planning, that is also everyone who could get a part. Private memories therefore never reach a plan or a part, because others read those texts.
 - **Any provider:** all of this happens before `ai.generate`. What may be sent to a cloud service is decided in P24.
@@ -759,11 +802,11 @@ The code is in `apps/backend/src/security`. The gateway answers one question: ma
 1. The backend says who is asking and for which task. The text of the model cannot.
 2. The text must be one JSON object with exactly `tool` and `parameters`. Text around it, or claims such as `approved`, make it invalid.
 3. The tool must be in `tools.ts`, and every parameter must pass its check. Hiring, changing permissions, deciding approvals, reading secrets and shell commands are always refused.
-4. `policy.ts` must grant the tool to this agent for this scope, such as `finance-documents`, and so must the database. The stricter one counts, so a changed database can only take permissions away. Whatever is missing is denied.
+4. The [stored permissions](#permissions-of-employees) must grant the tool to this agent for this scope, such as `finance-documents`, and the limits in `grants.ts` must allow it. The stricter one counts. Whatever is missing or can't be trusted is denied.
 5. The tool must be enabled. Only `task.create` is, since P16 A, for the parts of a [plan](#missions). It creates nothing by itself: the CEO accepts first.
 6. Sensitive operations need the CEO's approval of the exact details, identified by a digest.
 
-The policy follows section 9.2 of the specification, with these differences:
+The first permissions, in `policy.ts`, follow section 9.2 of the specification, with these differences:
 
 - Only Paul may use public research ([OD-03](../roadmap/OPEN_DECISIONS.md#od-03-which-agents-may-use-public-research)). Everyone may create tasks for Research as well as for their own department.
 - Alex only reviews ([OD-07](../roadmap/OPEN_DECISIONS.md#od-07-whether-alex-may-edit-code)), so Alex may neither edit nor publish code.
@@ -810,7 +853,7 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - **IDs** never change and do not contain names. Employees use the specification's numbers, so A02 is `agent-02`, whatever the display name. `agent-06` belonged to Mia and stays unused.
 - **Links:** an employee refers to a department and a workstation. A room refers to its department, so the floor plan contains no names.
 - **Workstations** are in `apps/frontend/src/office/workstations.ts`, with a seat that matches the furniture and a free place to stand. There are 14: four each in Research and Development, and one in each of the other departments and the CEO office. Six are free, three in each of the two larger rooms.
-- **Growth:** IDs are plain text rather than a fixed list, so employees and departments can be added as data. `findTeamProblems` reports repeated IDs, shared workstations, unknown departments and incomplete profiles. Hiring itself comes in P22, and needs three things first: a free workstation, a character of its own, and permissions that the owner may grant beyond the initial matrix (P18 A).
+- **Growth:** IDs are plain text rather than a fixed list, so employees and departments can be added as data. `findTeamProblems` reports repeated IDs, shared workstations, unknown departments and incomplete profiles. Hiring itself comes in P22, and needs three things first: a free workstation, a character of its own, and permissions, which the CEO can give to anyone since P18 A. A new employee starts with none.
 - **No permissions:** profiles only describe people. Instructions, models, tools and access are added later (S04-05, S05-02) and enforced by the backend.
 
 ## Characters

@@ -63,6 +63,11 @@ interface Active {
   controller: AbortController;
   /** The CEO has deleted the conversation meanwhile. */
   deleted: boolean;
+  /**
+   * Memories that the model has been given, also through earlier answers.
+   * Missing while it only waits for its turn.
+   */
+  used?: readonly string[];
 }
 
 interface ConversationsOptions {
@@ -70,7 +75,7 @@ interface ConversationsOptions {
   ai: Pick<Ai, 'generate' | 'status'>;
   roster: Pick<Roster, 'find'>;
   live: Pick<Live, 'publish' | 'record'>;
-  memories?: Pick<Memories, 'recall' | 'stillValid'> | undefined;
+  memories?: Pick<Memories, 'recall' | 'stillValid' | 'mayUseAll'> | undefined;
   now?: () => number;
   saveEvery?: number;
   onProblem?: ((problem: string) => void) | undefined;
@@ -148,11 +153,10 @@ export function createConversations({
   function history(
     { id, agentId, context, readFrom }: StoredConversation,
     turn: StoredTurn,
-    replaced?: number,
   ): { messages: AiMessage[]; readFrom: number } {
     let read = store
       .turnsFrom(id, readFrom)
-      .filter((one) => one.answer && one.id !== replaced)
+      .filter((one) => one.answer && one.id !== turn.id)
       .map((one) => ({ ...one, text: textOf(agentId, one) }));
     const own = context.length + textOf(agentId, turn).length;
     const total = () =>
@@ -175,6 +179,52 @@ export function createConversations({
     };
   }
 
+  const mayUse = (agentId: string, ids: readonly string[]) =>
+    ids.length === 0 || memories?.mayUseAll(agentId, ids) === true;
+
+  /**
+   * The memories behind what the employee would read. An answer can repeat a
+   * memory, and a later answer can repeat that one. So if only one of them was
+   * deleted or taken away, all earlier answers are out. Undefined then.
+   */
+  function usedIn(conversation: StoredConversation) {
+    const { id, agentId, cleanFrom } = conversation;
+    const { ids, lost } = store.usedSince(id, cleanFrom);
+    return !lost && mayUse(agentId, ids) ? ids : undefined;
+  }
+
+  /**
+   * Everything that the model gets, as it is allowed at this moment. If the
+   * earlier answers are out, the employee starts afresh with this message. The
+   * CEO still sees everything.
+   */
+  function requestFor(id: string, turn: StoredTurn) {
+    const conversation = store.find(id);
+    const employee = conversation && roster.find(conversation.agentId);
+    if (!employee) throw new AiError('failed');
+    const before = usedIn(conversation);
+    const from = before
+      ? conversation
+      : { ...conversation, readFrom: turn.id, cleanFrom: turn.id };
+    const given = memories?.stillValid(employee.id, turn.given) ?? [];
+    const { messages, readFrom } = history(from, turn);
+    const all: AiMessage[] = [
+      {
+        role: 'system',
+        content: withProject(instructionsFor(employee), conversation.context),
+      },
+      ...messages,
+      { role: 'user', content: textOf(employee.id, turn) },
+    ];
+    return {
+      given,
+      readFrom,
+      cleanFrom: from.cleanFrom,
+      used: [...(before ?? []), ...given.map((one) => one.id)],
+      messages: all,
+    };
+  }
+
   /** What can't be saved is still shown, and the owner is told. */
   function save(work: () => void): void {
     try {
@@ -188,10 +238,11 @@ export function createConversations({
   async function answer(
     agentId: string,
     own: Active,
-    messages: readonly AiMessage[],
-    readFrom: number,
+    asked: StoredTurn,
+    readBefore: number,
   ): Promise<void> {
     const { conversationId, turn, controller } = own;
+    let readFrom = readBefore;
     /** A deleted conversation says nothing more. */
     const report = (event: ChatEvent) => {
       if (!own.deleted) send(conversationId, event);
@@ -200,6 +251,23 @@ export function createConversations({
       turn.state = state;
       report({ type: 'turn', turn: { ...turn }, readFrom });
     };
+    /** Refuses to start rather than to use something that isn't allowed. */
+    const prepare = (): readonly AiMessage[] | undefined => {
+      try {
+        const request = requestFor(conversationId, asked);
+        store.settle(conversationId, turn.id, request);
+        own.used = request.used;
+        readFrom = request.readFrom;
+        delete turn.memories;
+        const { length } = request.given;
+        if (length > 0) turn.memories = length;
+        change('reading');
+        return request.messages;
+      } catch {
+        controller.abort(new AiError('failed'));
+        return undefined;
+      }
+    };
     let savedAt = now();
     let outcome: Omit<Outcome, 'answer' | 'state'> = {};
     change('waiting');
@@ -207,7 +275,8 @@ export function createConversations({
       const { complete, provider, model, simulated } = await ai.generate({
         agentId,
         conversationId,
-        messages,
+        // Put together when the model is asked, and not before.
+        messages: [],
         maxTokens: ANSWER_TOKENS,
         signal: controller.signal,
         onQueued: () => {
@@ -215,7 +284,7 @@ export function createConversations({
         },
         onStart: () => {
           live.record(agentId, 'request-started');
-          change('reading');
+          return prepare();
         },
         onText: (text) => {
           const at = turn.answer.length;
@@ -255,7 +324,11 @@ export function createConversations({
     if (turn.state === 'complete' || turn.state === 'cut_off') {
       live.record(agentId, 'request-answered');
     } else if (isAiProblem(turn.state)) {
-      if (turn.state === 'cancelled' || turn.state === 'paused') {
+      if (
+        turn.state === 'cancelled' ||
+        turn.state === 'paused' ||
+        turn.state === 'access_revoked'
+      ) {
         live.record(agentId, 'request-cancelled');
       } else live.record(agentId, 'request-failed', turn.state);
     }
@@ -382,11 +455,13 @@ export function createConversations({
         employee,
         last?.usual ?? (first === 'pt-BR' ? 'pt' : 'en'),
       );
-      // What was given before is still there to read.
-      const before = store
-        .turnsFrom(id, conversation.readFrom)
-        .filter((one) => one.answer)
-        .flatMap(({ given }) => given);
+      // What was given before is still there to read, if it may be read.
+      const before = usedIn(conversation)
+        ? store
+            .turnsFrom(id, conversation.readFrom)
+            .filter((one) => one.answer)
+            .flatMap(({ given }) => given)
+        : [];
       const recalled = memories?.recall(employee.id, question, before) ?? [];
       const turn: StoredTurn = {
         // Higher than every earlier one, also after the clock was changed.
@@ -400,11 +475,7 @@ export function createConversations({
         usual,
         given: recalled,
       };
-      const { messages: earlier, readFrom } = history(
-        conversation,
-        turn,
-        replaces,
-      );
+      const { readFrom } = conversation;
       store.addTurn(id, turn, {
         readFrom,
         ...(replaces !== undefined && { replaces }),
@@ -417,15 +488,7 @@ export function createConversations({
       };
       active.set(employee.id, own);
       changed();
-      const messages: AiMessage[] = [
-        {
-          role: 'system',
-          content: withProject(instructionsFor(employee), conversation.context),
-        },
-        ...earlier,
-        { role: 'user', content: textOf(employee.id, turn) },
-      ];
-      const done = answer(employee.id, own, messages, readFrom);
+      const done = answer(employee.id, own, turn, readFrom);
       working.add(done);
       void done.finally(() => working.delete(done));
       return { done };
@@ -466,6 +529,18 @@ export function createConversations({
 
     stop,
     stopAll,
+
+    /**
+     * After a memory was taken away. What only waits is put together when it
+     * starts. An answer that is being written ends if it could know too much.
+     */
+    revalidate(): void {
+      for (const [agentId, { used, controller }] of active) {
+        if (used && !(roster.find(agentId) && mayUse(agentId, used))) {
+          controller.abort(new AiError('access_revoked'));
+        }
+      }
+    },
 
     /** Only once this is certainly the only backend. */
     start() {

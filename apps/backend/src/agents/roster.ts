@@ -4,15 +4,23 @@ import {
   INITIAL_TEAM,
   PREFERRED_LANGUAGES,
   type AgentProfile,
+  type PermissionView,
   type PreferredLanguage,
   type Team,
 } from '@office/shared';
 import {
-  INITIAL_POLICY,
-  type Grants,
-  type Permission,
-} from '../security/policy.ts';
-import { isToolName, line } from '../security/tools.ts';
+  canBecome,
+  createGrantStore,
+  EXTENDABLE,
+  fixedScopes,
+  mostFor,
+  permissionIn,
+  readGrants,
+  sameGrants,
+  type StoredGrants,
+} from '../security/grants.ts';
+import { INITIAL_POLICY, type Grants } from '../security/policy.ts';
+import { line, TOOLS, type ToolName } from '../security/tools.ts';
 import type { Cipher } from '../storage/cipher.ts';
 import { inTransaction, type Storage } from '../storage/database.ts';
 import { profilePlace } from '../storage/migrations.ts';
@@ -60,6 +68,31 @@ export function readProfileChange(value: unknown): ProfileChange | undefined {
   return change;
 }
 
+/** Everything that one employee may ask for from now on. */
+export interface PermissionChange {
+  /** The version that the CEO has seen. */
+  version: number;
+  permissions: Grants;
+}
+
+/** The checked change, or undefined if anything is wrong or extra. */
+export function readPermissionChange(
+  value: unknown,
+): PermissionChange | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const { version, permissions, ...others } = value as Record<string, unknown>;
+  const grants = readGrants(permissions);
+  return Object.keys(others).length === 0 &&
+    typeof version === 'number' &&
+    Number.isSafeInteger(version) &&
+    version >= 0 &&
+    grants
+    ? { version, permissions: grants }
+    : undefined;
+}
+
 /** Adds whoever is missing. Never changes anyone who is already stored. */
 function addMissing(
   database: DatabaseSync,
@@ -81,11 +114,9 @@ function addMissing(
        responsibilities, preferred_language, teaches, created_at)
      VALUES (?, 1, ?, ?, 'auto', ?, ?)`,
   );
-  const addPermission = database.prepare(
-    `INSERT INTO agent_permissions (agent_id, tool, scope, permission,
-       created_at)
-     VALUES (?, ?, ?, ?, ?)`,
-  );
+  const grants = createGrantStore(database, cipher);
+  // Only the first start gives permissions by itself. Later the CEO decides.
+  const isFirst = !database.prepare('SELECT 1 FROM agents LIMIT 1').get();
   for (const { id, name, description, active } of team.departments) {
     addDepartment.run(id, name, description, Number(active));
   }
@@ -117,11 +148,8 @@ function addMissing(
       JSON.stringify(employee.teaches ?? []),
       now,
     );
-    for (const [tool, scopes] of Object.entries(INITIAL_POLICY.get(id) ?? {})) {
-      for (const [scope, permission] of Object.entries(scopes)) {
-        addPermission.run(id, tool, scope, permission, now);
-      }
-    }
+    const initial = isFirst ? INITIAL_POLICY.get(id) : undefined;
+    grants.add(id, 1, initial ?? {}, 'initial', now);
   }
 }
 
@@ -219,9 +247,7 @@ export function createRoster(
   const selectDepartments = database.prepare(
     'SELECT * FROM departments ORDER BY rowid',
   );
-  const selectPermissions = database.prepare(
-    'SELECT tool, scope, permission FROM agent_permissions WHERE agent_id = ?',
-  );
+  const grantStore = createGrantStore(database, cipher);
   const addVersion = database.prepare(
     `INSERT INTO agent_profiles (agent_id, version, personality,
        responsibilities, preferred_language, teaches, created_at)
@@ -234,29 +260,20 @@ export function createRoster(
     return row && readProfile(row, cipher);
   };
 
-  /**
-   * A stored permission counts only within the approved ones in policy.ts. So
-   * a changed database can take permissions away, but never add any.
-   */
-  function readGrants(agentId: string) {
-    const approved = INITIAL_POLICY.get(agentId) ?? {};
-    const grants: Record<string, Record<string, Permission>> = {};
-    let ignored = 0;
-    for (const row of selectPermissions.all(agentId)) {
-      const tool = readText(row, 'tool');
-      const scope = readText(row, 'scope');
-      const scopes = isToolName(tool) ? approved[tool] : undefined;
-      const most =
-        scopes && Object.hasOwn(scopes, scope) ? scopes[scope] : undefined;
-      if (!most || (most === 'approval' && row.permission === 'allowed')) {
-        ignored++;
-      }
-      if (!most) continue;
-      const permission = row.permission === 'allowed' ? most : 'approval';
-      (grants[tool] ??= {})[scope] = permission;
+  const reported = new Set<string>();
+  /** Whoever has a set that can't be trusted may do nothing. */
+  function storedGrants(agentId: string): StoredGrants {
+    const stored = grantStore.read(agentId);
+    if (stored.damaged && !reported.has(agentId)) {
+      reported.add(agentId);
+      onProblem?.(
+        `The stored permissions of ${agentId} are missing or were changed from outside, so this employee has none`,
+      );
     }
-    return { grants: grants as Grants, ignored };
+    return stored;
   }
+
+  const permissionListeners = new Set<() => void>();
 
   const team = (): Team => ({
     ceo: INITIAL_TEAM.ceo,
@@ -273,13 +290,43 @@ export function createRoster(
   const [problem] = findTeamProblems(team());
   if (problem) throw new Error(`Stored employee data is invalid. ${problem}`);
   const ignored = all().reduce(
-    (sum, { id }) => sum + readGrants(id).ignored,
+    (sum, { id }) => sum + storedGrants(id).ignored,
     0,
   );
   if (ignored > 0) {
     onProblem?.(
-      `${String(ignored)} stored permissions go beyond the approved ones and are not used`,
+      `${String(ignored)} stored permissions go beyond the limits and are not used`,
     );
+  }
+
+  /** What the CEO sees, with everything that could be given or is there. */
+  function viewOf(agentId: string): PermissionView {
+    const { version, grants, damaged } = storedGrants(agentId);
+    const departments = team()
+      .departments.filter(({ active }) => active)
+      .map(({ id }) => id);
+    const choices = (Object.keys(TOOLS) as ToolName[]).flatMap((tool) =>
+      [
+        ...new Set([
+          ...(tool === 'task.create' ? departments : fixedScopes(tool)),
+          ...Object.keys(grants[tool] ?? {}),
+        ]),
+      ].flatMap((scope) => {
+        const most = mostFor(tool, scope);
+        return most
+          ? [
+              {
+                tool,
+                scope,
+                permission: permissionIn(grants, tool, scope) ?? null,
+                most,
+                canAdd: EXTENDABLE.has(tool),
+              },
+            ]
+          : [];
+      }),
+    );
+    return { agentId, version, damaged, choices };
   }
 
   return {
@@ -295,7 +342,51 @@ export function createRoster(
     },
 
     /** What this employee may ask for now. Whatever is missing is denied. */
-    grantsOf: (agentId: string): Grants => readGrants(agentId).grants,
+    grantsOf: (agentId: string): Grants => storedGrants(agentId).grants,
+
+    permissionsOf: (agentId: string): PermissionView | undefined =>
+      findStored(agentId) && viewOf(agentId),
+
+    /**
+     * Only for the CEO. Replaces everything that this employee may ask for,
+     * and counts at once, also for work that is waiting or running. Refused if
+     * it has changed since the CEO has seen it, or goes beyond the limits. A
+     * set that can't be trusted counts as none, so it can be written anew.
+     */
+    setPermissions(
+      agentId: string,
+      { version, permissions }: PermissionChange,
+    ): PermissionView | 'not_found' | 'outdated' | 'not_available' {
+      const result = inTransaction(database, () => {
+        if (!findStored(agentId)) return 'not_found';
+        const before = storedGrants(agentId);
+        if (before.version !== version) return 'outdated';
+        const isDepartment = (id: string) =>
+          team().departments.some((one) => one.id === id && one.active);
+        if (!canBecome(before.grants, permissions, isDepartment)) {
+          return 'not_available';
+        }
+        if (!before.damaged && sameGrants(before.grants, permissions)) {
+          return 'unchanged';
+        }
+        grantStore.add(agentId, version + 1, permissions, 'ceo', now());
+        return 'changed';
+      });
+      if (result !== 'changed' && result !== 'unchanged') return result;
+      if (result === 'changed') {
+        reported.delete(agentId);
+        for (const listener of permissionListeners) listener();
+      }
+      return viewOf(agentId);
+    },
+
+    /** Called after every change of a permission, once it is saved. */
+    onPermissionsChange(listener: () => void) {
+      permissionListeners.add(listener);
+      return () => {
+        permissionListeners.delete(listener);
+      };
+    },
 
     /**
      * Keeps the earlier versions. Refused if the profile has changed since

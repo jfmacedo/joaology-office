@@ -284,6 +284,24 @@ The CEO can take part in a [meeting](../architecture/ARCHITECTURE.md#the-ceo-in-
 
 **Residual risk:** a remark can lead a model to agree with the CEO too easily. The minutes are written by the same model and can still misquote a remark. The full discussion stays beside them.
 
+## Controls built in P18 A
+
+Permissions that the CEO can change, work that stops when something is taken away, and one set of rules for paths. See [Permissions of employees](../architecture/ARCHITECTURE.md#permissions-of-employees).
+
+| Risk | Control |
+|---|---|
+| T01, T03 | The backend decides from the stored permissions at the moment of use. Nothing that a model writes can change them, and `permission.change` stays a forbidden tool. Only the CEO's session with its CSRF token and the right origin can. |
+| T03 | Limits in code hold for every change, also by the CEO. They name tools and areas and never people, so a later employee can't pass them. New and unknown employees have nothing. |
+| T03 | A set of permissions is encrypted and bound to its employee, version and origin. A set that is missing, changed, moved or older than the present one counts as none. |
+| T03, T08 | A deleted or withdrawn memory stops what is running, is never put into a request that still waits, and closes the earlier messages that could repeat it. |
+| T03 | In a mission, the whole line above a part is checked when it starts, when a permission changes and before its result is saved. |
+| T04 | Paths are judged by where they really lead. Links, second names and exchanged folders are refused for files, the database folder and backups. |
+| T10 | The upgrade to version 16 is one transaction with an encrypted copy before it. It gives nobody more than before. |
+
+**Checked:** all tools and areas for every employee, each way of changing the stored sets from outside, and the upgrade with a real process that was killed at 24 different moments. All of it with synthetic data.
+
+**Residual risk:** see the last entries below. The isolated execution of code is not part of this and stays off.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -327,7 +345,13 @@ These remain even if every planned control works:
 - The words of a memory can also be in the description of a part. A description isn't checked again when the memory is taken away later.
 - Who gave something to whom, and which memories went into it, stay readable in the database, never the words. An entry for a deleted memory remains with its ID.
 - Which task belongs to which mission, its depth and who got a part stay readable in the database.
-- An answer that already used a memory stays in that conversation after the memory is deleted. A request that already waits in the queue keeps the memories it was given.
+- An answer that already used a memory stays visible to the CEO after the memory is deleted. The employee no longer reads it.
+- What a model has already read can't be taken back. When something is taken away, the request ends and its text isn't used, but a model on this computer has seen the words until then. With an external provider (P24) they would already have left this Mac.
+- Results of tasks that were finished before a memory was taken away stay with the CEO. They can't be given to somebody who may not use that memory, but the CEO can copy them anywhere.
+- If the CEO writes the content of a memory into a message or a title, nothing connects the two. Taking the memory away doesn't remove those words.
+- **Between a check and its use:** Node.js can't open a file relative to a folder that is already open. A program in the owner's account could exchange a folder or put a link in its place in the very short moment after the check. Stored files and backups are encrypted and bound to their ID, so exchanged content is noticed, but a write or a deletion could then reach another folder. Such a program could do the same by itself.
+- **Older permissions:** the sealed version notices a single set that was brought back, not a set that was brought back together with its sealed version, or a whole older database. Somebody with access to the files and an older copy can therefore bring back permissions of that time. Nothing outside the database records the newest version.
+- Who has how many versions of permissions, when they changed and how long they are stays readable in the database, never what they allow.
 - Who may use a memory, its kind, dates and origin stay readable in the database.
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.

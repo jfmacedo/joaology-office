@@ -3,6 +3,8 @@ export const AI_STATUS_PATH = '/api/ai';
 
 /** Why there is no answer. Nothing else is tried instead. */
 export const AI_PROBLEMS = [
+  /** Something behind it was taken away while it was being written. */
+  'access_revoked',
   /** This employee already has a request that is not finished. */
   'busy',
   'cancelled',

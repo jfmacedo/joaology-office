@@ -671,6 +671,32 @@ describe('the service', () => {
     await close();
   });
 
+  it.each(['the chosen folder', 'the folder in it'])(
+    'copies nothing once %s is a link',
+    async (which) => {
+      const [disk, elsewhere] = [join(root, 'disk'), join(root, 'elsewhere')];
+      mkdirSync(disk);
+      mkdirSync(elsewhere);
+      const { backups, choose, settle, close } = openService();
+      expect(await choose({ destination: disk })).toBeUndefined();
+      if (which === 'the folder in it') {
+        symlinkSync(elsewhere, join(disk, DESTINATION_FOLDER));
+      } else {
+        rmSync(disk, { recursive: true });
+        symlinkSync(elsewhere, disk);
+      }
+      backups.start();
+      await settle();
+      const overview = await backups.overview();
+      expect(overview.destinationReady).toBe(false);
+      expect(overview.backups).toMatchObject([
+        { local: true, external: false },
+      ]);
+      expect(readdirSync(elsewhere)).toEqual([]);
+      await close();
+    },
+  );
+
   it('does not take an empty folder for the disk that was there', async () => {
     const left = join(root, 'left');
     mkdirSync(left);

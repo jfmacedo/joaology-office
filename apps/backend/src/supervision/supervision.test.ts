@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { APPROVAL_MINUTES, type Control } from '@office/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGateway, ENABLED_TOOLS } from '../security/gateway.ts';
+import type { Grants } from '../security/policy.ts';
 import { pauseFile } from '../storage/dataDirectory.ts';
 import { createApprovals } from './approvals.ts';
 import { createControl } from './control.ts';
@@ -43,6 +44,35 @@ function approvalsWith({
   });
   return { approvals, clock, events };
 }
+
+describe('approvals after a permission was taken away', () => {
+  it('are withdrawn, and can no longer be given', () => {
+    const grants = new Map([
+      ['agent-01', { 'email.send': { 'external-email': 'approval' } }],
+    ] as const);
+    const events: string[] = [];
+    const policy: { get: (id: string) => Grants | undefined } = {
+      get: (id) => (id === 'agent-01' ? grants.get(id) : undefined),
+    };
+    const approvals = createApprovals({
+      isPaused: () => false,
+      onChange: () => undefined,
+      onEvent: (_request, event) => events.push(event),
+      gateway: createGateway({ enabledTools: new Set(['email.send']), policy }),
+    });
+    approvals.propose(caller, email('someone@example.com'));
+    approvals.recheck();
+    const [request] = approvals.pending();
+    expect(request).toBeDefined();
+    grants.clear();
+    // Even if nobody has checked it in between.
+    expect(approvals.decide(request!.id, request!.digest, 'approve')).toBe(
+      false,
+    );
+    expect(approvals.pending()).toEqual([]);
+    expect(events.at(-1)).toBe('approval-cancelled');
+  });
+});
 
 describe('approvals', () => {
   it('keep the exact details, and count once', () => {

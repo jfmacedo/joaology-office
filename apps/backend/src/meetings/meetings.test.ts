@@ -14,6 +14,7 @@ import {
 } from '../testMission.ts';
 import { openTestStorage } from '../testing.ts';
 import { MEETING_RULES } from './rules.ts';
+import { storeGrants } from '../testPermissions.ts';
 
 type Office = ReturnType<typeof openOffice>;
 
@@ -486,9 +487,7 @@ describe('action items', () => {
   it('need the stored permission of their employee', async () => {
     const office = openOffice();
     const { id } = await completed(office);
-    office.storage.database
-      .prepare(`DELETE FROM agent_permissions WHERE agent_id = ?`)
-      .run(WILL);
+    storeGrants(office.storage, WILL, () => ({}));
     expect(office.meetings.addTasks(id, [0, 1])).toBe('not_available');
     // All or none.
     expect(office.count()).toBe(0);

@@ -518,7 +518,7 @@ After the last checkpoint, summarise the prompt's completion and remaining limit
 
 ## P18 — Resource permissions, isolation and employee settings
 
-**Branch:** `feat/p18-resource-permissions-and-isolation`  
+**Branch:** `feat/p18-agent-capabilities-and-permissions`  
 **Roadmap coverage:** S07-01–S07-04, S07-11–S07-13  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
@@ -530,6 +530,7 @@ Implement P18: Resource permissions, isolation and employee settings for Joaolog
 Checkpoint A — feat: harden resource permissions and workspace validation
 - S07-01: expand resource-scoped permission management. Checks: Owner-only resource grant/revoke with role matrix; deny self-escalation and revoked access. Allow owner grants to employees who are not in the initial matrix, within limits that no grant can exceed.
 - S07-02: harden workspace path validation. Checks: Canonical scoped paths and link escape checks for files and exports; negative tests and residual race risk.
+- Built, see [Permissions of employees](../architecture/ARCHITECTURE.md#permissions-of-employees), [Folders and paths](../architecture/ARCHITECTURE.md#folders-and-paths) and [OD-26](OPEN_DECISIONS.md#od-26-permissions-isolation-and-employee-settings).
 - Proposed owner commit: feat: harden resource permissions and workspace validation
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

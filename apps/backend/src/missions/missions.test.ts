@@ -19,6 +19,7 @@ import {
 } from '../testMission.ts';
 import { openTestStorage } from '../testing.ts';
 import { DELEGATION_RULES } from './rules.ts';
+import { forbid, storeGrants } from '../testPermissions.ts';
 
 describe('a plan for the team', () => {
   it('waits for the CEO and starts nothing by itself', async () => {
@@ -239,21 +240,18 @@ describe('who may delegate', () => {
       [WILL, 'Budget'],
       [JULIA, 'Phrases'],
     ]);
-    const take = (where: string) =>
-      office.storage.database.exec(
-        `DELETE FROM agent_permissions WHERE tool = 'task.create' AND ${where}`,
-      );
-    take("agent_id = 'agent-01' AND scope = 'finance'");
+    forbid(office.storage, SOPHIE, 'task.create', 'finance');
     const accept = (parts: number[]) =>
       office.tasks.acceptPlan(id, { planId: plan.id, parts });
     expect(accept([0, 1])).toBe('not_available');
     expect(office.count()).toBe(1);
     // A permission that needs approval doesn't count as one either.
-    office.storage.database.exec(
-      "UPDATE agent_permissions SET permission = 'approval' WHERE scope = 'education'",
-    );
+    storeGrants(office.storage, SOPHIE, (grants) => ({
+      ...grants,
+      'task.create': { ...grants['task.create'], education: 'approval' },
+    }));
     expect(accept([1])).toBe('not_available');
-    take("agent_id = 'agent-01'");
+    storeGrants(office.storage, SOPHIE, () => ({}));
     const { version } = office.of(id).task;
     expect(office.tasks.enqueue(id, version)).toBe('not_available');
   });
@@ -269,9 +267,7 @@ describe('who may delegate', () => {
       office.tasks.change(part.id, { version, coordinate: true }),
     ).toMatchObject({ coordinate: true });
     // Will may ask Paul, but Sophie no longer may.
-    office.storage.database.exec(
-      "DELETE FROM agent_permissions WHERE agent_id = 'agent-01' AND scope = 'research'",
-    );
+    forbid(office.storage, SOPHIE, 'task.create', 'research');
     expect(office.tasks.enqueue(part.id, version + 1)).toBe('not_available');
     expect(office.of(id).task.state).toBe('waiting_input');
   });

@@ -4,7 +4,6 @@ import {
   constants,
   copyFileSync,
   existsSync,
-  lstatSync,
   readFileSync,
 } from 'node:fs';
 import { open, readFile, rm } from 'node:fs/promises';
@@ -14,6 +13,7 @@ import type { BackupContents, BackupKind } from '@office/shared';
 import type { Storage } from '../storage/database.ts';
 import { preparePrivateFile } from '../storage/files.ts';
 import { readKeyFile } from '../storage/keys.ts';
+import { isUnchanged, pinFolder, plainFile } from '../storage/paths.ts';
 import {
   BackupError,
   buildBackup,
@@ -97,17 +97,26 @@ export async function createBackup({
       .prepare(`SELECT id, size FROM files WHERE state = 'stored'`)
       .all()
       .map((row) => ({ id: String(row.id), size: Number(row.size) }));
+    const checkFolder =
+      files.length > 0 ? pinFolder(join(base, 'files')) : undefined;
     for (const file of files) {
       const from = join(base, 'files', `${file.id}.encrypted`);
       const to = join(work, filePart(file.id));
-      const stats = lstatSync(from, { throwIfNoEntry: false });
-      if (!stats?.isFile()) {
+      checkFolder?.();
+      const stats = plainFile(from);
+      if (!stats) {
         missing.add(file.id);
         continue;
       }
       // On the same disk this only marks the content as used twice.
-      copyFileSync(from, to, constants.COPYFILE_FICLONE);
+      copyFileSync(
+        from,
+        to,
+        constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL,
+      );
       chmodSync(to, 0o600);
+      // Copying follows links, so nobody may have put one there meanwhile.
+      if (!isUnchanged(from, stats)) throw new BackupError('failed');
     }
     const config = Object.fromEntries(
       CONFIG_FILES.map((file) => {

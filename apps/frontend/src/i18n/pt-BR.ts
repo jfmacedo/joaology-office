@@ -232,6 +232,8 @@ export const ptBR: Messages = {
     onTask: (name) =>
       `${name} está trabalhando em uma tarefa. Você pode escrever quando ela terminar.`,
     problems: {
+      access_revoked:
+        'Parado, porque algo que foi usado deixou de estar disponível para este funcionário. Pergunte de novo.',
       busy: 'Este funcionário ainda está ocupado com outro pedido.',
       cancelled: 'Interrompida.',
       cloud_model: 'Este modelo roda na nuvem, o que não é permitido.',

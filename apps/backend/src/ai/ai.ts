@@ -39,8 +39,11 @@ export interface AiJob {
   signal?: AbortSignal;
   /** It has to wait for others. */
   onQueued?: () => void;
-  /** It has left the queue, and the model is asked now. */
-  onStart?: () => void;
+  /**
+   * It has left the queue, and the model is asked now. What was prepared can be
+   * outdated by then, so this may return the messages as they have to be now.
+   */
+  onStart?: () => readonly AiMessage[] | undefined;
   onText?: (text: string) => void;
 }
 
@@ -189,7 +192,8 @@ export function createAi(
       const { provider, model } = find(job);
       const { agentId, taskId, conversationId, meetingId, memory, signal } =
         job;
-      const { onQueued, onStart, onText } = job;
+      const { onQueued, onText } = job;
+      let { messages } = job;
       return queue.run(
         {
           agentId,
@@ -200,14 +204,20 @@ export function createAi(
           lane: provider.lane,
           signal,
           onQueued,
-          onStart,
+          onStart: () => {
+            messages = job.onStart?.() ?? messages;
+          },
         },
         async (onWriting, stopping) => {
+          // Never a model without what the employee has to know.
+          if (!stopping.aborted && messages.length === 0) {
+            throw new AiError('failed');
+          }
           const answer = await limited(answerMs, stopping, (ownSignal) =>
             provider.generate(
               {
                 model: model.name,
-                messages: job.messages,
+                messages,
                 maxTokens: Math.min(
                   job.maxTokens ?? LONGEST_ANSWER_TOKENS,
                   LONGEST_ANSWER_TOKENS,

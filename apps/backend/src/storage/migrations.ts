@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { INITIAL_POLICY, type Permission } from '../security/policy.ts';
 import type { Cipher } from './cipher.ts';
 
 /** SQL, or code when existing texts have to be encrypted. */
@@ -11,6 +12,21 @@ export const profilePlace = (
   version: number,
   column: 'personality' | 'responsibilities',
 ) => ['agent_profiles', agentId, String(version), column];
+
+/** The first start, the upgrade to version 16, or a change by the CEO. */
+export type PermissionOrigin = 'initial' | 'upgrade' | 'ceo';
+/** The same for everything that one employee may ask for. */
+export const permissionsPlace = (
+  agentId: string,
+  version: number,
+  origin: PermissionOrigin,
+) => ['permission_sets', agentId, String(version), origin, 'content'];
+/** The same for the version that counts. */
+export const currentPermissionsPlace = (agentId: string) => [
+  'current_permissions',
+  agentId,
+  'version',
+];
 
 /** The same for a text of a task, or of one attempt to carry it out. */
 export const taskPlace = (taskId: string, column: 'title' | 'description') => [
@@ -408,6 +424,80 @@ function separateMessages(database: DatabaseSync, cipher: Cipher): void {
       ON conversation_turns (conversation_id, agent_id)
       WHERE state = 'running';
   `);
+}
+
+/**
+ * Puts the permissions of each employee into one sealed set. It holds exactly
+ * what counted in version 15: a stored permission within the approved ones of
+ * the code. What was beyond them never counted, so it is not carried over. It
+ * stays in the copy that is made before the upgrade.
+ */
+function sealPermissions(database: DatabaseSync, cipher: Cipher): void {
+  database.exec(`
+    -- Every change adds a complete set, so the earlier ones stay known.
+    CREATE TABLE permission_sets (
+      agent_id TEXT NOT NULL REFERENCES agents (id),
+      version INTEGER NOT NULL CHECK (version > 0),
+      origin TEXT NOT NULL CHECK (origin IN ('initial', 'upgrade', 'ceo')),
+      content BLOB NOT NULL CHECK (length(content) > 29),
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (agent_id, version)
+    ) STRICT;
+
+    -- Which of them counts, sealed too. Without it, somebody could bring back
+    -- an earlier set by removing the latest one.
+    CREATE TABLE current_permissions (
+      agent_id TEXT PRIMARY KEY REFERENCES agents (id),
+      version BLOB NOT NULL CHECK (length(version) > 29)
+    ) STRICT;
+
+    -- The employee has seen nothing from before this message, not even through
+    -- a later answer. It moves when a memory behind an answer is taken away.
+    ALTER TABLE conversations ADD COLUMN clean_from INTEGER NOT NULL DEFAULT 0
+      CHECK (clean_from >= 0);
+  `);
+  const selectOld = database.prepare(
+    `SELECT tool, scope, permission, created_at FROM agent_permissions
+     WHERE agent_id = ? ORDER BY tool, scope`,
+  );
+  const addSet = database.prepare(
+    `INSERT INTO permission_sets VALUES (?, 1, 'upgrade', ?, ?)`,
+  );
+  const addCurrent = database.prepare(
+    'INSERT INTO current_permissions VALUES (?, ?)',
+  );
+  const seal = (place: readonly string[], text: string) => {
+    const sealed = cipher.seal(place, text);
+    if (cipher.open(place, sealed) !== text) {
+      throw new Error('The permissions could not be encrypted');
+    }
+    return sealed;
+  };
+  for (const agent of database
+    .prepare('SELECT id, created_at FROM agents ORDER BY id')
+    .all()) {
+    const id = String(agent.id);
+    const approved = new Map(
+      Object.entries(INITIAL_POLICY.get(id) ?? {}).map(([tool, scopes]) => [
+        tool,
+        new Map(Object.entries(scopes)),
+      ]),
+    );
+    const grants: Record<string, Record<string, Permission>> = {};
+    let at = Number(agent.created_at);
+    for (const row of selectOld.all(id)) {
+      const [tool, scope] = [String(row.tool), String(row.scope)];
+      const most = approved.get(tool)?.get(scope);
+      at = Math.max(at, Number(row.created_at));
+      if (!most) continue;
+      (grants[tool] ??= {})[scope] =
+        row.permission === 'allowed' ? most : 'approval';
+    }
+    const content = JSON.stringify(grants);
+    addSet.run(id, seal(permissionsPlace(id, 1, 'upgrade'), content), at);
+    addCurrent.run(id, seal(currentPermissionsPlace(id), '1'));
+  }
+  database.exec('DROP TABLE agent_permissions');
 }
 
 /**
@@ -1058,4 +1148,6 @@ export const MIGRATIONS: readonly Migration[] = [
     WHERE meeting_id = NEW.meeting_id AND entry = NEW.entry)
   BEGIN SELECT RAISE(ABORT, 'constraint failed: entry is taken'); END;
   `,
+  // Permissions as sealed sets, and from where a conversation is clean (P18).
+  sealPermissions,
 ];

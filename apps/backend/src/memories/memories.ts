@@ -564,6 +564,13 @@ export function createMemories({
           ),
           maxTokens: SUGGESTION_TOKENS,
           signal: controller.signal,
+          onStart: () => {
+            // The source or the employee can be gone by now.
+            if (!roster.find(agentId) || !wordsOf({ agentId, source })) {
+              controller.abort();
+            }
+            return undefined;
+          },
         });
         if (own !== period) return { ...nothing, problem: 'cancelled' };
         const result = take(text, safe, {

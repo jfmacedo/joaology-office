@@ -484,7 +484,7 @@ describe('a conversation', () => {
       ai: {
         status: () => Promise.resolve({ status: 'disabled' }),
         generate: (job) => {
-          asked.push(job);
+          asked.push({ ...job, messages: job.onStart?.() ?? job.messages });
           job.onText?.('Fine.');
           return Promise.resolve({ complete: true } as AiResult);
         },

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createRoster } from '../agents/roster.ts';
+import { createOldRoster } from '../testPermissions.ts';
 import { openTestStorage } from '../testing.ts';
 import { createCipher, createKey, decrypt, encrypt } from './cipher.ts';
 import { listCopies, restoreCopy } from './copies.ts';
@@ -496,7 +497,7 @@ describe('the upgrade that adds tasks', () => {
   it('keeps the encrypted employees and makes an encrypted copy', () => {
     makeOld();
     const before = openDatabase(folder, store, MIGRATIONS.slice(0, 3));
-    const employees = createRoster(before).all();
+    const employees = createOldRoster(before).all();
     before.database.close();
 
     const after = openDatabase(folder, store);
@@ -513,7 +514,7 @@ describe('the upgrade that adds memories', () => {
   it('keeps every counted request, and makes an encrypted copy', () => {
     makeOld();
     const before = openDatabase(folder, store, MIGRATIONS.slice(0, 6));
-    createRoster(before);
+    createOldRoster(before);
     const add = before.database.prepare(
       `INSERT INTO ai_requests VALUES (?, 'agent-01', ?, ?, 5, ?, ?, 0)`,
     );
@@ -541,8 +542,7 @@ describe('the upgrade that adds the copy of the settings', () => {
   it('keeps every memory, and makes an encrypted copy', () => {
     makeOld();
     const before = openDatabase(folder, store, MIGRATIONS.slice(0, 7));
-    createRoster(before);
-    const employees = createRoster(before).all();
+    const employees = createOldRoster(before).all();
     before.database.close();
 
     const after = openDatabase(folder, store);
@@ -560,8 +560,7 @@ describe('the upgrade that adds conversations', () => {
   it('keeps the employees, and makes an encrypted copy', () => {
     makeOld();
     const before = openDatabase(folder, store, MIGRATIONS.slice(0, 8));
-    createRoster(before);
-    const employees = createRoster(before).all();
+    const employees = createOldRoster(before).all();
     before.database.close();
 
     const after = openDatabase(folder, store);

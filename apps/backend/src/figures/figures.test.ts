@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoster } from '../agents/roster.ts';
+import { createOldRoster } from '../testPermissions.ts';
 import type { AiJob, AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
 import { openDatabase, type Storage } from '../storage/database.ts';
@@ -277,7 +278,7 @@ describe('upgrade', () => {
     folder = mkdtempSync(join(tmpdir(), 'office-test-'));
     const keys = createKeyMemory();
     const before = openDatabase(folder, keys, MIGRATIONS.slice(0, 5));
-    createRoster(before);
+    createOldRoster(before);
     const { database, cipher } = before;
     const addTask = (state: string, updatedAt: number) => {
       const id = randomUUID();

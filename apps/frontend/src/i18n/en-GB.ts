@@ -231,6 +231,8 @@ export const enGB = {
     onTask: (name: string) =>
       `${name} is working on a task. You can write when it is finished.`,
     problems: {
+      access_revoked:
+        'Stopped, because something it used was taken away from this employee. Ask again.',
       busy: 'This employee is still busy with another request.',
       cancelled: 'Stopped.',
       cloud_model: 'This model runs in the cloud, which is not allowed.',

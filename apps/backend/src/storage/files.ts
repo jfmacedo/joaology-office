@@ -1,6 +1,7 @@
 import {
-  chmodSync,
   closeSync,
+  constants,
+  fchmodSync,
   fsyncSync,
   linkSync,
   openSync,
@@ -12,8 +13,18 @@ import { dirname } from 'node:path';
 
 /** Nobody else may read it, not even while it is being written. */
 export function preparePrivateFile(path: string): void {
-  closeSync(openSync(path, 'a', 0o600));
-  chmodSync(path, 0o600);
+  // Never through a link, which could lead to any other file.
+  const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = constants;
+  const file = openSync(
+    path,
+    O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW,
+    0o600,
+  );
+  try {
+    fchmodSync(file, 0o600);
+  } finally {
+    closeSync(file);
+  }
 }
 
 /** So that a new name in a folder survives a power failure. */

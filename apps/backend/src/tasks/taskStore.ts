@@ -1058,6 +1058,22 @@ export function createTaskStore(
     },
 
     /**
+     * Ends a running attempt because something that it was given, or the
+     * permission for it, was taken away. What it has written is not kept. Only
+     * the CEO starts it again. Undefined if it had already ended.
+     */
+    revoke(
+      { executionId, task: { id } }: Attempt,
+      problem: TaskProblem,
+    ): Task | undefined {
+      return inTransaction(database, () => {
+        if (!end(executionId, 'cancelled', { problem })) return undefined;
+        move(id, 'running', 'waiting_input', problem);
+        return find(id);
+      });
+    },
+
+    /**
      * Undefined if this attempt had already ended, which then counts. With a
      * complete final report, nothing below it goes on any more.
      */

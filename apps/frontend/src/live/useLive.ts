@@ -64,6 +64,11 @@ export function useLive() {
           case 'memories':
             void memoryStore.load();
             break;
+          case 'permissions':
+            void fileStore.load();
+            void taskStore.load();
+            void meetingStore.load();
+            break;
           case 'backups':
             backupStore.refresh();
             break;

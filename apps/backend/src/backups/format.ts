@@ -20,6 +20,7 @@ import {
 import type { Cipher } from '../storage/cipher.ts';
 import { parseKeyFile, type KeyFile } from '../storage/keys.ts';
 import { MIGRATIONS } from '../storage/migrations.ts';
+import { isFreeOrFolder, pinFolder, READ_ONLY } from '../storage/paths.ts';
 import { isId } from '../tasks/input.ts';
 
 /** Why it isn't possible. Never says what was inside. */
@@ -119,10 +120,7 @@ export const sha256 = (content: Buffer) =>
 
 /** Never through a link, and never more than expected. */
 export async function readPart(path: string, most: number): Promise<Buffer> {
-  const file = await open(
-    path,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-  );
+  const file = await open(path, READ_ONLY);
   try {
     const stats = await file.stat();
     if (!stats.isFile() || stats.size > most) throw new BackupError('damaged');
@@ -325,6 +323,11 @@ export function openPart(
   }
 }
 
+/** A link could bring backups, or the deletion of them, to any other place. */
+function refuseLink(root: string) {
+  if (!isFreeOrFolder(root)) throw new BackupError('no_access');
+}
+
 /**
  * Builds a backup under another name, and gives it the real one only when it
  * is complete and was read again. So an interrupted one never looks usable.
@@ -335,7 +338,9 @@ export async function buildBackup(
   cipher: Cipher,
   build: (folder: string) => Promise<void> | void,
 ): Promise<Manifest> {
+  refuseLink(root);
   await mkdir(root, { recursive: true, mode: 0o700 });
+  const checkRoot = pinFolder(root);
   const work = join(root, UNFINISHED + randomUUID());
   await mkdir(join(work, 'files'), { recursive: true, mode: 0o700 });
   try {
@@ -343,6 +348,7 @@ export async function buildBackup(
     await syncFolder(join(work, 'files'));
     await syncFolder(work);
     const manifest = await verifyBackup(work, cipher);
+    checkRoot();
     await rename(work, join(root, name));
     await syncFolder(root);
     return manifest;
@@ -370,6 +376,7 @@ export async function copyBackup(
 
 /** Names of all complete backups in a folder. */
 export async function backupNames(root: string): Promise<string[]> {
+  refuseLink(root);
   try {
     const entries = await readdir(root, { withFileTypes: true });
     return entries
@@ -384,6 +391,7 @@ export async function backupNames(root: string): Promise<string[]> {
 /** Under another name first, so that no half of it stays in the list. */
 export async function deleteBackup(root: string, name: string) {
   if (!isBackupName(name)) throw new BackupError('failed');
+  refuseLink(root);
   const doomed = join(root, UNFINISHED + randomUUID());
   await rename(join(root, name), doomed);
   await rm(doomed, { recursive: true });
@@ -391,6 +399,7 @@ export async function deleteBackup(root: string, name: string) {
 
 /** What an interrupted backup or deletion has left. */
 export async function removeUnfinished(root: string) {
+  refuseLink(root);
   const names = await readdir(root).catch(() => []);
   for (const name of names) {
     if (name.startsWith(UNFINISHED)) {

@@ -37,8 +37,8 @@ function run(
   const ai = {
     status: () => Promise.resolve({ status: 'disabled' as const }),
     async generate(job: AiJob) {
-      jobs.push(job);
-      job.onStart?.();
+      // What the model really gets is decided when it starts.
+      jobs.push({ ...job, messages: job.onStart?.() ?? job.messages });
       const text = await answer(job);
       job.onText?.(text);
       return {

@@ -14,6 +14,7 @@ import {
 } from '../testMission.ts';
 import { noteFor, reportRequest, shareRoom } from './report.ts';
 import { DELEGATION_RULES } from './rules.ts';
+import { forbid as forbidStored } from '../testPermissions.ts';
 
 type Office = ReturnType<typeof openOffice>;
 
@@ -474,13 +475,9 @@ describe('a part that is divided again', () => {
 });
 
 describe('what may go into the report', () => {
-  const forbid = (office: Office, scope: string) =>
-    office.storage.database
-      .prepare(
-        `DELETE FROM agent_permissions
-         WHERE tool = 'task.create' AND agent_id = ? AND scope = ?`,
-      )
-      .run(SOPHIE, scope);
+  const forbid = (office: Office, scope: string) => {
+    forbidStored(office.storage, SOPHIE, 'task.create', scope);
+  };
 
   it('nothing of a department that is out of reach', async () => {
     const office = openOffice();

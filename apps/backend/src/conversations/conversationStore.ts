@@ -35,6 +35,11 @@ export interface StoredTurn extends ChatTurn {
 export interface StoredConversation extends ConversationSummary {
   context: string;
   readFrom: number;
+  /**
+   * Nothing from before this turn has reached the employee since then, not
+   * even through a later answer.
+   */
+  cleanFrom: number;
 }
 
 /** What is known when an answer ends, however it ends. */
@@ -101,6 +106,32 @@ export function createConversationStore(
     'UPDATE conversations SET read_from = ?, updated_at = ? WHERE id = ?',
   );
 
+  const setReading = database.prepare(
+    'UPDATE conversations SET read_from = ?, clean_from = ? WHERE id = ?',
+  );
+
+  /** Turns with memories, whose answer the employee could have read later. */
+  const ANSWERED = `conversation_turns AS turns
+    WHERE conversation_id = ? AND turns.id >= ? AND memories > 0
+      AND EXISTS (SELECT 1 FROM messages
+        WHERE turn_id = turns.id AND role = 'assistant')`;
+  const selectUsed = database.prepare(
+    `SELECT DISTINCT memory_id FROM turn_memories
+     WHERE turn_id IN (SELECT turns.id FROM ${ANSWERED})`,
+  );
+  // A deleted memory is gone from there, but it was counted.
+  const selectLost = database.prepare(
+    `SELECT 1 FROM ${ANSWERED} AND memories >
+       (SELECT count(*) FROM turn_memories WHERE turn_id = turns.id)
+     LIMIT 1`,
+  );
+  const takeBack = database.prepare(
+    `DELETE FROM turn_memories WHERE turn_id = ?
+       AND memory_id NOT IN (SELECT value FROM json_each(?))`,
+  );
+  const setCount = database.prepare(
+    'UPDATE conversation_turns SET memories = ? WHERE id = ?',
+  );
   const selectTurns = database.prepare(
     `SELECT * FROM (SELECT * FROM conversation_turns
        WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?)
@@ -188,6 +219,7 @@ export function createConversationStore(
       updatedAt: row.updated_at,
       version: row.version,
       readFrom: row.read_from,
+      cleanFrom: row.clean_from,
     };
     if (!isConversationSummary(conversation)) {
       throw new Error('Stored conversation is invalid');
@@ -328,6 +360,33 @@ export function createConversationStore(
       }
       return undefined;
     },
+    /**
+     * Memories behind the answers since this turn. `lost` means that there
+     * were more, which are deleted now.
+     */
+    usedSince: (id: string, turnId: number) => ({
+      ids: selectUsed.all(id, turnId).map(({ memory_id }) => String(memory_id)),
+      lost: selectLost.get(id, turnId) !== undefined,
+    }),
+
+    /** What the model is really given, decided when it is asked. */
+    settle: (
+      conversationId: string,
+      turnId: number,
+      {
+        given,
+        readFrom,
+        cleanFrom,
+      }: { given: readonly GivenMemory[] } & Pick<
+        StoredConversation,
+        'readFrom' | 'cleanFrom'
+      >,
+    ): void =>
+      inTransaction(database, () => {
+        setReading.run(readFrom, cleanFrom, conversationId);
+        takeBack.run(turnId, JSON.stringify(given.map(({ id }) => id)));
+        setCount.run(given.length, turnId);
+      }),
     lastTurnId: () => Number(selectLastId.get()?.id ?? 0),
 
     add(

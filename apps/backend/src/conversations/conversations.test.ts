@@ -52,9 +52,14 @@ function createFakeAi(answer: (job: AiJob) => Promise<string | undefined>) {
     pause: queue.pause,
     resume: queue.resume,
     status: () => Promise.resolve({ status: 'disabled' as const }),
-    generate: (job: AiJob) =>
-      queue.run({ ...job, lane }, async (onWriting) => {
-        jobs.push(job);
+    generate: (job: AiJob) => {
+      // What the model really gets is decided when it starts.
+      let { messages } = job;
+      const onStart = () => {
+        messages = job.onStart?.() ?? messages;
+      };
+      return queue.run({ ...job, lane, onStart }, async (onWriting) => {
+        jobs.push({ ...job, messages });
         const text = await answer(job);
         if (text) {
           onWriting();
@@ -65,7 +70,8 @@ function createFakeAi(answer: (job: AiJob) => Promise<string | undefined>) {
           provider: 'test',
           model: 'test:1',
         } as AiResult;
-      }),
+      });
+    },
   };
 }
 

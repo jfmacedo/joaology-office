@@ -1,7 +1,10 @@
 export {
   AGENTS_PATH,
+  isPermissionView,
   PREFERRED_LANGUAGES,
   type AgentProfile,
+  type PermissionChoice,
+  type PermissionView,
   type PreferredLanguage,
 } from './agents.ts';
 export {

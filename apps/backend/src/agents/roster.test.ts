@@ -3,18 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { AGENTS_PATH, INITIAL_TEAM } from '@office/shared';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createGateway } from '../security/gateway.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { INITIAL_POLICY } from '../security/policy.ts';
 import { openDatabase, type Storage } from '../storage/database.ts';
 import { createKeyMemory } from '../storage/keychain.ts';
 import { profilePlace } from '../storage/migrations.ts';
-import {
-  expectError,
-  openTestStorage,
-  ORIGIN,
-  startTestOffice,
-} from '../testing.ts';
+import { expectError, ORIGIN, startTestOffice } from '../testing.ts';
 import { INSTRUCTIONS } from './instructions.ts';
 import { createRoster, readProfileChange } from './roster.ts';
 
@@ -62,7 +56,7 @@ describe('stored employees', () => {
 
   it('are the same after every restart, without duplicates', () => {
     const before = createRoster(storage).all();
-    const tables = ['agents', 'agent_profiles', 'agent_permissions'];
+    const tables = ['agents', 'agent_profiles', 'permission_sets'];
     const counts = tables.map((table) => count(database, table));
     for (let start = 0; start < 3; start++) {
       expect(restart().all()).toEqual(before);
@@ -149,10 +143,14 @@ describe('stored employees', () => {
     ['a readable text', "UPDATE agent_profiles SET personality = 'readable'"],
     ['a list that is none', "UPDATE agent_profiles SET teaches = 'fr'"],
     ['another language', "UPDATE agent_profiles SET preferred_language = 'x'"],
-    ['another permission', "UPDATE agent_permissions SET permission = 'all'"],
     [
-      'a permission for nobody',
-      "INSERT INTO agent_permissions VALUES ('agent-09', 'file.read', 'x', 'allowed', 1)",
+      'permissions that can be read',
+      "UPDATE permission_sets SET content = '{}'",
+    ],
+    ['another origin', "UPDATE permission_sets SET origin = 'agent'"],
+    [
+      'permissions for nobody',
+      "INSERT INTO permission_sets VALUES ('agent-09', 1, 'ceo', zeroblob(40), 1)",
     ],
   ])('refuse %s in the database itself', (_name, sql) => {
     createRoster(storage);
@@ -190,7 +188,7 @@ describe('stored employees', () => {
     `);
     expect(() => createRoster(storage)).toThrow('UNIQUE');
     expect(count(database, 'agents')).toBe(1);
-    expect(count(database, 'agent_permissions')).toBe(0);
+    expect(count(database, 'permission_sets')).toBe(0);
   });
 
   it('name no provider and no model', () => {
@@ -199,57 +197,6 @@ describe('stored employees', () => {
       database.prepare(`PRAGMA table_info(${table})`).all(),
     );
     for (const { name } of columns) expect(name).not.toMatch(/model|provider/);
-  });
-});
-
-describe('stored permissions', () => {
-  const caller = { agentId: 'agent-02', taskId: 'task-1' };
-  const read = (area: string) =>
-    JSON.stringify({ tool: 'file.read', parameters: { area, path: 'a.csv' } });
-  const enabledTools = new Set(['file.read', 'email.send'] as const);
-
-  it('decide what the gateway allows, at once', () => {
-    const storage = openTestStorage();
-    const { database } = storage;
-    const roster = createRoster(storage);
-    const gateway = createGateway({
-      policy: { get: roster.grantsOf },
-      enabledTools,
-    });
-    const decide = () => gateway.decide(caller, read('finance-documents'));
-    expect(decide().outcome).toBe('allowed');
-    database.exec(
-      "UPDATE agent_permissions SET permission = 'approval' WHERE agent_id = 'agent-02'",
-    );
-    expect(decide().outcome).toBe('approval_required');
-    database.exec("DELETE FROM agent_permissions WHERE agent_id = 'agent-02'");
-    expect(decide()).toEqual({ outcome: 'denied', reason: 'tool_not_granted' });
-    // Starting again doesn't bring back what was taken away.
-    expect(createRoster(storage).grantsOf('agent-02')).toEqual({});
-    database.close();
-  });
-
-  it('never go beyond the approved ones, whatever is stored', () => {
-    const storage = openTestStorage();
-    const { database } = storage;
-    createRoster(storage);
-    database.exec(`
-      INSERT INTO agent_permissions VALUES
-        ('agent-02', 'file.read', 'security-logs', 'allowed', 1),
-        ('agent-02', 'shell.run', 'everything', 'allowed', 1),
-        ('agent-02', 'constructor', 'name', 'allowed', 1),
-        ('agent-02', 'file.read', 'constructor', 'allowed', 1);
-      UPDATE agent_permissions SET permission = 'allowed'
-        WHERE agent_id = 'agent-01' AND tool = 'email.send';
-    `);
-    const onProblem = vi.fn();
-    const roster = createRoster(storage, { onProblem });
-    expect(roster.grantsOf('agent-02')).toEqual(INITIAL_POLICY.get('agent-02'));
-    expect(roster.grantsOf('agent-01')).toEqual(INITIAL_POLICY.get('agent-01'));
-    expect(onProblem).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining('5 stored permissions'),
-    );
-    database.close();
   });
 });
 

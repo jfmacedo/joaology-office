@@ -158,6 +158,32 @@ export function createOfficeServer(options: OfficeOptions) {
   live.subscribe((event) => {
     presence.follow(event);
   });
+  // Whatever was taken away counts at once, also for what is running.
+  live.subscribe(({ type }) => {
+    if (type !== 'permissions' && type !== 'memories') return;
+    for (const check of [
+      () => {
+        conversations.revalidate();
+      },
+      () => {
+        tasks.revalidate();
+      },
+      () => {
+        meetings.revalidate();
+      },
+      approvals.recheck,
+    ]) {
+      // One that can't be saved must not keep the others running.
+      try {
+        check();
+      } catch {
+        console.error('Work that had to stop could not be saved');
+      }
+    }
+  });
+  roster.onPermissionsChange(() => {
+    live.publish({ type: 'permissions' });
+  });
   ai.onQueueChange((queue) => {
     live.publish({ type: 'queue', queue });
   });

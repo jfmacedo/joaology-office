@@ -21,6 +21,7 @@ import { createTaskStore } from '../tasks/taskStore.ts';
 import { openTestStorage } from '../testing.ts';
 import { createFiles, type FileRefusal } from './files.ts';
 import { createVault } from './vault.ts';
+import { forbid } from '../testPermissions.ts';
 
 const SOPHIE = 'agent-01';
 const WILL = 'agent-02';
@@ -249,9 +250,7 @@ describe('who may read a file', () => {
     const { files, add, storage } = openFiles();
     const finance = { area: 'finance-documents', agentId: WILL } as const;
     ok(add(finance));
-    storage.database.exec(
-      `DELETE FROM agent_permissions WHERE scope = 'finance-documents'`,
-    );
+    forbid(storage, WILL, 'file.read', 'finance-documents');
     expect(files.list().access['finance-documents']).toEqual([]);
     expect(add({ ...finance, path: 'b.txt' })).toBe('no_access');
   });

@@ -12,6 +12,7 @@ import type {
 } from '@office/shared';
 import type { Live } from '../live/live.ts';
 import type { Storage } from '../storage/database.ts';
+import { isFreeOrFolder } from '../storage/paths.ts';
 import type { KeyStore } from '../storage/keychain.ts';
 import { hasRecoveryKey } from '../storage/keys.ts';
 import { isRestorePending, STAGING } from '../storage/restoreJournal.ts';
@@ -181,9 +182,16 @@ export function createBackups({
     const chosen = records.destination();
     if (chosen === null) return undefined;
     const checked = await checkDestination(chosen.path, base);
-    return 'path' in checked && (checked.otherDisk || !chosen.otherDisk)
-      ? join(checked.path, DESTINATION_FOLDER)
-      : undefined;
+    if (
+      !('path' in checked) ||
+      (chosen.otherDisk && !checked.otherDisk) ||
+      // It was a real path when it was chosen. Now a link leads elsewhere.
+      checked.path !== chosen.path
+    ) {
+      return undefined;
+    }
+    const root = join(checked.path, DESTINATION_FOLDER);
+    return isFreeOrFolder(root) ? root : undefined;
   }
 
   const timeOf = ({ name, header }: Found) => {
@@ -356,7 +364,10 @@ export function createBackups({
       const root = await external();
       const found = (
         await Promise.all([
-          readAll(local),
+          readAll(local).catch(() => {
+            onProblem('The folder of the backups can not be read');
+            return [];
+          }),
           root === undefined ? [] : readAll(root).catch(() => []),
         ])
       ).flat();

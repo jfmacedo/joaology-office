@@ -20,7 +20,7 @@ import type { Roster } from '../agents/roster.ts';
 import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
-import type { Memories } from '../memories/memories.ts';
+import type { Memories, Recalled } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
 import { createDelegation } from '../missions/delegation.ts';
 import { shareable, withContributions } from '../missions/messages.ts';
@@ -75,7 +75,8 @@ interface TasksOptions {
   live: Pick<Live, 'publish' | 'add'>;
   /** What the employees remember. Nothing without it. */
   memories?:
-    Pick<Memories, 'recall' | 'recallShared' | 'mayUseAll'> | undefined;
+    | Pick<Memories, 'recall' | 'recallShared' | 'mayUseAll' | 'stillValid'>
+    | undefined;
   isPaused: () => boolean;
   now?: (() => number) | undefined;
   onProblem?: ((problem: string) => void) | undefined;
@@ -87,6 +88,8 @@ interface Active {
   controller: AbortController;
   /** What goes into it from colleagues and memories. */
   given: Given;
+  /** Memories whose words are in the request. */
+  recalled: readonly Recalled[];
   /** Missing while it only waits for its turn. */
   attempt?: Attempt;
   /** It could not be started, so trying again at once is no use. */
@@ -154,6 +157,11 @@ export function createTasks({
       // It may have waited for the model, and the permissions have changed.
       const task = store.find(own.taskId);
       if (task) check(task, own.given);
+      // The CEO has changed the words of a memory, so it is asked again.
+      if (task && !isCurrent(task, own.recalled)) {
+        own.controller.abort();
+        return;
+      }
       const attempt = store.begin(own.taskId, ONLY_WRITES, own.given);
       if (attempt) {
         own.attempt = attempt;
@@ -247,8 +255,10 @@ export function createTasks({
     ) {
       throw new Blocked('not_allowed');
     }
-    if (kind === 'report') {
-      const line = lineOf(task);
+    if (messages.length > 0) {
+      // A report goes to whoever gave the parts. A result goes between two
+      // parts, so those above must reach the other side.
+      const line = kind === 'report' ? lineOf(task) : lineOf(task).slice(1);
       if (!messages.every(({ authors }) => canReach(line, authors))) {
         throw new Blocked('not_allowed');
       }
@@ -301,7 +311,38 @@ export function createTasks({
     };
   }
 
-  type Asked = Pick<AiJob, 'messages' | 'schema'> & { given: Given };
+  const isCurrent = (task: Task, recalled: readonly Recalled[]) =>
+    recalled.length === 0 ||
+    memories?.stillValid(task.assigneeId, recalled).length === recalled.length;
+
+  /** Why what runs now must not go on, or what it has written not be kept. */
+  function revocationOf({
+    taskId,
+    given,
+  }: Active): Blocked['problem'] | undefined {
+    try {
+      const task = store.find(taskId);
+      // Deleted or damaged, so nobody can say what is allowed.
+      if (!task) return 'not_allowed';
+      check(task, given);
+      return given.kind === 'plan' && !canCoordinate(task)
+        ? 'not_allowed'
+        : undefined;
+    } catch (error) {
+      return error instanceof Blocked ? error.problem : 'not_allowed';
+    }
+  }
+
+  /** Ends it, and keeps nothing of what it has written. */
+  function revoke(attempt: Attempt, problem: Blocked['problem']) {
+    const task = store.revoke(attempt, problem);
+    if (task) report(task, 'task-blocked', problem);
+  }
+
+  type Asked = Pick<AiJob, 'messages' | 'schema'> & {
+    given: Given;
+    recalled: readonly Recalled[];
+  };
 
   function plannedJob(task: Task): Asked {
     const planning = planningFor(task);
@@ -309,15 +350,13 @@ export function createTasks({
     const recalled = recall(task, others);
     const given: Given = {
       kind: 'plan',
-      memories: [
-        ...store.meetingMemories(task),
-        ...(task.part ? recalled : []),
-      ],
+      memories: [...store.meetingMemories(task), ...recalled],
       messages: [],
     };
     check(task, given);
     return {
       given,
+      recalled,
       schema: planSchema(planning),
       messages: planMessages(
         planning,
@@ -468,6 +507,7 @@ export function createTasks({
     check(task, given);
     return {
       given,
+      recalled,
       note: noteFor(missing, incomplete, usual),
       messages: [
         { role: 'system', content: instructionsFor(employee) },
@@ -488,23 +528,21 @@ export function createTasks({
     const { content, usual } = wordsFor(task, employee);
     const recalled = recall(task);
     const contributions = task.part ? contributionsFor(task, usual) : [];
-    const source = store.meetingMemories(task);
-    const given: Given = task.part
-      ? {
-          kind: 'text',
-          // Also what the others were given, for whoever needs this result.
-          memories: [
-            ...source,
-            ...recalled,
-            ...contributions.flatMap((one) => one.memories),
-          ],
-          messages: contributions,
-        }
-      : { ...NOTHING, memories: source };
+    const given: Given = {
+      kind: 'text',
+      // Also what the others were given, for whoever needs this result.
+      memories: [
+        ...store.meetingMemories(task),
+        ...recalled,
+        ...contributions.flatMap((one) => one.memories),
+      ],
+      messages: contributions,
+    };
     check(task, given);
     const asked = withMemories(content, recalled, usual);
     return {
       given,
+      recalled,
       messages: [
         { role: 'system', content: instructionsFor(employee) },
         {
@@ -517,8 +555,9 @@ export function createTasks({
 
   async function work(task: Task, own: Active): Promise<void> {
     try {
-      const { given, note, ...asked } = jobFor(task);
+      const { given, recalled, note, ...asked } = jobFor(task);
       own.given = given;
+      own.recalled = recalled;
       const answer = await ai.generate({
         agentId: task.assigneeId,
         taskId: task.id,
@@ -527,11 +566,18 @@ export function createTasks({
         signal: own.controller.signal,
         onStart: () => {
           begin(own);
+          return undefined;
         },
       });
       const { text, complete, model, simulated } = answer;
       const { attempt } = own;
       if (!open || !attempt) return;
+      // Permissions of this moment count, and not those of the start.
+      const revoked = revocationOf(own);
+      if (revoked) {
+        revoke(attempt, revoked);
+        return;
+      }
       const written = text.trim();
       const result = written && note ? `${note}\n\n${written}` : written;
       const outcome = { result, model, simulated };
@@ -583,6 +629,7 @@ export function createTasks({
       taskId: task.id,
       controller: new AbortController(),
       given: NOTHING,
+      recalled: [],
     };
     active = own;
     void work(task, own)
@@ -768,6 +815,25 @@ export function createTasks({
     },
 
     cancel,
+
+    /**
+     * After a permission or a memory was taken away. What only waits is
+     * checked when it starts. What runs now ends at once if it could not start
+     * like this any more.
+     */
+    revalidate(): void {
+      const own = active;
+      if (!open || !own?.attempt) return;
+      const problem = revocationOf(own);
+      if (!problem) return;
+      // First the model, so that a full disk can't keep it writing.
+      own.controller.abort();
+      try {
+        revoke(own.attempt, problem);
+      } catch {
+        onProblem('A task that had to stop could not be saved');
+      }
+    },
 
     /** Whom each employee may give parts of a task. */
     delegates: (): Delegates[] => delegation.delegates(),
