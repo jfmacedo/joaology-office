@@ -28,10 +28,21 @@ interface LabelsProps {
 
 /** Page elements over the canvas. Hidden from screen readers, which can use
  * the office directory instead. */
-export function RoomLabels({ labelsRef }: LabelsProps) {
+export function RoomLabels({
+  labelsRef,
+  covering,
+}: LabelsProps & {
+  /** They would cover what the CEO is placing. */
+  covering: boolean;
+}) {
   const { locale } = useI18n();
   return (
-    <div ref={labelsRef} className="room-labels" aria-hidden="true">
+    <div
+      ref={labelsRef}
+      className="room-labels"
+      data-covering={covering}
+      aria-hidden="true"
+    >
       {ROOMS.map((room) => (
         <span key={room.id}>
           <i style={{ background: room.accent }} />

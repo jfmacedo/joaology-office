@@ -1,9 +1,17 @@
 import { useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, type RefObject } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Boxes } from './Boxes.tsx';
 import { Furniture } from './furniture/Furniture.tsx';
 import { createFurnitureBuilder } from './furniture/joined.ts';
-import { PLACEMENTS } from '@office/shared/office/placements.ts';
+import {
+  PLACEMENTS,
+  type Placement,
+} from '@office/shared/office/placements.ts';
 import { Signs } from './furniture/Signs.tsx';
 import {
   OFFICE_DEPTH,
@@ -50,14 +58,14 @@ const SHADOW_SOFTNESS = 3.5;
  * The office itself never moves, so its shadows are drawn once and again only
  * when walls appear or disappear. Characters have simple shadows of their own.
  */
-function useStillShadows({ shadowSize, detail }: QualitySettings) {
+function useStillShadows({ shadowSize }: QualitySettings, furniture: object) {
   const get = useThree((state) => state.get);
   useLayoutEffect(() => {
     const { gl, invalidate } = get();
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = true;
     invalidate();
-  }, [get, shadowSize, detail]);
+  }, [get, shadowSize, furniture]);
 }
 
 interface OfficeSceneProps extends Omit<CharactersProps, 'detail'> {
@@ -67,6 +75,10 @@ interface OfficeSceneProps extends Omit<CharactersProps, 'detail'> {
   settings: QualitySettings;
   routeRef: RefObject<readonly Point[]>;
   rejectionRef: RefObject<Rejection | null>;
+  /** The furniture that stands in the office. In Build Mode it changes. */
+  standing?: readonly Placement[];
+  /** Drawn only in Build Mode. */
+  children?: ReactNode;
 }
 
 /** The building, its furniture and the team. Guides are optional. */
@@ -76,20 +88,18 @@ export function OfficeScene({
   settings,
   routeRef,
   rejectionRef,
+  standing = STANDING,
+  children,
   ...people
 }: OfficeSceneProps) {
   const { detail, shadowSize, signScale } = settings;
-  useStillShadows(settings);
-  const furniture = useMemo(() => {
-    const build = createFurnitureBuilder(detail);
-    return {
-      standing: build(STANDING),
-      mounted: MOUNTED.map(({ wall, items }) => ({
-        wall,
-        meshes: build(items),
-      })),
-    };
-  }, [detail]);
+  const build = useMemo(() => createFurnitureBuilder(detail), [detail]);
+  const furniture = useMemo(() => build(standing), [build, standing]);
+  const mounted = useMemo(
+    () => MOUNTED.map(({ wall, items }) => ({ wall, meshes: build(items) })),
+    [build],
+  );
+  useStillShadows(settings, furniture);
   return (
     <>
       <color attach="background" args={[backdrop]} />
@@ -118,10 +128,10 @@ export function OfficeScene({
         {showGuides && (
           <Boxes boxes={GUIDES} receiveShadow renderOrder={DRAW_ORDER.floor} />
         )}
-        <Furniture meshes={furniture.standing} />
+        <Furniture meshes={furniture} />
         <Signs scale={signScale} />
         <Views />
-        {furniture.mounted.map(({ wall, meshes }) => (
+        {mounted.map(({ wall, meshes }) => (
           // Decoration is seen from inside the room, facing its wall.
           <ViewedFrom key={wall} side={OPPOSITE[wall]}>
             <Furniture meshes={meshes} />
@@ -132,6 +142,7 @@ export function OfficeScene({
             <Boxes boxes={boxes} castShadow receiveShadow />
           </ViewedFrom>
         ))}
+        {children}
         <DestinationMarker routeRef={routeRef} />
         <Characters detail={detail} {...people} />
         <Boxes boxes={FRONTS.frames} castShadow receiveShadow />

@@ -681,6 +681,7 @@ Checkpoint A — refactor: share office plan and placement rules
 
 Checkpoint B — feat: add build mode with placement preview
 - S08-02: select, move and rotate, with grid, preview, undo, redo and discard. Checks: preview and saved state are told apart; discarding returns exactly the earlier layout; fixed items say why; keyboard
+- Built, see [Build Mode](../architecture/ARCHITECTURE.md#build-mode). Changes can't be saved before checkpoint D.
 - Proposed owner commit: feat: add build mode with placement preview
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

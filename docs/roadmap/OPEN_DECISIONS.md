@@ -522,6 +522,8 @@ The owner asked for a review of whether this is possible without a redesign and 
 
 - **Built in P21 A:** see [Placement rules](../architecture/ARCHITECTURE.md#placement-rules). No visible change, and without a change of the database.
 - **Chosen in P21 A, for the owner to review:** 70 of the 110 assets can be placed. The other 40 belong to a wall, to other furniture or to one place. The string lights are among them, because they hang between fixed points.
+- **Built in P21 B:** see [Build Mode](../architecture/ARCHITECTURE.md#build-mode). Without a change of the database or the backend.
+- **Chosen in P21 B, for the owner to review:** the draft stays when the page changes, so leaving Build Mode asks nothing. Only a reload or closing the page asks. Signing out ends the draft without a question.
 
 ## Requests for later interface checkpoints
 

@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import page from '../../index.html?raw';
+import { factsOf, FURNITURE } from '@office/shared/office/furniture.ts';
 import { ROOMS } from '@office/shared/office/layout.ts';
 import { TeamPage } from '../pages/TeamPage.tsx';
 import { CONTENT, localiseTeam, roomName, teamIn } from './content.ts';
@@ -67,7 +68,7 @@ describe.each(TRANSLATED)('interface texts in %s', (locale) => {
 });
 
 describe.each(TRANSLATED)('team and rooms in %s', (locale) => {
-  const { departments, people, rooms } = CONTENT[locale]!;
+  const { departments, people, rooms, furniture } = CONTENT[locale]!;
   const { ceo, employees, departments: originals } = INITIAL_TEAM;
 
   it('covers everyone, every department and every room, and nothing else', () => {
@@ -76,6 +77,17 @@ describe.each(TRANSLATED)('team and rooms in %s', (locale) => {
     expect(Object.keys(departments).toSorted()).toEqual(ids(originals));
     expect(Object.keys(people).toSorted()).toEqual(ids([ceo, ...employees]));
     expect(Object.keys(rooms).toSorted()).toEqual(ids(ROOMS));
+  });
+
+  it('names every piece of furniture, each in its own way', () => {
+    expect(Object.keys(furniture).toSorted()).toEqual(
+      Object.keys(FURNITURE).toSorted(),
+    );
+    const names = Object.values(furniture);
+    expect(new Set(names).size).toBe(names.length);
+    for (const [id, name] of Object.entries(furniture)) {
+      expect(name, id).not.toBe(factsOf(id).name);
+    }
   });
 
   it('translates every responsibility', () => {

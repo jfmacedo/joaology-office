@@ -1134,7 +1134,7 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 
 ## Placement rules
 
-`packages/shared/src/office/rules.ts` decides whether a layout of the office is allowed. It was built in P21 A ([OD-29](../roadmap/OPEN_DECISIONS.md#od-29-build-mode)) for Build Mode, which doesn't exist yet. Nothing uses a changed layout so far.
+`packages/shared/src/office/rules.ts` decides whether a layout of the office is allowed. It was built in P21 A ([OD-29](../roadmap/OPEN_DECISIONS.md#od-29-build-mode)) for [Build Mode](#build-mode). Changed layouts can't be saved so far.
 
 - **One place:** floor plan, walls, furniture sizes, the approved arrangement, workstations and route search are in `packages/shared/src/office`, without Three.js. The browser and the backend can therefore check the same things. The shapes and colours stay in the frontend, and the compiler checks that both list the same assets.
 - **Import:** `@office/shared/office/<file>.ts`, so that a page loads only the parts it uses.
@@ -1144,6 +1144,20 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - **Data from outside:** `isLayout` accepts only known fields, available assets, whole centimetres, quarter turns and at most 450 items. The rules are checked after it.
 - **Larger offices:** the rules take the plan as a parameter. A test adds a room with a workstation outside today's building and checks it with the same rules.
 - **Cost:** about 15 ms for the whole office in Node.js on the target Mac. One pass from the entrance finds everything that can be reached.
+
+## Build Mode
+
+The code is in `apps/frontend/src/office/buildMode`. Built in P21 B ([OD-29](../roadmap/OPEN_DECISIONS.md#od-29-build-mode)): select, move, rotate, undo, redo and discard. Adding, removing and saving come in P21 C and D.
+
+- **The draft** is in `buildStore.ts`, only in the browser's memory, and the panel says so. It stays when the page changes, and ends with a reload or signing out. The browser asks before a reload. Discarding returns the earlier layout itself, not a copy.
+- **Saved and draft are separate:** Office View always draws the saved office. In both pages, people and their ways use the saved office, so someone can walk through a moved item in Build Mode.
+- **Checks while moving:** `checkItem` tests everything except whether places can be reached, and runs at each step. The complete check of [Placement rules](#placement-rules) follows after a pause of 120 ms, and always before an item is placed.
+- **Preview:** the held item is see-through, with a green frame, or a red one with a cross. The panel gives the reason in words. Room labels are hidden meanwhile.
+- **Clicking:** furniture is drawn as a few joined pieces, so `pick.ts` looks for the clicked item among the shapes of the single assets. Clicks go through people and walls.
+- **Keyboard:** the panel lists the furniture of each room. Arrow keys, R, Enter and G work only while the 3D view has the focus. Undo, redo and Escape work on the whole page, except in text fields and dialogs.
+- **Fixed furniture** can be selected, and the panel says why it stays.
+- **Meanwhile,** the CEO doesn't walk, and nobody can be selected. Employee states and the emergency pause stay visible.
+- **Cost, measured on 2 January 2027** on the target Mac (Intel UHD 630, 1280 × 900, Chrome without a window, default quality): a moving preview stays at 60 frames per second. Picking up or placing an item builds the furniture again, and one frame takes about 60 to 80 ms. Graphics memory is the same after 45 changes. Full measurements come in P21 E.
 
 ## Team
 

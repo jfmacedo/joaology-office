@@ -2,9 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   CircleGeometry,
-  Raycaster,
   RingGeometry,
-  Vector2,
   Vector3,
   type BufferGeometry,
   MathUtils,
@@ -14,7 +12,12 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CeoSeat } from '../ceoSeat.ts';
-import { coveringPoint, floorPoint } from '../floorPick.ts';
+import {
+  coveringPoint,
+  floorPoint,
+  sightAt,
+  watchDrags,
+} from '../floorPick.ts';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
 import {
@@ -52,9 +55,6 @@ export interface Rejection {
 const REJECTION_TIME = 0.9;
 /** Seconds for which it fades at the end. */
 const REJECTION_FADE = 0.5;
-
-/** A press that moved further than this, in pixels, was a camera drag. */
-const CLICK_TOLERANCE = 4;
 
 interface CeoMovementProps {
   moveRef: RefObject<MoveHandler | null>;
@@ -135,34 +135,11 @@ export function CeoMovement({
   }, [seat, seatRef, ceoRef, routeRef, onDestination, onSeated, invalidate]);
 
   useEffect(() => {
-    const start = new Vector2();
-    const pointer = new Vector2();
-    // A drag that ends where it began still counts as a drag.
-    let furthest = 0;
-    const onDown = ({ clientX, clientY }: PointerEvent) => {
-      start.set(clientX, clientY);
-      furthest = 0;
-    };
-    const onMove = ({ clientX, clientY }: PointerEvent) => {
-      furthest = Math.max(
-        furthest,
-        start.distanceTo(pointer.set(clientX, clientY)),
-      );
-    };
-    element.addEventListener('pointerdown', onDown);
-    element.addEventListener('pointermove', onMove);
+    const drags = watchDrags(element);
     clickRef.current = (event) => {
-      // Right-clicks are reported as well.
-      if (event.type !== 'click' || furthest > CLICK_TOLERANCE) return;
+      if (!drags.isClick(event)) return;
       const { camera, scene } = get();
-      const area = element.getBoundingClientRect();
-      pointer.set(
-        ((event.clientX - area.left) / area.width) * 2 - 1,
-        1 - ((event.clientY - area.top) / area.height) * 2,
-      );
-      camera.updateMatrixWorld();
-      const raycaster = new Raycaster();
-      raycaster.setFromCamera(pointer, camera);
+      const raycaster = sightAt(event, element, camera);
       const destination = floorPoint(raycaster);
       if (!destination) return;
       const covered = coveringPoint(scene, raycaster);
@@ -197,8 +174,7 @@ export function CeoMovement({
       invalidate();
     };
     return () => {
-      element.removeEventListener('pointerdown', onDown);
-      element.removeEventListener('pointermove', onMove);
+      drags.stop();
       clickRef.current = null;
     };
   }, [

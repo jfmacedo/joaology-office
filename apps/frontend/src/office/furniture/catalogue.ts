@@ -139,7 +139,6 @@ const DRAWINGS = {
 
   // Work
   desk: {
-    name: 'Desk with two monitors',
     parts: [
       ...woodTop([0, 0.7, 0], [1.8, 0.06, 0.85]),
       box([-0.8, 0, 0], [0.06, 0.7, 0.72], P.ink, 0.02),
@@ -158,7 +157,6 @@ const DRAWINGS = {
     ],
   },
   'office-chair': {
-    name: 'Office chair',
     parts: [
       ...wheelBase,
       ...seatShell(ACCENT),
@@ -169,7 +167,6 @@ const DRAWINGS = {
     ],
   },
   workbench: {
-    name: 'Workbench',
     parts: [
       ...woodTop([0, 0.84, 0], [2.4, 0.1, 0.95]),
       ...fourLegs(2.2, 0.76, 0.84, P.graphite, 0.045),
@@ -198,7 +195,6 @@ const DRAWINGS = {
     ],
   },
   'standing-console': {
-    name: 'Standing console',
     parts: [
       box([0, 0, -0.05], [1.2, 0.95, 0.42], P.white, 0.05),
       box([0, 0.12, 0.17], [1, 0.05, 0.02], ACCENT, 0.008),
@@ -209,7 +205,6 @@ const DRAWINGS = {
   },
 
   'shared-workstation': {
-    name: 'Shared workstation for six',
     parts: [
       ...woodTop([0, 0.69, 0], [4.4, 0.07, 1.7]),
       ...[-2, 2].flatMap((x) => [
@@ -232,7 +227,6 @@ const DRAWINGS = {
     ],
   },
   'library-bench': {
-    name: 'Library workbench with two computers',
     parts: [
       ...woodTop([0, 0.69, 0], [2.8, 0.07, 0.8]),
       box([-1.32, 0, 0], [0.07, 0.69, 0.7], P.walnut, 0.015),
@@ -253,7 +247,6 @@ const DRAWINGS = {
 
   // Seating
   'guest-chair': {
-    name: 'Guest chair',
     parts: [
       ...fourLegs(0.44, 0.42, 0.42, P.oak, 0.022),
       ...seatShell(P.cream),
@@ -261,7 +254,6 @@ const DRAWINGS = {
     ],
   },
   'cafe-chair': {
-    name: 'Café chair',
     parts: [
       ...fourLegs(0.36, 0.36, 0.44, P.oak, 0.02),
       box([0, 0.43, 0], [0.44, 0.06, 0.44], ACCENT, 0.025),
@@ -272,7 +264,6 @@ const DRAWINGS = {
     ],
   },
   stool: {
-    name: 'Stool',
     parts: [
       ...fourLegs(0.26, 0.26, 0.6, P.graphite, 0.018),
       cylinder([0, 0.22, 0], 0.17, 0.02, P.graphite, 0.005),
@@ -280,7 +271,6 @@ const DRAWINGS = {
     ],
   },
   banquette: {
-    name: 'Upholstered bench',
     parts: [
       box([0, 0, -0.32], [3, 1.15, 0.1], P.walnut, 0.02),
       box([0, 0, 0.02], [3, 0.3, 0.62], P.walnut, 0.02),
@@ -305,11 +295,9 @@ const DRAWINGS = {
     ],
   },
   sofa: {
-    name: 'Three-seat sofa',
     parts: sofaParts(2.1, 3),
   },
   'bean-bag': {
-    name: 'Bean bag',
     parts: [
       sphere([0, -0.04, 0], [0.86, 0.5, 0.84], ACCENT),
       sphere([0, 0.1, -0.13], [0.76, 0.56, 0.54], ACCENT, [-0.2, 0, 0]),
@@ -318,7 +306,6 @@ const DRAWINGS = {
 
   // Tables
   'round-table': {
-    name: 'Round table',
     parts: [
       cylinder([0, 0, 0], 0.26, 0.03, P.ink),
       cylinder([0, 0.02, 0], 0.04, 0.68, P.ink, 0.005),
@@ -336,7 +323,6 @@ const DRAWINGS = {
     ],
   },
   'library-table': {
-    name: 'Large round table',
     parts: [
       cylinder([0, 0, 0], 0.42, 0.04, P.walnutDark),
       cylinder([0, 0.03, 0], 0.09, 0.67, P.walnut, 0.01),
@@ -370,14 +356,12 @@ const DRAWINGS = {
 
   // Storage and boards
   bookshelf: {
-    name: 'Bookshelf',
     parts: [
       ...shelfFrame(1.8, 1.95, 5),
       ...repeat(5, (i) => books([-0.84, 0.09 + i * 0.37, 0.02], 1.68, i + 1)),
     ],
   },
   'language-shelf': {
-    name: 'Bookshelf for one language',
     parts: [
       ...shelfFrame(0.7, 1.8, 4),
       ...repeat(4, (level) => {
@@ -397,7 +381,6 @@ const DRAWINGS = {
     ],
   },
   'low-cabinet': {
-    name: 'Low cabinet',
     parts: [
       box([0, 0.06, 0], [1.6, 0.68, 0.42], P.white, 0.03),
       box([0, 0, 0], [1.5, 0.08, 0.36], P.ink, 0.01),
@@ -414,7 +397,6 @@ const DRAWINGS = {
     ],
   },
   'filing-cabinet': {
-    name: 'Filing cabinet',
     parts: [
       box([0, 0, 0], [0.55, 1.2, 0.58], ACCENT, 0.03),
       ...repeat(3, (i) => [
@@ -429,7 +411,6 @@ const DRAWINGS = {
     ],
   },
   safe: {
-    name: 'Safe',
     parts: [
       box([0, 0, 0], [0.7, 0.9, 0.62], P.graphite, 0.05),
       box([0, 0.08, 0.29], [0.56, 0.74, 0.06], P.steel, 0.03),
@@ -438,7 +419,6 @@ const DRAWINGS = {
     ],
   },
   printer: {
-    name: 'Office printer',
     parts: [
       box([0, 0, 0], [0.58, 0.26, 0.42], P.white, 0.04),
       box([0, 0.26, -0.03], [0.5, 0.06, 0.32], P.graphite, 0.02),
@@ -447,7 +427,6 @@ const DRAWINGS = {
     ],
   },
   'material-rack': {
-    name: 'Material rack',
     parts: [
       ...fourLegs(1.9, 0.42, 1.3, P.graphite, 0.025),
       ...[0.12, 0.62, 1.12].map((y) =>
@@ -470,7 +449,6 @@ const DRAWINGS = {
     ],
   },
   'tool-board': {
-    name: 'Tool board',
     parts: [
       ...standFeet(2.2, 1.7),
       box([0, 0.6, 0], [2.4, 1.15, 0.06], P.oak, 0.02),
@@ -498,7 +476,6 @@ const DRAWINGS = {
 
   // Reception and café
   'feature-wall': {
-    name: 'Reception wall with moss world map',
     parts: [
       box([0, 0, -0.02], [5.2, 2.75, 0.24], P.navy, 0.03),
       box([0, 0, 0.02], [5.2, 0.14, 0.4], P.walnut, 0.02),
@@ -535,7 +512,6 @@ const DRAWINGS = {
     ],
   },
   'reception-desk': {
-    name: 'Reception desk with wooden slats',
     overhang: 0.35,
     parts: [
       box([0, 0.06, 0.12], [3.3, 0.96, 0.58], P.walnutDark, 0.03),
@@ -559,7 +535,6 @@ const DRAWINGS = {
     ],
   },
   'kitchen-run': {
-    name: 'Kitchen worktop with sink and cabinets',
     parts: [
       box([0, 0, -0.32], [4.4, 2.15, 0.06], ACCENT, 0),
       box([0, 0, -0.02], [4.3, 0.1, 0.52], P.ink, 0),
@@ -610,7 +585,6 @@ const DRAWINGS = {
     ],
   },
   fridge: {
-    name: 'Refrigerator',
     parts: [
       box([0, 0.03, 0], [0.75, 2, 0.64], P.steel, 0.04),
       box([0, 0.08, 0.31], [0.7, 0.62, 0.04], '#bcc3ca', 0.015),
@@ -622,7 +596,6 @@ const DRAWINGS = {
     ],
   },
   microwave: {
-    name: 'Microwave',
     parts: [
       box([0, 0, 0], [0.55, 0.32, 0.38], P.graphite, 0.02),
       box([-0.07, 0.05, 0.185], [0.34, 0.22, 0.02], P.screen, 0),
@@ -631,7 +604,6 @@ const DRAWINGS = {
     ],
   },
   'kitchen-island': {
-    name: 'Kitchen island with hanging lamps',
     parts: [
       ...woodTop([0, 0.95, 0], [2.8, 0.09, 1]),
       box([-1.34, 0, 0], [0.11, 0.96, 0.98], P.oak, 0.02),
@@ -673,7 +645,6 @@ const DRAWINGS = {
     ],
   },
   'espresso-machine': {
-    name: 'Espresso machine',
     parts: [
       ...fourLegs(0.74, 0.4, 0.06, P.ink, 0.025),
       box([0, 0.05, 0], [0.86, 0.1, 0.54], P.steel, 0.03),
@@ -692,7 +663,6 @@ const DRAWINGS = {
 
   // Games
   'table-tennis': {
-    name: 'Table tennis table',
     parts: [
       box([0, 0.71, 0], [2.74, 0.05, 1.525], P.blue, 0.015),
       ...[-0.75, 0.75].map((z) =>
@@ -721,7 +691,6 @@ const DRAWINGS = {
     ],
   },
   foosball: {
-    name: 'Table football',
     parts: [
       ...fourLegs(1.24, 0.56, 0.62, P.walnutDark, 0.05),
       box([0, 0.58, 0], [1.5, 0.2, 0.8], P.walnut, 0.03),
@@ -735,7 +704,6 @@ const DRAWINGS = {
     ],
   },
   ball: {
-    name: 'Basketball',
     parts: [
       sphere([0, 0, 0], [0.3, 0.3, 0.3], P.terracotta),
       cylinder([0, 0.146, 0], 0.152, 0.008, P.ink, 0),
@@ -743,7 +711,6 @@ const DRAWINGS = {
   },
 
   'media-wall': {
-    name: 'Television (off) with game console',
     parts: [
       box([0, 0, -0.2], [2.4, 2, 0.06], P.walnut, 0.01),
       ...repeat(15, (i) => [
@@ -770,7 +737,6 @@ const DRAWINGS = {
     ],
   },
   'glass-partition': {
-    name: 'Glass partition with yellow frame',
     parts: [
       ...[-1.78, -0.6, 0.6, 1.78].map((x) =>
         box([x, 0, 0], [0.045, 1.9, 0.05], P.mustard, 0),
@@ -782,7 +748,6 @@ const DRAWINGS = {
     ],
   },
   'game-carpet': {
-    name: 'Soft carpet area',
     parts: [
       box([0, 0.02, 0], [4.2, 0.018, 3.2], ACCENT, 0),
       box([0, 0.02, 0], [3.9, 0.021, 2.9], P.sand, 0),
@@ -790,7 +755,6 @@ const DRAWINGS = {
     ],
   },
   'sports-floor': {
-    name: 'Wooden sports floor',
     parts: [
       box([0, 0.02, 0], [5.2, 0.014, 4.4], P.oakDark, 0),
       ...repeat(11, (i) => [
@@ -810,7 +774,6 @@ const DRAWINGS = {
 
   // Wall decoration. The back is at Z = 0 and nothing blocks the way.
   'wall-mural': {
-    name: 'Geometric mural',
     parts: [
       ...[
         [-1.2, 0.95, 0.9, P.blue, 0.7],
@@ -839,7 +802,6 @@ const DRAWINGS = {
     ],
   },
   'world-map': {
-    name: 'World map',
     parts: [
       box([0, 0, 0.02], [2, 0.95, 0.04], P.walnut, 0),
       box([0, 0.04, 0.035], [1.92, 0.87, 0.02], '#cfe0e6', 0),
@@ -860,7 +822,6 @@ const DRAWINGS = {
     ],
   },
   'clock-panel': {
-    name: 'Five world clocks',
     parts: [
       box([0, 0, 0.02], [2, 0.52, 0.04], P.walnut, 0),
       ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) =>
@@ -869,7 +830,6 @@ const DRAWINGS = {
     ],
   },
   'art-circuit': {
-    name: 'AI Core emblem: circuit lines (decorative)',
     parts: [
       ...repeat(5, (i) => {
         const y = 0.15 + i * 0.25;
@@ -884,7 +844,6 @@ const DRAWINGS = {
     ],
   },
   'art-code': {
-    name: 'Development emblem: code brackets',
     parts: [
       ...[-1, 1].flatMap((side) =>
         [-1, 1].map((half) =>
@@ -906,7 +865,6 @@ const DRAWINGS = {
 
   // AI Core
   'cooling-unit': {
-    name: 'Cooling unit',
     parts: [
       box([0, 0, 0], [1, 1.9, 0.85], P.white, 0.05),
       ...repeat(9, (i) => [
@@ -923,7 +881,6 @@ const DRAWINGS = {
 
   // Greenery and finishing touches
   vase: {
-    name: 'Vase of flowers',
     parts: [
       cylinder([0, 0, 0], 0.08, 0.2, P.white, 0.03),
       ...repeat(6, (i) => [
@@ -940,7 +897,6 @@ const DRAWINGS = {
     ],
   },
   globe: {
-    name: 'Globe',
     parts: [
       cylinder([0, 0, 0], 0.22, 0.05, P.walnut, 0.02),
       cylinder([0, 0.04, 0], 0.03, 0.55, P.walnut, 0.005),
@@ -961,7 +917,6 @@ const DRAWINGS = {
     ],
   },
   'floor-lamp': {
-    name: 'Floor lamp',
     parts: [
       cylinder([0, 0, 0], 0.17, 0.03, P.ink),
       cylinder([0, 0.02, 0], 0.016, 1.45, P.ink, 0.003),
@@ -970,7 +925,6 @@ const DRAWINGS = {
     ],
   },
   rug: {
-    name: 'Rug',
     parts: [
       box([0, 0.02, 0], [3.4, 0.02, 2.6], ACCENT, 0.008),
       box([0, 0.022, 0], [3.1, 0.022, 2.3], P.cream, 0.008),
@@ -987,7 +941,6 @@ export const CATALOGUE = Object.fromEntries(
 
 /** A plain crate shown in place of an asset that no longer exists. */
 export const MISSING_ASSET: Asset = {
-  name: 'Missing item',
   ...MISSING_FURNITURE,
   parts: [
     box([0, 0, 0], [0.8, 0.8, 0.8], P.sand, 0.04),

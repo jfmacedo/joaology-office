@@ -90,6 +90,14 @@ describe('furniture catalogue', () => {
     },
   );
 
+  it('colours every part with a real colour', () => {
+    for (const [id, { parts }] of Object.entries<Asset>(CATALOGUE)) {
+      for (const { color } of parts) {
+        expect(color, id).toMatch(/^(#[0-9a-f]{6}|accent)$/);
+      }
+    }
+  });
+
   it('shows a crate instead of an unknown asset', () => {
     expect(assetFor('no-such-asset')).toBe(MISSING_ASSET);
     expect(assetFor('toString')).toBe(MISSING_ASSET);

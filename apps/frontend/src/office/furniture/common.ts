@@ -15,7 +15,6 @@ import {
  * asset faces +Z: the open side of a seat, or the side a person uses.
  */
 export interface Drawing {
-  name: string;
   /** What is drawn. */
   parts: readonly Part[];
   /** How far leaves or a lamp arm may reach over the blocked area, in metres. */

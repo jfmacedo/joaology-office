@@ -1321,6 +1321,62 @@ export const enGB = {
     },
   },
 
+  build: {
+    notSaved:
+      'Saving comes in a later step. Your changes stay until you reload the page or sign out. Office View and the employees keep using the saved office.',
+    undo: 'Undo',
+    redo: 'Redo',
+    discard: 'Discard changes',
+    discardTitle: 'Discard all changes?',
+    discardText:
+      'The furniture goes back to the saved office. This can’t be undone.',
+    discardConfirm: 'Yes, discard',
+    fine: 'Fine grid: 5 cm instead of 25 cm (G)',
+    room: 'Room',
+    item: 'Furniture',
+    none: 'Nothing selected',
+    fixedName: (name: string) => `${name} (fixed)`,
+    position: (x: string, z: string) =>
+      `Middle: ${x} m from the west wall, ${z} m from the north wall`,
+    move: 'Move',
+    rotate: 'Rotate (R)',
+    place: 'Place',
+    start: 'Click a piece of furniture, or choose it from the list.',
+    ready: 'Press Enter or use Move, and then choose a new place.',
+    fits: 'It fits here. Click or press Enter to place it.',
+    checking: 'Free so far. Checking whether everything can be reached…',
+    fixed: {
+      installed: 'It is fixed: it belongs to this place in the building.',
+      support: 'It is fixed, because something else stands on it.',
+      workstation:
+        'It is fixed, because it belongs to an employee’s or your workstation.',
+      meeting: 'It is fixed, because meetings use this table and its chairs.',
+    },
+    rules: {
+      'too-many-items': 'The office has no room for more furniture.',
+      'repeated-id': 'This piece of furniture already exists.',
+      'unknown-room': 'This room doesn’t exist.',
+      'outside-room': 'Furniture must stand completely inside one room.',
+      'touches-wall': 'A wall is in the way.',
+      'blocks-entrance': 'It would block an entrance.',
+      'blocks-route': 'It would block a marked route.',
+      overlaps: (name: string) => `Something is in the way: ${name}.`,
+      'rugs-overlap': (name: string) =>
+        `It overlaps another rug: ${name}. That is allowed.`,
+      'seat-unreachable': (name: string) =>
+        `Nobody could reach this seat any more: ${name}.`,
+      ownSeat: 'Nobody could reach this seat here.',
+      workstation: (room: string) =>
+        `It would close off a workstation: ${room}.`,
+      meetingPoint: (room: string) =>
+        `It would close off a place to stand: ${room}.`,
+    },
+    helpKeys: 'Furniture, by keyboard:',
+    helpKeysText:
+      'choose it from the list in the panel, then click the 3D view or reach it with Tab. The arrow keys move it, R turns it, Enter places it and Escape puts it back. G changes the grid. Ctrl or Cmd + Z undoes, and with Shift it does it again.',
+    helpMouseText:
+      'click a piece of furniture, choose Move, and click its new place. Drag to move the camera, right-drag to rotate it, and scroll to zoom.',
+  },
   view: {
     label: '3D office preview',
     canvas: '3D view',

@@ -125,7 +125,8 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Automatic deletion by age and deletion of old upgrade copies, in Privacy (OD-28) | P20 C (S07-08), built |
 | Test restore of a backup, last recovery checks and a recovery guide (OD-28) | P20 D (S07-09), built |
 | Report of the emergency stop, and *Pause and sign out everywhere* (OD-28) | P20 E (S07-09), built |
-| Build Mode | P21 |
+| Build Mode: select, move and rotate furniture, with its own panel beside the office (OD-29) | P21 B (S08-02), built |
+| Build Mode: furniture catalogue, saving and versions (OD-29) | P21 C and D |
 | Recruitment: candidates with CV and portrait, interviews and tests, hiring, custom employees, office expansion | P22 |
 | Calendar (local schedules, with the Automation Center), Reports, system indicators | P23 |
 | Connection of Claude and OpenAI, in Settings; generated images | P24 A to C |
