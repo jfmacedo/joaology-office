@@ -716,6 +716,12 @@ export const enGB = {
       `${name} got a part of a plan: ${task}`,
     'task-parts-ended': (name: string, task: string) =>
       `All parts of ${task} have ended (${name})`,
+    'task-report-queued': (name: string, task: string) =>
+      `${name} combines the results of ${task}`,
+    'task-report-approved': (name: string, task: string) =>
+      `You let ${name} combine what there is for ${task}`,
+    'task-completed-partly': (name: string, task: string) =>
+      `${name} completed ${task}, but parts are missing`,
     'task-ready': (name: string, task: string) =>
       `${name} can go on with ${task}`,
     'task-blocked': (name: string, task: string) =>
@@ -838,7 +844,48 @@ export const enGB = {
       waits: 'A plan waits for your decision.',
       unclear: 'There are questions before this can be planned.',
       ended:
-        'No part goes on by itself. Open the parts to read the results or to start one again.',
+        'Not every part is completed. Start a part again, or have what there is combined.',
+    },
+    /** Combining the results of a divided task. */
+    report: {
+      title: 'Final report',
+      titlePartial: 'Final report, not complete',
+      ready: (name: string) =>
+        `All parts are completed. ${name} can combine them into one text.`,
+      gaps: 'Not everything is there. You can start a part again, or have the finished parts combined without these:',
+      gapsHelp:
+        'The report then says what is missing. Afterwards no part can be started again.',
+      cancels: 'These parts are not finished and would be cancelled:',
+      confirmCancel: 'Cancel these parts when the report is finished',
+      write: 'Write final report',
+      writeAnyway: 'Combine what there is',
+      partial: 'not complete itself',
+      basis: 'What the report is based on',
+      basisAll: 'All parts went into it. The office has recorded this.',
+      basisPartial:
+        'You agreed to a report with gaps. The office has recorded how each part stood then.',
+      used: 'Used',
+      check:
+        'The AI can combine correct texts wrongly. Compare important figures and dates with the parts.',
+      usedPartial: 'Used, but not complete itself',
+      missing: 'Missing',
+      isPartial: 'The final report is not complete: parts are missing.',
+      isWritten: 'The results of the parts are combined into the final report.',
+      /** Also why a finished text is not in it. */
+      problems: {
+        cut_off:
+          'The final report reached the length limit. You can have it written again.',
+        too_long:
+          'The task and the results together are too long for the model.',
+        dependency:
+          'Not every part is completed. Start a part again, or have what there is combined.',
+        not_allowed:
+          'The permissions no longer allow this employee to work with a colleague whose text is needed.',
+        memory_revoked:
+          'A finished text is based on a memory that was deleted or taken away from the employee who writes the report.',
+        not_shared: 'A finished text looks like a secret, so it is not used.',
+        unreadable: 'A finished text is damaged and can’t be read.',
+      },
     },
     /** Why it has stopped or waits. */
     problems: {
@@ -873,7 +920,11 @@ export const enGB = {
       not_allowed:
         'The permissions or the limits don’t allow this for this employee.',
       blocked: 'A part that this one needs has stopped. Start that one first.',
+      incomplete: 'Something is missing for the report. Close this and check.',
+      closed:
+        'The final report is being written or finished, so this part stays as it is.',
     },
+    attemptKinds: { text: 'text', plan: 'plan', report: 'final report' },
     attemptStates: {
       running: 'running',
       completed: 'completed',

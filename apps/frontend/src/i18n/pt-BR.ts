@@ -705,6 +705,12 @@ export const ptBR: Messages = {
       `${name} recebeu uma parte de um plano: ${task}`,
     'task-parts-ended': (name, task) =>
       `Todas as partes terminaram: ${task} (${name})`,
+    'task-report-queued': (name, task) =>
+      `${name} reúne os resultados. Tarefa: ${task}`,
+    'task-report-approved': (name, task) =>
+      `Você deixou ${name} reunir o que há para ${task}`,
+    'task-completed-partly': (name, task) =>
+      `${name} concluiu ${task}, mas faltam partes`,
     'task-ready': (name, task) => `${name} pode continuar com ${task}`,
     'task-blocked': (name, task) =>
       `${name} não pode continuar com ${task}. Espera por você`,
@@ -818,7 +824,48 @@ export const ptBR: Messages = {
       waits: 'Um plano espera pela sua decisão.',
       unclear: 'Há perguntas antes de poder planejar isto.',
       ended:
-        'Nenhuma parte continua sozinha. Abra as partes para ler os resultados ou iniciar uma de novo.',
+        'Nem todas as partes estão concluídas. Inicie uma parte de novo ou mande reunir o que há.',
+    },
+    report: {
+      title: 'Relatório final',
+      titlePartial: 'Relatório final, incompleto',
+      ready: (name) =>
+        `Todas as partes estão concluídas. ${name} pode reuni-las em um só texto.`,
+      gaps: 'Nem tudo está pronto. Você pode iniciar uma parte de novo ou mandar reunir as partes prontas sem estas:',
+      gapsHelp:
+        'O relatório então diz o que falta. Depois disso, nenhuma parte pode ser iniciada de novo.',
+      cancels: 'Estas partes não estão concluídas e seriam canceladas:',
+      confirmCancel: 'Cancelar estas partes quando o relatório estiver pronto',
+      write: 'Escrever relatório final',
+      writeAnyway: 'Reunir o que há',
+      partial: 'ela mesma incompleta',
+      basis: 'Em que o relatório se baseia',
+      basisAll: 'Todas as partes foram usadas. O escritório registrou isto.',
+      basisPartial:
+        'Você aceitou um relatório com lacunas. O escritório registrou como cada parte estava naquele momento.',
+      used: 'Usada',
+      check:
+        'A IA pode juntar textos corretos de forma errada. Compare os números e datas importantes com as partes.',
+      usedPartial: 'Usada, mas ela mesma incompleta',
+      missing: 'Falta',
+      isPartial: 'O relatório final está incompleto: faltam partes.',
+      isWritten:
+        'Os resultados das partes estão sendo reunidos no relatório final.',
+      problems: {
+        cut_off:
+          'O relatório final atingiu o limite de tamanho. Você pode pedir que ele seja escrito de novo.',
+        too_long:
+          'A tarefa e os resultados juntos são longos demais para o modelo.',
+        dependency:
+          'Nem todas as partes estão concluídas. Inicie uma parte de novo ou mande reunir o que há.',
+        not_allowed:
+          'As permissões não deixam mais este funcionário trabalhar com um colega cujo texto é necessário.',
+        memory_revoked:
+          'Um texto pronto se baseia em uma memória que foi apagada ou que quem escreve o relatório não pode mais usar.',
+        not_shared:
+          'Um texto pronto parece conter um segredo, então não é usado.',
+        unreadable: 'Um texto pronto está danificado e não pode ser lido.',
+      },
     },
     problems: {
       paused: 'Interrompida pela pausa de emergência. Inicie quando quiser.',
@@ -853,7 +900,11 @@ export const ptBR: Messages = {
       not_allowed:
         'As permissões ou os limites não permitem isto para este funcionário.',
       blocked: 'Uma parte de que esta precisa parou. Inicie aquela primeiro.',
+      incomplete: 'Falta algo para o relatório. Feche isto e verifique.',
+      closed:
+        'O relatório final está sendo escrito ou está pronto, então esta parte fica como está.',
     },
+    attemptKinds: { text: 'texto', plan: 'plano', report: 'relatório final' },
     attemptStates: {
       running: 'em execução',
       completed: 'concluída',

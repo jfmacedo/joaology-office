@@ -7,10 +7,21 @@ import { problemOf } from '../live/WorkStatus.tsx';
 /** Why it has stopped or waits, in a sentence. */
 export function taskProblemText(
   t: Messages,
-  { state, problem }: { state: string; problem?: TaskProblem | undefined },
+  {
+    state,
+    problem,
+    plan,
+  }: {
+    state: string;
+    problem?: TaskProblem | undefined;
+    plan?: Task['plan'];
+  },
 ): string | undefined {
   // The state already says it.
   if (!problem || problem === 'cancelled') return undefined;
+  // A divided task can't be changed any more, so other advice helps.
+  const own = plan === 'accepted' && reportProblemText(t, problem);
+  if (own) return own;
   if (problem === 'interrupted') {
     return state === 'queued' || state === 'running'
       ? t.tasks.problems.repeated
@@ -32,11 +43,29 @@ export function taskProblemText(
   return problemOf(t, problem);
 }
 
-/** What the CEO has to do about a plan, if there is something. */
+/** Why a final report can't be written, or a finished text isn't in it. */
+export function reportProblemText(
+  t: Messages,
+  problem: TaskProblem,
+): string | undefined {
+  const texts: Partial<Record<TaskProblem, string>> = t.tasks.report.problems;
+  return texts[problem];
+}
+
+/** What the CEO has to know or do about a plan or its final report. */
 export function planNote(
   t: Messages,
-  { state, plan, problem }: Pick<Task, 'state' | 'plan' | 'problem'>,
+  {
+    state,
+    plan,
+    problem,
+    partial,
+  }: Pick<Task, 'state' | 'plan' | 'problem' | 'partial'>,
 ): string | undefined {
+  if (partial) return t.tasks.report.isPartial;
+  if (plan === 'accepted' && (state === 'queued' || state === 'running')) {
+    return problem ? undefined : t.tasks.report.isWritten;
+  }
   if (state !== 'waiting_input' || problem) return undefined;
   if (plan === 'proposed') return t.tasks.plan.waits;
   if (plan === 'incomplete') return t.tasks.plan.unclear;

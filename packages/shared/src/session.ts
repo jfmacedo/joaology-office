@@ -51,6 +51,10 @@ export const API_ERRORS = [
   /** This employee may not read the file. */
   'no_access',
   /** Prepared, but it can't be chosen yet. */
+  /** The final report above it is being written or finished. */
+  'mission_closed',
+  /** Something is missing, and the CEO has to agree to that first. */
+  'needs_approval',
   'not_available',
   /** Something that it needs has to be done first. */
   'dependency_open',

@@ -73,6 +73,12 @@ export const TASK_EVENTS = [
   'task-delegated',
   /** Nothing of a divided task is left to do. */
   'task-parts-ended',
+  /** Its results are combined into the final report. */
+  'task-report-queued',
+  /** The same, although something is missing. The CEO agreed. */
+  'task-report-approved',
+  /** With a final report that is based on less than all parts. */
+  'task-completed-partly',
   /** Everything it needs is there, so it is in the queue. */
   'task-ready',
   /** It can't go on, and the CEO has to look at it. */

@@ -894,4 +894,51 @@ export const MIGRATIONS: readonly Migration[] = [
   ALTER TABLE counted_requests RENAME TO ai_requests;
   CREATE INDEX ai_requests_by_start ON ai_requests (started_at);
   `,
+  // Final reports (P17). What an attempt was for, because a plan must never be
+  // passed on as a result. A report records every part as it was at the start,
+  // with the attempt whose text was used. One with something missing can't exist
+  // without the approval of the CEO.
+  `
+  ALTER TABLE task_executions ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'
+    CHECK (kind IN ('text', 'plan', 'report'));
+  UPDATE task_executions SET kind = 'plan'
+    WHERE id IN (SELECT execution_id FROM task_plans)
+      OR problem = 'invalid_plan'
+      OR (status <> 'completed'
+        AND task_id IN (SELECT id FROM tasks WHERE coordinate = 1));
+
+  CREATE UNIQUE INDEX one_report_per_task ON task_executions (task_id)
+    WHERE kind = 'report' AND status = 'completed';
+
+  -- Only while the approved report waits for its turn or is written.
+  ALTER TABLE tasks ADD COLUMN partial_approved_at INTEGER
+    CHECK (partial_approved_at IS NULL OR status IN ('queued', 'running'));
+  -- The IDs of finished parts that the CEO agreed to do without.
+  ALTER TABLE tasks ADD COLUMN partial_without TEXT
+    CHECK ((partial_without IS NULL) = (partial_approved_at IS NULL));
+
+  CREATE TABLE task_reports (
+    execution_id TEXT PRIMARY KEY REFERENCES task_executions (id),
+    partial INTEGER NOT NULL CHECK (partial IN (0, 1)),
+    approved_by TEXT,
+    approved_at INTEGER,
+    CHECK ((partial = 1) = (approved_at IS NOT NULL)),
+    CHECK ((approved_by IS NULL) = (approved_at IS NULL))
+  ) STRICT;
+
+  CREATE TABLE task_report_parts (
+    execution_id TEXT NOT NULL REFERENCES task_reports (execution_id),
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    status TEXT NOT NULL,
+    -- The attempt whose text went into the report.
+    source_id TEXT REFERENCES task_executions (id),
+    partial INTEGER NOT NULL CHECK (partial IN (0, 1)),
+    problem TEXT,
+    PRIMARY KEY (execution_id, task_id),
+    CHECK (source_id IS NULL OR (status = 'completed' AND problem IS NULL)),
+    CHECK (source_id IS NOT NULL OR status <> 'completed'
+      OR problem IS NOT NULL)
+  ) STRICT;
+  `,
 ];

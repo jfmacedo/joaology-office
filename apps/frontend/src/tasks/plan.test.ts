@@ -104,6 +104,15 @@ describe('a suggested plan', () => {
     expect(planNote(enGB, task())).toBe(words.waits);
     expect(planNote(enGB, task({ plan: 'incomplete' }))).toBe(words.unclear);
     expect(planNote(enGB, task({ plan: 'accepted' }))).toBe(words.ended);
+    expect(planNote(enGB, task({ plan: 'accepted', state: 'running' }))).toBe(
+      enGB.tasks.report.isWritten,
+    );
+    expect(
+      planNote(
+        enGB,
+        task({ plan: 'accepted', state: 'completed', partial: true }),
+      ),
+    ).toBe(enGB.tasks.report.isPartial);
     expect(planNote(enGB, task({ plan: 'rejected' }))).toBeUndefined();
     expect(planNote(enGB, task({ state: 'queued' }))).toBeUndefined();
     expect(planNote(enGB, task({ problem: 'paused' }))).toBeUndefined();

@@ -1697,13 +1697,15 @@ time {
   white-space: pre-wrap;
 }
 
-.task-form .task-choice {
+.task-form .task-choice,
+.plan .task-choice {
   display: flex;
   gap: 0.5rem;
   align-items: center;
 }
 
-.task-form .task-choice input {
+.task-form .task-choice input,
+.plan .task-choice input {
   width: auto;
 }
 

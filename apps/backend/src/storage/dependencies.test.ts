@@ -139,7 +139,8 @@ describe('the upgrade that adds dependencies', () => {
     expectAll(after);
     const attempt = after.store.begin(QUEUED, true);
     after.store.finish(attempt!, 'completed', { result: 'Done' });
-    expect(after.store.find(ROOT)).toMatchObject({ state: 'waiting_input' });
+    // Its final report comes next.
+    expect(after.store.find(ROOT)).toMatchObject({ state: 'queued' });
     after.close();
   });
 

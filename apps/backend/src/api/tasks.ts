@@ -1,9 +1,15 @@
-import { DELEGATES_PATH, PLAN_PATH, type Task } from '@office/shared';
+import {
+  DELEGATES_PATH,
+  PLAN_PATH,
+  REPORT_PATH,
+  type Task,
+} from '@office/shared';
 import { Router, type Response } from 'express';
 import {
   readAcceptance,
   readNewTask,
   readPlanId,
+  readReportRequest,
   readTaskChange,
   readVersion,
 } from '../tasks/input.ts';
@@ -54,6 +60,12 @@ export function createTaskRoutes(tasks: Tasks): Router {
     const version = readVersion(request.body);
     if (version === undefined) fail(response, { error: 'invalid_request' });
     else answer(response, tasks.enqueue(request.params.taskId, version));
+  });
+
+  router.post(`/:taskId${REPORT_PATH}`, (request, response) => {
+    const wanted = readReportRequest(request.body);
+    if (!wanted) fail(response, { error: 'invalid_request' });
+    else answer(response, tasks.combine(request.params.taskId, wanted));
   });
 
   router.post('/:taskId/cancel', (request, response) => {

@@ -1,4 +1,4 @@
-// The upgrade to version 13, with data of version 12. Synthetic data only.
+// The upgrade from version 12, with data of version 12. Synthetic data only.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ import { createKeyMemory } from './keychain.ts';
 import { MIGRATIONS, taskPlace } from './migrations.ts';
 
 const OLD = MIGRATIONS.slice(0, 12);
-const NEW = MIGRATIONS.slice(0, 13);
+const NEW = MIGRATIONS;
 const id = (number: number) =>
   `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 const TASK = id(1);

@@ -253,6 +253,23 @@ Employees can now discuss something in a [meeting](../architecture/ARCHITECTURE.
 
 **Not covered yet:** who chose which action item is visible in the meeting and the activity, but not kept as an audit record (P19).
 
+## Controls built in P17 B
+
+The results of several employees now go to one of them, who writes the [final report](../architecture/ARCHITECTURE.md#final-reports).
+
+| Risk | Control |
+|---|---|
+| T01 | The texts of the parts are marked line by line as material and stay out of the instructions. A report is only a text: it reaches no tool and no gateway, and can't make a plan. |
+| T01, T02 | A part that is given texts of others still can't be divided. A divided part gives others its report. Attempts record what they were for, so a plan is never passed on as a result. |
+| T02 | A report starts by itself only if every part is completed. With gaps it needs the CEO's approval of the version that was shown, with the session, a trusted origin and the CSRF token. The database refuses one without it. |
+| T03 | Before the request and again when the model starts, the backend checks that the writer may still work with each author and use every memory behind each text. A text that fails this is left out only if the CEO agrees. The same counts for a text that was made from it, and its title isn't given to the model. |
+| T02 | Open parts are cancelled by a report only if the CEO confirmed exactly these parts, on all levels. The backend compares the list. |
+| T03, T08 | Lines that look like a secret are left out. Reports are encrypted like every result. The record of the parts holds no words, only who, which attempt and which state. |
+| T10 | The pause, a failure and a new part end an approval. An interrupted report is repeated once. The database refuses a second completed report for a task. |
+| T01 | What is missing is recorded by the backend and written above the text, so a model can't hide a gap. |
+
+**Residual risk:** a model can combine correct texts wrongly, leave something out or not notice that two texts contradict each other. The record shows which texts were used, but not whether the report says the same. The full texts of the parts stay available for comparison. Totals can be wrong, so later reports with numbers should be calculated by code. The titles of parts come from the plan. If a memory is deleted later, the title of an unfinished or used part can still contain words from it. Approvals of reports with gaps are stored with the report, but are not yet part of an audit record (P19).
+
 ## Residual risks
 
 These remain even if every planned control works:

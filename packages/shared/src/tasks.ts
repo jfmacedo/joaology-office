@@ -64,6 +64,14 @@ export const canBecome = (from: TaskState, to: TaskState) =>
 /** Its work is divided among others, so it isn't done a second time. */
 const isDivided = ({ plan }: Pick<Task, 'plan'>) => plan === 'accepted';
 
+/** They go on without the CEO. */
+const GOES_ON: readonly TaskState[] = [
+  'queued',
+  'running',
+  'waiting_dependency',
+];
+export const goesOn = (state: TaskState) => GOES_ON.includes(state);
+
 /** Whether the CEO can start it, also again. */
 export const canStart = (task: Pick<Task, 'state' | 'plan'>) =>
   task.state !== 'running' &&
@@ -74,6 +82,52 @@ export const canCancel = (state: TaskState) => canBecome(state, 'cancelled');
 /** What was worked on must stay what the result belongs to. */
 export const canEdit = (task: Pick<Task, 'state' | 'plan'>) =>
   task.state !== 'running' && task.state !== 'completed' && !isDivided(task);
+
+/**
+ * Whether the results of a divided task can be combined into its final report
+ * now. `partial` needs the CEO's approval, because something is missing. It is
+ * also `partial` if a part is itself based on less than everything.
+ */
+export function combinationOf(
+  task: Pick<Task, 'state' | 'plan'>,
+  parts: readonly Pick<Task, 'state' | 'partial'>[],
+): 'complete' | 'partial' | undefined {
+  const { state } = task;
+  if (
+    !isDivided(task) ||
+    (state !== 'waiting_input' && state !== 'failed' && state !== 'cancelled')
+  ) {
+    return undefined;
+  }
+  if (parts.some((part) => goesOn(part.state))) return undefined;
+  if (!parts.some((part) => part.state === 'completed')) return undefined;
+  return parts.every((part) => part.state === 'completed' && !part.partial)
+    ? 'complete'
+    : 'partial';
+}
+
+/**
+ * Whether the final report above this part is being written or finished. Then
+ * the parts stay as they are, because the report says what it is based on.
+ */
+export function isClosed(
+  task: Pick<Task, 'part'>,
+  find: (id: string) => Pick<Task, 'state' | 'part'> | undefined,
+): boolean {
+  let at = task.part && find(task.part.parentId);
+  // The limit is only for damaged data that goes in a circle.
+  for (let level = 0; at && level < 10; level++) {
+    if (
+      at.state === 'queued' ||
+      at.state === 'running' ||
+      at.state === 'completed'
+    ) {
+      return true;
+    }
+    at = at.part && find(at.part.parentId);
+  }
+  return false;
+}
 
 /**
  * Why a task has stopped or waits. `cut_off` reached the length limit, and
@@ -105,6 +159,27 @@ export const isTaskProblem = (value: unknown): value is TaskProblem =>
   value === 'not_shared' ||
   value === 'unreadable' ||
   isAiProblem(value);
+
+/** Below a task: `POST` combines its results into the final report. */
+export const REPORT_PATH = '/report';
+
+/**
+ * What the CEO has seen. `partial` agrees that something is missing, and
+ * `without` names the finished parts whose texts can't be used. `cancels` names
+ * every part that is still open, on all levels, because it ends with the report.
+ */
+export interface ReportRequest {
+  version: number;
+  partial: boolean;
+  without: readonly string[];
+  cancels: readonly string[];
+}
+
+/** A finished part whose text must not go into the final report. */
+export interface LeftOut {
+  taskId: string;
+  problem: TaskProblem;
+}
 
 /** What the CEO decides about a task. */
 export interface TaskContent {
@@ -139,6 +214,8 @@ export interface Task extends TaskContent {
   problem?: TaskProblem;
   /** What became of the latest plan. */
   plan?: PlanState;
+  /** Completed, but its final report is based on less than all parts. */
+  partial?: boolean;
   /** Only for a part of another task, whose words come from a model. */
   part?: {
     parentId: string;
@@ -164,6 +241,35 @@ export const EXECUTION_STATES = [
 ] as const;
 export type ExecutionState = (typeof EXECUTION_STATES)[number];
 
+/** What an attempt was for: the result, a plan, or a final report. */
+export const EXECUTION_KINDS = ['text', 'plan', 'report'] as const;
+export type ExecutionKind = (typeof EXECUTION_KINDS)[number];
+
+/**
+ * A part as it was when the final report was started. The backend writes this
+ * down, so it is true whatever the model says about it.
+ */
+export interface ReportPart {
+  taskId: string;
+  /** Who wrote it, or had to. */
+  agentId: string;
+  title: string;
+  state: TaskState;
+  /** Its text went into the report. */
+  used: boolean;
+  /** Its text is itself based on less than everything. */
+  partial?: boolean;
+  /** Why it had stopped, or why a finished text was left out. */
+  problem?: TaskProblem;
+}
+
+export interface Report {
+  /** Something is missing, and the CEO has agreed to that. */
+  partial: boolean;
+  approvedAt?: number;
+  parts: readonly ReportPart[];
+}
+
 /** One attempt. Every one is kept. */
 export interface TaskExecution {
   attempt: number;
@@ -178,6 +284,10 @@ export interface TaskExecution {
   model?: string;
   /** Invented by the mock for tests. Must always be labelled. */
   simulated?: boolean;
+  /** Missing for an ordinary result. */
+  kind?: ExecutionKind;
+  /** What a final report is based on. */
+  report?: Report;
 }
 
 export interface TaskDetails {
@@ -187,6 +297,10 @@ export interface TaskDetails {
   plan?: Plan;
   /** The tasks that came from its accepted plan. */
   parts?: readonly Task[];
+  /** Finished parts that a final report would have to do without now. */
+  leftOut?: readonly LeftOut[];
+  /** Parts on all levels that a final report would cancel now. */
+  unfinished?: readonly Task[];
   /** What colleagues have contributed to the latest attempt. */
   messages?: readonly AgentMessage[];
 }
@@ -216,11 +330,12 @@ export function isTask(value: unknown): value is Task {
     typeof value.assigneeId === 'string' &&
     PRIORITIES.some((one) => one === value.priority) &&
     (value.dueAt === null || typeof value.dueAt === 'number') &&
-    TASK_STATES.some((one) => one === value.state) &&
+    isState(value.state) &&
     typeof value.version === 'number' &&
     (value.problem === undefined || isTaskProblem(value.problem)) &&
     isOptional(value.coordinate, 'boolean') &&
     (value.plan === undefined || isPlanState(value.plan)) &&
+    isOptional(value.partial, 'boolean') &&
     (value.part === undefined ||
       (isObject(value.part) &&
         typeof value.part.parentId === 'string' &&
@@ -244,6 +359,26 @@ export function isTaskList(value: unknown): value is { tasks: Task[] } {
 const isOptional = (value: unknown, type: 'string' | 'number' | 'boolean') =>
   value === undefined || typeof value === type;
 
+const isState = (value: unknown): value is TaskState =>
+  TASK_STATES.some((one) => one === value);
+
+const isReportPart = (value: unknown): value is ReportPart =>
+  isObject(value) &&
+  typeof value.taskId === 'string' &&
+  typeof value.agentId === 'string' &&
+  typeof value.title === 'string' &&
+  isState(value.state) &&
+  typeof value.used === 'boolean' &&
+  isOptional(value.partial, 'boolean') &&
+  (value.problem === undefined || isTaskProblem(value.problem));
+
+const isReport = (value: unknown): value is Report =>
+  isObject(value) &&
+  typeof value.partial === 'boolean' &&
+  isOptional(value.approvedAt, 'number') &&
+  Array.isArray(value.parts) &&
+  value.parts.every(isReportPart);
+
 function isExecution(value: unknown): value is TaskExecution {
   return (
     isObject(value) &&
@@ -255,7 +390,10 @@ function isExecution(value: unknown): value is TaskExecution {
     (value.problem === undefined || isTaskProblem(value.problem)) &&
     isOptional(value.result, 'string') &&
     isOptional(value.model, 'string') &&
-    isOptional(value.simulated, 'boolean')
+    isOptional(value.simulated, 'boolean') &&
+    (value.kind === undefined ||
+      EXECUTION_KINDS.some((one) => one === value.kind)) &&
+    (value.report === undefined || isReport(value.report))
   );
 }
 
@@ -268,6 +406,16 @@ export function isTaskDetails(value: unknown): value is TaskDetails {
     (value.plan === undefined || isPlan(value.plan)) &&
     (value.parts === undefined ||
       (Array.isArray(value.parts) && value.parts.every(isTask))) &&
+    (value.leftOut === undefined ||
+      (Array.isArray(value.leftOut) &&
+        value.leftOut.every(
+          (one) =>
+            isObject(one) &&
+            typeof one.taskId === 'string' &&
+            isTaskProblem(one.problem),
+        ))) &&
+    (value.unfinished === undefined ||
+      (Array.isArray(value.unfinished) && value.unfinished.every(isTask))) &&
     (value.messages === undefined ||
       (Array.isArray(value.messages) && value.messages.every(isAgentMessage)))
   );

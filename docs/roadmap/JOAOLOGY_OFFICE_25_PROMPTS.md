@@ -500,12 +500,14 @@ Checkpoint B — feat: consolidate and test multi-agent workflows
 - S06-07: consolidate results and handle partial failures. Checks: Consolidate child outputs and partial failures; cancellation and unknown information correctly shown.
 - Review of a temporary restriction ([OD-24](OPEN_DECISIONS.md#od-24-how-employees-plan-and-delegate)): since P16 B, a part that is linked with another one can't be divided again. The owner has decided ([OD-25](OPEN_DECISIONS.md#od-25-how-meetings-and-mission-results-work)): it is lifted for parts that need nothing themselves.
 - S06-08: validate multi-agent workflows and limits. Checks: Integrated synthetic workflows, then optional real-local mission with at least two agents; record actual outcomes and limits.
+- Built, see [Final reports](../architecture/ARCHITECTURE.md#final-reports) and the [measurements](../architecture/HARDWARE_BENCHMARK.md#final-reports-of-missions).
 - Proposed owner commit: feat: consolidate and test multi-agent workflows
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 Checkpoint C — feat: hold meetings in the conference room (added by the owner on 31 December 2026, see [OD-25](OPEN_DECISIONS.md#checkpoint-c-the-conference-room))
-- S06-09: show meetings in the existing conference room. Checks: Seats without collisions, walks there and back, speaker and movements only from real backend states; cancellation, emergency pause, lost connection, reduced motion and the page without 3D; measured on the Intel Mac.
-- S06-10: let the CEO take part in a meeting. Checks: Attendance, limited and saved questions and remarks, given to the speakers as material; permissions, duplicates and restart.
+- Approved requirements, limits and states: see [OD-25](OPEN_DECISIONS.md#checkpoint-c-the-conference-room).
+- S06-09: show meetings in the existing conference room. Checks: Seats without collisions, walks there and back, speaking, thinking, listening, waiting and walking clearly different and only from real states; a whole meeting with minutes while the browser is closed; cancellation, emergency pause, lost connection, reduced motion and the page without 3D; measured on the Intel Mac.
+- S06-10: let the CEO take part in a meeting. Checks: Attending or observing, at most 10 saved remarks to all or one employee, given to the speakers as material and counted apart from the contributions; at most 6 additional answers; both limits configurable and separate from the contributions; pause, resume, end and minutes; permissions, duplicates and restart.
 - Without a redesign of the office, new assets or new dependencies.
 - Proposed owner commit: feat: hold meetings in the conference room
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.

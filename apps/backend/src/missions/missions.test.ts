@@ -290,7 +290,7 @@ describe('limits', () => {
     await office.answer('Phrases or budget');
     await office.answer('The other one');
     expect(states(office.of(id).parts)).toEqual(['completed', 'completed']);
-    expect(office.of(id).task.state).toBe('waiting_input');
+    expect(office.of(id).task.state).toBe('running');
 
     // A new part for a second level, which has room for one.
     const other = openOffice({ rules: small });
@@ -363,7 +363,7 @@ describe('limits', () => {
 });
 
 describe('a divided task', () => {
-  it('waits for its parts, and then for the CEO', async () => {
+  it('waits for its parts, and then for its final report', async () => {
     const office = openOffice();
     const { id, parts } = await office.divided();
     expect(office.of(id).task.state).toBe('waiting_dependency');
@@ -371,14 +371,17 @@ describe('a divided task', () => {
     expect(office.of(id).task.state).toBe('waiting_dependency');
     await office.answer('Second');
     const { task } = office.of(id);
-    expect(task).toMatchObject({ state: 'waiting_input', plan: 'accepted' });
-    expect(office.happened().at(-1)).toBe('task-parts-ended');
+    expect(task).toMatchObject({ state: 'running', plan: 'accepted' });
+    expect(office.happened().slice(-2)).toEqual([
+      'task-report-queued',
+      'task-started',
+    ]);
     // It can't be done or planned a second time.
     expect(office.tasks.enqueue(id, task.version)).toBe('outdated');
     expect(
       office.tasks.change(id, { version: task.version, title: 'Other' }),
     ).toBe('outdated');
-    expect(office.requests).toHaveLength(3);
+    expect(office.requests).toHaveLength(4);
     // What pages were told is what is stored.
     const told = new Map<string, Task>();
     for (const event of office.events) {
@@ -399,7 +402,7 @@ describe('a divided task', () => {
     office.tasks.enqueue(failed.id, failed.version);
     expect(office.of(id).task.state).toBe('waiting_dependency');
     await office.answer('First');
-    expect(office.of(id).task.state).toBe('waiting_input');
+    expect(office.of(id).task.state).toBe('running');
     expect(states(office.of(id).parts)).toEqual(['completed', 'completed']);
   });
 
@@ -521,8 +524,8 @@ describe('after a restart', () => {
     await after.answer('First');
     await after.answer('Second');
     expect(states(after.of(id).parts)).toEqual(['completed', 'completed']);
-    expect(after.of(id).task.state).toBe('waiting_input');
-    expect(after.happened()).toContain('task-parts-ended');
+    expect(after.of(id).task.state).toBe('running');
+    expect(after.happened()).toContain('task-report-queued');
   });
 
   it('or a restore during a pause, everything waits', async () => {
@@ -560,7 +563,7 @@ describe('private memories', () => {
     audience: Audience,
   ) => office.memories.add({ id: randomUUID(), kind: 'fact', text, audience });
 
-  it('never reach a plan or a part of it', async () => {
+  it('never reach a plan, a part of it or the final report', async () => {
     const office = openOffice();
     remember(office, 'Lisbon secret of Sophie', {
       type: 'private',
@@ -582,13 +585,14 @@ describe('private memories', () => {
     const asked = office.requests.map(({ job }) =>
       JSON.stringify(job.messages),
     );
-    expect(asked).toHaveLength(3);
+    expect(asked).toHaveLength(4);
     for (const text of asked) {
       expect(text).not.toContain('secret');
       // Julia belongs to this mission too.
       expect(text).not.toContain('for two');
     }
     expect(asked[0]).toContain('Lisbon budget for all');
+    await office.answer('Report');
     // Outside a mission nothing has changed.
     const alone = office.add({ coordinate: false, title: 'Lisbon' });
     await settle();

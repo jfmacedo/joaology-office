@@ -113,6 +113,8 @@ describe('migrations', () => {
       'task_executions',
       'task_files',
       'task_plans',
+      'task_report_parts',
+      'task_reports',
       'tasks',
       'turn_memories',
       'users',
