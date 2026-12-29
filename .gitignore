@@ -9,6 +9,8 @@
 *.key
 *.p12
 *.pfx
+credentials.json
+token.json
 .claude/settings.local.json
 CLAUDE.local.md
 
@@ -26,6 +28,7 @@ CLAUDE.local.md
 /workspace/
 /uploads/
 /backups/
+/exports/
 *.bak
 
 # Logs

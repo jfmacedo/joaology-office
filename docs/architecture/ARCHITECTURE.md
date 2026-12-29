@@ -1,0 +1,89 @@
+# Architecture
+
+**Status:** planned design; nothing here is implemented.
+**Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
+
+## Overview
+
+Joaology Office is planned as a modular monolith in a TypeScript monorepo, used through a local browser. The backend is the source of truth, and the 3D office only displays the state it reports. There are no microservices, paid hosting or paid APIs.
+
+```mermaid
+flowchart TD
+  U[CEO / Local Browser] --> UI[React UI + 3D Scene]
+  UI --> API[Authenticated Local API]
+  API --> OR[Agent Orchestrator]
+  API --> DB[(SQLite)]
+  OR --> Q[Persistent Task Queue]
+  Q --> P[Local Model Provider]
+  OR --> GW[Security Gateway]
+  GW --> T[Typed Tools]
+  T --> WS[Scoped Private Workspace]
+  T --> EXT[Optional External Connectors]
+  OR --> DB
+  API --> E[WebSocket Event Stream]
+  E --> UI
+```
+
+## Components
+
+The last column is where each component is first delivered in the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
+
+| Component | Planned technology | Responsibility | First delivered |
+|---|---|---|---|
+| Web interface | React, Vite | Administration views that work without 3D | P09 |
+| 3D office | Three.js, React Three Fiber, Drei | Displays backend state; decorative motion is never shown as work | P03 |
+| Local API | Node.js, Express | Validated REST, sessions, origin and CSRF checks | P11 |
+| Event stream | Authenticated WebSocket | Safe live events and resynchronisation after reconnect | P11 (handshake), P13 (events) |
+| Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
+| Model provider | Local adapter; Ollama is a candidate | Local text generation with no cloud fallback | P11 |
+| Queue | Single worker | One model generation at a time | P12 |
+| Database | SQLite with versioned migrations | Transactional persistent state | P14 (see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)) |
+| Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
+| Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
+| Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
+| External connectors | Undecided | Opt-in and individually verified | P24 |
+
+## Trust boundaries
+
+| Boundary | Trusted side | Untrusted side | Rule |
+|---|---|---|---|
+| Browser to backend | Backend | Every request | Authenticate, check origin and validate the schema |
+| Backend to model | Backend | All model output | Output is text or a proposal, never permission |
+| Gateway to tools | Gateway decision | Tool arguments and results | Check caller, schema, resource scope and risk each time |
+| Backend to workspace | Canonical, granted paths | Filenames and document contents | Reject traversal and link escapes; contents are data, not instructions |
+| Backend to internet | Approved destinations | Remote content and redirects | Disabled until configured; destinations are validated |
+| Source tree to runtime data | Private runtime directory | Public repository | Private data never enters the source tree |
+
+The browser never calls the model or tools directly. The application and model endpoints bind to loopback by default.
+
+## Request lifecycle
+
+1. A request becomes a persisted task.
+2. The orchestrator validates any plan suggested by the model, then checks dependencies and the assignee's scope.
+3. The task takes the single generation slot. Tasks waiting on something else release it.
+4. The model returns text or a typed tool proposal.
+5. The gateway allows or denies the proposal, or holds it for owner approval.
+6. The outcome is recorded, dependent work resumes and results are consolidated.
+
+An approval covers one exact operation, can be used once and expires after 60 minutes. It never overrides an absolute deny. After a restart, interrupted work is reconciled and never automatically marked completed.
+
+**Task states:** `draft`, `queued`, `running`, `waiting_dependency`, `waiting_input`, `awaiting_approval`, `completed`, `failed`, `cancelled`.
+
+**Agent presence**, tracked separately: `idle`, `working`, `collaborating`, `waiting`, `unavailable`.
+
+## Initial limits
+
+These are proposed values, to be validated by tests.
+
+| Limit | Value |
+|---|---|
+| Concurrent model generations | 1 |
+| Delegation depth | 3 |
+| Children per mission | 12 |
+| Model or tool steps per execution | 12 |
+| Retries, for transient and idempotent failures only | 1 |
+| Meeting turns | 6 |
+
+## Not yet decided
+
+Dependency versions, database driver, model, isolation mechanism and performance targets depend on compatibility tests in later prompts. The Architecture Decision Records listed in the roadmap have not been written yet.
