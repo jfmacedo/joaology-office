@@ -17,9 +17,10 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 | Document | Purpose |
 |---|---|
 | [Architecture](architecture/ARCHITECTURE.md) | Components, trust boundaries and delivery mapping |
+| [Hardware benchmark](architecture/HARDWARE_BENCHMARK.md) | Measured local AI and 3D performance on the target Mac |
 | [Threat model](security/THREAT_MODEL.md) | Risks, planned controls, tests and residual risk |
 | [Repository boundaries](security/REPOSITORY_BOUNDARIES.md) | What may be public and where private data belongs |
-| [Open decisions](roadmap/OPEN_DECISIONS.md) | Planning discrepancies awaiting an owner decision |
+| [Open decisions](roadmap/OPEN_DECISIONS.md) | Discrepancies and findings awaiting an owner decision |
 
 ## Precedence
 

@@ -1,6 +1,6 @@
 # Open decisions
 
-Discrepancies found in the approved planning documents. **Recommendations are proposals, not approved changes.** The owner decides, and the outcome is recorded here before the listed checkpoint starts.
+Discrepancies found in the approved planning documents, and findings that affect them. **Recommendations are proposals, not approved changes.** The owner decides, and the outcome is recorded here before the listed checkpoint starts.
 
 | ID | Topic | Decide before | Status |
 |---|---|---|---|
@@ -11,6 +11,7 @@ Discrepancies found in the approved planning documents. **Recommendations are pr
 | OD-05 | Secret scanning has no work item | P02 checkpoint C | Open |
 | OD-06 | Network target test runs before the feature exists | P20 checkpoint B | Open |
 | OD-07 | Whether Alex may edit code | P11 checkpoint A | Open |
+| OD-08 | Tested models make language mistakes | P11 checkpoint B | Open |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -52,6 +53,12 @@ Discrepancies found in the approved planning documents. **Recommendations are pr
 - **Conflict:** the permission matrix lets Alex edit authorised code with owner approval. Alex's profile and use case UC03 describe only reviewing and proposing mitigations.
 - **Options:** keep approval-gated editing, or make Alex review-only.
 - **Recommendation:** review-only at first, with Daniel making changes. This keeps the author and reviewer separate.
+
+## OD-08: Tested models make language mistakes
+
+- **Finding:** in the [hardware benchmark](../architecture/HARDWARE_BENCHMARK.md), `qwen3:4b-instruct` called correct French an error, and `qwen3:1.7b` mistranslated Czech and Spanish. Charlotte is required to correct and explain language (FR21 to FR23).
+- **Options:** test other free models of similar size, accept the limits and label Charlotte's answers as possibly wrong, or reduce the languages offered.
+- **Recommendation:** use `qwen3:4b-instruct` provisionally, and compare one or two other models on a larger language test in P11 B, after approval of the downloads. Keep a visible accuracy warning whichever model is chosen.
 
 ## Other pending choices
 
