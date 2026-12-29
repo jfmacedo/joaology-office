@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DISPLAY_NAME } from './config/brand.ts';
+import { OfficeView } from './office/OfficeView.tsx';
 import { checkBackend } from './services/health.ts';
 
 const STATUS_TEXT = {
@@ -26,8 +27,11 @@ export function App() {
   return (
     <main>
       <h1>{DISPLAY_NAME}</h1>
-      <p>Development foundation. No office or agent features exist yet.</p>
+      <p>
+        Early 3D preview with placeholder shapes. No agent features exist yet.
+      </p>
       <p role="status">{STATUS_TEXT[status]}</p>
+      <OfficeView />
     </main>
   );
 }
