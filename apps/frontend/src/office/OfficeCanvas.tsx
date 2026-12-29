@@ -4,10 +4,13 @@ import { WebGLRenderer, type WebGLRendererParameters } from 'three';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { CameraControls, type CameraActionHandler } from './CameraControls.tsx';
 import { OfficeScene } from './OfficeScene.tsx';
+import { QUALITY, type Quality } from './quality.ts';
 import { RoomLabels, RoomLabelTracker } from './RoomLabels.tsx';
 
 interface OfficeCanvasProps {
   actionRef: RefObject<CameraActionHandler | null>;
+  showGuides: boolean;
+  quality: Quality;
   onFailure: () => void;
 }
 
@@ -27,8 +30,11 @@ function ContextLossMonitor({
 
 export default function OfficeCanvas({
   actionRef,
+  showGuides,
+  quality,
   onFailure,
 }: OfficeCanvasProps) {
+  const settings = QUALITY[quality];
   const reducedMotion = usePrefersReducedMotion();
   const labelsRef = useRef<HTMLDivElement>(null);
   return (
@@ -38,7 +44,7 @@ export default function OfficeCanvas({
         flat
         shadows="percentage"
         frameloop="demand"
-        dpr={[1, 1.5]}
+        dpr={[1, settings.maxPixelRatio]}
         camera={{ near: 0.1, far: 200 }}
         gl={(defaults) => {
           try {
@@ -56,7 +62,7 @@ export default function OfficeCanvas({
         <ContextLossMonitor onFailure={onFailure} />
         <CameraControls actionRef={actionRef} reducedMotion={reducedMotion} />
         <RoomLabelTracker labelsRef={labelsRef} />
-        <OfficeScene />
+        <OfficeScene showGuides={showGuides} settings={settings} />
       </Canvas>
       <RoomLabels labelsRef={labelsRef} />
     </>

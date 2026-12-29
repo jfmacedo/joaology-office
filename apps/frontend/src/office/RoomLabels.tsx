@@ -5,14 +5,14 @@ import { OFFICE_DEPTH, OFFICE_WIDTH, ROOMS } from './layout.ts';
 
 /** Below this many pixels per metre the labels would cover the office. */
 const MIN_LABEL_ZOOM = 12;
-const LABEL_HEIGHT = 1.5;
+const LABEL_HEIGHT = 2.6;
 
 const ANCHORS = ROOMS.map(
   (room) =>
     new Vector3(
-      room.x + room.width / 2 - OFFICE_WIDTH / 2,
+      (room.label?.x ?? room.x + room.width / 2) - OFFICE_WIDTH / 2,
       LABEL_HEIGHT,
-      room.z + room.depth / 2 - OFFICE_DEPTH / 2,
+      (room.label?.z ?? room.z + room.depth / 2) - OFFICE_DEPTH / 2,
     ),
 );
 

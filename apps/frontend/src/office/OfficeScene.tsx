@@ -1,22 +1,89 @@
+import { useThree } from '@react-three/fiber';
+import { useLayoutEffect, useMemo } from 'react';
 import { Boxes } from './Boxes.tsx';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
-import { floorBoxes, wallBoxes } from './officeBoxes.ts';
+import { Furniture } from './furniture/Furniture.tsx';
+import { createFurnitureBuilder } from './furniture/joined.ts';
+import { PLACEMENTS } from './furniture/placements.ts';
+import { Signs } from './furniture/Signs.tsx';
+import { OFFICE_DEPTH, OFFICE_WIDTH, type Side } from './layout.ts';
+import {
+  floorBoxes,
+  glassBoxes,
+  guideBoxes,
+  wallBoxes,
+} from './officeBoxes.ts';
+import { DRAW_ORDER, PANE_MATERIAL } from './materials.ts';
+import type { QualitySettings } from './quality.ts';
+import { ViewedFrom } from './ViewedFrom.tsx';
+import { Views } from './Views.tsx';
+import { OPPOSITE } from './walls.ts';
 
+const SIDES: readonly Side[] = ['north', 'south', 'east', 'west'];
 const FLOOR = floorBoxes();
-const WALLS = wallBoxes();
+const FRONTS = glassBoxes();
+const GUIDES = guideBoxes();
+const SHELL = SIDES.map((side) => ({
+  side,
+  boxes: wallBoxes(side),
+}));
+const STANDING = PLACEMENTS.filter(({ wall }) => !wall);
+const MOUNTED = SIDES.map((wall) => ({
+  wall,
+  items: PLACEMENTS.filter((placement) => placement.wall === wall),
+})).filter(({ items }) => items.length > 0);
 
-/** The empty building: floors, walls, entrances and marked routes. */
-export function OfficeScene() {
+/** Softness of shadow edges for a shadow picture of 2048 pixels. */
+const SHADOW_SOFTNESS = 3.5;
+
+/**
+ * Nothing in the office moves, so its shadows are drawn once and again only
+ * when walls appear or disappear. Moving things will need shadows of their
+ * own, or have to ask for new ones.
+ */
+function useStillShadows({ shadowSize, detail }: QualitySettings) {
+  const get = useThree((state) => state.get);
+  useLayoutEffect(() => {
+    const { gl, invalidate } = get();
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [get, shadowSize, detail]);
+}
+
+interface OfficeSceneProps {
+  showGuides: boolean;
+  settings: QualitySettings;
+}
+
+/** The building and its furniture. Navigation guides are optional. */
+export function OfficeScene({ showGuides, settings }: OfficeSceneProps) {
+  const { detail, shadowSize, signScale } = settings;
+  useStillShadows(settings);
+  const furniture = useMemo(() => {
+    const build = createFurnitureBuilder(detail);
+    return {
+      standing: build(STANDING),
+      mounted: MOUNTED.map(({ wall, items }) => ({
+        wall,
+        meshes: build(items),
+      })),
+    };
+  }, [detail]);
   return (
     <>
       <color attach="background" args={['#e9e2d8']} />
-      <hemisphereLight args={['#ffffff', '#cfc4b6', 1.9]} />
+      <hemisphereLight args={['#fff8ee', '#c9b8a4', 1.95]} />
       <directionalLight
+        key={shadowSize}
         castShadow
-        intensity={1.5}
-        position={[-18, 36, 12]}
-        shadow-mapSize={[2048, 2048]}
-        shadow-normalBias={0.03}
+        color="#fff1dc"
+        intensity={1.45}
+        position={[-17, 34, 20]}
+        shadow-mapSize={[shadowSize, shadowSize]}
+        shadow-normalBias={0.05}
+        shadow-bias={-0.0008}
+        shadow-radius={(SHADOW_SOFTNESS * shadowSize) / 2048}
+        shadow-intensity={0.72}
       >
         <orthographicCamera
           attach="shadow-camera"
@@ -25,15 +92,30 @@ export function OfficeScene() {
       </directionalLight>
       {/* Moves the plan's north-west origin so the office is centred. */}
       <group position={[-OFFICE_WIDTH / 2, 0, -OFFICE_DEPTH / 2]}>
-        <Boxes boxes={FLOOR} receiveShadow>
-          <meshLambertMaterial />
-        </Boxes>
-        <Boxes boxes={WALLS.solid} castShadow receiveShadow>
-          <meshLambertMaterial />
-        </Boxes>
-        <Boxes boxes={WALLS.glass}>
-          <meshLambertMaterial transparent opacity={0.28} depthWrite={false} />
-        </Boxes>
+        <Boxes boxes={FLOOR} receiveShadow renderOrder={DRAW_ORDER.floor} />
+        {showGuides && (
+          <Boxes boxes={GUIDES} receiveShadow renderOrder={DRAW_ORDER.floor} />
+        )}
+        <Furniture meshes={furniture.standing} />
+        <Signs scale={signScale} />
+        <Views />
+        {furniture.mounted.map(({ wall, meshes }) => (
+          // Decoration is seen from inside the room, facing its wall.
+          <ViewedFrom key={wall} side={OPPOSITE[wall]}>
+            <Furniture meshes={meshes} />
+          </ViewedFrom>
+        ))}
+        {SHELL.map(({ side, boxes }) => (
+          <ViewedFrom key={side} side={side}>
+            <Boxes boxes={boxes} castShadow receiveShadow />
+          </ViewedFrom>
+        ))}
+        <Boxes boxes={FRONTS.frames} castShadow receiveShadow />
+        <Boxes
+          boxes={FRONTS.glass}
+          material={PANE_MATERIAL}
+          renderOrder={DRAW_ORDER.glass}
+        />
       </group>
     </>
   );

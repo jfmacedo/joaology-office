@@ -1,7 +1,7 @@
 # Hardware and local AI benchmark
 
 **Date:** 29 December 2026. **Work item:** S00-07.
-These are measurements from one Mac, not guarantees. The 3D scene was synthetic, not the real office.
+These are measurements from one Mac, not guarantees. The first 3D test used a synthetic scene. [Office rendering](#office-rendering) has the results for the real office.
 
 ## Summary
 
@@ -84,6 +84,40 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 - Low mode meets the proposed 30 FPS target with this scene. The real office must be measured again in P05.
 - Two earlier runs are excluded because they had long pauses. The page was then changed to restart any measurement interrupted by a hidden tab, and the pauses did not return.
 
+## Office rendering
+
+**Work item:** S01-07. Both versions were production builds of the furnished office, shown in the same 1368 × 769 point area in Chrome. "Before" is commit `0ce4212`, and "after" is the Medium level at the same resolution.
+
+| Measurement | Radeon before | Radeon after | Intel before | Intel after |
+|---|---|---|---|---|
+| Frames per second while rotating | 60 | 60 | 46 | 60 |
+| Frame time, median | 13.3 ms | 11.0 ms | 26.6 ms | 18.2 ms |
+| Frame time without test overhead | 6.1 ms | 3.7 ms | 14.3 ms | 5.4 ms |
+| JavaScript per frame | 2.4 ms | 0.8 ms | 4.2 ms | 1.3 ms |
+| Key press to finished frame, median | 28 ms | 14 to 28 ms | 41 ms | 30 ms |
+| First picture | 1.24 s | 0.72 s | 1.17 s | 0.67 s |
+
+| Measurement | Before | After |
+|---|---|---|
+| Draw calls per frame | 152 | 26 |
+| Triangles per frame | 772,000 | 289,000 |
+| Triangles when walls change | 804,000 | 580,000 |
+| Shape data on the graphics card | 19.5 MB | 8.5 MB |
+| Pictures and shadows on the graphics card | 45 MB | 53 MB |
+| Browser memory for the page | 140 MB | 111 to 121 MB |
+
+| Level | Radeon FPS | Intel FPS | Intel frame time without overhead | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| Low | 60 | 60 | 3.8 ms | 21 | 135,000 |
+| Medium | 60 | 60 | 5.4 ms | 26 | 289,000 |
+| High | 60 | 38 | 14.8 ms | 26 | 289,000 |
+
+- 60 FPS is the limit of the screen, so frame time shows the difference better.
+- Frame time waits until the graphics card has finished. Overhead is the same wait for an empty picture, measured each time and subtracted.
+- Sign pictures need more graphics memory than before, because they are kept together with a margin around each one.
+- In five views, at most 0.02% of pixels changed clearly between the approved version and Medium.
+- Loading times are from a local server. The local model was not running.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.
@@ -104,7 +138,7 @@ The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 
 ## Limitations
 
 - Short, single runs with other apps open. Sustained heat, battery use and Safari were not measured.
-- The 3D test page was temporary and is not in this repository. P03 and P05 will measure the real scene.
+- The 3D test page was temporary and is not in this repository. The benchmark page for the real office was also temporary.
 
 ## Repeat the inference test
 

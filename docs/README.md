@@ -1,6 +1,6 @@
 # Documentation
 
-Only the development workspace and a 3D preview of the empty office have been implemented. Unless stated otherwise, these documents describe intended behaviour.
+Only the development workspace and a 3D preview of the furnished office have been implemented. Unless stated otherwise, these documents describe intended behaviour.
 
 ## Approved baseline
 
@@ -18,6 +18,7 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 |---|---|
 | [Architecture](architecture/ARCHITECTURE.md) | Components, trust boundaries and delivery mapping |
 | [Hardware benchmark](architecture/HARDWARE_BENCHMARK.md) | Measured local AI and 3D performance on the target Mac |
+| [Asset origins and licences](ASSETS.md) | Where every visual asset comes from |
 | [Threat model](security/THREAT_MODEL.md) | Risks, planned controls, tests and residual risk |
 | [Repository boundaries](security/REPOSITORY_BOUNDARIES.md) | What may be public and where private data belongs |
 | [Open decisions](roadmap/OPEN_DECISIONS.md) | Discrepancies and findings, with the owner's decisions |
