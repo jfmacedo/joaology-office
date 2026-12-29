@@ -1,0 +1,51 @@
+# Safety net only: private runtime data belongs outside this source tree.
+# Ignoring a file does not untrack one that was already committed.
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Private runtime data (root only, so source folders are unaffected)
+/runtime/
+/private/
+/workspace/
+/uploads/
+/backups/
+*.bak
+
+# Logs
+logs/
+*.log
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
+*.swp

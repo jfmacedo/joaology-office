@@ -1,0 +1,50 @@
+# Joaology Office
+
+> A local-first, personal AI agency that represents specialised AI agents as human employees in an interactive 3D office.
+
+**Status: planning stage.** There is no application to install or run yet. Everything below describes intended design, not working features.
+
+"Joaology Office" is a working name. Branding is planned to be configurable.
+
+## Vision
+
+One human owner, the CEO, delegates work to a team of specialised agents, follows its progress and approves consequential actions. The original low-poly 3D office is intended as a visual control surface for actual tasks, not a simulation of completed work.
+
+## Planned team
+
+| Agent | Department |
+|---|---|
+| Sophie | Operations |
+| Martin | Finance |
+| Julia | Education |
+| Alex | Cybersecurity |
+| Paul | Research |
+| Mia | Personal Affairs |
+| Daniel | Development |
+| Charlotte | Languages & Cultural Studies |
+
+All eight are fictional. The CEO is a human-controlled avatar, not an AI agent.
+
+## Design principles
+
+- **Local-first:** local AI inference, with no mandatory paid services and no silent cloud fallback.
+- **Human oversight:** sensitive actions require explicit owner approval.
+- **Deny by default:** permissions are enforced by the backend, never by trusting model output.
+- **Honest status:** demo and mock behaviour is clearly labelled and never presented as real work.
+- **Accessible:** essential functions remain available without the 3D view, with an interface in English and Brazilian Portuguese.
+
+## Planned technology
+
+TypeScript monorepo with React, Vite and React Three Fiber on the frontend, and Node.js, Express and SQLite on the backend. Local models are accessed through a provider adapter. Exact versions and the model will be chosen after compatibility testing on the target Intel Mac.
+
+## Privacy
+
+This repository is for source code, documentation, redistributable assets and synthetic demo data only. Real databases, documents, credentials, logs and backups must be stored outside the source tree. The ignore rules are a safety net, not a substitute for reviewing changes before each commit.
+
+## Development
+
+The project is built in small, owner-reviewed increments, with Claude Code as a development assistant. Claude Code is not a runtime dependency. Working rules are in [CLAUDE.md](CLAUDE.md).
+
+## Licence
+
+Project-owned code is available under the [MIT License](LICENSE). Third-party assets, dependencies and models retain their own licences.
