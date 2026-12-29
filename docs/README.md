@@ -1,6 +1,6 @@
 # Documentation
 
-Only the development workspace has been implemented. Unless stated otherwise, these documents describe intended behaviour.
+Only the development workspace and a 3D preview with placeholder shapes have been implemented. Unless stated otherwise, these documents describe intended behaviour.
 
 ## Approved baseline
 

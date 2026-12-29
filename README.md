@@ -2,7 +2,7 @@
 
 > A local-first, personal AI agency that represents specialised AI agents as human employees in an interactive 3D office.
 
-**Status: early foundation.** Only the development workspace exists: a placeholder page and a backend health check. There are no office, agent or AI features yet. The sections on vision, team, principles and technology describe intended design.
+**Status: early foundation.** There is a 3D preview with placeholder shapes and camera controls, and a backend health check. There is no office layout, and there are no agent or AI features yet. The sections on vision, team, principles and technology describe intended design.
 
 "Joaology Office" is a working name. Branding is planned to be configurable.
 

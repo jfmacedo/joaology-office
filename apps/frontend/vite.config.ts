@@ -12,5 +12,7 @@ export default defineConfig({
     // Must match HOST and PORT in apps/backend/src/config.ts.
     proxy: { '/api': 'http://127.0.0.1:3001' },
   },
+  // Three.js makes the separately loaded 3D chunk about 950 kB.
+  build: { chunkSizeWarningLimit: 1000 },
   preview: { host: HOST, port: 4173, strictPort: true },
 });

@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton and an unauthenticated health check exist.
+**Status:** planned design. Only the workspace skeleton, a 3D preview with camera controls and an unauthenticated health check exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -42,6 +42,14 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
 | External connectors | Undecided | Opt-in and individually verified | P24 |
+
+## 3D view
+
+- The 3D code loads separately, and only if WebGL 2 is available. If it is missing, or the graphics context is lost, the page shows a fallback with a retry button and everything else keeps working.
+- Frames are drawn only when something changes, which leaves the processor free for local AI. Continuous animation will need this to be reviewed in P08.
+- Pan, tilt and zoom are limited. Reduced-motion settings turn off eased camera movement.
+- Camera keys are Shift + arrows, Q, E, plus, minus and Home. Plain arrows and WASD are reserved for the CEO avatar (P07).
+- Drei is part of the approved stack but is not installed yet, because the camera controls included with Three.js are enough so far.
 
 ## Trust boundaries
 

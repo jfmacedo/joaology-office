@@ -1,0 +1,57 @@
+import { Canvas, useThree } from '@react-three/fiber';
+import { useEffect, type RefObject } from 'react';
+import { WebGLRenderer, type WebGLRendererParameters } from 'three';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
+import { CameraControls, type CameraActionHandler } from './CameraControls.tsx';
+import { OfficeScene } from './OfficeScene.tsx';
+
+interface OfficeCanvasProps {
+  actionRef: RefObject<CameraActionHandler | null>;
+  onFailure: () => void;
+}
+
+/** Reports a graphics context lost while the scene is in use. */
+function ContextLossMonitor({
+  onFailure,
+}: Pick<OfficeCanvasProps, 'onFailure'>) {
+  const element = useThree((state) => state.gl.domElement);
+  useEffect(() => {
+    element.addEventListener('webglcontextlost', onFailure);
+    return () => {
+      element.removeEventListener('webglcontextlost', onFailure);
+    };
+  }, [element, onFailure]);
+  return null;
+}
+
+export default function OfficeCanvas({
+  actionRef,
+  onFailure,
+}: OfficeCanvasProps) {
+  const reducedMotion = usePrefersReducedMotion();
+  return (
+    <Canvas
+      orthographic
+      shadows="percentage"
+      frameloop="demand"
+      dpr={[1, 1.5]}
+      camera={{ near: 0.1, far: 200 }}
+      gl={(defaults) => {
+        try {
+          return new WebGLRenderer({
+            ...(defaults as WebGLRendererParameters),
+            antialias: true,
+            powerPreference: 'high-performance',
+          });
+        } catch (error) {
+          onFailure();
+          throw error;
+        }
+      }}
+    >
+      <ContextLossMonitor onFailure={onFailure} />
+      <CameraControls actionRef={actionRef} reducedMotion={reducedMotion} />
+      <OfficeScene />
+    </Canvas>
+  );
+}
