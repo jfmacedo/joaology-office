@@ -1,0 +1,39 @@
+# Repository boundaries
+
+This repository is intended to be public. Anything committed should be treated as permanently visible, even if it is deleted later.
+
+## What belongs where
+
+| Public repository | Private runtime directory |
+|---|---|
+| Source code and tests | SQLite database |
+| Documentation | Imported documents and generated reports |
+| Original or redistributable assets, with licence details | Conversations and agent memories |
+| Synthetic fixtures and demo data | Logs, backups and exports |
+| `.env.example` with placeholders | Private configuration |
+
+Credentials and encryption keys belong in neither. macOS Keychain is the preferred store, subject to compatibility testing.
+
+## Private runtime directory
+
+- It must be outside the source tree. The proposed default is `~/Library/Application Support/joaology-office`.
+- `OFFICE_DATA_DIR` in [`.env.example`](../../.env.example) is the proposed setting for changing it.
+- **No code reads this setting yet, and the directory has not been created.** The backend work that first stores data must refuse a location inside the source tree and restrict access to the owner's account.
+- Demo data must use a separate directory from real data.
+
+## Synthetic data
+
+Rules for test and demo data are in [`tests/fixtures`](../../tests/fixtures/README.md). Real personal data is never used in development or tests, including anonymised versions of it.
+
+## Ignore rules
+
+[`.gitignore`](../../.gitignore) covers common secrets, databases, private folders, logs and build output. It is only a safety net: it doesn't affect tracked files, can be overridden with `git add -f` and can't detect secrets inside ordinary files.
+
+## Before each commit
+
+1. Stage files by name rather than with `git add .`.
+2. Read `git status` and `git diff --cached`.
+3. Look for credentials, personal data and private paths, including in screenshots.
+4. Confirm that new assets have a licence permitting redistribution.
+
+If a real secret is pushed, revoke it first, then clean up. Deleting the file is not enough.

@@ -1,0 +1,56 @@
+# Threat model
+
+**Status:** planned controls; none are implemented or tested yet. This is not a claim that the software is secure or certified.
+**Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 9 and 10.
+
+## Scope
+
+A single-owner application running on the owner's Mac and reachable only through loopback. Remote access is out of scope and would need its own threat model.
+
+**Assets to protect:** personal documents and memories, credentials and keys, the owner's session, approvals and permissions, audit records, the host computer, and the public repository.
+
+**Untrusted inputs:** model output, messages between agents, stored memories, imported documents, web content, tool results, and browser requests until authenticated and validated.
+
+## Principles
+
+- Security decisions are made by backend code, never by the model.
+- Access is denied unless explicitly granted.
+- An approval never widens an agent's scope or overrides an absolute deny.
+- If a control can't be verified, the capability it protects stays disabled.
+
+## Risks and planned controls
+
+SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. The full SEC01 to SEC14 regression run is P20 checkpoint B.
+
+| ID | Risk | Planned control | Tests | Delivered in |
+|---|---|---|---|---|
+| T01 | Prompt injection or manipulation by another agent | Separate instructions from data; validate tool proposals independently | SEC03, SEC04 | P11, P16 |
+| T02 | Excessive agency or delegation loops | Default deny, task limits, cycle checks, human approval | SEC02, SEC05, SEC07 | P11, P12, P16 |
+| T03 | Data leaking between departments | Filter by grant before building model context; redact summaries and screens | SEC01 | P14, P15, P18 |
+| T04 | Path traversal or symlink escape | Canonical paths, link checks, file type and size limits | SEC01 | P14, P18 |
+| T05 | Command injection or dangerous code | Typed arguments, no shell interpolation, isolated runner that fails closed | SEC14 | P18 |
+| T06 | Requests to internal or unsafe network targets (SSRF) | Destination allowlist, private address blocking, redirect revalidation | SEC13 | P24 |
+| T07 | Approval replay or substitution | Exact parameter digest, single use, 60-minute expiry, session binding | SEC02, SEC09 | P13, P19 |
+| T08 | Credential exposure | Protected storage, no secrets in prompts or logs, scanning of staged changes | SEC06, SEC10 | P15; scanning unassigned (OD-05) |
+| T09 | Session abuse or CSRF | Password hashing, rate limits, protected cookie, origin checks, authenticated WebSocket | SEC11 | P11 |
+| T10 | Resource exhaustion | Bounded queue, context, retries and time; emergency stop | SEC07, SEC08 | P12, P13, P20 |
+| T11 | Compromised dependency or unlicensed asset | Lockfiles, dependency review, asset licence manifest | Manual review | P02, P05, P25 |
+| T12 | Memory poisoning | Record provenance, filter by scope, owner review and deletion | SEC03, SEC04 | P15 |
+| T13 | Unsafe HTML or database operations | Escaped rendering, schema validation, parameterised SQL | Injection tests; no SEC ID | P12, P14 |
+| T14 | Private data in the public repository | Private runtime directory, ignore rules, secret scanning, synthetic fixtures | SEC10 | P01; scanning unassigned (OD-05) |
+
+SEC12 (restoring a backup) covers recoverability rather than a specific threat above, and is delivered in P15.
+
+Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
+
+## Residual risks
+
+These remain even if every planned control works:
+
+- Malware or another user with access to the Mac.
+- Incorrect or invented model output.
+- Malicious or vulnerable dependencies.
+- Implementation errors and weaknesses in code isolation.
+- Compromised external services, once connectors are enabled.
+- SQLite is not encrypted by default. Only fields given specific protection will be encrypted.
+- Ignore rules can't recognise a secret in an unexpected file or remove one already committed.

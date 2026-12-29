@@ -1,0 +1,711 @@
+# Joaology Office — Compact Claude Code Prompts (25)
+
+**Version 2.0 — compact implementation workflow.** This replaces the 97 separate prompt messages, not the approved technical specification or underlying roadmap. All 97 original work items are mapped below. No code has been implemented. Optional features remain conditional.
+
+## Use this file
+
+1. Start with the revised Master Prompt and CLAUDE.md in the compact kit.
+2. Copy one numbered prompt (P01–P25). Claude may implement **only the next checkpoint** within it. Each checkpoint is a coherent planned manual commit.
+3. After each checkpoint, review changed files, run the listed checks and relevant defined scripts, inspect `git status`, `git diff` and untracked files. Stage only reviewed paths, inspect `git diff --cached`, and commit manually with the proposed message if the work is actually complete.
+4. In the SAME Claude conversation, say `Checkpoint approved and committed. Continue Pxx checkpoint B only.` (replace the ID and letter); do not paste a new independent full prompt. For subsequent checkpoints use the next letter. If starting a new session, state both prompt and checkpoint and ask Claude to inspect current Git state.
+5. After the last checkpoint, push the branch, review the PR, merge and start the next prompt. For P01 checkpoint A, initialise and commit main first, then create the branch for checkpoint B. If a checkpoint contains multiple unrelated changes, split into smaller real commits if needed. No artificial/empty commits. Conditional unavailable features may be deferred with reasons; do not pretend they work.
+6. No paid services, secret access, large downloads, arbitrary shell, destructive actions or publication without the owner's permission. Follow all SRS and CLAUDE.md rules. Use synthetic data. Missing prerequisites block dependent work. The core runtime is free local AI, not Claude API.
+
+**Checks:** use only scripts that exist (commonly `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` after foundation). Actual hardware/inference checks on the target Mac; report observed results or blockers, never invent them. Documentation-only checkpoints use manual review. Preserve all security gates and milestones from the approved roadmap.
+
+## Progress map
+
+| Prompt | Scope | Original work items | Planned commits |
+|---|---|---|---:|
+| P01 | Project foundation | S00-01–S00-04 | 2 |
+| P02 | Toolchain and feasibility | S00-05–S00-08 | 3 |
+| P03 | 3D scene and camera | S01-01–S01-02 | 1 |
+| P04 | Office floor and departments | S01-03–S01-04 | 1 |
+| P05 | Furniture and shared spaces | S01-05–S01-07 | 2 |
+| P06 | Employees and CEO | S02-01–S02-03 | 2 |
+| P07 | Character movement | S02-04–S02-05 | 2 |
+| P08 | Animations and collisions | S02-06–S02-07 | 2 |
+| P09 | Application interface | S03-01–S03-04 | 2 |
+| P10 | Localisation and settings | S03-05–S03-07 | 2 |
+| P11 | Secure local AI foundation | S04-01–S04-04 | 2 |
+| P12 | Agent chat and queue | S04-05–S04-07 | 2 |
+| P13 | Live agent states and supervision | S04-08–S04-09 | 2 |
+| P14 | Persistence and task engine | S05-01–S05-05 | 3 |
+| P15 | Memory and backups | S05-06–S05-10 | 3 |
+| P16 | Agent orchestration and communication | S06-01–S06-04 | 2 |
+| P17 | Meetings and mission results | S06-05–S06-08 | 2 |
+| P18 | Resource permissions and isolation | S07-01–S07-04 | 2 |
+| P19 | Approvals and Security Center | S07-05–S07-07 | 2 |
+| P20 | Privacy and security verification | S07-08–S07-10 | 2 |
+| P21 | Office customisation | S08-01–S08-04 | 2 |
+| P22 | Hiring and office expansion | S08-05–S08-08 | 2 |
+| P23 | Automation and learning | S09-01–S09-07 | 3 |
+| P24 | Atmosphere and optional integrations | S09-08–S09-15 | 3 |
+| P25 | Release preparation | S10-01–S10-08 | 3 |
+| **Total** | **25 prompts** | **97 work items** | **54** |
+
+## P01 — Project foundation
+
+**Branch:** `main for A; docs/p01-project-foundation for B`  
+**Roadmap coverage:** S00-01–S00-04  
+**Dependency:** owner-designated project folder and approved planning files.
+
+Copy this block into Claude Code:
+
+```text
+Implement P01: Project foundation for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — chore: initialize Joaology Office repository
+- S00-01: initialize Joaology Office repository. Checks: Inspect README, MIT licence, CLAUDE instructions and safe ignore rules; no app scaffold. Verify initial file list and git status.
+- Proposed owner commit: chore: initialize Joaology Office repository
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — docs: establish project requirements and repository boundaries
+- S00-02: add project vision and requirements. Checks: Add approved baseline docs without inventing features; compare requirement IDs and eight profiles.
+- S00-03: document architecture and threat model. Checks: Create architecture/threat-model docs from approved SRS; verify diagram and control mapping.
+- S00-04: establish clean public repository boundaries. Checks: Configure private runtime location and synthetic fixtures, ignore DB/secrets; use dummy git check-ignore checks.
+- Proposed owner commit: docs: establish project requirements and repository boundaries
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P02 — Toolchain and feasibility
+
+**Branch:** `chore/p02-toolchain-and-feasibility`  
+**Roadmap coverage:** S00-05–S00-08  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P02: Toolchain and feasibility for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — chore: configure TypeScript workspace and code quality
+- S00-05: configure TypeScript monorepo. Checks: Create compatible typed workspace frontend/backend/shared, lockfile and initial scripts; clean install/typecheck/build if approved.
+- S00-06: configure linting and formatting. Checks: Configure lint and formatter; run checks, temporarily introduce invalid fixture and verify failure.
+- Proposed owner commit: chore: configure TypeScript workspace and code quality
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — test: benchmark Intel macOS compatibility
+- S00-07: benchmark Intel macOS compatibility. Checks: Measure actual Intel Mac OS/GPU/RAM, compatible browser, small local model latency and FPS with inference; no large download without approval; document blockers.
+- Proposed owner commit: test: benchmark Intel macOS compatibility
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — ci: add automated build and test workflow
+- S00-08: add automated build and test workflow. Checks: Add CI using available scripts, mock-only checks and free runner; validate YAML and local checks; CI not claimed before push.
+- Proposed owner commit: ci: add automated build and test workflow
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P03 — 3D scene and camera
+
+**Branch:** `feat/p03-3d-scene-and-camera`  
+**Roadmap coverage:** S01-01–S01-02  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P03: 3D scene and camera for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: initialize 3D office and camera controls
+- S01-01: initialize Three.js scene. Checks: Render minimal R3F canvas, lights, browser error fallback; manual smoke including unavailable WebGL.
+- S01-02: implement isometric camera controls. Checks: Orthographic pan/zoom/rotation bounds and keyboard controls; test resize and reduced motion.
+- Proposed owner commit: feat: initialize 3D office and camera controls
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P04 — Office floor and departments
+
+**Branch:** `feat/p04-office-floor-and-departments`  
+**Roadmap coverage:** S01-03–S01-04  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P04: Office floor and departments for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: create office floor and eight department layouts
+- S01-03: create modular office floor and walls. Checks: Original modular floor and low/glass wall geometry; inspect scale, clipping and collision footprints.
+- S01-04: implement eight department layouts. Checks: Eight departments and CEO room with stable IDs; verify mapping and accessible corridors.
+- Proposed owner commit: feat: create office floor and eight department layouts
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P05 — Furniture and shared spaces
+
+**Branch:** `feat/p05-furniture-and-shared-spaces`  
+**Roadmap coverage:** S01-05–S01-07  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P05: Furniture and shared spaces for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: furnish office and common areas
+- S01-05: add initial furniture catalogue assets. Checks: Reusable original lightweight furniture, scale and asset licence manifest; missing asset fallback.
+- S01-06: add reception and common areas. Checks: Reception, meeting, cafeteria, game room, AI Core; verify available routes, no fictional live metrics.
+- Proposed owner commit: feat: furnish office and common areas
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — perf: optimize initial 3D rendering
+- S01-07: optimize initial 3D rendering. Checks: Measure baseline and optimise geometry/material reuse and quality settings; compare actual FPS/RAM under same conditions.
+- Proposed owner commit: perf: optimize initial 3D rendering
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P06 — Employees and CEO
+
+**Branch:** `feat/p06-employees-and-ceo`  
+**Roadmap coverage:** S02-01–S02-03  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P06: Employees and CEO for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: create employee and department profiles
+- S02-01: create employee and department data models. Checks: Typed profiles and synthetic seeds for Sophie, Martin, Julia, Alex, Paul, Mia, Daniel, Charlotte; test unique IDs and department mapping.
+- Proposed owner commit: feat: create employee and department profiles
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: add human avatars and CEO character
+- S02-02: add eight original human employee avatars. Checks: Eight human avatars, original and lightweight; verify selection and correct asset mapping, not robots.
+- S02-03: implement controllable CEO character. Checks: Separate controllable CEO avatar; verify CEO excluded from agent queue.
+- Proposed owner commit: feat: add human avatars and CEO character
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P07 — Character movement
+
+**Branch:** `feat/p07-character-movement`  
+**Roadmap coverage:** S02-04–S02-05  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P07: Character movement for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement keyboard navigation
+- S02-04: implement keyboard navigation. Checks: WASD/arrows, delta-time movement and form focus; test keyboard and frame variation.
+- Proposed owner commit: feat: implement keyboard navigation
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: implement click-to-move navigation
+- S02-05: implement click-to-move navigation. Checks: Click-to-move on walkable paths; test unreachable destination and path replacement.
+- Proposed owner commit: feat: implement click-to-move navigation
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P08 — Animations and collisions
+
+**Branch:** `feat/p08-animations-and-collisions`  
+**Roadmap coverage:** S02-06–S02-07  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P08: Animations and collisions for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: add avatar animations and state mapping
+- S02-06: add avatar animations and state mapping. Checks: State-to-animation mapping and labelled demo states; test transitions and fallback.
+- Proposed owner commit: feat: add avatar animations and state mapping
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — test: validate collision and pathfinding
+- S02-07: validate collision and pathfinding. Checks: Test collision/pathfinding for desk, wall, corner, door and unreachable destination; walk through all rooms.
+- Proposed owner commit: test: validate collision and pathfinding
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P09 — Application interface
+
+**Branch:** `feat/p09-application-interface`  
+**Roadmap coverage:** S03-01–S03-04  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P09: Application interface for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement application navigation and employee profiles
+- S03-01: create application navigation and fallback views. Checks: Accessible navigation and non-3D fallback; keyboard focus and routes work without WebGL.
+- S03-02: implement employee selection and profile panel. Checks: Avatar selection plus accessible list and profile details; select all eight and close panel.
+- Proposed owner commit: feat: implement application navigation and employee profiles
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: add demo task board and notification center
+- S03-03: add task board interface with demo data. Checks: Kanban with synthetic fixtures and demo labels; verify columns, empty state and no fake results.
+- S03-04: add notification center. Checks: In-app notification list, unread/read state and deduplication.
+- Proposed owner commit: feat: add demo task board and notification center
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P10 — Localisation and settings
+
+**Branch:** `feat/p10-localisation-and-settings`  
+**Roadmap coverage:** S03-05–S03-07  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P10: Localisation and settings for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement English and Portuguese localization
+- S03-05: implement English and Portuguese localization. Checks: en/pt-BR translations and persisted preference; missing keys and date formatting.
+- Proposed owner commit: feat: implement English and Portuguese localization
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: add accessibility settings and configurable branding
+- S03-06: add graphics audio and accessibility settings. Checks: Low/Medium/High, reduction of motion and audio prefs; verify actual renderer and persistence; disable unimplemented controls.
+- S03-07: implement configurable brand identity. Checks: Configurable name/logo/palette/slogan; rename and restore without altering IDs.
+- Proposed owner commit: feat: add accessibility settings and configurable branding
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P11 — Secure local AI foundation
+
+**Branch:** `feat/p11-secure-local-ai-foundation`  
+**Roadmap coverage:** S04-01–S04-04  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P11: Secure local AI foundation for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement CEO authentication and permission gateway
+- S04-01: implement CEO authentication and protected local API. Checks: CEO password hash/setup, protected loopback REST, session, origin/CSRF checks and WS handshake; negative auth tests, no plaintext password.
+- S04-02: add deny-by-default tool policy and resource boundaries. Checks: Typed backend gateway, default deny and scope validation; test attempted privilege escalation and untrusted model text.
+- Proposed owner commit: feat: implement CEO authentication and permission gateway
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: integrate and verify local model provider
+- S04-03: configure local model provider adapter. Checks: Local provider interface; validate loopback URL, explicit unavailable/disabled errors, mock labelled; deny cloud fallback.
+- S04-04: validate real local inference smoke test. Checks: Owner-approved small-model real local inference; record actual version, latency and resource usage, separate mock test.
+- Proposed owner commit: feat: integrate and verify local model provider
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P12 — Agent chat and queue
+
+**Branch:** `feat/p12-agent-chat-and-queue`  
+**Roadmap coverage:** S04-05–S04-07  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P12: Agent chat and queue for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement eight agent profiles and streaming chat
+- S04-05: implement eight agent instruction profiles. Checks: Eight instruction profiles, Charlotte four languages; verify assigned profile and no permissions granted by prompt.
+- S04-06: implement individual agent chat and streaming. Checks: Authenticated agent chat, provider stream, cancellation and errors; test actual local response separately.
+- Proposed owner commit: feat: implement eight agent profiles and streaming chat
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: implement bounded single-worker execution queue
+- S04-07: implement bounded single-worker execution queue. Checks: Single-worker queue and bounds; concurrent requests show maximum one generation; cancellation releases slot.
+- Proposed owner commit: feat: implement bounded single-worker execution queue
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P13 — Live agent states and supervision
+
+**Branch:** `feat/p13-live-agent-states-and-supervision`  
+**Roadmap coverage:** S04-08–S04-09  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P13: Live agent states and supervision for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: add basic approval and emergency pause controls
+- S04-08: add basic approval and emergency pause controls. Checks: Basic approvals and pause controls; external writes disabled until full approval mechanism; test new jobs blocked.
+- Proposed owner commit: feat: add basic approval and emergency pause controls
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: synchronize runtime states with 3D interface
+- S04-09: synchronize runtime states with 3D interface. Checks: Safe live events plus reconnect/snapshot; test start/fail/end, duplicate events and scene/backend correspondence.
+- Proposed owner commit: feat: synchronize runtime states with 3D interface
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P14 — Persistence and task engine
+
+**Branch:** `feat/p14-persistence-and-task-engine`  
+**Roadmap coverage:** S05-01–S05-05  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P14: Persistence and task engine for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: initialize SQLite and persist agent profiles
+- S05-01: initialize SQLite and versioned migrations. Checks: Private SQLite with compatible driver, migrations and transactions; test fresh/repeat migration and temp DB.
+- S05-02: persist agent profiles and resource grants. Checks: Persist profiles and resource grants; restart verifies integrity; reject invalid or forbidden changes.
+- Proposed owner commit: feat: initialize SQLite and persist agent profiles
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: implement tasks and execution recovery
+- S05-03: implement task creation assignment and deadlines. Checks: Create/assign/list/cancel tasks, priorities and deadlines; valid/invalid transitions and board refresh.
+- S05-04: persist execution history and queue recovery. Checks: Persistent execution attempts and queue recovery; interrupted task never marked successful; no unsafe retry.
+- Proposed owner commit: feat: implement tasks and execution recovery
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: implement scoped workspace import and output export
+- S05-05: implement scoped workspace import and output export. Checks: Scoped workspace imports and exports, path validation; traversal, symlink, size and grant negative cases.
+- Proposed owner commit: feat: implement scoped workspace import and output export
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P15 — Memory and backups
+
+**Branch:** `feat/p15-memory-and-backups`  
+**Roadmap coverage:** S05-06–S05-10  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P15: Memory and backups for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement private and shared agent memory
+- S05-06: implement private agent memory with provenance. Checks: Private relevant summary memory with provenance; owner review/delete; other agent access denied.
+- S05-07: implement permission-filtered shared knowledge. Checks: Shared grants filter before context; revoke and cross-agent negative tests.
+- Proposed owner commit: feat: implement private and shared agent memory
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: protect sensitive data and add backup restore
+- S05-08: protect sensitive stored data and credentials. Checks: Protect sensitive fields with authenticated encryption and secure key management; test tamper/wrong key; no plaintext credential in logs.
+- S05-09: add protected local backup and restore. Checks: Local backup/export and verified restore into temporary location; corrupt backup rejected, no silent overwrite.
+- Proposed owner commit: feat: protect sensitive data and add backup restore
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — test: validate restart and persistence workflows
+- S05-10: validate restart and persistence workflows. Checks: Restart/reconnect tests covering task/profile/memory state, duplicate IDs and restore fixtures.
+- Proposed owner commit: test: validate restart and persistence workflows
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P16 — Agent orchestration and communication
+
+**Branch:** `feat/p16-agent-orchestration-and-communication`  
+**Roadmap coverage:** S06-01–S06-04  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P16: Agent orchestration and communication for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement agent orchestration and bounded delegation
+- S06-01: implement agent orchestrator. Checks: Validate model-proposed plan with deterministic task orchestrator; invalid plan and missing data tests.
+- S06-02: implement bounded task delegation. Checks: Bound parent-child delegation, max depth/children and scope intersection; test denied scope and limit.
+- Proposed owner commit: feat: implement agent orchestration and bounded delegation
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: validate task dependencies and scoped communication
+- S06-03: implement task dependency validation. Checks: Reject dependency cycles and unknown IDs; wait releases generation slot; test failure propagation.
+- S06-04: implement scoped inter-agent communication. Checks: Scoped agent messages with provenance; raw private data denied, injected message cannot alter authority.
+- Proposed owner commit: feat: validate task dependencies and scoped communication
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P17 — Meetings and mission results
+
+**Branch:** `feat/p17-meetings-and-mission-results`  
+**Roadmap coverage:** S06-05–S06-08  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P17: Meetings and mission results for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement meetings and action items
+- S06-05: implement manual and agent-proposed meetings. Checks: Manual and agent-proposed meetings, agenda, permitted participants and turn bound; test valid/invalid setup.
+- S06-06: generate meeting minutes and action items. Checks: Minutes trace to actual messages; action items persisted and duplicate creation prevented.
+- Proposed owner commit: feat: implement meetings and action items
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: consolidate and test multi-agent workflows
+- S06-07: consolidate results and handle partial failures. Checks: Consolidate child outputs and partial failures; cancellation and unknown information correctly shown.
+- S06-08: validate multi-agent workflows and limits. Checks: Integrated synthetic workflows, then optional real-local mission with at least two agents; record actual outcomes and limits.
+- Proposed owner commit: feat: consolidate and test multi-agent workflows
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P18 — Resource permissions and isolation
+
+**Branch:** `feat/p18-resource-permissions-and-isolation`  
+**Roadmap coverage:** S07-01–S07-04  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P18: Resource permissions and isolation for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: harden resource permissions and workspace validation
+- S07-01: expand resource-scoped permission management. Checks: Owner-only resource grant/revoke with role matrix; deny self-escalation and revoked access.
+- S07-02: harden workspace path validation. Checks: Canonical scoped paths and link escape checks for files and exports; negative tests and residual race risk.
+- Proposed owner commit: feat: harden resource permissions and workspace validation
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: add and verify isolated execution capability
+- S07-03: add isolated runner capability behind disabled default. Checks: Disabled-by-default typed isolation interface for Alex/Daniel; fail closed if no compatible containment; no arbitrary shell.
+- S07-04: validate execution containment and fail-closed behavior. Checks: Harmless private fixture, resource limits and unexpected network tests in verified isolated environment; keep disabled if it fails.
+- Proposed owner commit: feat: add and verify isolated execution capability
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P19 — Approvals and Security Center
+
+**Branch:** `feat/p19-approvals-and-security-center`  
+**Roadmap coverage:** S07-05–S07-07  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P19: Approvals and Security Center for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement one-time expiring action approvals
+- S07-05: implement one-time expiring action approvals. Checks: Exact digest, single-use 60-minute approval with permission recheck and atomic consumption; test replay/expiry/alteration.
+- Proposed owner commit: feat: implement one-time expiring action approvals
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: implement audit logging and Security Center
+- S07-06: implement redacted audit logs and retention. Checks: 90-day redacted audit retention; test timestamp boundaries, correlation and secret omission.
+- S07-07: implement security center and alerting. Checks: Security Center from actual audit and approval events; test owner-only visibility and blocked alerts.
+- Proposed owner commit: feat: implement audit logging and Security Center
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P20 — Privacy and security verification
+
+**Branch:** `feat/p20-privacy-and-security-verification`  
+**Roadmap coverage:** S07-08–S07-10  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P20: Privacy and security verification for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: add privacy controls and emergency recovery
+- S07-08: implement privacy export correction and deletion. Checks: Owner view/correct/export/delete and explain backups; verify grants, referential integrity and redaction.
+- S07-09: expand emergency stop and cancellation recovery. Checks: Pause scheduling/delegation, cancel active where supported; restart and uncertain external result tests.
+- Proposed owner commit: feat: add privacy controls and emergency recovery
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — test: validate security regression suite
+- S07-10: validate security regression suite. Checks: Run SEC01–SEC14 regression tests; report real failures and disable unsafe functions; no certification claims.
+- Proposed owner commit: test: validate security regression suite
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P21 — Office customisation
+
+**Branch:** `feat/p21-office-customisation`  
+**Roadmap coverage:** S08-01–S08-04  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P21: Office customisation for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement free furniture catalogue and build mode
+- S08-01: implement free furniture catalogue. Checks: Free furniture catalogue with asset ID/footprint/licence; check duplicates and missing assets.
+- S08-02: implement build mode placement and rotation. Checks: Build preview, snap, rotate, move/delete; distinguish preview and saved state.
+- Proposed owner commit: feat: implement free furniture catalogue and build mode
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: validate and persist office customizations
+- S08-03: validate layout collisions and accessible routes. Checks: Validate collision, blocked doorway and reachability server-side; valid and invalid placement tests.
+- S08-04: persist office customizations. Checks: Persist layout/objects/revisions in SQLite; reload and conflicting revision tests.
+- Proposed owner commit: feat: validate and persist office customizations
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P22 — Hiring and office expansion
+
+**Branch:** `feat/p22-hiring-and-office-expansion`  
+**Roadmap coverage:** S08-05–S08-08  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P22: Hiring and office expansion for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement recruitment and custom agent creation
+- S08-05: implement fictional recruitment candidates. Checks: Fictional CV candidates, selection and role preview; no real credentials/charges or automatic tools.
+- S08-06: implement custom agent creation. Checks: Owner-only custom hire, explicit grants, stable ID and workstation; invalid role/duplicate tests.
+- Proposed owner commit: feat: implement recruitment and custom agent creation
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: expand departments and shared spaces
+- S08-07: implement department and office expansion. Checks: Add department/office geometry with bounds and routes; reject overlaps and preserve existing staff.
+- S08-08: refine cafeteria reception and game room. Checks: Refine coffee, reception and game room using original props; decorative activity never counted as work.
+- Proposed owner commit: feat: expand departments and shared spaces
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P23 — Automation and learning
+
+**Branch:** `feat/p23-automation-and-learning`  
+**Roadmap coverage:** S09-01–S09-07  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P23: Automation and learning for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: implement recurring jobs and missed-job review
+- S09-01: implement timezone-aware recurrence scheduler. Checks: Persist daily/weekly/monthly timezone-aware recurrence; fake-clock and DST tests.
+- S09-02: add missed-job review and deduplication. Checks: Missed occurrences review, unique job+time key; restart and duplicate tests, no catch-up without owner decision.
+- Proposed owner commit: feat: implement recurring jobs and missed-job review
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: add administrative and language learning reports
+- S09-03: implement daily and weekly administrative reports. Checks: Sophie reports from stored activity, check actual fixture counts, partial data and permissions.
+- S09-04: implement language lesson and vocabulary review workflows. Checks: Charlotte lessons and vocabulary reviews in four languages; level selection, due dates and private scope.
+- S09-05: implement language progress and weekly report. Checks: Track actual practice events, weekly Charlotte report with no invented scores; missing data test.
+- Proposed owner commit: feat: add administrative and language learning reports
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: visualize live AI Core and agent activity
+- S09-06: implement AI Core metrics visualization. Checks: AI Core visualises actual queue/provider health; unknown if disconnected, compare to backend.
+- S09-07: add live employee activity bubbles and smart screens. Checks: Activity bubbles and screens from safe metadata; redact private content and test reconnect.
+- Proposed owner commit: feat: visualize live AI Core and agent activity
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P24 — Atmosphere and optional integrations
+
+**Branch:** `feat/p24-atmosphere-and-optional-integrations`  
+**Roadmap coverage:** S09-08–S09-15  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P24: Atmosphere and optional integrations for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — feat: add lighting sound seasonal events and notifications
+- S09-08: implement real-time day and night lighting. Checks: Local day/night lighting and override; fake-clock timezone boundaries and quality.
+- S09-09: add original ambient sound controls. Checks: Original/licensed ambient effects; mute/volume persistence, permission and no autoplay.
+- S09-10: add seasonal decorations and outdoor environment. Checks: Christmas/Halloween/New Year/St Patrick events and garden; override and fake-date/path tests.
+- S09-11: add optional desktop notifications. Checks: Opt-in desktop notifications with permission and fallback; denied permission and deduplication tests.
+- Proposed owner commit: feat: add lighting sound seasonal events and notifications
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: add restricted public research adapter
+- S09-12: add restricted public research adapter. Checks: Restricted public web adapter, allowlist, SSRF redirect/private-target blocks, size/rate limits and provenance; keep disabled if free authorised access unavailable.
+- Proposed owner commit: feat: add restricted public research adapter
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: add optional authorised external connectors
+- S09-13: add optional GitHub connector. Checks: Optional GitHub official scoped read-only integration first, exact approvals for writes; mock revoked tokens/denial; no live publication; verify zero cost.
+- S09-14: add optional calendar connector. Checks: Optional calendar official access, scoped read and approved mutations; mock permission/idempotency and revocation tests.
+- S09-15: add optional Gmail connector. Checks: Optional Gmail official scoped read, drafts preferred, exact approval for send/delete; mock tests only, no real send; disable if unavailable.
+- Proposed owner commit: feat: add optional authorised external connectors
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## P25 — Release preparation
+
+**Branch:** `release/p25-release-preparation`  
+**Roadmap coverage:** S10-01–S10-08  
+**Dependency:** previous prompt reviewed and relevant prerequisites met.
+
+Copy this block into Claude Code:
+
+```text
+Implement P25: Release preparation for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+
+Checkpoint A — test: validate and optimize release candidate
+- S10-01: expand integration and end-to-end coverage. Checks: Expand integration/E2E regression coverage, run actual offline suite and separately optional real-local smoke; record skipped cases.
+- S10-02: optimize measured application resource usage. Checks: Profile office while local model runs, optimize measured bottlenecks and compare identical conditions.
+- S10-03: resolve release validation issues. Checks: Fix evidenced release-blocking issues, split unrelated fixes; reproduce and regression-test.
+- Proposed owner commit: test: validate and optimize release candidate
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — docs: prepare installation architecture security and credits
+- S10-04: add installation and configuration guide. Checks: Write final verified clean-clone install guide with actual versions; dry run in temp checkout.
+- S10-05: add architecture diagrams and sanitized screenshots. Checks: Add diagrams and actual redacted screenshots, labelled concept/mock where appropriate; verify against implementation.
+- S10-06: document security limitations and known issues. Checks: Document actual security checks, residual risks, disabled tools and failures.
+- S10-07: prepare credits and release changelog. Checks: Add real credits, dependency/asset licences and changelog, compare actual commits.
+- Proposed owner commit: docs: prepare installation architecture security and credits
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — release: prepare Joaology Office v1.0.0
+- S10-08: prepare Joaology Office v1.0.0. Checks: Prepare v1.0 checklist/metadata; verify clean build, real smoke, critical tests and all known limitations; owner publishes manually.
+- Proposed owner commit: release: prepare Joaology Office v1.0.0
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
+```
+
+## Final release gate
+All critical security and real-local inference checks must pass or affected features remain disabled. Confirm clean installation, asset licences, synthetic demos, privacy review and actual evidence before owner manually tags and publishes.

@@ -37,9 +37,13 @@ All eight are fictional. The CEO is a human-controlled avatar, not an AI agent.
 
 TypeScript monorepo with React, Vite and React Three Fiber on the frontend, and Node.js, Express and SQLite on the backend. Local models are accessed through a provider adapter. Exact versions and the model will be chosen after compatibility testing on the target Intel Mac.
 
+## Documentation
+
+Start with the [documentation index](docs/README.md), which links to the requirements, architecture, threat model, roadmap and open decisions.
+
 ## Privacy
 
-This repository is for source code, documentation, redistributable assets and synthetic demo data only. Real databases, documents, credentials, logs and backups must be stored outside the source tree. The ignore rules are a safety net, not a substitute for reviewing changes before each commit.
+This repository is for source code, documentation, redistributable assets and synthetic demo data only. Real databases, documents, credentials, logs and backups must be stored outside the source tree. See [repository boundaries](docs/security/REPOSITORY_BOUNDARIES.md). The ignore rules are a safety net, not a substitute for reviewing changes before each commit.
 
 ## Development
 
