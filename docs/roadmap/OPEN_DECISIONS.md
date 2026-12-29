@@ -8,7 +8,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-02 | Encryption is delivered after document import and memory | P14 checkpoint C | Open |
 | OD-03 | Which agents may use public research | P11 checkpoint A | Open |
 | OD-04 | Location of project documents | P01 checkpoint B | Resolved |
-| OD-05 | Secret scanning has no work item | P02 checkpoint C | Open |
+| OD-05 | Secret scanning has no work item | P02 checkpoint C | Resolved |
 | OD-06 | Network target test runs before the feature exists | P20 checkpoint B | Open |
 | OD-07 | Whether Alex may edit code | P11 checkpoint A | Open |
 | OD-08 | Tested models make language mistakes | P11 checkpoint B | Open |
@@ -40,7 +40,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 
 - **Conflict:** the threat model and test SEC10 require staged changes to be scanned for secrets, but no roadmap item introduces a scanner. SEC10 is first run in P20.
 - **Options:** add a free scanner with the CI workflow in P02 C, or add it in P20.
-- **Recommendation:** add it in P02 C, because the repository is intended to be public from the start.
+- **Decision:** on 29 December 2026 the owner approved adding a free scanner to the CI workflow in P02 C. Gitleaks (MIT) scans the full Git history.
+- **Still to do:** CI scans only what has been pushed. Scanning staged changes before a commit, as SEC10 describes, still has to be delivered by P20 B.
 
 ## OD-06: Network target test runs before the feature exists
 

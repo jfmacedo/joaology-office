@@ -29,6 +29,10 @@ Rules for test and demo data are in [`tests/fixtures`](../../tests/fixtures/READ
 
 [`.gitignore`](../../.gitignore) covers common secrets, databases, private folders, logs and build output. It is only a safety net: it doesn't affect tracked files, can be overridden with `git add -f` and can't detect secrets inside ordinary files.
 
+## Secret scanning
+
+The [CI workflow](../../.github/workflows/ci.yml) scans the full Git history with Gitleaks on pull requests and on pushes to `main`. By then the content is already on GitHub, so the review below is still essential.
+
 ## Before each commit
 
 1. Stage files by name rather than with `git add .`.

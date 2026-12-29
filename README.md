@@ -62,6 +62,8 @@ Requires Node.js 22.18 or later and npm. Run from the repository root:
 
 The code is split into `apps/frontend`, `apps/backend` and `packages/shared`. Node.js runs the backend TypeScript directly, so it has no build step. Both development servers listen on loopback only.
 
+GitHub Actions runs the same checks, plus a secret scan of the Git history, on pull requests and pushes to `main`. It doesn't run local AI or 3D benchmarks.
+
 TypeScript stays on version 6.0 until `typescript-eslint` supports version 7.
 
 The project is built in small, owner-reviewed increments, with Claude Code as a development assistant. Claude Code is not a runtime dependency. Working rules are in [CLAUDE.md](CLAUDE.md).
