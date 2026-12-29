@@ -1,0 +1,5 @@
+# Approved planning documents must stay byte-identical, so Markdown is not reformatted.
+*.md
+package-lock.json
+dist/
+coverage/

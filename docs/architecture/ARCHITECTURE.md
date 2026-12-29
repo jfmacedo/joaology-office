@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design; nothing here is implemented.
+**Status:** planned design. Only the workspace skeleton and an unauthenticated health check exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview

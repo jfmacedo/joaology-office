@@ -1,6 +1,6 @@
 # Documentation
 
-The project is at the planning stage. These documents describe intended behaviour, not implemented features.
+Only the development workspace has been implemented. Unless stated otherwise, these documents describe intended behaviour.
 
 ## Approved baseline
 

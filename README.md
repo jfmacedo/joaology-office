@@ -2,7 +2,7 @@
 
 > A local-first, personal AI agency that represents specialised AI agents as human employees in an interactive 3D office.
 
-**Status: planning stage.** There is no application to install or run yet. Everything below describes intended design, not working features.
+**Status: early foundation.** Only the development workspace exists: a placeholder page and a backend health check. There are no office, agent or AI features yet. The sections on vision, team, principles and technology describe intended design.
 
 "Joaology Office" is a working name. Branding is planned to be configurable.
 
@@ -46,6 +46,23 @@ Start with the [documentation index](docs/README.md), which links to the require
 This repository is for source code, documentation, redistributable assets and synthetic demo data only. Real databases, documents, credentials, logs and backups must be stored outside the source tree. See [repository boundaries](docs/security/REPOSITORY_BOUNDARIES.md). The ignore rules are a safety net, not a substitute for reviewing changes before each commit.
 
 ## Development
+
+Requires Node.js 22.18 or later and npm. Run from the repository root:
+
+| Command | Purpose |
+|---|---|
+| `npm ci` | Install the locked dependencies |
+| `npm run dev` | Start the backend and frontend, then open http://127.0.0.1:5173 |
+| `npm run check` | Run every check below |
+| `npm run format:check` | Check formatting (`npm run format` fixes it) |
+| `npm run lint` | Lint the code |
+| `npm run typecheck` | Check types in every package |
+| `npm test` | Run the automated tests |
+| `npm run build` | Build the frontend |
+
+The code is split into `apps/frontend`, `apps/backend` and `packages/shared`. Node.js runs the backend TypeScript directly, so it has no build step. Both development servers listen on loopback only.
+
+TypeScript stays on version 6.0 until `typescript-eslint` supports version 7.
 
 The project is built in small, owner-reviewed increments, with Claude Code as a development assistant. Claude Code is not a runtime dependency. Working rules are in [CLAUDE.md](CLAUDE.md).
 
