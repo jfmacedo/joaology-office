@@ -12,6 +12,9 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-06 | Network target test runs before the feature exists | P20 checkpoint B | Open |
 | OD-07 | Whether Alex may edit code | P11 checkpoint A | Open |
 | OD-08 | Tested models make language mistakes | P11 checkpoint B | Open |
+| OD-09 | Approved floor plan and team of seven | P04 checkpoint A | Resolved |
+| OD-10 | Who takes over Mia's work | P06 checkpoint A | Resolved |
+| OD-11 | No space for the planned garden | S09-10 | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -60,6 +63,28 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Finding:** in the [hardware benchmark](../architecture/HARDWARE_BENCHMARK.md), `qwen3:4b-instruct` called correct French an error, and `qwen3:1.7b` mistranslated Czech and Spanish. Charlotte is required to correct and explain language (FR21 to FR23).
 - **Options:** test other free models of similar size, accept the limits and label Charlotte's answers as possibly wrong, or reduce the languages offered.
 - **Recommendation:** use `qwen3:4b-instruct` provisionally, and compare one or two other models on a larger language test in P11 B, after approval of the downloads. Keep a visible accuracy warning whichever model is chosen.
+
+## OD-09: Approved floor plan and team of seven
+
+- **Conflict:** the baseline documents, and `CLAUDE.md` at the time, describe eight agents and departments, including Mia (Personal Affairs).
+- **Decision:** on 29 December 2026 the owner approved the final 39 × 31 m floor plan and removed Mia and Personal Affairs from the initial scope. The team is seven agents and one human CEO.
+- **Effect:** read "eight" as "seven" in later prompts, including P06 and the agent instruction profiles. The [architecture](../architecture/ARCHITECTURE.md#office-layout) records the layout.
+- **Follow-up:** `CLAUDE.md` now lists the seven agents, as the owner approved on the same day.
+
+## OD-10: Who takes over Mia's work
+
+- **Conflict:** the specification gives Mia local reminders, itineraries and schedules, and use case UC02 (planning a trip) needs an itinerary from Mia's role.
+- **Options:** move these tasks to Sophie, or leave them out of the initial scope and adapt UC02.
+- **Decision:** on 29 December 2026 the owner assigned reminders, scheduling and itinerary organisation to Sophie, within all existing permissions.
+- **Effect:** in the specification, Sophie takes over Mia's responsibilities, local calendar, reminder and itinerary tools, and part in UC02. Sophie may draft local events. Changing a calendar or sending a message still needs exact owner approval.
+- **Unchanged:** the rest of Sophie's row in the permission matrix (section 9.2). Sophie gains no access to raw financial, academic or other private files, and external calendars stay disabled until S09-14. Julia and Charlotte keep their own study and lesson schedulers.
+
+## OD-11: No space for the planned garden
+
+- **Conflict:** the specification (section 6.1) and work item S09-10 include a garden and outdoor area. The approved floor plan has none.
+- **Options:** add an area outside the 39 × 31 m building, or drop the garden and keep only seasonal decorations.
+- **Decision:** on 29 December 2026 the owner chose not to create a separate garden room. Greenery goes into the existing Collaboration lounge, and the approved floor plan does not change.
+- **Effect:** plants must stay inside the lounge and keep its entrance and routes clear. They are added with the furniture and decoration work, not in P04. In S09-10, the garden check applies to this greenery; seasonal decorations are unaffected.
 
 ## Other pending choices
 

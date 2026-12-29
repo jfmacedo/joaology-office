@@ -1,36 +1,40 @@
-/** Temporary shapes for checking the camera. The office layout comes later. */
-const BLOCKS = [
-  { position: [-5, 1, -4], size: [4, 2, 2], color: '#b9814f' },
-  { position: [5, 1.5, -5], size: [2, 3, 2], color: '#4f7a68' },
-  { position: [4, 0.5, 5], size: [5, 1, 3], color: '#c9a35b' },
-] as const;
+import { Boxes } from './Boxes.tsx';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
+import { floorBoxes, wallBoxes } from './officeBoxes.ts';
 
+const FLOOR = floorBoxes();
+const WALLS = wallBoxes();
+
+/** The empty building: floors, walls, entrances and marked routes. */
 export function OfficeScene() {
   return (
     <>
       <color attach="background" args={['#e9e2d8']} />
-      <hemisphereLight args={['#ffffff', '#a08c74', 1.6]} />
+      <hemisphereLight args={['#ffffff', '#cfc4b6', 1.9]} />
       <directionalLight
         castShadow
-        intensity={2.2}
-        position={[-12, 24, 8]}
-        shadow-mapSize={[1024, 1024]}
+        intensity={1.5}
+        position={[-18, 36, 12]}
+        shadow-mapSize={[2048, 2048]}
+        shadow-normalBias={0.03}
       >
         <orthographicCamera
           attach="shadow-camera"
-          args={[-18, 18, 18, -18, 1, 60]}
+          args={[-28, 28, 28, -28, 1, 90]}
         />
       </directionalLight>
-      <mesh position={[0, -0.25, 0]} receiveShadow>
-        <boxGeometry args={[20, 0.5, 20]} />
-        <meshStandardMaterial color="#d8c3a5" />
-      </mesh>
-      {BLOCKS.map(({ position, size, color }) => (
-        <mesh key={color} position={position} castShadow receiveShadow>
-          <boxGeometry args={[...size]} />
-          <meshStandardMaterial color={color} />
-        </mesh>
-      ))}
+      {/* Moves the plan's north-west origin so the office is centred. */}
+      <group position={[-OFFICE_WIDTH / 2, 0, -OFFICE_DEPTH / 2]}>
+        <Boxes boxes={FLOOR} receiveShadow>
+          <meshLambertMaterial />
+        </Boxes>
+        <Boxes boxes={WALLS.solid} castShadow receiveShadow>
+          <meshLambertMaterial />
+        </Boxes>
+        <Boxes boxes={WALLS.glass}>
+          <meshLambertMaterial transparent opacity={0.28} depthWrite={false} />
+        </Boxes>
+      </group>
     </>
   );
 }

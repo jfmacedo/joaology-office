@@ -6,34 +6,40 @@ import {
   type Vector3Like,
 } from 'three';
 import type { CameraAction } from './cameraActions.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
 
-/** World units visible across the shorter side of the view by default. */
-const VIEW_SIZE = 30;
+/** Metres that must fit across and down the view to show the whole office. */
+const VIEW_WIDTH = 53;
+const VIEW_HEIGHT = 35;
 /** Only affects clipping: an orthographic camera has no perspective. */
 const DISTANCE = 60;
-/** How far the view centre may move from the middle of the office. */
-export const PAN_LIMIT = 12;
+/** The view centre may move from the middle of the office to its edges. */
+export const PAN_LIMIT_X = OFFICE_WIDTH / 2;
+export const PAN_LIMIT_Z = OFFICE_DEPTH / 2;
 /** The tilt stays between a high view and a low one, never below the floor. */
 export const MIN_TILT = MathUtils.degToRad(35);
 export const MAX_TILT = MathUtils.degToRad(65);
 export const MIN_ZOOM_FACTOR = 0.6;
-export const MAX_ZOOM_FACTOR = 4;
+export const MAX_ZOOM_FACTOR = 6;
 
 const ISOMETRIC_TILT = Math.acos(1 / Math.sqrt(3));
 const START_AZIMUTH = Math.PI / 4;
-const PAN_STEP = 1;
+const PAN_STEP = 1.5;
 const ROTATE_STEP = Math.PI / 12;
 const ZOOM_STEP = 1.15;
 
 /** Pixels per world unit that fit the default view into the given size. */
 export function baseZoom(width: number, height: number): number {
-  return Math.max(Math.min(width, height), 1) / VIEW_SIZE;
+  return Math.max(
+    Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT),
+    1 / VIEW_WIDTH,
+  );
 }
 
 /** Keeps the view centre inside the office, moving the camera with it. */
 export function limitPan(camera: OrthographicCamera, target: Vector3): void {
-  const x = MathUtils.clamp(target.x, -PAN_LIMIT, PAN_LIMIT);
-  const z = MathUtils.clamp(target.z, -PAN_LIMIT, PAN_LIMIT);
+  const x = MathUtils.clamp(target.x, -PAN_LIMIT_X, PAN_LIMIT_X);
+  const z = MathUtils.clamp(target.z, -PAN_LIMIT_Z, PAN_LIMIT_Z);
   camera.position.x += x - target.x;
   camera.position.z += z - target.z;
   target.x = x;

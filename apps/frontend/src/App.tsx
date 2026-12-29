@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DISPLAY_NAME } from './config/brand.ts';
+import { OfficeDirectory } from './office/OfficeDirectory.tsx';
 import { OfficeView } from './office/OfficeView.tsx';
 import { checkBackend } from './services/health.ts';
 
@@ -28,10 +29,12 @@ export function App() {
     <main>
       <h1>{DISPLAY_NAME}</h1>
       <p>
-        Early 3D preview with placeholder shapes. No agent features exist yet.
+        Early 3D preview of the empty office. Furniture, people and agent
+        features do not exist yet.
       </p>
       <p role="status">{STATUS_TEXT[status]}</p>
       <OfficeView />
+      <OfficeDirectory />
     </main>
   );
 }
