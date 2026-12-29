@@ -2,7 +2,7 @@
 
 > A local-first, personal AI agency that represents specialised AI agents as human employees in an interactive 3D office.
 
-**Status: early foundation.** There is a 3D preview of the empty office with camera controls, and a backend health check. There is no furniture, and there are no people, agent or AI features yet. The sections on vision, team, principles and technology describe intended design.
+**Status: early foundation.** There is a 3D preview of the furnished office with camera controls, and a backend health check. There are no people, agent or AI features yet. The sections on vision, team, principles and technology describe intended design.
 
 "Joaology Office" is a working name. Branding is planned to be configurable.
 
@@ -69,4 +69,4 @@ The project is built in small, owner-reviewed increments, with Claude Code as a 
 
 ## Licence
 
-Project-owned code is available under the [MIT License](LICENSE). Third-party assets, dependencies and models retain their own licences.
+Project-owned code is available under the [MIT License](LICENSE). Third-party assets, dependencies and models retain their own licences. See [asset origins and licences](docs/ASSETS.md).

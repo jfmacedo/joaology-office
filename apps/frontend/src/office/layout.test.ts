@@ -7,7 +7,7 @@ import {
   ROUTES,
   type Rect,
 } from './layout.ts';
-import { WALL_THICKNESS, buildRuns, footprint } from './walls.ts';
+import { WALLS, WALL_THICKNESS, buildRuns, footprint } from './walls.ts';
 
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width &&
@@ -21,7 +21,7 @@ const contains = (outer: Rect, inner: Rect) =>
   inner.z + inner.depth <= outer.z + outer.depth;
 const office = { x: 0, z: 0, width: OFFICE_WIDTH, depth: OFFICE_DEPTH };
 const walls = buildRuns(ROOMS.filter((room) => room.enclosed));
-const blocked = walls.map((run) => footprint(run));
+const blocked = WALLS.map((run) => footprint(run));
 
 describe('approved floor plan', () => {
   // Copied from the owner's 2D plan: position, size and entrance centres.

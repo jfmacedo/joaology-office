@@ -7,12 +7,13 @@ interface BoxesProps {
   boxes: readonly Box[];
   castShadow?: boolean;
   receiveShadow?: boolean;
+  renderOrder?: number;
   /** The material shared by all boxes. */
   children: ReactNode;
 }
 
 /** Draws any number of coloured boxes in a single draw call. */
-export function Boxes({ boxes, children, ...shadows }: BoxesProps) {
+export function Boxes({ boxes, children, ...options }: BoxesProps) {
   const ref = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
 
@@ -42,7 +43,7 @@ export function Boxes({ boxes, children, ...shadows }: BoxesProps) {
       key={boxes.length}
       ref={ref}
       args={[undefined, undefined, boxes.length]}
-      {...shadows}
+      {...options}
     >
       <boxGeometry />
       {children}

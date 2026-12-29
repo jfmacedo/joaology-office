@@ -24,6 +24,7 @@ const BUTTONS: readonly (readonly [CameraAction, string])[] = [
 
 export function OfficeView() {
   const [available, setAvailable] = useState(() => isWebGLAvailable());
+  const [showGuides, setShowGuides] = useState(false);
   const actionRef = useRef<CameraActionHandler>(null);
   const handleFailure = useCallback(() => {
     setAvailable(false);
@@ -68,11 +69,15 @@ export function OfficeView() {
       >
         <ErrorBoundary onError={handleFailure}>
           <Suspense fallback={<p>Loading 3D view…</p>}>
-            <OfficeCanvas actionRef={actionRef} onFailure={handleFailure} />
+            <OfficeCanvas
+              actionRef={actionRef}
+              showGuides={showGuides}
+              onFailure={handleFailure}
+            />
           </Suspense>
         </ErrorBoundary>
       </div>
-      <div className="office-toolbar" role="group" aria-label="Camera">
+      <div className="office-toolbar" role="group" aria-label="View controls">
         {BUTTONS.map(([action, label]) => (
           <button
             key={action}
@@ -84,6 +89,15 @@ export function OfficeView() {
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          aria-pressed={showGuides}
+          onClick={() => {
+            setShowGuides((shown) => !shown);
+          }}
+        >
+          Navigation guides
+        </button>
       </div>
       <p id="camera-help">
         Mouse: drag to move, right-drag to rotate, scroll to zoom. Keyboard:

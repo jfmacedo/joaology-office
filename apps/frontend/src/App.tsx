@@ -29,8 +29,8 @@ export function App() {
     <main>
       <h1>{DISPLAY_NAME}</h1>
       <p>
-        Early 3D preview of the empty office. Furniture, people and agent
-        features do not exist yet.
+        Early 3D preview of the furnished office. People and agent features do
+        not exist yet.
       </p>
       <p role="status">{STATUS_TEXT[status]}</p>
       <OfficeView />

@@ -8,6 +8,7 @@ import { RoomLabels, RoomLabelTracker } from './RoomLabels.tsx';
 
 interface OfficeCanvasProps {
   actionRef: RefObject<CameraActionHandler | null>;
+  showGuides: boolean;
   onFailure: () => void;
 }
 
@@ -27,6 +28,7 @@ function ContextLossMonitor({
 
 export default function OfficeCanvas({
   actionRef,
+  showGuides,
   onFailure,
 }: OfficeCanvasProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -56,7 +58,7 @@ export default function OfficeCanvas({
         <ContextLossMonitor onFailure={onFailure} />
         <CameraControls actionRef={actionRef} reducedMotion={reducedMotion} />
         <RoomLabelTracker labelsRef={labelsRef} />
-        <OfficeScene />
+        <OfficeScene showGuides={showGuides} />
       </Canvas>
       <RoomLabels labelsRef={labelsRef} />
     </>

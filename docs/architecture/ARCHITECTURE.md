@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton, a 3D preview of the empty office and an unauthenticated health check exist.
+**Status:** planned design. Only the workspace skeleton, a 3D preview of the furnished office and an unauthenticated health check exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -66,10 +66,28 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 
 - Sizes are measured between wall centres. Room doors are 2 m wide and the main entrance is 2.8 m.
 - Walls, posts, floors, entrances and labels are generated from the data, so changing a room needs no new geometry. Rooms that touch share one wall.
-- Every part is a coloured box, and boxes with the same material are drawn together. The building takes four draw calls, including shadows.
+- Only the front wall with the entrance is glass, with sliding glass doors that leave a 1.6 m gap. Side and rear walls are solid, in each room's own colours and finish.
+- **Windows** exist only in the outer walls, never between rooms. Behind them is a flat street picture that the browser draws once. Operations, Development and Lounge Games do not touch the outer wall, so they have none. Cybersecurity and AI Core have none on purpose.
+- **Camera-aware walls:** a solid wall drops to 0.5 m when a room lies behind it from the current angle, and stays at 2.5 m otherwise. Outer walls drop when seen from outside. Pictures, screens and tall furniture on a wall appear only when the camera sees the room side of that wall. This changes only what is drawn. Footprints and routes stay the same.
+- Every part of the building is a coloured box, apart from the street picture. Boxes with the same material are drawn together.
 - Wall footprints are available for collision checks. Research and Development each reserve four workstation areas.
-- There is no separate garden. Greenery is planned inside the Collaboration lounge ([OD-11](../roadmap/OPEN_DECISIONS.md#od-11-no-space-for-the-planned-garden)).
+- The orange navigation guides are hidden until the "Navigation guides" button is pressed. The routes themselves stay in the layout data.
+- There is no separate garden. Greenery is inside the Collaboration lounge ([OD-11](../roadmap/OPEN_DECISIONS.md#od-11-no-space-for-the-planned-garden)).
 - The office directory lists the same rooms as text and works without WebGL.
+
+## Furniture
+
+The code is in `apps/frontend/src/office/furniture`.
+
+- **Catalogue:** each asset lists its visual parts and, separately, the floor area it blocks. Rugs block nothing.
+- **Arrangements:** each room lists its items by position, quarter turn and optional colour. Positions are relative to the room.
+- **Drawing:** the parts of an asset are joined once. Assets with three or more copies are drawn as instances, and the others are joined into one mesh per finish. Parts marked as accent take the room's colour. Light effects are painted shapes, not extra lights.
+- **Checks:** automated tests keep items inside their rooms, apart from each other, and clear of walls, entrances and marked routes. They also check that a person can walk from the main entrance to every seat.
+- **Unknown assets** are shown as a plain crate, so an old saved layout cannot break the view.
+- **No live data:** screens and boards show fixed example content, and every dashboard with figures or statuses is labelled as demo data. Rack markings are not status lights, and the AI Core column and circuit lines are decorative. The exception is the five world clocks in Languages, which show the real time and redraw once a minute.
+- **Languages layout:** the owner's sketch has its door on the south side. The approved entrance is on the north, so the sketch was turned to put the shelves, map and clocks on the west wall. Charlotte has a separate desk.
+- **Room to grow:** Development has a shared table with four equipped places and two spare middle places. Research has four single desks and a shared table.
+- Every asset is original. See [asset origins and licences](../ASSETS.md).
 
 ## Trust boundaries
 
