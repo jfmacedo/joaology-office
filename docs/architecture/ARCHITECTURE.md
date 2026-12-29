@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton, a 3D preview of the furnished office and an unauthenticated health check exist.
+**Status:** planned design. Only the workspace skeleton, a 3D preview of the furnished office with its characters, the team's profile data and an unauthenticated health check exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -75,6 +75,29 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - There is no separate garden. Greenery is inside the Collaboration lounge ([OD-11](../roadmap/OPEN_DECISIONS.md#od-11-no-space-for-the-planned-garden)).
 - The office directory lists the same rooms as text and works without WebGL.
 
+## Team
+
+`packages/shared/src/initialTeam.ts` holds the approved team, so the frontend and backend can use the same data.
+
+- **CEO:** a separate type from employees. Code that hands out work takes employees, so the CEO cannot be included by mistake.
+- **IDs** never change and do not contain names. Employees use the specification's numbers, so A02 is `agent-02`, whatever the display name. `agent-06` belonged to Mia and stays unused.
+- **Links:** an employee refers to a department and a workstation. A room refers to its department, so the floor plan contains no names.
+- **Workstations** are in `apps/frontend/src/office/workstations.ts`, with a seat that matches the furniture and a free place to stand. There are 14: four each in Research and Development, and one in each of the other departments and the CEO office. Six are free, three in each of the two larger rooms.
+- **Growth:** IDs are plain text rather than a fixed list, so employees and departments can be added as data. `findTeamProblems` reports repeated IDs, shared workstations, unknown departments and incomplete profiles. Hiring itself comes in P22.
+- **No permissions:** profiles only describe people. Instructions, models, tools and access are added later (S04-05, S05-02) and enforced by the backend.
+
+## Characters
+
+The code is in `apps/frontend/src/office/people`, and the scripts that make the characters are in `scripts/characters`.
+
+- **Sculpting:** each character is described as smooth shapes that blend into each other, such as skull, cheeks, sleeves and locks of hair. The scripts turn them into triangles, remove the ones that matter least, and shade the creases. Body parts, clothes and hairstyles are shared and adjusted per person. This needs no modelling software and gives the same file every time.
+- **One file:** the result is a standard binary glTF file with a detailed and a simple body per character. The simple body is used at Low quality and whenever the view is zoomed out.
+- **Joints:** everyone has the same 17 joints, so later animations can be shared. The arms are sculpted away from the body, and the current stance is only a set of joint rotations.
+- **CEO:** `controlledByOwner` is true only for the CEO, who is not in the list of employees. Movement comes in P07.
+- **Shadows:** each character has a soft shadow lying on the floor. All eight are drawn together and can move without redrawing the office's own shadows.
+- **Selection:** by clicking a person or with the buttons under the view, which also work by keyboard and tell screen readers who is selected. An invisible cylinder around each person receives the clicks. Selecting only shows the name, role and department.
+- **Failure:** if the file cannot be loaded, the page says so and the office keeps working.
+
 ## Furniture
 
 The code is in `apps/frontend/src/office/furniture`.
@@ -94,7 +117,7 @@ The code is in `apps/frontend/src/office/furniture`.
 The numbers are in the [hardware benchmark](HARDWARE_BENCHMARK.md#office-rendering).
 
 - **Draws only when needed:** a frame is drawn when the camera, a setting or a visible clock changes. An idle office draws nothing.
-- **Still shadows:** shadows are drawn once, and again only when walls appear or disappear. Employees who move will need their own simple shadows, or must ask for new ones.
+- **Still shadows:** the office's shadows are drawn once, and again only when walls appear or disappear. Characters have simple shadows of their own.
 - **Only visible triangles:** undersides are left out because the camera is always above the floor. If the camera ever goes lower, `LOWEST_VIEW` in `furniture/geometry.ts` follows its tilt limit.
 - **Shared resources:** the office uses a few shared materials. All screens and signs are on two pictures instead of one each.
 - **Quality levels** are defined in `quality.ts`. Every level shows the same rooms, furniture and decoration.

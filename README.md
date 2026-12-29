@@ -2,7 +2,7 @@
 
 > A local-first, personal AI agency that represents specialised AI agents as human employees in an interactive 3D office.
 
-**Status: early foundation.** There is a 3D preview of the furnished office with camera controls, and a backend health check. There are no people, agent or AI features yet. The sections on vision, team, principles and technology describe intended design.
+**Status: early foundation.** There is a 3D preview of the furnished office with camera controls, and a backend health check. The CEO and the seven employees stand in the office as 3D characters that can be selected. They don't move yet, and there are no agent or AI features. The sections on vision, team, principles and technology describe intended design.
 
 "Joaology Office" is a working name. Branding is planned to be configurable.
 
@@ -12,17 +12,17 @@ One human owner, the CEO, delegates work to a team of specialised agents, follow
 
 ## Planned team
 
-| Agent | Department |
-|---|---|
-| Sophie | Operations, including reminders, scheduling and itineraries |
-| Martin | Finance |
-| Julia | Education |
-| Alex | Cybersecurity |
-| Paul | Research |
-| Daniel | Development |
-| Charlotte | Languages & Cultural Studies |
+| Name | Role | Department |
+|---|---|---|
+| Sophie | Chief of Staff | Operations, including reminders, scheduling and itineraries |
+| Will | Financial Analyst | Finance |
+| Julia | Academic Advisor | Education |
+| Alex | IT & Cybersecurity Specialist | Cybersecurity |
+| Paul | Research Analyst | Research |
+| Daniel | Software & Game Developer | Development |
+| Charlotte | Language & Cultural Specialist | Languages & Cultural Studies |
 
-All seven are fictional. The CEO is a human-controlled avatar, not an AI agent.
+All seven are fictional AI employees. João Macedo, CEO & Founder, is the human owner and will control the CEO character directly.
 
 ## Design principles
 
@@ -52,12 +52,13 @@ Requires Node.js 22.18 or later and npm. Run from the repository root:
 |---|---|
 | `npm ci` | Install the locked dependencies |
 | `npm run dev` | Start the backend and frontend, then open http://127.0.0.1:5173 |
-| `npm run check` | Run every check below |
+| `npm run check` | Run every check below, up to `npm run build` |
 | `npm run format:check` | Check formatting (`npm run format` fixes it) |
 | `npm run lint` | Lint the code |
 | `npm run typecheck` | Check types in every package |
 | `npm test` | Run the automated tests |
 | `npm run build` | Build the frontend |
+| `npm run build:characters` | Sculpt the 3D characters again after changing `scripts/characters` |
 
 The code is split into `apps/frontend`, `apps/backend` and `packages/shared`. Node.js runs the backend TypeScript directly, so it has no build step. Both development servers listen on loopback only.
 

@@ -125,3 +125,23 @@ td {
   border-bottom: 1px solid #d5cabd;
   text-align: left;
 }
+
+.name-tag {
+  pointer-events: none;
+}
+
+.name-tag > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.2rem 0.6rem;
+  border: 2px solid;
+  border-radius: 0.5rem;
+  background: #fffdf9;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.selected-person {
+  align-self: center;
+}

@@ -117,6 +117,37 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 - Sign pictures need more graphics memory than before, because they are kept together with a margin around each one.
 - In five views, at most 0.02% of pixels changed clearly between the approved version and Medium.
 - Loading times are from a local server. The local model was not running.
+- These results are for the whole office in view. Zoomed in, the Intel chip is slower: see below.
+
+## Office with characters
+
+**Work item:** S02-02. "Before" is the office without people (`5141378`) and "after" has all eight characters. The method and picture size are the same as above, at Medium.
+
+| Measurement | Radeon before | Radeon after | Intel before | Intel after |
+|---|---|---|---|---|
+| FPS while rotating, whole office | 60 | 60 | 60 | 60 |
+| Frame time, whole office | 10.6 ms | 10.9 ms | 18.5 ms | 20.9 ms |
+| FPS while rotating, zoomed in 1.75 times | 60 | 60 | 41 | 40 |
+| Frame time, zoomed in 1.75 times | 12.4 ms | 12.4 ms | 27.5 ms | 29.9 ms |
+| Office visible | 0.74 s | 0.75 s | 0.69 s | 0.69 s |
+| Characters visible | | 0.82 s | | 0.74 s |
+
+| Measurement | Before | After |
+|---|---|---|
+| Draw calls per frame | 26 | 35 |
+| Triangles, whole office | 289,000 | 328,000 |
+| Triangles, zoomed in 1.75 times with detailed bodies | 288,000 | 380,000 |
+| Shape data on the graphics card | 8.5 MB | 9.3 MB, or 11.4 MB with detailed bodies |
+| Browser memory for the page | 112 MB | 115 MB |
+
+| Level with characters | Radeon FPS | Intel FPS |
+|---|---|---|
+| Low | 60 | 60 |
+| Medium | 60 | 60 |
+| High | 60 | 37 |
+
+- The Intel chip slows down when zoomed in because more of the picture is filled. This was already so without the characters.
+- Memory was measured once per version.
 
 ## Memory
 

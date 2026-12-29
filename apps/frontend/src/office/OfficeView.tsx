@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
+import { PeoplePicker } from './people/PeoplePicker.tsx';
 import { actionForKey, type CameraAction } from './cameraActions.ts';
 import {
   QUALITY,
@@ -56,9 +57,14 @@ export function OfficeView() {
   const [available, setAvailable] = useState(() => isWebGLAvailable());
   const [showGuides, setShowGuides] = useState(false);
   const [quality, setQuality] = useState(() => loadQuality());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [charactersFailed, setCharactersFailed] = useState(false);
   const actionRef = useRef<CameraActionHandler>(null);
   const handleFailure = useCallback(() => {
     setAvailable(false);
+  }, []);
+  const handleCharactersFailure = useCallback(() => {
+    setCharactersFailed(true);
   }, []);
 
   if (!available) {
@@ -103,6 +109,9 @@ export function OfficeView() {
             actionRef={actionRef}
             showGuides={showGuides}
             quality={quality}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onCharactersFailure={handleCharactersFailure}
             onFailure={handleFailure}
           />
         </ErrorBoundary>
@@ -146,10 +155,17 @@ export function OfficeView() {
           </select>
         </label>
       </div>
+      <PeoplePicker selectedId={selectedId} onSelect={setSelectedId} />
+      {charactersFailed && (
+        <p role="alert">
+          The characters could not be loaded. Reload the page to try again.
+        </p>
+      )}
       <p id="camera-help">
-        Mouse: drag to move, right-drag to rotate, scroll to zoom. Keyboard:
-        select the view, then use Shift + arrows to move, Q and E to rotate,
-        plus and minus to zoom, and Home to reset.
+        Mouse: drag to move, right-drag to rotate, scroll to zoom, click a
+        person to select them. Keyboard: select the view, then use Shift +
+        arrows to move, Q and E to rotate, plus and minus to zoom, and Home to
+        reset.
       </p>
     </section>
   );

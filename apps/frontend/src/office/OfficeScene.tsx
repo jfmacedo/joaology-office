@@ -13,6 +13,7 @@ import {
   wallBoxes,
 } from './officeBoxes.ts';
 import { DRAW_ORDER, PANE_MATERIAL } from './materials.ts';
+import { Characters, type CharactersProps } from './people/Characters.tsx';
 import type { QualitySettings } from './quality.ts';
 import { ViewedFrom } from './ViewedFrom.tsx';
 import { Views } from './Views.tsx';
@@ -36,9 +37,8 @@ const MOUNTED = SIDES.map((wall) => ({
 const SHADOW_SOFTNESS = 3.5;
 
 /**
- * Nothing in the office moves, so its shadows are drawn once and again only
- * when walls appear or disappear. Moving things will need shadows of their
- * own, or have to ask for new ones.
+ * The office itself never moves, so its shadows are drawn once and again only
+ * when walls appear or disappear. Characters have simple shadows of their own.
  */
 function useStillShadows({ shadowSize, detail }: QualitySettings) {
   const get = useThree((state) => state.get);
@@ -50,13 +50,17 @@ function useStillShadows({ shadowSize, detail }: QualitySettings) {
   }, [get, shadowSize, detail]);
 }
 
-interface OfficeSceneProps {
+interface OfficeSceneProps extends Omit<CharactersProps, 'detail'> {
   showGuides: boolean;
   settings: QualitySettings;
 }
 
-/** The building and its furniture. Navigation guides are optional. */
-export function OfficeScene({ showGuides, settings }: OfficeSceneProps) {
+/** The building, its furniture and the team. Guides are optional. */
+export function OfficeScene({
+  showGuides,
+  settings,
+  ...people
+}: OfficeSceneProps) {
   const { detail, shadowSize, signScale } = settings;
   useStillShadows(settings);
   const furniture = useMemo(() => {
@@ -110,6 +114,7 @@ export function OfficeScene({ showGuides, settings }: OfficeSceneProps) {
             <Boxes boxes={boxes} castShadow receiveShadow />
           </ViewedFrom>
         ))}
+        <Characters detail={detail} {...people} />
         <Boxes boxes={FRONTS.frames} castShadow receiveShadow />
         <Boxes
           boxes={FRONTS.glass}
