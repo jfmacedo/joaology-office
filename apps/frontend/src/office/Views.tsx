@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   BufferGeometry,
   CanvasTexture,
@@ -7,6 +7,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import type { Side } from './layout.ts';
+import { DRAW_ORDER } from './materials.ts';
 import { WALL_HEIGHT } from './officeBoxes.ts';
 import { drawStreet, STREET } from './street.ts';
 import { ViewedFrom } from './ViewedFrom.tsx';
@@ -66,9 +67,16 @@ export function Views() {
     () => SIDES.map((side) => ({ side, geometry: panes(side) })),
     [],
   );
+  useEffect(
+    () => () => {
+      texture.dispose();
+      for (const { geometry } of sides) geometry.dispose();
+    },
+    [texture, sides],
+  );
   return sides.map(({ side, geometry }) => (
     <ViewedFrom key={side} side={OPPOSITE[side]}>
-      <mesh geometry={geometry}>
+      <mesh geometry={geometry} renderOrder={DRAW_ORDER.floor}>
         <meshBasicMaterial map={texture} />
       </mesh>
     </ViewedFrom>

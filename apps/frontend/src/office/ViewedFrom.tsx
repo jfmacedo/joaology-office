@@ -18,6 +18,8 @@ export function looksFrom(side: Side, direction: Vector3): boolean {
   }
 }
 
+const direction = new Vector3();
+
 /** Shows its content only while the camera looks from the given side. */
 export function ViewedFrom({
   side,
@@ -27,12 +29,14 @@ export function ViewedFrom({
   children: ReactNode;
 }) {
   const ref = useRef<Group>(null);
-  useFrame(({ camera }) => {
-    if (!ref.current) return;
-    ref.current.visible = looksFrom(
-      side,
-      camera.getWorldDirection(new Vector3()),
-    );
+  useFrame(({ camera, gl }) => {
+    const group = ref.current;
+    if (!group) return;
+    const visible = looksFrom(side, camera.getWorldDirection(direction));
+    if (group.visible === visible) return;
+    group.visible = visible;
+    // Hidden walls do not cast shadows, so the shadows change as well.
+    gl.shadowMap.needsUpdate = true;
   });
   return <group ref={ref}>{children}</group>;
 }

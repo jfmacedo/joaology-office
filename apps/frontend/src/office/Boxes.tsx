@@ -1,6 +1,14 @@
 import { useThree } from '@react-three/fiber';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Color, Matrix4, Quaternion, Vector3, type InstancedMesh } from 'three';
+import { useLayoutEffect, useRef } from 'react';
+import {
+  Color,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type InstancedMesh,
+  type Material,
+} from 'three';
+import { BOX_GEOMETRY, BOX_MATERIAL } from './materials.ts';
 import type { Box } from './officeBoxes.ts';
 
 interface BoxesProps {
@@ -8,12 +16,15 @@ interface BoxesProps {
   castShadow?: boolean;
   receiveShadow?: boolean;
   renderOrder?: number;
-  /** The material shared by all boxes. */
-  children: ReactNode;
+  material?: Material;
 }
 
 /** Draws any number of coloured boxes in a single draw call. */
-export function Boxes({ boxes, children, ...options }: BoxesProps) {
+export function Boxes({
+  boxes,
+  material = BOX_MATERIAL,
+  ...options
+}: BoxesProps) {
   const ref = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
 
@@ -42,11 +53,8 @@ export function Boxes({ boxes, children, ...options }: BoxesProps) {
     <instancedMesh
       key={boxes.length}
       ref={ref}
-      args={[undefined, undefined, boxes.length]}
+      args={[BOX_GEOMETRY, material, boxes.length]}
       {...options}
-    >
-      <boxGeometry />
-      {children}
-    </instancedMesh>
+    />
   );
 }

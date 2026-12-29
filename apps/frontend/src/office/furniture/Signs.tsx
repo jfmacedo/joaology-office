@@ -1,13 +1,22 @@
 import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  CanvasTexture,
+  PlaneGeometry,
+  SRGBColorSpace,
+  type BufferGeometry,
+  type Group,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DISPLAY_NAME } from '../../config/brand.ts';
+import type { Side } from '../layout.ts';
 import { ViewedFrom } from '../ViewedFrom.tsx';
 import { OPPOSITE } from '../walls.ts';
 import { DUBLIN_ON_WALL, type AssetId } from './catalogue.ts';
 import { CLOCKS, clockHands } from './clocks.ts';
 import { DISPLAY_DRAWINGS, DISPLAY_SIZES, type DisplayId } from './displays.ts';
 import { PLACEMENTS, type Placement } from './placements.ts';
+import { SHEET_MARGIN, arrangeSheet } from './signSheet.ts';
 import { DISPLAY_FACE, MOBILE_FACE } from './studio.ts';
 
 const FONT = 'system-ui, sans-serif';
@@ -162,49 +171,144 @@ const SIGNS: readonly Sign[] = [
   }),
 ];
 
-function SignFace({
-  sign,
-  placement,
-  index,
-}: {
+interface PlacedSign {
   sign: Sign;
   placement: Placement;
+  /** Counts the copies of the same sign. */
   index: number;
+}
+
+const PLACED: readonly PlacedSign[] = SIGNS.flatMap((sign) =>
+  PLACEMENTS.filter(({ asset }) => asset === sign.asset).map(
+    (placement, index) => ({ sign, placement, index }),
+  ),
+);
+const LIT = PLACED.filter(({ sign }) => sign.lit);
+const PRINTED = PLACED.filter(({ sign }) => !sign.lit);
+
+/** Draws signs on one shared picture, so that they can be drawn together. */
+function createSheet(signs: readonly PlacedSign[], scale: number) {
+  const { areas, width, height } = arrangeSheet(
+    signs.map(({ sign }) => ({
+      width: Math.round(sign.size[0] * sign.pixels * scale),
+      height: Math.round(sign.size[1] * sign.pixels * scale),
+    })),
+  );
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  const context = canvas.getContext('2d');
+  // Each sign is drawn on its own first, as copying within a large picture is
+  // slow.
+  const single = document.createElement('canvas');
+  const draw = (selected: (sign: Sign) => boolean) => {
+    signs.forEach(({ sign, index }, position) => {
+      if (!selected(sign)) return;
+      const { x, y, width, height } = areas[position]!;
+      single.width = width;
+      single.height = height;
+      const pen = single.getContext('2d');
+      if (!context || !pen) return;
+      pen.scale(width / sign.size[0], height / sign.size[1]);
+      sign.draw(pen, index);
+      const m = SHEET_MARGIN;
+      if (sign.lit) {
+        // A slightly larger copy below keeps the border clean from far away.
+        context.drawImage(single, x - m, y - m, width + 2 * m, height + 2 * m);
+      }
+      context.clearRect(x, y, width, height);
+      context.drawImage(single, x, y);
+    });
+    texture.needsUpdate = true;
+  };
+  draw(() => true);
+  if (!signs.some(({ sign }) => sign.changes)) {
+    // The graphics card has its own copy after the first frame.
+    texture.onUpdate = () => {
+      canvas.width = 0;
+      canvas.height = 0;
+    };
+  }
+  return { texture, areas, width, height, draw };
+}
+
+/** The faces of all signs that appear and disappear together. */
+function signFaces(
+  signs: readonly PlacedSign[],
+  sheet: ReturnType<typeof createSheet>,
+  wall: Side | undefined,
+): BufferGeometry | null {
+  const faces = signs.flatMap(({ sign, placement }, position) => {
+    if (placement.wall !== wall) return [];
+    const area = sheet.areas[position]!;
+    const face = new PlaneGeometry(...sign.size);
+    const uv = face.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(
+        i,
+        (area.x + uv.getX(i) * area.width) / sheet.width,
+        1 - (area.y + (1 - uv.getY(i)) * area.height) / sheet.height,
+      );
+    }
+    return [
+      face
+        .translate(...sign.offset)
+        .rotateY((placement.turn * Math.PI) / 2)
+        .translate(placement.x, placement.y, placement.z),
+    ];
+  });
+  return faces.length > 0 ? mergeGeometries(faces) : null;
+}
+
+const WALLS_WITH_SIGNS = [
+  undefined,
+  ...new Set(PLACED.flatMap(({ placement }) => placement.wall ?? [])),
+];
+
+function SignSheet({
+  signs,
+  scale,
+  children,
+}: {
+  signs: readonly PlacedSign[];
+  scale: number;
+  /** The material for a picture. */
+  children: (texture: CanvasTexture) => ReactNode;
 }) {
   const invalidate = useThree((state) => state.invalidate);
-  const [width, height] = sign.size;
-  const { texture, redraw } = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = width * sign.pixels;
-    canvas.height = height * sign.pixels;
-    const created = new CanvasTexture(canvas);
-    created.colorSpace = SRGBColorSpace;
-    created.anisotropy = 4;
-    const context = canvas.getContext('2d');
-    return {
-      texture: created,
-      redraw: () => {
-        if (!context) return;
-        context.setTransform(1, 0, 0, 1, 0, 0);
-        context.clearRect(0, 0, canvas.width, canvas.height);
-        context.scale(sign.pixels, sign.pixels);
-        sign.draw(context, index);
-        created.needsUpdate = true;
-      },
-    };
-  }, [sign, width, height, index]);
+  const groupRef = useRef<Group>(null);
+  const { sheet, groups } = useMemo(() => {
+    const sheet = createSheet(signs, scale);
+    const groups = WALLS_WITH_SIGNS.flatMap((wall) => {
+      const geometry = signFaces(signs, sheet, wall);
+      return geometry ? [{ wall, geometry }] : [];
+    });
+    return { sheet, groups };
+  }, [signs, scale]);
+
+  useEffect(
+    () => () => {
+      sheet.texture.dispose();
+      for (const { geometry } of groups) geometry.dispose();
+    },
+    [sheet, groups],
+  );
 
   useEffect(() => {
-    redraw();
-    invalidate();
-    if (!sign.changes) return;
-    // Redraws just after each full minute, which costs a single frame.
+    if (!signs.some(({ sign }) => sign.changes)) return;
+    // Redraws just after each full minute. This costs a single frame, and none
+    // while the wall is hidden.
     let timer: number;
     const schedule = () => {
       timer = window.setTimeout(
         () => {
-          redraw();
-          invalidate();
+          sheet.draw((sign) => sign.changes === true);
+          if (groupRef.current?.children.some(({ visible }) => visible)) {
+            invalidate();
+          }
           schedule();
         },
         60_000 - (Date.now() % 60_000) + 50,
@@ -214,40 +318,38 @@ function SignFace({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [sign, redraw, invalidate]);
+  }, [signs, sheet, invalidate]);
 
-  const { x, y, z, turn } = placement;
   return (
-    <group position={[x, y, z]} rotation-y={(turn * Math.PI) / 2}>
-      <mesh position={[...sign.offset]}>
-        <planeGeometry args={[width, height]} />
-        {sign.lit ? (
-          <meshBasicMaterial map={texture} />
+    <group ref={groupRef}>
+      {groups.map(({ wall, geometry }) => {
+        const mesh = (
+          <mesh key={wall ?? 'standing'} geometry={geometry}>
+            {children(sheet.texture)}
+          </mesh>
+        );
+        return wall ? (
+          <ViewedFrom key={wall} side={OPPOSITE[wall]}>
+            {mesh}
+          </ViewedFrom>
         ) : (
-          <meshLambertMaterial map={texture} transparent />
-        )}
-      </mesh>
+          mesh
+        );
+      })}
     </group>
   );
 }
 
 /** Lettering, clock faces, screens and boards, drawn in the browser. */
-export function Signs() {
-  return SIGNS.flatMap((sign) =>
-    PLACEMENTS.filter(({ asset }) => asset === sign.asset).map(
-      (placement, index) => {
-        const key = `${sign.asset}-${index}`;
-        const face = (
-          <SignFace key={key} sign={sign} placement={placement} index={index} />
-        );
-        return placement.wall ? (
-          <ViewedFrom key={key} side={OPPOSITE[placement.wall]}>
-            {face}
-          </ViewedFrom>
-        ) : (
-          face
-        );
-      },
-    ),
+export function Signs({ scale }: { scale: number }) {
+  return (
+    <>
+      <SignSheet key={`lit-${scale}`} signs={LIT} scale={scale}>
+        {(texture) => <meshBasicMaterial map={texture} />}
+      </SignSheet>
+      <SignSheet key={`printed-${scale}`} signs={PRINTED} scale={scale}>
+        {(texture) => <meshLambertMaterial map={texture} transparent />}
+      </SignSheet>
+    </>
   );
 }

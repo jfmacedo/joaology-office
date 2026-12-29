@@ -17,12 +17,17 @@ import {
   type AssetId,
 } from './catalogue.ts';
 import type { Asset } from './common.ts';
-import { buildAsset } from './geometry.ts';
+import {
+  canBeSeen,
+  createAssetBuilder,
+  toGeometry,
+  type Finish,
+} from './geometry.ts';
 import { CLOCKS, clockHands } from './clocks.ts';
 import { PLACEMENTS, placedFootprint, type Placement } from './placements.ts';
 import { WALL_HEIGHT } from '../officeBoxes.ts';
 import { DISPLAY_SIZES } from './displays.ts';
-import { joinPlacements } from './joined.ts';
+import { createFurnitureBuilder } from './joined.ts';
 import { DUBLIN, LAND_CELLS, MAP_COLUMNS, MAP_ROWS } from './worldMap.ts';
 
 // Lets items touch without counting as overlapping.
@@ -40,6 +45,19 @@ const onFloor = PLACEMENTS.filter(({ y }) => y === 0).flatMap((placement) => {
   const area = placedFootprint(placement);
   return area ? [{ placement, area }] : [];
 });
+const build = createAssetBuilder('full');
+function boundsOf(asset: Asset, finishes: readonly Finish[]): Box3 {
+  const bounds = new Box3();
+  const meshes = build(asset);
+  for (const finish of finishes) {
+    const data = meshes[finish];
+    if (!data) continue;
+    const geometry = toGeometry(data);
+    geometry.computeBoundingBox();
+    bounds.union(geometry.boundingBox!);
+  }
+  return bounds;
+}
 const inRoom = (id: string, asset: AssetId) =>
   PLACEMENTS.filter((item) => item.roomId === id && item.asset === asset)
     .length;
@@ -48,13 +66,7 @@ describe('furniture catalogue', () => {
   it.each(Object.entries<Asset>(CATALOGUE))(
     'draws %s within its footprint, on the floor',
     (_, asset) => {
-      const bounds = new Box3();
-      const { body, accent, glass, glow } = buildAsset(asset);
-      for (const geometry of [body, accent, glass, glow]) {
-        if (!geometry) continue;
-        geometry.computeBoundingBox();
-        bounds.union(geometry.boundingBox!);
-      }
+      const bounds = boundsOf(asset, ['body', 'accent', 'glass', 'glow']);
       expect(bounds.min.y).toBeGreaterThan(-0.08);
       expect(bounds.max.y).toBeLessThan(3);
       if (!asset.footprint) return;
@@ -71,7 +83,7 @@ describe('furniture catalogue', () => {
   it('shows a crate instead of an unknown asset', () => {
     expect(assetFor('no-such-asset')).toBe(MISSING_ASSET);
     expect(assetFor('toString')).toBe(MISSING_ASSET);
-    expect(buildAsset(MISSING_ASSET).body).not.toBeNull();
+    expect(build(MISSING_ASSET).body).toBeDefined();
   });
 
   it('lists the origin and licence of every asset', () => {
@@ -297,12 +309,7 @@ describe('furniture arrangement', () => {
       const room = ROOMS.find(({ id }) => id === item.roomId)!;
       const wall = item.wall!;
       const alongX = wall === 'north' || wall === 'south';
-      const { body, accent, glow } = buildAsset(assetFor(item.asset));
-      const bounds = new Box3();
-      for (const part of [body, accent, glow]) {
-        part?.computeBoundingBox();
-        if (part) bounds.union(part.boundingBox!);
-      }
+      const bounds = boundsOf(assetFor(item.asset), ['body', 'accent', 'glow']);
       const half = Math.max(-bounds.min.x, bounds.max.x);
       const middle = alongX ? item.x : item.z;
       const run = WALLS.find(
@@ -544,7 +551,7 @@ describe('joined furniture', () => {
   it('keeps every item where it was placed', () => {
     const [item] = PLACEMENTS.filter(({ asset }) => asset === 'finance-desk');
     const area = placedFootprint(item!)!;
-    const body = joinPlacements([item!]).find(
+    const body = createFurnitureBuilder('full')([item!]).joined.find(
       ({ finish }) => finish === 'body',
     )!.geometry;
     body.computeBoundingBox();
@@ -563,4 +570,43 @@ describe('joined furniture', () => {
       ).toHaveLength(1);
     }
   });
+
+  it('leaves out only faces that no camera position can see', () => {
+    expect(canBeSeen({ up: -1, sideways: 0 })).toBe(false);
+    expect(canBeSeen({ up: 1, sideways: 0 })).toBe(true);
+    expect(canBeSeen({ up: 0, sideways: 1 })).toBe(true);
+    // Slightly overhanging faces are visible in a low view.
+    expect(canBeSeen({ up: -1, sideways: 1 })).toBe(true);
+  });
+
+  it.each(['full', 'simple'] as const)(
+    'draws every item once with %s detail',
+    (detail) => {
+      const make = createAssetBuilder(detail);
+      const expected = PLACEMENTS.reduce(
+        (sum, { asset }) =>
+          sum +
+          Object.values(make(assetFor(asset))).reduce(
+            (part, { index }) => part + index.length / 3,
+            0,
+          ),
+        0,
+      );
+      const { joined, repeated } = createFurnitureBuilder(detail)(PLACEMENTS);
+      const drawn =
+        joined.reduce(
+          (sum, { geometry }) => sum + geometry.index!.count / 3,
+          0,
+        ) +
+        repeated.reduce(
+          (sum, { geometry, placements }) =>
+            sum + (geometry.index!.count / 3) * placements.length,
+          0,
+        );
+      expect(drawn).toBe(expected);
+      // Limits that keep integrated graphics fast.
+      expect(drawn).toBeLessThan(detail === 'full' ? 310_000 : 140_000);
+      expect(joined.length + repeated.length).toBeLessThan(25);
+    },
+  );
 });

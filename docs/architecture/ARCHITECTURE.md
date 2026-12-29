@@ -81,13 +81,31 @@ The code is in `apps/frontend/src/office/furniture`.
 
 - **Catalogue:** each asset lists its visual parts and, separately, the floor area it blocks. Rugs block nothing.
 - **Arrangements:** each room lists its items by position, quarter turn and optional colour. Positions are relative to the room.
-- **Drawing:** the parts of an asset are joined once. Assets with three or more copies are drawn as instances, and the others are joined into one mesh per finish. Parts marked as accent take the room's colour. Light effects are painted shapes, not extra lights.
+- **Drawing:** furniture is joined into one mesh per finish. An asset with many triangles and many copies is stored once and drawn as instances, which saves memory. Parts marked as accent take the room's colour. Light effects are painted shapes, not extra lights.
 - **Checks:** automated tests keep items inside their rooms, apart from each other, and clear of walls, entrances and marked routes. They also check that a person can walk from the main entrance to every seat.
 - **Unknown assets** are shown as a plain crate, so an old saved layout cannot break the view.
 - **No live data:** screens and boards show fixed example content, and every dashboard with figures or statuses is labelled as demo data. Rack markings are not status lights, and the AI Core column and circuit lines are decorative. The exception is the five world clocks in Languages, which show the real time and redraw once a minute.
 - **Languages layout:** the owner's sketch has its door on the south side. The approved entrance is on the north, so the sketch was turned to put the shelves, map and clocks on the west wall. Charlotte has a separate desk.
 - **Room to grow:** Development has a shared table with four equipped places and two spare middle places. Research has four single desks and a shared table.
 - Every asset is original. See [asset origins and licences](../ASSETS.md).
+
+## 3D performance
+
+The numbers are in the [hardware benchmark](HARDWARE_BENCHMARK.md#office-rendering).
+
+- **Draws only when needed:** a frame is drawn when the camera, a setting or a visible clock changes. An idle office draws nothing.
+- **Still shadows:** shadows are drawn once, and again only when walls appear or disappear. Employees who move will need their own simple shadows, or must ask for new ones.
+- **Only visible triangles:** undersides are left out because the camera is always above the floor. If the camera ever goes lower, `LOWEST_VIEW` in `furniture/geometry.ts` follows its tilt limit.
+- **Shared resources:** the office uses a few shared materials. All screens and signs are on two pictures instead of one each.
+- **Quality levels** are defined in `quality.ts`. Every level shows the same rooms, furniture and decoration.
+
+| Level | Screen pixels per point | Shadow picture | Shapes |
+|---|---|---|---|
+| Low | 1 | 1024 px | Simpler curves and edges |
+| Medium (default) | Up to 1.5 | 2048 px | Approved look |
+| High | Up to 2 | 4096 px | Approved look, sharper signs |
+
+The chosen level is saved in the browser's local storage. It is the only thing stored there, and it contains no personal data.
 
 ## Trust boundaries
 

@@ -1,18 +1,48 @@
 import {
-  Suspense,
-  lazy,
   useCallback,
+  useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type KeyboardEvent,
 } from 'react';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { actionForKey, type CameraAction } from './cameraActions.ts';
+import {
+  QUALITY,
+  QUALITY_LEVELS,
+  isQuality,
+  loadQuality,
+  saveQuality,
+} from './quality.ts';
 import { isWebGLAvailable } from './webgl.ts';
 
-// Loaded separately so the rest of the page works without the 3D code.
-const OfficeCanvas = lazy(() => import('./OfficeCanvas.tsx'));
+type Canvas3D = (typeof import('./OfficeCanvas.tsx'))['default'];
+
+/**
+ * Loads the 3D code separately, so the rest of the page works without it.
+ * React's own Suspense would show the loading text for at least 300 ms.
+ */
+function OfficeCanvas(props: ComponentProps<Canvas3D>) {
+  const { onFailure } = props;
+  const [Loaded, setLoaded] = useState<Canvas3D | null>(null);
+  useEffect(() => {
+    let active = true;
+    import('./OfficeCanvas.tsx').then(
+      (module) => {
+        if (active) setLoaded(() => module.default);
+      },
+      () => {
+        if (active) onFailure();
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [onFailure]);
+  return Loaded ? <Loaded {...props} /> : <p>Loading 3D view…</p>;
+}
 
 const BUTTONS: readonly (readonly [CameraAction, string])[] = [
   ['rotate-left', 'Rotate left'],
@@ -25,6 +55,7 @@ const BUTTONS: readonly (readonly [CameraAction, string])[] = [
 export function OfficeView() {
   const [available, setAvailable] = useState(() => isWebGLAvailable());
   const [showGuides, setShowGuides] = useState(false);
+  const [quality, setQuality] = useState(() => loadQuality());
   const actionRef = useRef<CameraActionHandler>(null);
   const handleFailure = useCallback(() => {
     setAvailable(false);
@@ -68,13 +99,12 @@ export function OfficeView() {
         onKeyDown={handleKeyDown}
       >
         <ErrorBoundary onError={handleFailure}>
-          <Suspense fallback={<p>Loading 3D view…</p>}>
-            <OfficeCanvas
-              actionRef={actionRef}
-              showGuides={showGuides}
-              onFailure={handleFailure}
-            />
-          </Suspense>
+          <OfficeCanvas
+            actionRef={actionRef}
+            showGuides={showGuides}
+            quality={quality}
+            onFailure={handleFailure}
+          />
         </ErrorBoundary>
       </div>
       <div className="office-toolbar" role="group" aria-label="View controls">
@@ -98,6 +128,23 @@ export function OfficeView() {
         >
           Navigation guides
         </button>
+        <label>
+          Graphics quality
+          <select
+            value={quality}
+            onChange={({ target }) => {
+              if (!isQuality(target.value)) return;
+              setQuality(target.value);
+              saveQuality(target.value);
+            }}
+          >
+            {QUALITY_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {QUALITY[level].label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <p id="camera-help">
         Mouse: drag to move, right-drag to rotate, scroll to zoom. Keyboard:
