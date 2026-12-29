@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design; nothing here is implemented.
+**Status:** planned design. Only the workspace skeleton and an unauthenticated health check exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -86,4 +86,4 @@ These are proposed values, to be validated by tests.
 
 ## Not yet decided
 
-Dependency versions, database driver, model, isolation mechanism and performance targets depend on compatibility tests in later prompts. The Architecture Decision Records listed in the roadmap have not been written yet.
+The database driver, final model, isolation mechanism and performance targets depend on tests in later prompts. First measurements are in the [hardware benchmark](HARDWARE_BENCHMARK.md). The Architecture Decision Records listed in the roadmap have not been written yet.

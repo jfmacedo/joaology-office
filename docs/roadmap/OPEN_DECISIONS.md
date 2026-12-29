@@ -1,6 +1,6 @@
 # Open decisions
 
-Discrepancies found in the approved planning documents. **Recommendations are proposals, not approved changes.** The owner decides, and the outcome is recorded here before the listed checkpoint starts.
+Discrepancies found in the approved planning documents, and findings that affect them. **Recommendations are proposals, not approved changes.** The owner decides, and the outcome is recorded here before the listed checkpoint starts.
 
 | ID | Topic | Decide before | Status |
 |---|---|---|---|
@@ -8,9 +8,10 @@ Discrepancies found in the approved planning documents. **Recommendations are pr
 | OD-02 | Encryption is delivered after document import and memory | P14 checkpoint C | Open |
 | OD-03 | Which agents may use public research | P11 checkpoint A | Open |
 | OD-04 | Location of project documents | P01 checkpoint B | Resolved |
-| OD-05 | Secret scanning has no work item | P02 checkpoint C | Open |
+| OD-05 | Secret scanning has no work item | P02 checkpoint C | Resolved |
 | OD-06 | Network target test runs before the feature exists | P20 checkpoint B | Open |
 | OD-07 | Whether Alex may edit code | P11 checkpoint A | Open |
+| OD-08 | Tested models make language mistakes | P11 checkpoint B | Open |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -39,7 +40,8 @@ Discrepancies found in the approved planning documents. **Recommendations are pr
 
 - **Conflict:** the threat model and test SEC10 require staged changes to be scanned for secrets, but no roadmap item introduces a scanner. SEC10 is first run in P20.
 - **Options:** add a free scanner with the CI workflow in P02 C, or add it in P20.
-- **Recommendation:** add it in P02 C, because the repository is intended to be public from the start.
+- **Decision:** on 29 December 2026 the owner approved adding a free scanner to the CI workflow in P02 C. Gitleaks (MIT) scans the full Git history.
+- **Still to do:** CI scans only what has been pushed. Scanning staged changes before a commit, as SEC10 describes, still has to be delivered by P20 B.
 
 ## OD-06: Network target test runs before the feature exists
 
@@ -52,6 +54,12 @@ Discrepancies found in the approved planning documents. **Recommendations are pr
 - **Conflict:** the permission matrix lets Alex edit authorised code with owner approval. Alex's profile and use case UC03 describe only reviewing and proposing mitigations.
 - **Options:** keep approval-gated editing, or make Alex review-only.
 - **Recommendation:** review-only at first, with Daniel making changes. This keeps the author and reviewer separate.
+
+## OD-08: Tested models make language mistakes
+
+- **Finding:** in the [hardware benchmark](../architecture/HARDWARE_BENCHMARK.md), `qwen3:4b-instruct` called correct French an error, and `qwen3:1.7b` mistranslated Czech and Spanish. Charlotte is required to correct and explain language (FR21 to FR23).
+- **Options:** test other free models of similar size, accept the limits and label Charlotte's answers as possibly wrong, or reduce the languages offered.
+- **Recommendation:** use `qwen3:4b-instruct` provisionally, and compare one or two other models on a larger language test in P11 B, after approval of the downloads. Keep a visible accuracy warning whichever model is chosen.
 
 ## Other pending choices
 
