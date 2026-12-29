@@ -44,9 +44,27 @@ p {
 }
 
 .office-canvas:focus-visible,
-button:focus-visible {
+button:focus-visible,
+summary:focus-visible {
   outline: 3px solid #1f5fa8;
   outline-offset: 2px;
+}
+
+.room-labels {
+  pointer-events: none;
+}
+
+.room-labels > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.1rem 0.5rem;
+  border: 2px solid;
+  border-radius: 1rem;
+  background: #fffdf9e6;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .office-toolbar {
@@ -72,4 +90,20 @@ button {
   padding: 1rem;
   border: 1px solid #6b5d50;
   border-radius: 0.5rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+table {
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  border-bottom: 1px solid #d5cabd;
+  text-align: left;
 }

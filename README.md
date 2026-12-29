@@ -2,7 +2,7 @@
 
 > A local-first, personal AI agency that represents specialised AI agents as human employees in an interactive 3D office.
 
-**Status: early foundation.** There is a 3D preview with placeholder shapes and camera controls, and a backend health check. There is no office layout, and there are no agent or AI features yet. The sections on vision, team, principles and technology describe intended design.
+**Status: early foundation.** There is a 3D preview of the empty office with camera controls, and a backend health check. There is no furniture, and there are no people, agent or AI features yet. The sections on vision, team, principles and technology describe intended design.
 
 "Joaology Office" is a working name. Branding is planned to be configurable.
 
@@ -14,16 +14,15 @@ One human owner, the CEO, delegates work to a team of specialised agents, follow
 
 | Agent | Department |
 |---|---|
-| Sophie | Operations |
+| Sophie | Operations, including reminders, scheduling and itineraries |
 | Martin | Finance |
 | Julia | Education |
 | Alex | Cybersecurity |
 | Paul | Research |
-| Mia | Personal Affairs |
 | Daniel | Development |
 | Charlotte | Languages & Cultural Studies |
 
-All eight are fictional. The CEO is a human-controlled avatar, not an AI agent.
+All seven are fictional. The CEO is a human-controlled avatar, not an AI agent.
 
 ## Design principles
 

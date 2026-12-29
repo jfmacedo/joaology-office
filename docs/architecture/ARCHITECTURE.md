@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton, a 3D preview with camera controls and an unauthenticated health check exist.
+**Status:** planned design. Only the workspace skeleton, a 3D preview of the empty office and an unauthenticated health check exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -50,6 +50,26 @@ The last column is where each component is first delivered in the [25-prompt pla
 - Pan, tilt and zoom are limited. Reduced-motion settings turn off eased camera movement.
 - Camera keys are Shift + arrows, Q, E, plus, minus and Home. Plain arrows and WASD are reserved for the CEO avatar (P07).
 - Drei is part of the approved stack but is not installed yet, because the camera controls included with Three.js are enough so far.
+
+## Office layout
+
+The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor with 15 rooms. `apps/frontend/src/office/layout.ts` holds it as data, and automated tests compare it with the approved measurements. Rooms, entrances and routes must not change without the owner's approval.
+
+| Rows, north to south | Depth | Rooms, west to east (width) |
+|---|---|---|
+| North | 7 m | Meetings (10), CEO office (9), Finance (7), Cybersecurity (7), AI Core (6) |
+| Corridor | 2 m | |
+| Middle | 6.5 m | Languages (8), Operations (6), central passage (4), Development (10.5), Research (10.5) |
+| Middle | 6.5 m | Education (14), central passage (4), Lounge Games (14), Innovation lab (7) |
+| Corridor | 2 m | |
+| South | 7 m | Café (10), Reception (15), Collaboration (14) |
+
+- Sizes are measured between wall centres. Room doors are 2 m wide and the main entrance is 2.8 m.
+- Walls, posts, floors, entrances and labels are generated from the data, so changing a room needs no new geometry. Rooms that touch share one wall.
+- Every part is a coloured box, and boxes with the same material are drawn together. The building takes four draw calls, including shadows.
+- Wall footprints are available for collision checks. Research and Development each reserve four workstation areas.
+- There is no separate garden. Greenery is planned inside the Collaboration lounge ([OD-11](../roadmap/OPEN_DECISIONS.md#od-11-no-space-for-the-planned-garden)).
+- The office directory lists the same rooms as text and works without WebGL.
 
 ## Trust boundaries
 

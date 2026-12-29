@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   MAX_ZOOM_FACTOR,
   MIN_ZOOM_FACTOR,
-  PAN_LIMIT,
+  PAN_LIMIT_X,
+  PAN_LIMIT_Z,
   applyCameraAction,
   baseZoom,
   limitPan,
@@ -49,8 +50,8 @@ describe('camera', () => {
     (action) => {
       const before = offset();
       repeat(action, 100);
-      expect(Math.abs(target.x)).toBeLessThanOrEqual(PAN_LIMIT);
-      expect(Math.abs(target.z)).toBeLessThanOrEqual(PAN_LIMIT);
+      expect(Math.abs(target.x)).toBeLessThanOrEqual(PAN_LIMIT_X);
+      expect(Math.abs(target.z)).toBeLessThanOrEqual(PAN_LIMIT_Z);
       expect(target.length()).toBeGreaterThan(1);
       expect(offset().distanceTo(before)).toBeCloseTo(0);
     },
@@ -59,7 +60,7 @@ describe('camera', () => {
   it('pans relative to the current view', () => {
     applyCameraAction('pan-right', camera, target, BASE);
     const onScreen = target.clone().applyQuaternion(camera.quaternion.invert());
-    expect(onScreen.x).toBeCloseTo(1);
+    expect(onScreen.x).toBeCloseTo(1.5);
     expect(onScreen.y).toBeCloseTo(0);
   });
 
@@ -78,7 +79,7 @@ describe('camera', () => {
     target.add(new Vector3(100, 0, -100));
     camera.position.add(new Vector3(100, 0, -100));
     limitPan(camera, target);
-    expect(target.toArray()).toEqual([PAN_LIMIT, 0, -PAN_LIMIT]);
+    expect(target.toArray()).toEqual([PAN_LIMIT_X, 0, -PAN_LIMIT_Z]);
     expect(offset().distanceTo(before)).toBeCloseTo(0);
   });
 
@@ -98,8 +99,29 @@ describe('camera', () => {
     expect(camera.zoom).toBeCloseTo((BASE / 3) * 2);
   });
 
-  it('fits the shorter side and tolerates an empty view', () => {
-    expect(baseZoom(1000, 500)).toBe(baseZoom(500, 1000));
+  it.each([
+    [1600, 700],
+    [1000, 1000],
+    [340, 600],
+  ])('shows the whole office in a %i x %i view', (width, height) => {
+    camera.left = -width / 2;
+    camera.right = width / 2;
+    camera.top = height / 2;
+    camera.bottom = -height / 2;
+    resetCamera(camera, target, baseZoom(width, height));
+    camera.updateMatrixWorld();
+    for (const x of [-20, 20]) {
+      for (const y of [-0.6, 3]) {
+        for (const z of [-16, 16]) {
+          const point = new Vector3(x, y, z).project(camera);
+          expect(Math.abs(point.x)).toBeLessThan(1);
+          expect(Math.abs(point.y)).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
+  it('tolerates an empty view', () => {
     expect(baseZoom(0, 0)).toBeGreaterThan(0);
   });
 });
