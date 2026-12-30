@@ -170,6 +170,7 @@ export const ptBR: Messages = {
       disabled: 'A IA está desligada no arquivo de configurações.',
       failed: 'A resposta foi interrompida ou não pôde ser lida.',
       model_missing: 'O modelo de IA escolhido não está instalado.',
+      paused: 'Interrompida pela pausa de emergência.',
       timeout: 'A resposta demorou demais e foi interrompida.',
       queue_full: 'Há pedidos demais na fila. Tente mais tarde.',
       too_long: 'Isto é longo demais para o modelo. Encurte sua mensagem.',
@@ -188,6 +189,74 @@ export const ptBR: Messages = {
     failed: 'O backend não respondeu. Tente novamente.',
     unavailable: 'O serviço de IA não responde.',
     workingHelp: 'Funcionários que a IA está respondendo agora',
+    activeHelp: 'Funcionários com um pedido, na fila ou em resposta',
+    availableHelp: 'Funcionários livres para um pedido',
+  },
+
+  supervision: {
+    pause: 'Pausa de emergência',
+    pauseShort: 'Pausar',
+    pauseHelp:
+      'Pausa de emergência: interrompe todo o trabalho da IA imediatamente',
+    paused: 'Pausado',
+    running: 'Ativo',
+    runningHelp: 'A IA pode trabalhar quando você pedir',
+    pausedHelp:
+      'O escritório está pausado. Nenhum trabalho da IA pode começar até você retomar.',
+    chatPaused: 'O escritório está pausado. Retome para enviar mensagens.',
+    resume: 'Pausado. Retomar…',
+    resumeTitle: 'Retomar o escritório?',
+    pausedSince: (time) => `Pausado desde ${time}.`,
+    resumeHelp:
+      'Os funcionários podem responder de novo. Os pedidos interrompidos não recomeçam sozinhos.',
+    confirmResume: 'Sim, retomar',
+    approvals: 'Pedidos que aguardam sua aprovação',
+    waiting: (count) => `Pedidos que aguardam sua aprovação: ${count}`,
+    bell: (approvals, unread) =>
+      `Notificações, para aprovar: ${approvals}, não lidas: ${unread}`,
+    test: 'Teste',
+    approve: 'Aprovar…',
+    deny: 'Negar',
+    approveTitle: 'Aprovar exatamente isto?',
+    approveHelp:
+      'Sua decisão vale uma vez e só para estes detalhes. As ações externas ainda estão desligadas, então nada é enviado ou alterado.',
+    confirmApprove: 'Sim, aprovar uma vez',
+    expires: (time) => `Expira às ${time}`,
+    tryApproval: 'Testar uma aprovação',
+    tryApprovalHelp: 'Cria um pedido de teste. Nada é enviado.',
+    tools: {
+      'email.send': 'Enviar um e-mail',
+      'file.delete': 'Excluir um arquivo',
+      'file.read': 'Ler um arquivo protegido',
+      'repository.publish': 'Publicar código',
+    },
+    fields: {
+      to: 'Para',
+      subject: 'Assunto',
+      body: 'Texto',
+      area: 'Área',
+      path: 'Arquivo',
+      repository: 'Repositório',
+      commit: 'Versão',
+    },
+    problems: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable:
+        'O backend não confirmou isto. Verifique o status e tente novamente.',
+      outdated: 'Isto mudou nesse meio-tempo. Verifique de novo.',
+      paused: 'O escritório está pausado.',
+    },
+  },
+
+  agentStates: {
+    available: 'Disponível',
+    queued: 'Na fila',
+    thinking: 'Pensando',
+    working: 'Trabalhando',
+    completed: 'Concluído',
+    paused: 'Pausado',
+    cancelled: 'Cancelado',
+    error: 'Erro',
   },
 
   team: {
@@ -376,6 +445,8 @@ export const ptBR: Messages = {
     'backend-restored': 'Conexão com o backend restabelecida',
     'view-unavailable': 'Visualização 3D indisponível',
     'characters-unavailable': 'Não foi possível carregar os personagens',
+    'office-paused': 'Você pausou o escritório. Todo o trabalho da IA parou',
+    'office-resumed': 'Você retomou o escritório',
     'demo-approval': 'Um funcionário pede sua aprovação.',
     'demo-completed': 'Uma tarefa foi concluída.',
     'demo-failed': 'Uma tarefa falhou.',
@@ -387,6 +458,11 @@ export const ptBR: Messages = {
     'request-answered': (name) => `${name} respondeu`,
     'request-cancelled': (name) => `O pedido para ${name} foi cancelado`,
     'request-failed': (name) => `${name} não conseguiu responder.`,
+    'approval-requested': (name) => `${name} pede sua aprovação`,
+    'approval-approved': (name) => `Você aprovou um pedido de ${name}`,
+    'approval-denied': (name) => `Você negou um pedido de ${name}`,
+    'approval-expired': (name) => `Um pedido de ${name} expirou`,
+    'approval-cancelled': (name) => `Um pedido de ${name} foi retirado`,
   },
 
   notifications: {
@@ -397,7 +473,7 @@ export const ptBR: Messages = {
     read: 'Lida',
     clear: 'Limpar',
     empty:
-      'Nenhuma notificação. Problemas com o backend ou com a visualização 3D aparecerão aqui.',
+      'Nenhuma notificação. Pedidos de aprovação e problemas aparecerão aqui.',
     showExamples: 'Mostrar exemplos',
     examplesHelp: 'Três avisos de demonstração.',
   },

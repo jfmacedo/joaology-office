@@ -82,7 +82,25 @@ Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 
 This changes one control of P12 A: closing the page stops the model after 30 seconds instead of at once, so that a reload doesn't lose the queue.
 
-**Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. Approvals can be required but not given until P13. Gateway decisions are not recorded yet.
+## Controls built in P13 A
+
+| Risk | Control |
+|---|---|
+| T10 (SEC08) | The emergency pause closes the connection to the model, empties the queue and refuses new requests in the API and again in the queue. It survives a restart. A damaged pause file means paused. |
+| T07 (SEC09) | A decision fits one request and its exact digest, counts once and only within 60 minutes. A pause or signing out withdraws open requests. |
+| T01, T02 | The gateway decides before a request exists, so an approval never widens a permission. Agents can neither approve nor resume. Details appear as plain text. |
+| T09 | Every control needs the CEO's session, a trusted origin and the CSRF token. Resuming and approving need a confirmation. |
+| T08 | The activity says who asked and what was decided, never the details. |
+
+**Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 A, and all tools stay off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
+
+## Controls built in P13 B
+
+| Risk | Control |
+|---|---|
+| T09 | The states use the existing live connection, with the same checks of session and origin. The interface refuses malformed messages, and ignores anything that arrives after the connection has ended. |
+| T08 | A state names an employee, one of eight words and a short problem code, never words of a conversation. Signing out forgets the results. |
+| T01, T02 | The backend derives states from its own records. Text from a model can't set a state, and a state gives no permission. |
 
 ## Residual risks
 
@@ -91,6 +109,7 @@ These remain even if every planned control works:
 - Malware or another user with access to the Mac. Programs in the owner's account can read the database and reset the password.
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
+- The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.
 - Incorrect or invented model output.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.

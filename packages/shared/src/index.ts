@@ -27,8 +27,13 @@ export { INITIAL_TEAM } from './initialTeam.ts';
 export {
   isLiveEvent,
   QUEUE_CANCEL_PATH,
+  type Activity,
   type AgentActivity,
   type AgentEvent,
+  type ApprovalActivity,
+  type ApprovalEvent,
+  type ControlActivity,
+  type ControlEvent,
   type LiveEvent,
   type Queue,
   type QueueEntry,
@@ -49,6 +54,24 @@ export {
   type ApiErrorCode,
   type SessionState,
 } from './session.ts';
+export {
+  AGENT_STATES,
+  isAgentStates,
+  type AgentState,
+  type AgentStates,
+  type AgentStatus,
+} from './agentStates.ts';
+export {
+  APPROVAL_DECISIONS,
+  APPROVAL_MINUTES,
+  APPROVALS_PATH,
+  isControl,
+  PAUSE_PATH,
+  RESUME_PATH,
+  type ApprovalDecision,
+  type ApprovalRequest,
+  type Control,
+} from './supervision.ts';
 export {
   findTeamProblems,
   type Ceo,

@@ -1,10 +1,9 @@
 import { enGB } from '../../../i18n/en-GB.ts';
-import { INITIAL_TEAM } from '@office/shared';
 import { Object3D, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { WALK_SPEED } from '../../movement.ts';
-import { AVATARS, currentPlace, officeAvatars } from '../avatars.ts';
+import { AVATARS } from '../avatars.ts';
 import sharedFile from '../characters.glb?inline';
 import { readCharacters, type CharacterModel } from '../models.ts';
 import { Animator, FADE } from './animator.ts';
@@ -13,7 +12,6 @@ import {
   ANIMATION_STATES,
   currentState,
   isAnimationState,
-  isSeated,
   type AnimationState,
 } from './states.ts';
 
@@ -99,36 +97,6 @@ describe('animation states', () => {
     expect(new Set(Object.values(enGB.animations)).size).toBe(
       ANIMATION_STATES.length,
     );
-  });
-});
-
-describe('places in the animation demo', () => {
-  const ceoPlace = { x: 1, z: 2, heading: 30 };
-
-  it('never moves the CEO', () => {
-    const ceo = AVATARS.find(({ controlledByOwner }) => controlledByOwner)!;
-    for (const state of ANIMATION_STATES) {
-      expect(currentPlace(ceo, ceoPlace, state)).toBe(ceoPlace);
-    }
-  });
-
-  it('puts employees on their chairs only for seated states', () => {
-    const employees = officeAvatars(INITIAL_TEAM).filter(
-      ({ controlledByOwner }) => !controlledByOwner,
-    );
-    expect(employees).toHaveLength(7);
-    for (const avatar of employees) {
-      for (const state of ANIMATION_STATES) {
-        expect(currentPlace(avatar, ceoPlace, state)).toBe(
-          isSeated(state) ? avatar.seat[state] : avatar.place,
-        );
-      }
-      const { sitting, typing } = avatar.seat;
-      expect(typing.heading).toBe(sitting.heading);
-      expect(
-        Math.hypot(typing.x - sitting.x, typing.z - sitting.z),
-      ).toBeLessThanOrEqual(0.181);
-    }
   });
 });
 

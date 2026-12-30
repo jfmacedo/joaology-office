@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { EVENTS_PATH, LOGOUT_PATH } from '@office/shared';
+import { EVENTS_PATH, INITIAL_TEAM, LOGOUT_PATH } from '@office/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { SESSION_LENGTH } from '../auth/auth.ts';
@@ -36,7 +36,16 @@ async function connected() {
   const [data] = (await once(socket, 'message')) as [Buffer];
   expect(JSON.parse(data.toString())).toEqual({
     type: 'snapshot',
+    control: { paused: false },
     queue: [],
+    states: {
+      revision: 1,
+      agents: INITIAL_TEAM.employees.map(({ id }) => ({
+        agentId: id,
+        state: 'available',
+      })),
+    },
+    approvals: [],
     activity: [],
   });
   return socket;

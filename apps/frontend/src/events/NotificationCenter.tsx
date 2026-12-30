@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { usePreference } from '../config/usePreference.ts';
 import { useI18n } from '../i18n/I18n.ts';
+import { useApprovals, useControl } from '../live/liveStore.ts';
+import { requestTestApproval } from '../services/supervision.ts';
+import { ApprovalList } from '../supervision/ApprovalList.tsx';
+import { useSupervision } from '../supervision/useSupervision.ts';
 import { Count, EventTime, LevelIcon } from './EventParts.tsx';
 import { eventStore, type Notice } from './eventStore.ts';
 import { useEvents } from './useEvents.ts';
@@ -14,7 +18,10 @@ export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
+  const approvals = useApprovals()?.length ?? 0;
   const unread = notices.filter(({ read }) => !read).length;
+  /** An approval counts until it is decided. */
+  const waiting = unread + approvals;
 
   useEffect(() => {
     if (!open) return;
@@ -43,9 +50,14 @@ export function NotificationCenter() {
         type="button"
         className="icon-button"
         aria-label={
-          unread > 0
-            ? t.notifications.unread(format.number(unread))
-            : t.notifications.title
+          approvals > 0
+            ? t.supervision.bell(
+                format.number(approvals),
+                format.number(unread),
+              )
+            : unread > 0
+              ? t.notifications.unread(format.number(unread))
+              : t.notifications.title
         }
         title={t.notifications.title}
         aria-expanded={open}
@@ -55,12 +67,15 @@ export function NotificationCenter() {
         }}
       >
         <Icon name="bell" />
-        {showCount && unread > 0 && (
+        {showCount && waiting > 0 && (
           <span className="unread-count" aria-hidden="true">
-            {unread > 9 ? '9+' : unread}
+            {waiting > 9 ? '9+' : waiting}
           </span>
         )}
       </button>
+      <p className="visually-hidden" role="status">
+        {approvals > 0 && t.supervision.waiting(format.number(approvals))}
+      </p>
       <section
         id="notifications"
         className="notification-list"
@@ -80,6 +95,9 @@ interface NoticeListProps {
 
 export function NoticeList({ notices, unread }: NoticeListProps) {
   const { t } = useI18n();
+  const approvals = useApprovals() ?? [];
+  const paused = useControl()?.paused === true;
+  const { busy, failure, send } = useSupervision();
   return (
     <>
       <div className="notification-header">
@@ -99,7 +117,8 @@ export function NoticeList({ notices, unread }: NoticeListProps) {
           {t.notifications.clear}
         </button>
       </div>
-      {notices.length === 0 ? (
+      <ApprovalList requests={approvals} />
+      {notices.length === 0 && approvals.length === 0 ? (
         <p className="empty">{t.notifications.empty}</p>
       ) : (
         <ul>
@@ -135,6 +154,22 @@ export function NoticeList({ notices, unread }: NoticeListProps) {
           {t.notifications.showExamples}
         </button>
         <span className="secondary">{t.notifications.examplesHelp}</span>
+      </div>
+      <div className="notification-footer">
+        <button
+          type="button"
+          disabled={busy || paused}
+          onClick={() => {
+            void send(requestTestApproval);
+          }}
+        >
+          {t.supervision.tryApproval}
+        </button>
+        <span className="secondary" role={failure ? 'alert' : undefined}>
+          {failure
+            ? t.supervision.problems[failure]
+            : t.supervision.tryApprovalHelp}
+        </span>
       </div>
     </>
   );

@@ -13,8 +13,8 @@ import { footprint, WALLS } from './walls.ts';
 export const BODY_RADIUS = 0.3;
 
 /**
- * The real office: all walls, including glass, and all furniture. Employees
- * keep their standing places, also while the animation demo seats them.
+ * The real office: all walls, including glass, and all furniture. The
+ * employees' standing places stay reserved while they are at their desks.
  */
 export const OFFICE_SPACE = new Space({
   width: OFFICE_WIDTH,

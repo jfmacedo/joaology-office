@@ -170,6 +170,7 @@ export const enGB = {
       disabled: 'AI is switched off in the settings file.',
       failed: 'The answer was interrupted or could not be read.',
       model_missing: 'The chosen AI model is not installed.',
+      paused: 'Stopped by the emergency pause.',
       timeout: 'The answer took too long and was stopped.',
       queue_full: 'Too many requests are waiting. Try again later.',
       too_long: 'This is too long for the model. Shorten your message.',
@@ -189,6 +190,75 @@ export const enGB = {
     failed: 'The backend did not answer. Try again.',
     unavailable: 'The AI service does not answer.',
     workingHelp: 'Employees who are being answered by the AI now',
+    activeHelp: 'Employees with a request, waiting or being answered',
+    availableHelp: 'Employees who are free for a request',
+  },
+
+  /** The CEO's controls: the emergency pause and approvals. */
+  supervision: {
+    pause: 'Emergency pause',
+    pauseShort: 'Pause',
+    pauseHelp: 'Emergency pause: stops all AI work at once',
+    paused: 'Paused',
+    running: 'Running',
+    runningHelp: 'The AI may work when you ask it to',
+    pausedHelp: 'The office is paused. No AI work can start until you resume.',
+    chatPaused: 'The office is paused. Resume it to send messages.',
+    resume: 'Paused. Resume…',
+    resumeTitle: 'Resume the office?',
+    pausedSince: (time: string) => `Paused since ${time}.`,
+    resumeHelp:
+      'Employees can answer again. Requests that were stopped do not start again by themselves.',
+    confirmResume: 'Yes, resume',
+    approvals: 'Requests that wait for your approval',
+    waiting: (count: string) =>
+      `Requests that wait for your approval: ${count}`,
+    bell: (approvals: string, unread: string) =>
+      `Notifications, ${approvals} to approve, ${unread} unread`,
+    test: 'Test',
+    approve: 'Approve…',
+    deny: 'Deny',
+    approveTitle: 'Approve exactly this?',
+    approveHelp:
+      'Your decision counts once and only for these details. External actions are still switched off, so nothing is sent or changed.',
+    confirmApprove: 'Yes, approve once',
+    expires: (time: string) => `Expires at ${time}`,
+    tryApproval: 'Try an approval',
+    tryApprovalHelp: 'Creates a test request. Nothing is sent.',
+    tools: {
+      'email.send': 'Send an email',
+      'file.delete': 'Delete a file',
+      'file.read': 'Read a protected file',
+      'repository.publish': 'Publish code',
+    } as Readonly<Record<string, string>>,
+    fields: {
+      to: 'To',
+      subject: 'Subject',
+      body: 'Text',
+      area: 'Area',
+      path: 'File',
+      repository: 'Repository',
+      commit: 'Version',
+    } as Readonly<Record<string, string>>,
+    problems: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable:
+        'The backend did not confirm this. Check the status and try again.',
+      outdated: 'This has changed meanwhile. Check it again.',
+      paused: 'The office is paused.',
+    },
+  },
+
+  /** The state of an employee, as the backend reports it. */
+  agentStates: {
+    available: 'Available',
+    queued: 'Queued',
+    thinking: 'Thinking',
+    working: 'Working',
+    completed: 'Completed',
+    paused: 'Paused',
+    cancelled: 'Cancelled',
+    error: 'Error',
   },
 
   team: {
@@ -378,6 +448,8 @@ export const enGB = {
     'backend-restored': 'Backend connection restored',
     'view-unavailable': '3D view unavailable',
     'characters-unavailable': 'The characters could not be loaded',
+    'office-paused': 'You paused the office. All AI work was stopped',
+    'office-resumed': 'You resumed the office',
     'demo-approval': 'An employee asks for your approval.',
     'demo-completed': 'A task is completed.',
     'demo-failed': 'A task has failed.',
@@ -391,6 +463,13 @@ export const enGB = {
     'request-cancelled': (name: string) =>
       `The request to ${name} was cancelled`,
     'request-failed': (name: string) => `${name} could not answer.`,
+    'approval-requested': (name: string) => `${name} asks for your approval`,
+    'approval-approved': (name: string) =>
+      `You approved a request from ${name}`,
+    'approval-denied': (name: string) => `You denied a request from ${name}`,
+    'approval-expired': (name: string) => `A request from ${name} has expired`,
+    'approval-cancelled': (name: string) =>
+      `A request from ${name} was withdrawn`,
   },
 
   notifications: {
@@ -400,8 +479,7 @@ export const enGB = {
     markRead: 'Mark as read',
     read: 'Read',
     clear: 'Clear',
-    empty:
-      'No notifications. Problems with the backend or the 3D view will appear here.',
+    empty: 'No notifications. Approval requests and problems will appear here.',
     showExamples: 'Show examples',
     examplesHelp: 'Adds three labelled demo notices.',
   },

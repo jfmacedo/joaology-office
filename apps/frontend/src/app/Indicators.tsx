@@ -1,12 +1,12 @@
-import { INITIAL_TEAM } from '@office/shared';
+import { INITIAL_TEAM, type AgentState } from '@office/shared';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
-import { useQueue } from '../live/liveStore.ts';
+import { useAgentStates, useApprovals, useControl } from '../live/liveStore.ts';
 import { Icon, type IconName } from './Icon.tsx';
 
 const EMPLOYEES = INITIAL_TEAM.employees.filter(({ active }) => active).length;
 
-/** Only `working` is measured. The others may not show a value yet. */
+/** Those without a value below may not show one yet. */
 const ITEMS = [
   ['chip', 'activeAgents'],
   ['activity', 'working'],
@@ -24,8 +24,41 @@ const ITEMS = [
 export function Indicators() {
   const { t, format } = useI18n();
   const teamSize = t.indicators.teamSize(format.number(EMPLOYEES));
-  const queue = useQueue();
-  const working = queue?.filter(({ state }) => state !== 'waiting').length;
+  const agents = useAgentStates();
+  const count = (...states: readonly AgentState[]) =>
+    format.number(
+      agents?.filter(({ state }) => states.includes(state)).length ?? 0,
+    );
+  const approvals = useApprovals()?.length;
+  const control = useControl();
+  const paused = control?.paused;
+  const measured: Partial<
+    Record<keyof Messages['indicators'], { value: string; help: string }>
+  > = {
+    ...(agents && {
+      activeAgents: {
+        value: count('queued', 'thinking', 'working'),
+        help: t.queue.activeHelp,
+      },
+      working: {
+        value: count('thinking', 'working'),
+        help: t.queue.workingHelp,
+      },
+      available: { value: count('available'), help: t.queue.availableHelp },
+    }),
+    ...(approvals !== undefined && {
+      approvals: {
+        value: format.number(approvals),
+        help: t.supervision.approvals,
+      },
+    }),
+    ...(paused !== undefined && {
+      system: {
+        value: paused ? t.supervision.paused : t.supervision.running,
+        help: paused ? t.supervision.pausedHelp : t.supervision.runningHelp,
+      },
+    }),
+  };
   return (
     <dl className="indicators" aria-label={t.indicators.label}>
       <div title={teamSize}>
@@ -39,13 +72,13 @@ export function Indicators() {
         </dd>
       </div>
       {ITEMS.map(([icon, id]) => {
-        const value = id === 'working' ? working : undefined;
-        const known = value !== undefined;
+        const known = measured[id];
         return (
           <div
             key={id}
             data-unavailable={known ? undefined : true}
-            title={known ? t.queue.workingHelp : t.notAvailable}
+            data-paused={id === 'system' && paused ? true : undefined}
+            title={known?.help ?? t.notAvailable}
           >
             <dt>
               <Icon name={icon} />
@@ -53,7 +86,7 @@ export function Indicators() {
             </dt>
             <dd>
               {known ? (
-                format.number(value)
+                known.value
               ) : (
                 <>
                   <span aria-hidden="true">—</span>

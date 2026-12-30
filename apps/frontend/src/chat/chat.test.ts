@@ -325,6 +325,10 @@ describe('chat panel', () => {
     expect(render({ failure: 'unreachable' })).toContain(
       'The backend did not answer',
     );
+    // Refused by a pause that is over. The message must not stay.
+    expect(render({ failure: 'paused' })).toContain(
+      '<div role="alert" class="problem"></div>',
+    );
   });
 
   it('labels invented and remote answers', () => {

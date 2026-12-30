@@ -1,12 +1,14 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, type RefObject } from 'react';
 import { Vector3 } from 'three';
+import { useAgentStates } from '../../live/liveStore.ts';
+import { StateSign } from '../../live/WorkStatus.tsx';
 import { teamIn } from '../../i18n/content.ts';
 import { useI18n } from '../../i18n/I18n.ts';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
 import type { StandingPlace } from '../workstations.ts';
-import { isSeated, type AnimationState } from './animation/states.ts';
-import { AVATARS, currentPlace } from './avatars.ts';
+import { AVATARS } from './avatars.ts';
+import type { Staff } from './staff.ts';
 
 /** Just above the tallest character. */
 const TAG_HEIGHT = 2;
@@ -21,24 +23,33 @@ interface NameTagsProps {
 
 /** Names over the canvas. Screen readers get them from the directory. */
 export function NameTags({ tagsRef, selectedId, showNames }: NameTagsProps) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
+  const states = useAgentStates();
   const { ceo, employees } = teamIn(locale);
   return (
     <div ref={tagsRef} className="name-tags" aria-hidden="true">
       {AVATARS.map(({ personId, displayName, accent }) => {
         const selected = personId === selectedId;
+        const state = states?.find(
+          ({ agentId }) => agentId === personId,
+        )?.state;
+        const named = selected || showNames;
         const role = [ceo, ...employees].find(
           ({ id }) => id === personId,
         )?.role;
         return (
           <span
             key={personId}
-            hidden={!selected && !showNames}
+            // Whoever is only free needs no sign over the head.
+            hidden={!named && (!state || state === 'available')}
+            data-named={named}
             data-selected={selected}
             style={{ borderColor: accent }}
           >
-            <strong>{displayName}</strong>
+            {state && <StateSign state={state} />}
+            {named && <strong>{displayName}</strong>}
             {selected && role && ` ${role}`}
+            {selected && state && ` · ${t.agentStates[state]}`}
           </span>
         );
       })}
@@ -50,7 +61,7 @@ const point = new Vector3();
 
 interface NameTagTrackerProps extends NameTagsProps {
   ceoRef: RefObject<StandingPlace>;
-  demo: AnimationState;
+  staff: Staff;
 }
 
 /**
@@ -62,22 +73,24 @@ export function NameTagTracker({
   selectedId,
   showNames,
   ceoRef,
-  demo,
+  staff,
 }: NameTagTrackerProps) {
   const invalidate = useThree((state) => state.invalidate);
+  const states = useAgentStates();
   useEffect(() => {
     invalidate();
-  }, [selectedId, showNames, invalidate]);
+  }, [selectedId, showNames, states, invalidate]);
   useFrame(({ camera, size }) => {
     const tags = tagsRef.current;
-    if (!tags || (!showNames && selectedId === null)) return;
+    if (!tags) return;
     camera.updateMatrixWorld();
     AVATARS.forEach((avatar, index) => {
       const tag = tags.children[index] as HTMLElement;
       if (tag.hidden) return;
-      const { x, z } = currentPlace(avatar, ceoRef.current, demo);
-      const seated = isSeated(demo) && !avatar.controlledByOwner;
-      const height = seated ? SEATED_TAG_HEIGHT : TAG_HEIGHT;
+      const view = staff.viewOf(avatar.personId);
+      const { x, z } = view?.place ?? ceoRef.current;
+      const height =
+        TAG_HEIGHT + (SEATED_TAG_HEIGHT - TAG_HEIGHT) * (view?.seated ?? 0);
       point.set(x - OFFICE_WIDTH / 2, height, z - OFFICE_DEPTH / 2);
       point.project(camera);
       const left = ((point.x + 1) / 2) * size.width;

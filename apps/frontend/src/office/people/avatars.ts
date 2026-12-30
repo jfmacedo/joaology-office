@@ -8,11 +8,7 @@ import {
   type StandingPlace,
   type Workstation,
 } from '../workstations.ts';
-import {
-  isSeated,
-  TYPING_REACH,
-  type AnimationState,
-} from './animation/states.ts';
+import { TYPING_REACH } from './animation/states.ts';
 
 export interface Avatar {
   personId: string;
@@ -73,16 +69,3 @@ export function officeAvatars(team: Team): Avatar[] {
 }
 
 export const AVATARS: readonly Avatar[] = officeAvatars(INITIAL_TEAM);
-
-/**
- * Where someone is now. Only the CEO moves; everyone else stays in place. The
- * animation demo lets the employees use their chairs.
- */
-export function currentPlace(
-  avatar: Avatar,
-  ceo: StandingPlace,
-  demo: AnimationState = 'idle',
-): StandingPlace {
-  if (avatar.controlledByOwner) return ceo;
-  return isSeated(demo) ? avatar.seat[demo] : avatar.place;
-}

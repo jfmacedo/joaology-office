@@ -12,7 +12,8 @@ import {
   type Walker,
 } from './movement.ts';
 import { NO_MOVEMENT, type MovementInput } from './movementKeys.ts';
-import { AVATARS, currentPlace } from './people/avatars.ts';
+import { Staff } from './people/staff.ts';
+import { AVATARS } from './people/avatars.ts';
 
 const START: Walker = { x: 19, z: 15, heading: 0, facing: 0 };
 /** Looking north, as if standing at the main entrance. */
@@ -149,7 +150,8 @@ describe('office boundaries', () => {
 describe('who moves', () => {
   it('moves only the CEO, who starts inside the boundaries', () => {
     const moved = AVATARS.filter(
-      (avatar) => currentPlace(avatar, START) === START,
+      ({ personId, controlledByOwner }) =>
+        controlledByOwner && !new Staff().viewOf(personId),
     );
     expect(moved.map(({ personId }) => personId)).toEqual([
       AVATARS.find(({ controlledByOwner }) => controlledByOwner)!.personId,

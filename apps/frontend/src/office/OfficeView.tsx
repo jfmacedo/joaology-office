@@ -14,6 +14,7 @@ import { eventStore } from '../events/eventStore.ts';
 import { useFullscreen } from '../hooks/useFullscreen.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { useI18n } from '../i18n/I18n.ts';
+import { useControl } from '../live/liveStore.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import {
@@ -87,6 +88,10 @@ export const OfficeView = memo(function OfficeView({
   const [livelyChoice, setLivelyChoice] = usePreference('idleMovement');
   const lively = livelyChoice ?? !reducedMotion;
   const [demo, setDemo] = useState<AnimationState>('idle');
+  // An emergency pause also ends the preview. Otherwise people would seem to
+  // work again as soon as the office goes on.
+  const paused = useControl()?.paused === true;
+  if (paused && demo !== 'idle') setDemo('idle');
   const [charactersFailed, setCharactersFailed] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   const viewportRef = useRef<HTMLElement>(null);

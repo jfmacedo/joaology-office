@@ -5,14 +5,14 @@ import { AiInUse, ChatPanel } from '../chat/ChatPanel.tsx';
 import { useChat } from '../chat/useChat.ts';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
-import { useQueue, workOf } from '../live/liveStore.ts';
-import { workText } from '../live/WorkStatus.tsx';
+import { useAgentStatus } from '../live/liveStore.ts';
+import { StateLabel, useStateText } from '../live/WorkStatus.tsx';
 import { Portrait } from './Portrait.tsx';
 import { findPerson } from './roster.ts';
 
 type Item = readonly [IconName, keyof Messages['profile']];
 
-/** Only the current activity is reported. The others show no value yet. */
+/** Tasks and their history show no value yet. */
 const ACTIVITY: readonly Item[] = [
   ['clock', 'availability'],
   ['activity', 'currentActivity'],
@@ -38,13 +38,22 @@ function Unknown() {
   );
 }
 
-/** Live from the queue. Unknown while the connection is lost. */
+/** From the same state as everywhere else. Unknown while the connection is lost. */
 function CurrentActivity({ personId }: { personId: string }) {
-  const { t, format } = useI18n();
-  const queue = useQueue();
-  if (!queue) return <Unknown />;
-  const work = workOf(queue, personId);
-  return work ? workText(t, work, format.number) : t.queue.nothing;
+  const { t } = useI18n();
+  const status = useAgentStatus(personId);
+  const text = useStateText(status);
+  if (!status) return <Unknown />;
+  switch (status.state) {
+    case 'available':
+      return t.queue.nothing;
+    case 'thinking':
+      return t.queue.reading;
+    case 'working':
+      return t.queue.writing;
+    default:
+      return text;
+  }
 }
 
 export function EmployeeProfile({ selectedId }: { selectedId: string | null }) {
@@ -136,7 +145,9 @@ export function EmployeeProfile({ selectedId }: { selectedId: string | null }) {
                     {t.profile[id]}
                   </dt>
                   <dd>
-                    {id === 'currentActivity' ? (
+                    {id === 'availability' ? (
+                      <StateLabel personId={person.id} />
+                    ) : id === 'currentActivity' ? (
                       <CurrentActivity personId={person.id} />
                     ) : (
                       <Unknown />

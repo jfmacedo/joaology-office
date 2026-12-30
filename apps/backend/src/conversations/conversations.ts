@@ -138,7 +138,7 @@ export function createConversations(
     change(turn.state);
     if (turn.state === 'complete' || turn.state === 'cut_off') {
       live.record(agentId, 'request-answered');
-    } else if (turn.state === 'cancelled') {
+    } else if (turn.state === 'cancelled' || turn.state === 'paused') {
       live.record(agentId, 'request-cancelled');
     } else if (isAiProblem(turn.state)) {
       live.record(agentId, 'request-failed', turn.state);

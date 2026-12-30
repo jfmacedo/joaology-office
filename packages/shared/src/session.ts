@@ -28,6 +28,10 @@ export const API_ERRORS = [
   'invalid_setup_code',
   'not_authenticated',
   'not_found',
+  /** All AI work is stopped until the CEO resumes it. */
+  'office_paused',
+  /** It was already decided, has expired or was replaced. */
+  'outdated',
   'setup_required',
   'too_many_attempts',
   'weak_password',

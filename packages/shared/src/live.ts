@@ -1,5 +1,12 @@
+import { isAgentStates, type AgentStates } from './agentStates.ts';
 import { isAiProblem, type AiProblem } from './ai.ts';
 import { isChatEvent, type ChatEvent } from './chat.ts';
+import {
+  isApprovalRequest,
+  isControl,
+  type ApprovalRequest,
+  type Control,
+} from './supervision.ts';
 
 /**
  * What one employee's request to the AI is doing: in line, waiting for the
@@ -28,23 +35,64 @@ export const AGENT_EVENTS = [
 ] as const;
 export type AgentEvent = (typeof AGENT_EVENTS)[number];
 
-/** Something an employee really did. Never holds words of a conversation. */
-export interface AgentActivity {
+export const APPROVAL_EVENTS = [
+  'approval-requested',
+  'approval-approved',
+  'approval-denied',
+  'approval-expired',
+  'approval-cancelled',
+] as const;
+export type ApprovalEvent = (typeof APPROVAL_EVENTS)[number];
+
+export const CONTROL_EVENTS = ['office-paused', 'office-resumed'] as const;
+export type ControlEvent = (typeof CONTROL_EVENTS)[number];
+
+interface Happened {
   /** Unique, also after a restart of the backend. */
   id: string;
   /** Milliseconds since 1970. */
   at: number;
+}
+
+/** Something an employee really did. Never holds words of a conversation. */
+export interface AgentActivity extends Happened {
   agentId: string;
   event: AgentEvent;
   /** Only for `request-failed`. */
   problem?: AiProblem;
 }
 
+/** Without the details of the operation. */
+export interface ApprovalActivity extends Happened {
+  agentId: string;
+  event: ApprovalEvent;
+  /** The CEO only tried the controls. */
+  test: boolean;
+}
+
+/** What the CEO did with the whole office. */
+export interface ControlActivity extends Happened {
+  event: ControlEvent;
+}
+
+export type Activity = AgentActivity | ApprovalActivity | ControlActivity;
+
 /** One message of the WebSocket. The first one is the snapshot. */
 export type LiveEvent =
-  | { type: 'snapshot'; queue: Queue; activity: readonly AgentActivity[] }
+  | {
+      type: 'snapshot';
+      control: Control;
+      queue: Queue;
+      states: AgentStates;
+      approvals: readonly ApprovalRequest[];
+      activity: readonly Activity[];
+    }
+  | { type: 'control'; control: Control }
   | { type: 'queue'; queue: Queue }
-  | { type: 'activity'; activity: AgentActivity }
+  | { type: 'states'; states: AgentStates }
+  /** Everything that waits for the CEO now. */
+  | { type: 'approvals'; approvals: readonly ApprovalRequest[] }
+  | { type: 'activity'; activity: Activity }
   | { type: 'chat'; agentId: string; event: ChatEvent };
 
 type Unknown = Record<string, unknown>;
@@ -65,16 +113,28 @@ function isQueue(value: unknown): value is Queue {
   );
 }
 
-function isActivity(value: unknown): value is AgentActivity {
+function isActivity(value: unknown): value is Activity {
+  if (
+    !isObject(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.at !== 'number'
+  ) {
+    return false;
+  }
+  const { event } = value;
+  if (CONTROL_EVENTS.some((one) => one === event)) return true;
+  if (typeof value.agentId !== 'string') return false;
+  if (APPROVAL_EVENTS.some((one) => one === event)) {
+    return typeof value.test === 'boolean';
+  }
   return (
-    isObject(value) &&
-    typeof value.id === 'string' &&
-    typeof value.at === 'number' &&
-    typeof value.agentId === 'string' &&
-    AGENT_EVENTS.some((event) => event === value.event) &&
+    AGENT_EVENTS.some((one) => one === event) &&
     (value.problem === undefined || isAiProblem(value.problem))
   );
 }
+
+const areApprovals = (value: unknown): value is ApprovalRequest[] =>
+  Array.isArray(value) && value.every(isApprovalRequest);
 
 /** Validates an untrusted message before it is used. */
 export function isLiveEvent(value: unknown): value is LiveEvent {
@@ -82,10 +142,19 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
   switch (value.type) {
     case 'snapshot':
       return (
+        isControl(value.control) &&
         isQueue(value.queue) &&
+        isAgentStates(value.states) &&
+        areApprovals(value.approvals) &&
         Array.isArray(value.activity) &&
         value.activity.every(isActivity)
       );
+    case 'control':
+      return isControl(value.control);
+    case 'states':
+      return isAgentStates(value.states);
+    case 'approvals':
+      return areApprovals(value.approvals);
     case 'queue':
       return isQueue(value.queue);
     case 'activity':
