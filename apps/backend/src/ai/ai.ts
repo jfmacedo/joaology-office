@@ -121,12 +121,17 @@ export function createAi(
       );
     },
 
-    /** The state of the default model, without generating anything. */
-    async status(): Promise<AiStatus> {
+    /**
+     * The state of the default model, or of the one an agent uses. Generates
+     * nothing.
+     */
+    async status(agentId = ''): Promise<AiStatus> {
       if (!settings.enabled) return { status: 'disabled' };
-      const { provider, model } = find({ agentId: '' });
+      const { provider, model } = find({ agentId });
       const about = {
         provider: model.provider,
+        service: provider.service,
+        local: provider.local,
         model: model.name,
         simulated: provider.simulated,
       };
@@ -144,7 +149,7 @@ export function createAi(
     /** Rejects with an AiError if there is no complete answer. */
     async generate(job: AiJob): Promise<AiResult> {
       const { provider, model } = find(job);
-      // Waiting in line comes with the queue in P12.
+      // Waiting in line comes with the queue in P12 B.
       if (busy) throw new AiError('busy');
       busy = true;
       try {

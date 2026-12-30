@@ -302,6 +302,14 @@ All three answers were as expected, and cancelling a running answer worked. macO
 - After several minutes of generating, macOS limited the CPU to 62% of its speed. It recovered afterwards.
 - Changing from one employee to another took up to 6.4 s for a prompt of 237 tokens, and 0.3 to 0.6 s when Ollama still remembered it.
 
+## Conversations
+
+Measured on 30 December 2026 with `qwen3:4b-instruct`, short questions and the real instructions:
+
+- The first word usually came after 2 to 7 seconds. Short answers took 7 to 30 seconds in total, and whole plans or code up to 77.
+- Stopping took about 0.1 seconds.
+- The 3D view stayed at 60 FPS while an answer was written, with no frame longer than 17 ms.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

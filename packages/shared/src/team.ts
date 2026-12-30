@@ -21,6 +21,8 @@ export interface Employee {
   /** The 3D character, by its name in the character file. */
   avatarId: string;
   responsibilities: readonly string[];
+  /** Languages to learn with this employee, as ISO 639 codes. */
+  teaches?: readonly string[];
   active: boolean;
 }
 

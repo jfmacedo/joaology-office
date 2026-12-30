@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton, the application frame with its navigation, a 3D preview of the furnished office with its characters, the team's profile data, the CEO's sign-in, the permission gateway and the connection to a local AI model exist.
+**Status:** planned design. Only the workspace skeleton, the application frame with its navigation, a 3D preview of the furnished office with its characters, the team's profile data, the CEO's sign-in, the permission gateway, the connection to a local AI model and conversations with single employees exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -56,7 +56,8 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. Today it receives backend changes and 3D failures. It can be replaced by backend events in P13. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14.
-- **Profile:** shows only the approved team data. Activity, availability, tasks and the AI model show an em dash, and all actions are marked as planned.
+- **Profile:** shows only the approved team data. It names the AI model in use. Activity, availability and tasks show an em dash, and all actions except the conversation are marked as planned.
+- **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. Answers become text, bold text or code, never HTML, links or pictures.
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
 - **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.
 - **Focus Mode:** hides everything except the 3D view and its toolbar. A button or Escape ends it, and so does opening another page or losing the 3D view.
@@ -90,19 +91,24 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `POST /api/auth/setup` | Choose the password, with the code from the terminal |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Sign in and out |
 | `GET /api/ai` | Whether the AI is ready, disabled or has a problem |
+| `GET /api/conversations/:agentId` | The conversation with one employee, and the state of the AI |
+| `POST /api/conversations/:agentId/messages` | Ask, and receive the answer line by line while it is written |
+| `POST /api/conversations/:agentId/stop` | Stop the answer |
+| `DELETE /api/conversations/:agentId` | Delete the conversation |
 | `/api/events` | WebSocket for live events |
 
 ## AI models
 
-The code is in `apps/backend/src/ai`. Agents have no chat yet: that is P12.
+The code is in `apps/backend/src/ai`. [Conversations](#conversations) use it.
 
-- **One way in:** `ai.ts` chooses the model, runs one generation at a time, and ends it after 5 minutes or when it is cancelled. A second request gets `busy` until the queue exists.
+- **One way in:** `ai.ts` chooses the model, runs one generation at a time, and ends it after 5 minutes or when it is cancelled. A second request gets `busy` until the queue exists (P12 B).
 - **Providers:** `provider.ts` describes what every provider must do. `ollama.ts` runs real local models. `mock.ts` gives invented answers for tests, and every one is labelled.
 - **Local only:** the address must be `127.0.0.1` or `[::1]`, without anything else in it. Redirects are refused. So are Ollama's cloud models, by their name, their entry in the list of models and their answers.
 - **No replacement:** a problem is reported as `disabled`, `unavailable`, `model_missing`, `cloud_model`, `too_long`, `busy`, `timeout`, `cancelled` or `failed`. No other model or provider is tried.
 - **Limits:** 4,096 tokens for the prompt and answer together, and 1,024 for the answer. A prompt that is too long is an error and is never shortened silently.
 - **Untrusted answers:** they are only text. Using a tool still needs the [gateway](#security-gateway), where no tool is enabled.
-- **Privacy:** prompts and answers are neither stored nor logged.
+- **Privacy:** prompts and answers are never logged, and this part does not store them.
+- **Shown to the owner:** the status names the service, the model and whether it runs on this computer.
 - **Office and Ollama are separate programs.** The backend never starts or stops Ollama, and the office works without it.
 
 ### Choosing models
@@ -136,6 +142,19 @@ Neither is built, and the settings refuse both today. The provider interface fit
 - **Stays the same:** agents, the choice of model per agent and task, one generation at a time, cancelling, the time limit and the gateway.
 - **Has to be added:** an adapter with a fixed official address, its type and model names in `settings.ts`, protected storage for the credentials, and problems such as a refused sign-in, a usage limit or a declined answer.
 - **Has to be decided first:** the owner's approval, the sign-in method and what may leave this computer, as in [OD-16](../roadmap/OPEN_DECISIONS.md#od-16-ai-providers-subscriptions-and-costs).
+
+## Conversations
+
+`agents/instructions.ts` holds the instructions of the seven employees, and `conversations/conversations.ts` holds what was said.
+
+- **Instructions** are found by the employee's stable ID. Rules for everyone come first: write complete drafts at once, name assumptions, and never claim an action. Because this part is the same, Ollama remembers it and changing employees stays quick. Then come the role, personality, expertise and way of working. Increase `INSTRUCTIONS_VERSION` with every change.
+- **Reminders:** a small model forgets rules in a long text, so the backend adds a short reminder to the message for the model only. It gives the language of the answer and the dates of named days. When a message asks for an action or for current facts, it adds that the employee cannot do that. `language.ts`, `dates.ts` and `requests.ts` find this with word lists in code. A wrong guess changes the wording of an answer and never what is allowed.
+- **Languages:** the answer follows the CEO's message, not the interface. A message without a clear language, such as "ok", keeps the one used before. The interface language counts only for the first message. Charlotte also teaches English, French, Czech and Spanish, listed as `teaches` in the team data, and explains in the CEO's English or Portuguese.
+- **No powers:** instructions are only words. An answer is shown and never reaches the gateway.
+- **Separate:** each employee sees only the own conversation.
+- **Memory only:** conversations end at sign-out or when the backend stops. Saving them needs a decision about encryption first (OD-02, P14).
+- **Length:** at most 4,000 characters for a message and 768 tokens for an answer. When the history passes 6,000 characters, only about the last 2,000 are kept for the model, and a line in the chat shows where it still reads.
+- **Stopping:** the stop button, deleting the conversation, signing out and closing the page all stop the model.
 
 ## Security gateway
 

@@ -1,6 +1,6 @@
 import { use, useState, type ReactNode } from 'react';
 import { usePanelOpen, type PanelName } from '../app/usePanelOpen.ts';
-import { SignOutContext } from '../auth/useSession.ts';
+import { SessionContext } from '../auth/useSession.ts';
 import { MOTIONS, preferences, SETTINGS } from '../config/preferences.ts';
 import { usePreference } from '../config/usePreference.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
@@ -197,7 +197,7 @@ function PanelCheck({
 
 function Account() {
   const { t } = useI18n();
-  const signOut = use(SignOutContext);
+  const { signOut } = use(SessionContext);
   const [failed, setFailed] = useState(false);
   return (
     <section className="card restore" aria-label={t.settings.account}>

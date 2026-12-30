@@ -5,6 +5,8 @@ export const MOCK_LABEL = '[Mock answer, not from an AI model]';
 /** Invented answers for tests. Always the same, and always labelled. */
 export function createMock(): AiProvider {
   return {
+    service: 'Mock',
+    local: true,
     simulated: true,
 
     check() {

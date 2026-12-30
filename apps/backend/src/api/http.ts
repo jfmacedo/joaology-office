@@ -1,0 +1,49 @@
+import type { ApiError, ApiErrorCode } from '@office/shared';
+import type { Request, Response } from 'express';
+
+const STATUS: Record<ApiErrorCode, number> = {
+  already_set_up: 409,
+  csrf_failed: 403,
+  forbidden_origin: 403,
+  internal_error: 500,
+  invalid_password: 401,
+  invalid_request: 400,
+  invalid_setup_code: 401,
+  not_authenticated: 401,
+  not_found: 404,
+  setup_required: 409,
+  too_many_attempts: 429,
+  weak_password: 400,
+};
+
+/** Long enough for any password, and too short to slow the server down. */
+const LONGEST_TEXT = 1_000;
+
+export function fail(response: Response, { error, retryAfter }: ApiError) {
+  if (retryAfter !== undefined) response.set('Retry-After', `${retryAfter}`);
+  const body: ApiError = {
+    error,
+    ...(retryAfter !== undefined && { retryAfter }),
+  };
+  response.status(STATUS[error]).json(body);
+}
+
+/** The named texts of a JSON body, or undefined if it holds anything else. */
+export function readTexts<Name extends string>(
+  { body }: Request,
+  names: readonly Name[],
+  longest = LONGEST_TEXT,
+): Record<Name, string> | undefined {
+  const given = body as unknown;
+  if (typeof given !== 'object' || given === null) return undefined;
+  const entries = Object.entries(given);
+  const valid =
+    entries.length === names.length &&
+    entries.every(
+      ([name, value]) =>
+        names.some((expected) => expected === name) &&
+        typeof value === 'string' &&
+        value.length <= longest,
+    );
+  return valid ? (given as Record<Name, string>) : undefined;
+}

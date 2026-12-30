@@ -165,6 +165,7 @@ export const INITIAL_TEAM: Team = {
         'Plan vocabulary and spaced review',
         'Explain cultural context',
       ],
+      teaches: ['en', 'fr', 'cs', 'es'],
       active: true,
     },
   ],

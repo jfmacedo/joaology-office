@@ -955,6 +955,8 @@ td {
 }
 
 .panel-body:not([hidden]) {
+  /* Also holds hidden labels, which would make the page scroll. */
+  position: relative;
   flex: 1;
   min-height: 0;
   padding: 0 0.75rem 0.75rem;
@@ -1571,6 +1573,266 @@ time {
   box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
   font-size: 0.875rem;
   transform: translateX(-50%);
+}
+
+/* Conversations */
+
+.view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+
+.view-switch button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.facts .ai-model {
+  text-align: right;
+}
+
+.ai-model .secondary,
+.chat-ai .secondary {
+  display: block;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+/* Only the messages scroll, so the field to write in is always visible. */
+.panel-body:has(> .profile-chat) {
+  display: flex;
+}
+
+.profile-chat,
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.chat {
+  min-height: 21rem;
+}
+
+.chat-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.chat-header > div {
+  flex: 1;
+  min-width: 6rem;
+}
+
+.chat-header h3 {
+  font-size: 1rem;
+}
+
+.chat-header .secondary {
+  font-size: 0.75rem;
+}
+
+.chat-confirm {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.chat-ai {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.chat-ai .icon {
+  color: var(--error);
+}
+
+.chat-ai[data-status='ready'] .icon {
+  color: var(--success);
+}
+
+.chat-list {
+  position: relative;
+  flex: 1;
+  min-height: 6rem;
+  padding: 0.25rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.chat-list ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+}
+
+.chat-list .empty {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.practice span {
+  width: 100%;
+}
+
+.practice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  justify-content: center;
+}
+
+.bubble {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  justify-self: start;
+  max-width: 95%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  border-bottom-left-radius: 0.2rem;
+  background: var(--control);
+  font-size: 0.875rem;
+}
+
+.bubble[data-from='ceo'] {
+  justify-self: end;
+  border-color: var(--accent-fill);
+  border-radius: 0.75rem;
+  border-bottom-right-radius: 0.2rem;
+  color: var(--on-accent);
+  background: var(--accent-fill);
+}
+
+.bubble p {
+  white-space: pre-wrap;
+}
+
+.bubble pre {
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--background);
+  overflow-x: auto;
+}
+
+.bubble code {
+  font-size: 0.8125rem;
+}
+
+.chat-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.chat-note[data-problem='true'] {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--error);
+  color: var(--text);
+}
+
+.chat-note button {
+  padding: 0.15rem 0.55rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.chat-divider {
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--border);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.dots {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.dots i {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.dots:not([data-still='true']) i {
+  /* In steps, because smooth fading would be drawn 60 times a second. */
+  animation: dot 1.2s steps(2, jump-none) infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes dot {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.chat-form {
+  display: flex;
+  gap: 0.4rem;
+  align-items: end;
+}
+
+.chat-form textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 9rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: inherit;
+  background: var(--control);
+  font: inherit;
+  font-size: 0.875rem;
+  resize: none;
+  field-sizing: content;
+}
+
+.chat-form button {
+  display: grid;
+  padding: 0.5rem;
+}
+
+.chat-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chat-disclaimer {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
 }
 
 /* Narrow windows, and large text */

@@ -12,6 +12,8 @@ export interface Person {
   /** Name of the character and the portrait. */
   avatarId: string;
   responsibilities: readonly string[];
+  /** Languages to learn with this person, as ISO 639 codes. */
+  teaches: readonly string[];
   /** The owner, who is not an AI employee. */
   isCeo: boolean;
 }
@@ -38,6 +40,7 @@ export function groupTeam(
         department: leadershipName,
         avatarId: ceo.avatarId,
         responsibilities: [],
+        teaches: [],
         isCeo: true,
       },
     ],
@@ -56,6 +59,7 @@ export function groupTeam(
           department: name,
           avatarId: one.avatarId,
           responsibilities: one.responsibilities,
+          teaches: one.teaches ?? [],
           isCeo: false,
         })),
     }));

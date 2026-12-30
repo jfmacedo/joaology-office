@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { CSRF_HEADER, SETUP_PATH, type SessionState } from '@office/shared';
 import { expect } from 'vitest';
-import { createAi } from './ai/ai.ts';
+import { createAi, type Ai } from './ai/ai.ts';
 import { readSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
 import { HOST } from './config.ts';
@@ -22,8 +22,8 @@ export const MOCK_SETTINGS = readSettings({
 /** An office whose clock can be moved. */
 export async function startTestOffice({
   checkInterval = 20,
-  aiSettings = MOCK_SETTINGS,
-} = {}) {
+  ai = createAi(MOCK_SETTINGS),
+}: { checkInterval?: number; ai?: Pick<Ai, 'status' | 'generate'> } = {}) {
   const database = openDatabase();
   const clock = { now: Date.UTC(2030, 0, 1) };
   const codes: string[] = [];
@@ -34,7 +34,7 @@ export async function startTestOffice({
   });
   const office = createOfficeServer({
     auth,
-    ai: createAi(aiSettings),
+    ai,
     trustedOrigins: [ORIGIN],
     checkInterval,
   });

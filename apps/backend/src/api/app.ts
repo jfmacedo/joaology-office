@@ -1,14 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   AI_STATUS_PATH,
+  CHAT_PATH,
   CSRF_HEADER,
   HEALTH_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
   SESSION_PATH,
   SETUP_PATH,
-  type ApiError,
-  type ApiErrorCode,
   type HealthResponse,
   type SessionState,
 } from '@office/shared';
@@ -20,60 +19,18 @@ import express, {
 } from 'express';
 import type { Ai } from '../ai/ai.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
+import { createConversations } from '../conversations/conversations.ts';
 import {
   hasLocalHost,
   hasTrustedOrigin,
   SESSION_COOKIE,
   sessionToken,
 } from '../security/requests.ts';
-
-const STATUS: Record<ApiErrorCode, number> = {
-  already_set_up: 409,
-  csrf_failed: 403,
-  forbidden_origin: 403,
-  internal_error: 500,
-  invalid_password: 401,
-  invalid_request: 400,
-  invalid_setup_code: 401,
-  not_authenticated: 401,
-  not_found: 404,
-  setup_required: 409,
-  too_many_attempts: 429,
-  weak_password: 400,
-};
+import { createChatRoutes } from './conversations.ts';
+import { fail, readTexts } from './http.ts';
 
 const COOKIE = { httpOnly: true, sameSite: 'strict', path: '/api' } as const;
 const READING = ['GET', 'HEAD'];
-/** Long enough for any password, and too short to slow the server down. */
-const LONGEST_TEXT = 1_000;
-
-function fail(response: Response, { error, retryAfter }: ApiError) {
-  if (retryAfter !== undefined) response.set('Retry-After', `${retryAfter}`);
-  const body: ApiError = {
-    error,
-    ...(retryAfter !== undefined && { retryAfter }),
-  };
-  response.status(STATUS[error]).json(body);
-}
-
-/** The named texts of a JSON body, or undefined if it holds anything else. */
-function readTexts<Name extends string>(
-  { body }: Request,
-  names: readonly Name[],
-): Record<Name, string> | undefined {
-  const given = body as unknown;
-  if (typeof given !== 'object' || given === null) return undefined;
-  const entries = Object.entries(given);
-  const valid =
-    entries.length === names.length &&
-    entries.every(
-      ([name, value]) =>
-        names.some((expected) => expected === name) &&
-        typeof value === 'string' &&
-        value.length <= LONGEST_TEXT,
-    );
-  return valid ? (given as Record<Name, string>) : undefined;
-}
 
 const digest = (text: string) => createHash('sha256').update(text).digest();
 
@@ -111,7 +68,7 @@ const handleError: ErrorRequestHandler = (
 
 export interface AppOptions {
   auth: Auth;
-  ai: Pick<Ai, 'status'>;
+  ai: Pick<Ai, 'status' | 'generate'>;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
 }
@@ -120,6 +77,10 @@ export interface AppOptions {
 export function createApp({ auth, ai, trustedOrigins }: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
+  const conversations = createConversations(ai);
+  auth.onSignOut(() => {
+    conversations.clearAll();
+  });
 
   app.use((request, response, next) => {
     response.set({
@@ -147,7 +108,7 @@ export function createApp({ auth, ai, trustedOrigins }: AppOptions): Express {
     response.json(body);
   });
 
-  app.use(express.json({ limit: '10kb' }));
+  app.use(express.json({ limit: '20kb' }));
 
   const answerSignIn = (
     request: Request,
@@ -214,6 +175,15 @@ export function createApp({ auth, ai, trustedOrigins }: AppOptions): Express {
   app.get(AI_STATUS_PATH, async (_request, response) => {
     response.json(await ai.status());
   });
+
+  app.use(
+    CHAT_PATH,
+    createChatRoutes({
+      conversations,
+      isSignedIn: ({ req }) =>
+        auth.findSession(sessionToken(req.headers)) !== undefined,
+    }),
+  );
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

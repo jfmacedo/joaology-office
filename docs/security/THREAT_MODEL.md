@@ -62,6 +62,16 @@ Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 | T10 | One generation at a time, at most 1,024 tokens and 5 minutes. Cancelling stops the model. |
 | T01 | Answers are only text. Only the gateway can turn one into an action, and no tool is enabled. |
 
+## Controls built in P12 A
+
+| Risk | Control |
+|---|---|
+| T09 | Conversations need the session, and changes also need a trusted origin and the CSRF token. The session is checked again for each piece of an answer. |
+| T01, T02 | Instructions and answers cannot grant anything. Answers never reach the gateway, and no tool is enabled. |
+| T13 | Answers are shown as text. There is no HTML, link or picture, so an answer cannot load anything. |
+| T10 | Limits for the length of messages, answers, history and conversations. Nobody waiting for an answer stops the model. |
+| T08 | Conversations stay in the backend's memory until sign-out. They are not in the database, the logs or the browser's storage. |
+
 **Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. Approvals can be required but not given until P13. Gateway decisions are not recorded yet.
 
 ## Residual risks

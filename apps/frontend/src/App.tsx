@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SignInPage } from './auth/SignInPage.tsx';
-import { SignOutContext, useSession } from './auth/useSession.ts';
+import { SessionContext, useSession } from './auth/useSession.ts';
 import { Sidebar } from './app/Sidebar.tsx';
 import { TopBar } from './app/TopBar.tsx';
 import { usePage } from './app/usePage.ts';
+import { chatStore } from './chat/chatStore.ts';
 import { usePreference } from './config/usePreference.ts';
 import { I18N, I18nContext, useI18n } from './i18n/I18n.ts';
 import { OfficePage } from './pages/OfficePage.tsx';
@@ -14,7 +15,7 @@ import { BACKDROP } from './theme.ts';
 
 /** Shows the office only to the signed-in CEO. */
 export function App() {
-  const { session, signIn, setUp, signOut } = useSession();
+  const { session, refresh, signIn, setUp, signOut } = useSession();
   const [theme] = usePreference('theme');
   const [locale] = usePreference('language');
   const [{ palette, name }] = usePreference('brand');
@@ -38,9 +39,15 @@ export function App() {
   return (
     <I18nContext value={I18N[locale]}>
       {status === 'signed_in' ? (
-        <SignOutContext value={signOut}>
+        <SessionContext
+          value={{
+            csrfToken: session.csrfToken,
+            refresh,
+            signOut,
+          }}
+        >
           <Office />
-        </SignOutContext>
+        </SessionContext>
       ) : (
         <SignInPage status={status} onSignIn={signIn} onSetUp={setUp} />
       )}
@@ -58,6 +65,9 @@ function Office() {
   if (focusMode && page !== 'office') setFocusMode(false);
   const mainRef = useRef<HTMLElement>(null);
   const shownRef = useRef(page);
+
+  // Conversations must not stay in the page after signing out.
+  useEffect(() => chatStore.reset, []);
 
   useEffect(() => {
     document.title = `${t.navigation[page]} · ${brand.name}`;

@@ -118,7 +118,6 @@ export const enGB = {
       'You control this character: click the floor, or use W, A, S, D or the arrow keys in the 3D view.',
     responsibilities: 'Responsibilities',
     aiActivity: 'AI activity',
-    aiNotConnected: 'AI is not connected yet.',
     availability: 'Availability',
     currentActivity: 'Current activity',
     currentTasks: 'Current tasks',
@@ -133,8 +132,53 @@ export const enGB = {
     performance: 'Performance',
   },
 
+  chat: {
+    views: 'Employee panel',
+    profile: 'Profile',
+    conversation: 'Conversation',
+    list: (name: string) => `Conversation with ${name}`,
+    empty: (name: string) => `Write to ${name} to start a conversation.`,
+    kept: 'Messages are kept only until you sign out or the backend stops.',
+    practice: 'Languages to practise:',
+    practise: (language: string) =>
+      `Let's practise ${language}. I am a beginner.`,
+    message: (name: string) => `Message to ${name}`,
+    keys: 'Enter sends. Shift + Enter starts a new line.',
+    send: 'Send message',
+    stop: 'Stop answer',
+    reading: (name: string) => `${name} is reading your message…`,
+    writing: (name: string) => `${name} is writing…`,
+    answered: (name: string) => `${name} has answered.`,
+    otherAnswering: (name: string) =>
+      `${name} is still answering. One employee can answer at a time.`,
+    stopOther: (name: string) => `Stop ${name}`,
+    readFrom: (name: string) => `${name} no longer sees the messages above.`,
+    remove: 'Delete conversation',
+    confirmRemove: 'Yes, delete',
+    tryAgain: 'Try again',
+    local: 'on this computer',
+    remote: 'outside this computer',
+    simulated: 'invented test answers',
+    disclaimer:
+      'AI can make mistakes, including with facts, numbers and languages. Check anything important.',
+    unreachable: 'The backend did not answer. It is checked again.',
+    cutOff: 'The answer reached its length limit. Ask to continue.',
+    unavailable: (service: string) =>
+      `${service} does not answer. Check that it is running.`,
+    problems: {
+      busy: 'Another answer is still being written. Try again afterwards.',
+      cancelled: 'Stopped.',
+      cloud_model: 'This model runs in the cloud, which is not allowed.',
+      disabled: 'AI is switched off in the settings file.',
+      failed: 'The answer was interrupted or could not be read.',
+      model_missing: 'The chosen AI model is not installed.',
+      timeout: 'The answer took too long and was stopped.',
+      too_long: 'This is too long for the model. Shorten your message.',
+    },
+  },
+
   team: {
-    note: 'Profiles only. AI features and live availability are not implemented yet.',
+    note: 'Profiles only. To talk to an employee, select one in the Office View. Live availability is not implemented yet.',
     rooms: 'Rooms',
     room: 'Room',
     usedBy: 'Used by',
@@ -277,7 +321,7 @@ export const enGB = {
   activity: {
     filter: 'Filter activity',
     list: 'Activity list',
-    noAgents: 'No agent activity yet. AI is not connected.',
+    noAgents: 'No agent activity yet. Conversations are in the employee panel.',
     filters: {
       all: 'All',
       tasks: 'Tasks',
