@@ -1,0 +1,167 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { filterActivity, FILTERS } from './activityFilters.ts';
+import {
+  createEventStore,
+  MAX_ACTIVITY,
+  MAX_NOTICES,
+  type ActivityEntry,
+} from './eventStore.ts';
+import { NoticeList } from './NotificationCenter.tsx';
+
+function newStore() {
+  let time = 0;
+  return createEventStore(() => ++time);
+}
+
+const texts = (list: readonly { text: string }[]) =>
+  list.map(({ text }) => text);
+
+describe('activity', () => {
+  it('records only changes of the backend, newest first', () => {
+    const store = newStore();
+    for (const state of [
+      'connected',
+      'connected',
+      'unavailable',
+      'unavailable',
+      'connected',
+    ] as const) {
+      store.reportBackend(state);
+    }
+    expect(texts(store.getState().activity)).toEqual([
+      'Backend connection restored',
+      'Backend connection lost',
+      'Backend connected',
+    ]);
+  });
+
+  it('joins the same event in a row, but not after something else', () => {
+    const store = newStore();
+    store.reportViewFailure();
+    store.reportViewFailure();
+    store.reportCharactersFailure();
+    store.reportViewFailure();
+    const { activity } = store.getState();
+    expect(activity.map(({ count }) => count)).toEqual([1, 1, 2]);
+    expect(new Set(activity.map(({ id }) => id)).size).toBe(3);
+  });
+
+  it('drops the oldest entries', () => {
+    const store = newStore();
+    for (let index = 0; index < MAX_ACTIVITY + 5; index++) {
+      store.record({ kind: 'system', level: 'info', text: String(index) });
+    }
+    const { activity } = store.getState();
+    expect(activity).toHaveLength(MAX_ACTIVITY);
+    expect(activity[0]?.text).toBe(String(MAX_ACTIVITY + 4));
+  });
+
+  it('filters by kind, and errors of every kind', () => {
+    const entry = (id: number, change: Partial<ActivityEntry>) => ({
+      id,
+      at: id,
+      kind: 'system' as const,
+      level: 'info' as const,
+      text: '',
+      count: 1,
+      ...change,
+    });
+    const entries = [
+      entry(1, {}),
+      entry(2, { kind: 'task', level: 'error' }),
+      entry(3, { kind: 'conversation' }),
+      entry(4, { kind: 'meeting' }),
+      entry(5, { kind: 'approval' }),
+    ];
+    const found = Object.fromEntries(
+      FILTERS.map((filter) => [
+        filter,
+        filterActivity(entries, filter).map(({ id }) => id),
+      ]),
+    );
+    expect(found).toEqual({
+      all: [1, 2, 3, 4, 5],
+      tasks: [2],
+      conversations: [3],
+      meetings: [4],
+      approvals: [5],
+      system: [1],
+      errors: [2],
+    });
+  });
+});
+
+describe('notifications', () => {
+  it('stays quiet when everything starts normally', () => {
+    const store = newStore();
+    store.reportBackend('connected');
+    expect(store.getState().notices).toEqual([]);
+  });
+
+  it('shows a repeated problem once, with a count, as unread again', () => {
+    const store = newStore();
+    store.reportBackend('connected');
+    store.reportBackend('unavailable');
+    store.markAllRead();
+    store.reportBackend('connected');
+    store.reportBackend('unavailable');
+    const { notices } = store.getState();
+    expect(notices.map(({ key, count, read }) => [key, count, read])).toEqual([
+      ['backend-unavailable', 2, false],
+      ['backend-restored', 1, false],
+    ]);
+  });
+
+  it('marks one or all as read, and clears without touching activity', () => {
+    const store = newStore();
+    store.reportViewFailure();
+    store.reportCharactersFailure();
+    const [first] = store.getState().notices;
+    store.markRead(first!.id);
+    expect(store.getState().notices.map(({ read }) => read)).toEqual([
+      true,
+      false,
+    ]);
+    store.markAllRead();
+    expect(store.getState().notices.every(({ read }) => read)).toBe(true);
+    store.clearNotices();
+    expect(store.getState().notices).toEqual([]);
+    expect(store.getState().activity).toHaveLength(2);
+  });
+
+  it('limits how many are kept', () => {
+    const store = newStore();
+    for (let index = 0; index < MAX_NOTICES + 5; index++) {
+      store.notify({ key: String(index), level: 'info', text: '' });
+    }
+    expect(store.getState().notices).toHaveLength(MAX_NOTICES);
+  });
+
+  it('labels examples and keeps them out of the activity', () => {
+    const store = newStore();
+    store.showExamples();
+    store.showExamples();
+    const { activity, notices } = store.getState();
+    expect(activity).toEqual([]);
+    expect(notices).toHaveLength(3);
+    expect(notices.every(({ demo, count }) => demo && count === 2)).toBe(true);
+    const markup = renderToStaticMarkup(
+      createElement(NoticeList, { notices, unread: 3 }),
+    );
+    expect(markup.match(/>Demo</g)).toHaveLength(3);
+  });
+
+  it('tells subscribers until they leave', () => {
+    const store = newStore();
+    let calls = 0;
+    const leave = store.subscribe(() => calls++);
+    store.showExamples();
+    const before = calls;
+    leave();
+    store.clearNotices();
+    expect(before).toBeGreaterThan(0);
+    expect(calls).toBe(before);
+  });
+});

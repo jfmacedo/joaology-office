@@ -18,6 +18,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-12 | Martin renamed to Will, and final job titles | P06 checkpoint A | Resolved |
 | OD-13 | Character style differs from low-poly | P06 checkpoint B | Resolved |
 | OD-14 | Collisions are built, not only validated | P08 checkpoint B | Resolved |
+| OD-15 | Interface parts without a work item | P14 checkpoint B | Open |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -108,14 +109,20 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Decision:** on 30 December 2026 the owner asked for both to be implemented in P08 checkpoint B, with `feat: implement collision detection and pathfinding` as the commit.
 - **Effect:** the checks named in the plan are still covered: desk, wall, corner, door, unreachable destination and all rooms.
 
+## OD-15: Interface parts without a work item
+
+- **Conflict:** the approved [interface direction](../design/INTERFACE_DIRECTION.md) includes a CEO Dashboard, employee performance, operating costs and a camera that follows someone. The specification has an Analytics module (M10), but no roadmap item builds any of these.
+- **Options:** add them to existing checkpoints, add new work items, or leave them out of version 1.0.
+- **Recommendation:** start the CEO Dashboard after P14 checkpoint B, when real tasks and execution history exist, and decide the others at the same time. Until then it is shown as planned.
+
 ## Requests for later interface checkpoints
 
 The owner asked for these on 29 December 2026. They are not discrepancies. The suggested places follow the roadmap and are confirmed when each checkpoint starts.
 
 | Request | Suggested place | Today |
 |---|---|---|
-| Optional floating employee names | P09 (S03-02), with the setting in P10 (S03-06) | Only the selected person's name is shown |
-| Subtle selection indicator below the selected character | P09 (S03-02) | A basic ring on the floor exists since P06 checkpoint B; its final look is open |
+| Optional floating employee names | P09 (S03-02), with the setting in P10 (S03-06) | Done in P09 A2. The choice is not saved until P10 |
+| Subtle selection indicator below the selected character | P09 (S03-02) | Done in P09 A2 |
 | Employee activity and status indicators | P13 (live agent states) | Not started. They must show real backend states, or be labelled as demo |
 
 ## Other pending choices

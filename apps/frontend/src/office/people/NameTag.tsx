@@ -1,5 +1,5 @@
-import { useFrame } from '@react-three/fiber';
-import type { RefObject } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, type RefObject } from 'react';
 import { Vector3 } from 'three';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
 import type { StandingPlace } from '../workstations.ts';
@@ -10,59 +10,76 @@ import { AVATARS, currentPlace } from './avatars.ts';
 const TAG_HEIGHT = 2;
 const SEATED_TAG_HEIGHT = 1.65;
 
-interface NameTagProps {
-  tagRef: RefObject<HTMLDivElement | null>;
+interface NameTagsProps {
+  tagsRef: RefObject<HTMLDivElement | null>;
   selectedId: string | null;
+  /** Whether everyone's name is shown, not only the selected person's. */
+  showNames: boolean;
 }
 
-/** The selected person's name, over the canvas. Screen readers get the same
- * information from the list of people. */
-export function NameTag({ tagRef, selectedId }: NameTagProps) {
-  const selected = AVATARS.find(({ personId }) => personId === selectedId);
+/** Names over the canvas. Screen readers get them from the directory. */
+export function NameTags({ tagsRef, selectedId, showNames }: NameTagsProps) {
   return (
-    <div ref={tagRef} className="name-tag" aria-hidden="true">
-      {selected && (
-        <span style={{ borderColor: selected.accent }}>
-          <strong>{selected.displayName}</strong> {selected.role}
-        </span>
-      )}
+    <div ref={tagsRef} className="name-tags" aria-hidden="true">
+      {AVATARS.map(({ personId, displayName, role, accent }) => {
+        const selected = personId === selectedId;
+        return (
+          <span
+            key={personId}
+            hidden={!selected && !showNames}
+            data-selected={selected}
+            style={{ borderColor: accent }}
+          >
+            <strong>{displayName}</strong>
+            {selected && ` ${role}`}
+          </span>
+        );
+      })}
     </div>
   );
 }
 
 const point = new Vector3();
 
-interface NameTagTrackerProps extends NameTagProps {
+interface NameTagTrackerProps extends NameTagsProps {
   ceoRef: RefObject<StandingPlace>;
   demo: AnimationState;
 }
 
 /**
- * Keeps the name over the character. Must come after the camera controls and
+ * Keeps the names over the characters. Must come after the camera controls and
  * the CEO's movement.
  */
 export function NameTagTracker({
-  tagRef,
+  tagsRef,
   selectedId,
+  showNames,
   ceoRef,
   demo,
 }: NameTagTrackerProps) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    invalidate();
+  }, [selectedId, showNames, invalidate]);
   useFrame(({ camera, size }) => {
-    const tag = tagRef.current?.firstElementChild as HTMLElement | null;
-    const selected = AVATARS.find(({ personId }) => personId === selectedId);
-    if (!tag || !selected) return;
-    const { x, z } = currentPlace(selected, ceoRef.current, demo);
-    const seated = isSeated(demo) && !selected.controlledByOwner;
-    const height = seated ? SEATED_TAG_HEIGHT : TAG_HEIGHT;
+    const tags = tagsRef.current;
+    if (!tags || (!showNames && selectedId === null)) return;
     camera.updateMatrixWorld();
-    point.set(x - OFFICE_WIDTH / 2, height, z - OFFICE_DEPTH / 2);
-    point.project(camera);
-    const left = ((point.x + 1) / 2) * size.width;
-    const top = ((1 - point.y) / 2) * size.height;
-    tag.style.setProperty(
-      'transform',
-      `translate(${left}px, ${top}px) translate(-50%, -100%)`,
-    );
+    AVATARS.forEach((avatar, index) => {
+      const tag = tags.children[index] as HTMLElement;
+      if (tag.hidden) return;
+      const { x, z } = currentPlace(avatar, ceoRef.current, demo);
+      const seated = isSeated(demo) && !avatar.controlledByOwner;
+      const height = seated ? SEATED_TAG_HEIGHT : TAG_HEIGHT;
+      point.set(x - OFFICE_WIDTH / 2, height, z - OFFICE_DEPTH / 2);
+      point.project(camera);
+      const left = ((point.x + 1) / 2) * size.width;
+      const top = ((1 - point.y) / 2) * size.height;
+      tag.style.setProperty(
+        'transform',
+        `translate(${left}px, ${top}px) translate(-50%, -100%)`,
+      );
+    });
   });
   return null;
 }

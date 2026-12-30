@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -6,6 +7,10 @@ import {
   type ComponentProps,
   type KeyboardEvent,
 } from 'react';
+import { Icon } from '../app/Icon.tsx';
+import { hrefOf } from '../app/navigation.ts';
+import { eventStore } from '../events/eventStore.ts';
+import { useFullscreen } from '../hooks/useFullscreen.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
@@ -15,22 +20,11 @@ import {
   releaseKey,
   type HeldKeys,
 } from './movementKeys.ts';
-import {
-  ANIMATION_LABELS,
-  ANIMATION_STATES,
-  isAnimationState,
-  type AnimationState,
-} from './people/animation/states.ts';
+import type { AnimationState } from './people/animation/states.ts';
 import type { MoveHandler } from './people/CeoMovement.tsx';
-import { PeoplePicker } from './people/PeoplePicker.tsx';
-import { actionForKey, type CameraAction } from './cameraActions.ts';
-import {
-  QUALITY,
-  QUALITY_LEVELS,
-  isQuality,
-  loadQuality,
-  saveQuality,
-} from './quality.ts';
+import { actionForKey } from './cameraActions.ts';
+import { loadQuality, saveQuality } from './quality.ts';
+import { ViewportToolbar } from './ViewportToolbar.tsx';
 import { isWebGLAvailable } from './webgl.ts';
 
 type Canvas3D = (typeof import('./OfficeCanvas.tsx'))['default'];
@@ -59,19 +53,33 @@ function OfficeCanvas(props: ComponentProps<Canvas3D>) {
   return Loaded ? <Loaded {...props} /> : <p>Loading 3D view…</p>;
 }
 
-const BUTTONS: readonly (readonly [CameraAction, string])[] = [
-  ['rotate-left', 'Rotate left'],
-  ['rotate-right', 'Rotate right'],
-  ['zoom-in', 'Zoom in'],
-  ['zoom-out', 'Zoom out'],
-  ['reset', 'Reset view'],
-];
+interface OfficeViewProps {
+  /** False while another page is shown. The view then waits, unseen. */
+  active: boolean;
+  /** Colour of the empty space around the office. */
+  backdrop: string;
+  selectedId: string | null;
+  onSelect: (personId: string | null) => void;
+  focusMode: boolean;
+  onFocusModeChange: (focusMode: boolean) => void;
+}
 
-export function OfficeView() {
+/** Drawn again only for its own changes, not while panels are resized. */
+export const OfficeView = memo(function OfficeView({
+  active,
+  backdrop,
+  selectedId,
+  onSelect,
+  focusMode,
+  onFocusModeChange,
+}: OfficeViewProps) {
   const [available, setAvailable] = useState(() => isWebGLAvailable());
+  useEffect(() => {
+    if (!available) eventStore.reportViewFailure();
+  }, [available]);
   const [showGuides, setShowGuides] = useState(false);
   const [quality, setQuality] = useState(() => loadQuality());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showNames, setShowNames] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
   /** The owner's own choice, or undefined to follow the system setting. */
   const [livelyChoice, setLivelyChoice] = useState<boolean>();
@@ -79,6 +87,8 @@ export function OfficeView() {
   const [demo, setDemo] = useState<AnimationState>('idle');
   const [charactersFailed, setCharactersFailed] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
+  const viewportRef = useRef<HTMLElement>(null);
+  const [fullscreen, setFullscreen] = useFullscreen(viewportRef);
   const actionRef = useRef<CameraActionHandler>(null);
   const moveRef = useRef<MoveHandler>(null);
   const heldKeysRef = useRef<HeldKeys>(new Map());
@@ -96,15 +106,35 @@ export function OfficeView() {
       window.removeEventListener('blur', stopMovement);
     };
   }, [stopMovement]);
+  useEffect(() => {
+    if (active) return;
+    stopMovement();
+    setFullscreen(false);
+  }, [active, stopMovement, setFullscreen]);
+  useEffect(() => {
+    if (!focusMode) return;
+    const leave = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        onFocusModeChange(false);
+      }
+    };
+    window.addEventListener('keydown', leave);
+    return () => {
+      window.removeEventListener('keydown', leave);
+    };
+  }, [focusMode, onFocusModeChange]);
   const handleDestination = useCallback((reachable: boolean) => {
     setUnreachable(!reachable);
   }, []);
   const handleFailure = useCallback(() => {
     heldKeysRef.current.clear();
     setAvailable(false);
-  }, []);
+    // The message must not hide the way back to the rest of the page.
+    onFocusModeChange(false);
+  }, [onFocusModeChange]);
   const handleCharactersFailure = useCallback(() => {
     setCharactersFailed(true);
+    eventStore.reportCharactersFailure();
   }, []);
 
   if (!available) {
@@ -113,7 +143,8 @@ export function OfficeView() {
         <h2>3D view unavailable</h2>
         <p>
           Your browser could not start or keep running WebGL 2. The rest of the
-          page still works.
+          page still works, and the <a href={hrefOf('team')}>Team page</a> lists
+          everyone and every room.
         </p>
         <button
           type="button"
@@ -137,7 +168,11 @@ export function OfficeView() {
   };
 
   return (
-    <section className="office" aria-label="3D office preview">
+    <section
+      ref={viewportRef}
+      className="viewport"
+      aria-label="3D office preview"
+    >
       <div
         className="office-canvas"
         role="application"
@@ -153,14 +188,17 @@ export function OfficeView() {
       >
         <ErrorBoundary onError={handleFailure}>
           <OfficeCanvas
+            active={active}
+            backdrop={backdrop}
             actionRef={actionRef}
             moveRef={moveRef}
             showGuides={showGuides}
+            showNames={showNames}
             quality={quality}
             selectedId={selectedId}
             demo={demo}
             lively={lively}
-            onSelect={setSelectedId}
+            onSelect={onSelect}
             onDestination={handleDestination}
             onCharactersFailure={handleCharactersFailure}
             onFailure={handleFailure}
@@ -174,96 +212,42 @@ export function OfficeView() {
           )}
         </div>
       </div>
-      <div className="office-toolbar" role="group" aria-label="View controls">
-        {BUTTONS.map(([action, label]) => (
-          <button
-            key={action}
-            type="button"
-            onClick={() => {
-              actionRef.current?.(action);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-pressed={showGuides}
-          onClick={() => {
-            setShowGuides((shown) => !shown);
-          }}
-        >
-          Navigation guides
-        </button>
-        <button
-          type="button"
-          aria-pressed={lively}
-          onClick={() => {
-            setLivelyChoice(!lively);
-          }}
-        >
-          Idle movement
-        </button>
-        <label>
-          Graphics quality
-          <select
-            value={quality}
-            onChange={({ target }) => {
-              if (!isQuality(target.value)) return;
-              setQuality(target.value);
-              saveQuality(target.value);
-            }}
-          >
-            {QUALITY_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {QUALITY[level].label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Animation demo
-          <select
-            value={demo}
-            aria-describedby="demo-help"
-            onChange={({ target }) => {
-              if (isAnimationState(target.value)) setDemo(target.value);
-            }}
-          >
-            {ANIMATION_STATES.map((state) => (
-              <option key={state} value={state}>
-                {ANIMATION_LABELS[state]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <PeoplePicker selectedId={selectedId} onSelect={setSelectedId} />
       {charactersFailed && (
-        <p role="alert">
+        <p className="viewport-alert" role="alert">
           The characters could not be loaded. Reload the page to try again.
         </p>
       )}
-      <div id="view-help" className="view-help">
-        <p>
-          <strong>Move João:</strong> click a free place on the floor. By
-          keyboard, click the 3D view or reach it with Tab, then hold W, A, S, D
-          or the arrow keys. Up is always away from you, whichever way the view
-          is turned. João walks around walls, furniture and people.
-        </p>
-        <p>
-          <strong>Camera, by keyboard:</strong> Shift + arrows to move, Q and E
-          to rotate, plus and minus to zoom, and Home to reset.
-        </p>
-        <p>
-          <strong>Mouse:</strong> drag to move the camera, right-drag to rotate,
-          scroll to zoom, and click a person to select them.
-        </p>
-        <p id="demo-help">
-          <strong>Animation demo:</strong> shows a movement on all seven
-          employees. It is only a preview: nobody is working or talking.
-        </p>
-      </div>
+      {focusMode && (
+        <button
+          type="button"
+          className="exit-focus-mode"
+          onClick={() => {
+            onFocusModeChange(false);
+          }}
+        >
+          <Icon name="close" />
+          Exit Focus Mode (Esc)
+        </button>
+      )}
+      <ViewportToolbar
+        onAction={(action) => {
+          actionRef.current?.(action);
+        }}
+        quality={quality}
+        onQualityChange={(level) => {
+          setQuality(level);
+          saveQuality(level);
+        }}
+        demo={demo}
+        onDemoChange={setDemo}
+        names={[showNames, setShowNames]}
+        guides={[showGuides, setShowGuides]}
+        lively={[lively, setLivelyChoice]}
+        fullscreen={
+          document.fullscreenEnabled ? [fullscreen, setFullscreen] : undefined
+        }
+        focusMode={[focusMode, onFocusModeChange]}
+      />
     </section>
   );
-}
+});

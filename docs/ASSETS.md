@@ -19,6 +19,8 @@ Each person has three files in `apps/frontend/src/office/people/characters`: `<n
 - The animations are original too, and are described in code in `apps/frontend/src/office/people/animation`, MIT licence.
 - Everyone except the CEO is fictional. The CEO is a stylised figure based on the drawn reference, not on a photograph.
 
+**Portraits:** `apps/frontend/src/people/portraits` has two pictures of each person, `<name>.webp` and `<name>-small.webp`. They are original, rendered in Blender 4.5 LTS from the same files that the 3D office uses, MIT licence. Nothing was drawn or changed by hand. The rendering script is kept with the Blender project. After a change to a character, its portraits must be rendered again.
+
 Clothing shows personal style. It is not a uniform, so it does not have to match the department's colour. The owner chose these colours:
 
 | Character | Clothing |

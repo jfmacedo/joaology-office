@@ -13,14 +13,19 @@ import {
   type MoveHandler,
   type Rejection,
 } from './people/CeoMovement.tsx';
-import { NameTag, NameTagTracker } from './people/NameTag.tsx';
+import { NameTags, NameTagTracker } from './people/NameTag.tsx';
 import { QUALITY, type Quality } from './quality.ts';
 import { RoomLabels, RoomLabelTracker } from './RoomLabels.tsx';
 
 interface OfficeCanvasProps {
+  /** False while another page is shown. Nothing is drawn then. */
+  active: boolean;
+  /** Colour of the empty space around the office. */
+  backdrop: string;
   actionRef: RefObject<CameraActionHandler | null>;
   moveRef: RefObject<MoveHandler | null>;
   showGuides: boolean;
+  showNames: boolean;
   quality: Quality;
   selectedId: string | null;
   demo: AnimationState;
@@ -48,10 +53,23 @@ function ContextLossMonitor({
   return null;
 }
 
+/** Draws again after a pause, because changes during it were not drawn. */
+function ResumeDrawing() {
+  const frameloop = useThree((state) => state.frameloop);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    if (frameloop !== 'never') invalidate();
+  }, [frameloop, invalidate]);
+  return null;
+}
+
 export default function OfficeCanvas({
+  active,
+  backdrop,
   actionRef,
   moveRef,
   showGuides,
+  showNames,
   quality,
   selectedId,
   demo,
@@ -64,7 +82,7 @@ export default function OfficeCanvas({
   const settings = QUALITY[quality];
   const reducedMotion = usePrefersReducedMotion();
   const labelsRef = useRef<HTMLDivElement>(null);
-  const tagRef = useRef<HTMLDivElement>(null);
+  const tagsRef = useRef<HTMLDivElement>(null);
   const ceoRef = useRef<Walker>({ ...CEO_START, facing: CEO_START.heading });
   const routeRef = useRef<readonly Point[]>([]);
   const rejectionRef = useRef<Rejection>(null);
@@ -75,7 +93,7 @@ export default function OfficeCanvas({
         orthographic
         flat
         shadows="percentage"
-        frameloop="demand"
+        frameloop={active ? 'demand' : 'never'}
         dpr={[1, settings.maxPixelRatio]}
         camera={{ near: 0.1, far: 200 }}
         onPointerMissed={(event) => {
@@ -96,6 +114,7 @@ export default function OfficeCanvas({
         }}
       >
         <ContextLossMonitor onFailure={onFailure} />
+        <ResumeDrawing />
         <CameraControls actionRef={actionRef} reducedMotion={reducedMotion} />
         <RoomLabelTracker labelsRef={labelsRef} />
         <CeoMovement
@@ -107,12 +126,14 @@ export default function OfficeCanvas({
           onDestination={onDestination}
         />
         <NameTagTracker
-          tagRef={tagRef}
+          tagsRef={tagsRef}
           selectedId={selectedId}
+          showNames={showNames}
           ceoRef={ceoRef}
           demo={demo}
         />
         <OfficeScene
+          backdrop={backdrop}
           showGuides={showGuides}
           settings={settings}
           selectedId={selectedId}
@@ -126,7 +147,11 @@ export default function OfficeCanvas({
         />
       </Canvas>
       <RoomLabels labelsRef={labelsRef} />
-      <NameTag tagRef={tagRef} selectedId={selectedId} />
+      <NameTags
+        tagsRef={tagsRef}
+        selectedId={selectedId}
+        showNames={showNames}
+      />
     </>
   );
 }

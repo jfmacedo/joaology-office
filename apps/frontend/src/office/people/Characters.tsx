@@ -1,6 +1,7 @@
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
+  CircleGeometry,
   CylinderGeometry,
   MathUtils,
   Matrix4,
@@ -8,6 +9,7 @@ import {
   type Group,
   type InstancedMesh,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Detail } from '../furniture/geometry.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
 import { WALK_SPEED } from '../movement.ts';
@@ -21,6 +23,7 @@ import {
   type CharacterModel,
 } from './models.ts';
 import { createShadowGeometry } from './shadow.ts';
+import { tinted } from './tinted.ts';
 
 /** Screen pixels per metre from which the detailed bodies are worth it. */
 const DETAIL_FROM = 55;
@@ -39,7 +42,13 @@ const IDLE_INTERVAL = 25;
 
 /** Slightly larger than a person, so small figures are easy to click. */
 const TARGET = new CylinderGeometry(0.42, 0.42, 1.9, 8).translate(0, 0.95, 0);
-const RING = new RingGeometry(0.44, 0.52, 48).rotateX(-Math.PI / 2);
+/** The accent of the interface, with a light edge that shows on dark floors. */
+const PURPLE = [0.26, 0.11, 0.92] as const;
+const SELECTION = mergeGeometries([
+  tinted(new CircleGeometry(0.46, 48), [...PURPLE, 0.2]),
+  tinted(new RingGeometry(0.46, 0.52, 48), [...PURPLE, 0.95]),
+  tinted(new RingGeometry(0.52, 0.54, 48), [1, 1, 1, 0.75]),
+]).rotateX(-Math.PI / 2);
 const SHADOW = createShadowGeometry();
 
 export interface CharactersProps {
@@ -157,7 +166,7 @@ function Character({
   seed,
   onSelect,
 }: CharacterProps) {
-  const { accent, personId } = avatar;
+  const { personId } = avatar;
   const element = useThree((state) => state.gl.domElement);
   const modelRef = useRef(model);
   const groupRef = useRef<Group>(null);
@@ -243,12 +252,11 @@ function Character({
       />
       {selected && (
         <mesh
-          geometry={RING}
+          geometry={SELECTION}
+          material={FURNITURE_MATERIALS.halo}
           position-y={SHADOW_HEIGHT + 0.006}
           renderOrder={DRAW_ORDER.halo}
-        >
-          <meshBasicMaterial color={accent} />
-        </mesh>
+        />
       )}
     </group>
   );

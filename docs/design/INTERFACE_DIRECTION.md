@@ -1,0 +1,97 @@
+# Interface direction
+
+**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. P09 A1, A2 and B are built. This document does not bring any roadmap item forward.
+**Source:** the owner's dark interface mockup and P09 brief. The picture is not in this repository.
+
+## Aim
+
+An AI command center around the 3D office, not a traditional administration dashboard. The office stays the largest and central part of the screen.
+
+## What the mockup does and does not decide
+
+It decides the arrangement, colours and general look of the interface. It does not decide:
+
+- **Team data.** Names, titles, departments and responsibilities come from `packages/shared/src/initialTeam.ts`. The mockup groups several people under the wrong department and shortens some titles.
+- **The office and characters.** Rooms, furniture, lighting, characters, clothing and animations stay as approved.
+- **Status.** The mockup shows a green dot beside everyone. Availability is shown only when the backend reports it (P13).
+
+## Layout
+
+| Area | Content |
+|---|---|
+| Far left | Collapsible navigation: icons with labels, or icons with tooltips |
+| Top | Brand, page title, search, backend status, notifications, settings, CEO portrait |
+| Below the top bar | Compact row of indicators |
+| Left panel | Employee directory with search and department groups |
+| Centre | 3D office with a floating toolbar |
+| Right panel | Profile of the selected person |
+| Bottom panel | Activity feed with filters |
+
+There are three modes: **Workspace** (everything above), **Focus** (the office, essential controls and a clear exit) and a future **CEO Dashboard**.
+
+The navigation will hold Office View, CEO Dashboard, Team, Task Manager, Conversations, Meetings, Calendar, Recruitment, Files, Reports, Build Mode and Settings.
+
+## Colours
+
+Dark is the default. The owner chose the dark colours. The light ones were chosen in P09 A1 to match them.
+
+| Use | Dark | Light |
+|---|---|---|
+| Main background | `#10131B` | `#F3F4F9` |
+| Sidebar | `#151821` | `#FFFFFF` |
+| Panel | `#1D2230` | `#FFFFFF` |
+| Accent | `#8B5CF6` | `#7C3AED` |
+| Main text | `#F1F5F9` | `#1A2030` |
+| Secondary text | `#94A3B8` | `#4D5A72` |
+| Success | `#22C55E` | `#15803D` |
+| Warning | `#F59E0B` | `#B45309` |
+| Error | `#EF4444` | `#B91C1C` |
+| Space around the 3D office | `#161A26` | `#E9E2D8` |
+
+Normal text needs a contrast of at least 4.5 to 1. Calculated results that limit how the colours are used:
+
+- White on the accent reaches only 4.23. Use the accent for borders, icons and selection marks, and a darker purple such as `#7C3AED` (5.70) behind white text.
+- The error colour on a panel reaches 4.22. Use it for icons and borders, with the message in the main text colour.
+- The dark versions of success, warning, error and secondary text are all below 4.5 on white, so light mode has darker ones.
+
+Shapes are rounded, with thin borders, outlined icons and restrained shadows. Avoid blur effects and decorative animation that load the graphics card.
+
+## Rules
+
+- **No invented information.** Unknown values show an em dash or "unavailable". Planned functions are visibly unavailable. Demo data is labelled.
+- **Selection is shared.** The directory, the 3D view and the profile always show the same person. Only the CEO can be moved.
+- **Works without 3D.** Navigation, directory and profiles must work without WebGL.
+- **Keyboard and focus.** Everything is reachable by keyboard with a visible focus mark. Keys pressed in panels never move the CEO.
+- **Portraits** are rendered from the approved character models, never drawn or generated anew.
+- **Performance.** The office must stay as smooth on the target Mac as in the [hardware benchmark](../architecture/HARDWARE_BENCHMARK.md).
+
+## Optional refinements
+
+The owner recorded these on 30 December 2026 for a later visual review. None of them is built or scheduled.
+
+- Slightly narrower main navigation sidebar.
+- Improved portrait lighting.
+- João selected by default when the application starts.
+- Compact icons for the company performance indicators.
+- More discreet department labels in the 3D office.
+
+## Delivery
+
+Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
+
+| Part | Checkpoint |
+|---|---|
+| Colours and themes, navigation, top bar, indicator row, Team page | P09 A1 (S03-01) |
+| Directory, profile, portraits, 3D toolbar, floating names, Focus Mode | P09 A2 (S03-02) |
+| Task board with demo data | P09 B (S03-03) |
+| Notifications and activity panel | P09 B (S03-04) |
+| Portuguese | P10 A |
+| Saved interface preferences, configurable branding | P10 B |
+| Conversations, assigned model | P12 |
+| Basic approvals, real availability and activity | P13 |
+| Real tasks, task history, Files | P14 |
+| Meetings | P17 |
+| Build Mode | P21 |
+| Recruitment | P22 |
+| Calendar (local schedules), Reports, system indicators | P23 |
+| CEO Dashboard, employee performance, operating costs, camera follow | Not in the roadmap, see [OD-15](../roadmap/OPEN_DECISIONS.md#od-15-interface-parts-without-a-work-item) |

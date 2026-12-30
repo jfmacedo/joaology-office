@@ -1,7 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, type RefObject } from 'react';
 import {
-  BufferAttribute,
   CircleGeometry,
   Raycaster,
   RingGeometry,
@@ -33,6 +32,7 @@ import {
   planRoute,
   preparePathfinding,
 } from '../walkable.ts';
+import { tinted } from './tinted.ts';
 
 export type MoveHandler = (input: MovementInput) => void;
 export type ClickHandler = (event: MouseEvent) => void;
@@ -214,18 +214,6 @@ export function CeoMovement({
 
 /** Above rugs, shadows and navigation guides. */
 const MARKER_HEIGHT = 0.054;
-
-function tinted(
-  geometry: BufferGeometry,
-  colour: readonly [r: number, g: number, b: number, a: number],
-) {
-  const { count } = geometry.getAttribute('position');
-  const colours = Array.from({ length: count }, () => colour).flat();
-  return geometry.setAttribute(
-    'color',
-    new BufferAttribute(new Float32Array(colours), 4),
-  );
-}
 
 /** A light ring with a dark edge, so it shows on every floor. */
 const MARKER = mergeGeometries([

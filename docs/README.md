@@ -1,6 +1,6 @@
 # Documentation
 
-Only the development workspace, a 3D preview of the furnished office with its characters and a CEO who can be moved by keyboard or mouse, and the team's profile data have been implemented. Unless stated otherwise, these documents describe intended behaviour.
+Only the development workspace, the application frame with its navigation, a 3D preview of the furnished office with its characters and a CEO who can be moved by keyboard or mouse, and the team's profile data have been implemented. Unless stated otherwise, these documents describe intended behaviour.
 
 ## Approved baseline
 
@@ -17,6 +17,7 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 | Document | Purpose |
 |---|---|
 | [Architecture](architecture/ARCHITECTURE.md) | Components, trust boundaries and delivery mapping |
+| [Interface direction](design/INTERFACE_DIRECTION.md) | Approved look and layout of the interface, and when each part is due |
 | [Hardware benchmark](architecture/HARDWARE_BENCHMARK.md) | Measured local AI and 3D performance on the target Mac |
 | [Asset origins and licences](ASSETS.md) | Where every visual asset comes from |
 | [Threat model](security/THREAT_MODEL.md) | Risks, planned controls, tests and residual risk |

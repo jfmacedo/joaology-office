@@ -15,8 +15,8 @@ function usedBy({ kind, departmentId }: Room): string {
 /** The office layout as text, available without the 3D view. */
 export function OfficeDirectory() {
   return (
-    <details>
-      <summary>Office directory</summary>
+    <section className="card office-directory" aria-labelledby="rooms">
+      <h2 id="rooms">Rooms</h2>
       <table>
         <thead>
           <tr>
@@ -39,6 +39,6 @@ export function OfficeDirectory() {
           ))}
         </tbody>
       </table>
-    </details>
+    </section>
   );
 }
