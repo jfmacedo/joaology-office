@@ -6,6 +6,7 @@ import {
   type ComponentProps,
   type KeyboardEvent,
 } from 'react';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import {
@@ -14,6 +15,12 @@ import {
   releaseKey,
   type HeldKeys,
 } from './movementKeys.ts';
+import {
+  ANIMATION_LABELS,
+  ANIMATION_STATES,
+  isAnimationState,
+  type AnimationState,
+} from './people/animation/states.ts';
 import type { MoveHandler } from './people/CeoMovement.tsx';
 import { PeoplePicker } from './people/PeoplePicker.tsx';
 import { actionForKey, type CameraAction } from './cameraActions.ts';
@@ -65,7 +72,13 @@ export function OfficeView() {
   const [showGuides, setShowGuides] = useState(false);
   const [quality, setQuality] = useState(() => loadQuality());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  /** The owner's own choice, or undefined to follow the system setting. */
+  const [livelyChoice, setLivelyChoice] = useState<boolean>();
+  const lively = livelyChoice ?? !reducedMotion;
+  const [demo, setDemo] = useState<AnimationState>('idle');
   const [charactersFailed, setCharactersFailed] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const actionRef = useRef<CameraActionHandler>(null);
   const moveRef = useRef<MoveHandler>(null);
   const heldKeysRef = useRef<HeldKeys>(new Map());
@@ -83,6 +96,9 @@ export function OfficeView() {
       window.removeEventListener('blur', stopMovement);
     };
   }, [stopMovement]);
+  const handleDestination = useCallback((reachable: boolean) => {
+    setUnreachable(!reachable);
+  }, []);
   const handleFailure = useCallback(() => {
     heldKeysRef.current.clear();
     setAvailable(false);
@@ -142,11 +158,21 @@ export function OfficeView() {
             showGuides={showGuides}
             quality={quality}
             selectedId={selectedId}
+            demo={demo}
+            lively={lively}
             onSelect={setSelectedId}
+            onDestination={handleDestination}
             onCharactersFailure={handleCharactersFailure}
             onFailure={handleFailure}
           />
         </ErrorBoundary>
+        <div className="walk-notice" role="status">
+          {unreachable && (
+            <span>
+              João can&apos;t walk there. Click a free place on the floor.
+            </span>
+          )}
+        </div>
       </div>
       <div className="office-toolbar" role="group" aria-label="View controls">
         {BUTTONS.map(([action, label]) => (
@@ -169,6 +195,15 @@ export function OfficeView() {
         >
           Navigation guides
         </button>
+        <button
+          type="button"
+          aria-pressed={lively}
+          onClick={() => {
+            setLivelyChoice(!lively);
+          }}
+        >
+          Idle movement
+        </button>
         <label>
           Graphics quality
           <select
@@ -186,6 +221,22 @@ export function OfficeView() {
             ))}
           </select>
         </label>
+        <label>
+          Animation demo
+          <select
+            value={demo}
+            aria-describedby="demo-help"
+            onChange={({ target }) => {
+              if (isAnimationState(target.value)) setDemo(target.value);
+            }}
+          >
+            {ANIMATION_STATES.map((state) => (
+              <option key={state} value={state}>
+                {ANIMATION_LABELS[state]}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <PeoplePicker selectedId={selectedId} onSelect={setSelectedId} />
       {charactersFailed && (
@@ -198,7 +249,7 @@ export function OfficeView() {
           <strong>Move João:</strong> click a free place on the floor. By
           keyboard, click the 3D view or reach it with Tab, then hold W, A, S, D
           or the arrow keys. Up is always away from you, whichever way the view
-          is turned.
+          is turned. João walks around walls, furniture and people.
         </p>
         <p>
           <strong>Camera, by keyboard:</strong> Shift + arrows to move, Q and E
@@ -207,6 +258,10 @@ export function OfficeView() {
         <p>
           <strong>Mouse:</strong> drag to move the camera, right-drag to rotate,
           scroll to zoom, and click a person to select them.
+        </p>
+        <p id="demo-help">
+          <strong>Animation demo:</strong> shows a movement on all seven
+          employees. It is only a preview: nobody is working or talking.
         </p>
       </div>
     </section>

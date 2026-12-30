@@ -10,7 +10,10 @@ import {
 } from 'three';
 import type { Detail } from '../furniture/geometry.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
+import { WALK_SPEED } from '../movement.ts';
 import type { StandingPlace } from '../workstations.ts';
+import { Animator } from './animation/animator.ts';
+import { currentState, type AnimationState } from './animation/states.ts';
 import { AVATARS, currentPlace, type Avatar } from './avatars.ts';
 import {
   disposeCharacters,
@@ -25,6 +28,14 @@ const DETAIL_FROM = 55;
 const SHADOW_HEIGHT = 0.046;
 /** A click counts if the mouse moved no further than this, in pixels. */
 const CLICK_TOLERANCE = 4;
+/** Moving further than this between two frames is not walking, in metres. */
+const JUMP = 1;
+/** Slower than this, someone is standing against an obstacle, in m/s. */
+const SLOWEST_WALK = 0.15;
+/** Longer pauses between frames do not count, in seconds. */
+const LONGEST_STEP = 0.1;
+/** Milliseconds between frames while people only breathe and look around. */
+const IDLE_INTERVAL = 25;
 
 /** Slightly larger than a person, so small figures are easy to click. */
 const TARGET = new CylinderGeometry(0.42, 0.42, 1.9, 8).translate(0, 0.95, 0);
@@ -36,6 +47,10 @@ export interface CharactersProps {
   selectedId: string | null;
   /** Where the CEO is now. */
   ceoRef: RefObject<StandingPlace>;
+  /** What the employees show in the animation demo. */
+  demo: AnimationState;
+  /** Whether people move while they stay in place. */
+  lively: boolean;
   onSelect: (personId: string) => void;
   onFailure: () => void;
 }
@@ -45,6 +60,8 @@ export function Characters({
   detail,
   selectedId,
   ceoRef,
+  demo,
+  lively,
   onSelect,
   onFailure,
 }: CharactersProps) {
@@ -78,8 +95,9 @@ export function Characters({
   if (present.length === 0) return null;
   return (
     <>
-      <Shadows ceoRef={ceoRef} />
-      {present.map(({ avatar, model }) => (
+      {lively && <IdleTicker />}
+      <Shadows ceoRef={ceoRef} demo={demo} />
+      {present.map(({ avatar, model }, index) => (
         <Character
           key={model.root.uuid}
           avatar={avatar}
@@ -87,6 +105,9 @@ export function Characters({
           detail={detail}
           selected={avatar.personId === selectedId}
           ceoRef={ceoRef}
+          demo={demo}
+          lively={lively}
+          seed={index / present.length}
           onSelect={onSelect}
         />
       ))}
@@ -100,7 +121,29 @@ interface CharacterProps {
   detail: Detail;
   selected: boolean;
   ceoRef: RefObject<StandingPlace>;
+  demo: AnimationState;
+  lively: boolean;
+  /** Between 0 and 1, different for everyone. */
+  seed: number;
   onSelect: (personId: string) => void;
+}
+
+/** Keeps drawing, but no more often than quiet movements need. */
+function IdleTicker() {
+  const invalidate = useThree((state) => state.invalidate);
+  const timerRef = useRef<number>(undefined);
+  useEffect(() => {
+    invalidate();
+    return () => {
+      window.clearTimeout(timerRef.current);
+    };
+  }, [invalidate]);
+  useFrame(() => {
+    // Frames drawn for another reason count as well.
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(invalidate, IDLE_INTERVAL);
+  });
+  return null;
 }
 
 function Character({
@@ -109,15 +152,57 @@ function Character({
   detail,
   selected,
   ceoRef,
+  demo,
+  lively,
+  seed,
   onSelect,
 }: CharacterProps) {
   const { accent, personId } = avatar;
   const element = useThree((state) => state.gl.domElement);
   const modelRef = useRef(model);
   const groupRef = useRef<Group>(null);
-  useFrame(({ camera, viewport, invalidate }) => {
-    const { x, z, heading } = currentPlace(avatar, ceoRef.current);
+  const invalidate = useThree((state) => state.invalidate);
+  const animatorRef = useRef<Animator>(null);
+  const lastRef = useRef({
+    place: undefined as StandingPlace | undefined,
+    demo,
+  });
+  useEffect(() => {
+    const animator = new Animator(model.root, model.rig, seed);
+    animatorRef.current = animator;
+    invalidate();
+    return () => {
+      animatorRef.current = null;
+      animator.dispose();
+    };
+  }, [model, seed, invalidate]);
+  useEffect(() => {
+    invalidate();
+  }, [demo, lively, invalidate]);
+  useFrame(({ camera, viewport }, delta) => {
+    const place = currentPlace(avatar, ceoRef.current, demo);
+    const { x, z, heading } = place;
     groupRef.current?.position.set(x, 0, z);
+    const animator = animatorRef.current;
+    if (animator) {
+      const last = lastRef.current.place ?? place;
+      const covered = Math.hypot(x - last.x, z - last.z);
+      // Changing the demo puts people on their chairs without a walk.
+      const changed = lastRef.current.demo !== demo;
+      const jumped = covered > (changed ? 0.3 : JUMP);
+      const seconds = Math.min(delta, LONGEST_STEP);
+      const moving = covered > SLOWEST_WALK * seconds && !jumped && !changed;
+      const shown = avatar.controlledByOwner ? 'idle' : demo;
+      const onTheSpot = shown === 'walking' && lively && !moving;
+      animator.play(currentState(moving, shown), jumped);
+      animator.update(
+        seconds,
+        onTheSpot ? WALK_SPEED * seconds : moving ? covered : 0,
+        !lively,
+      );
+      lastRef.current = { place, demo };
+      if (moving || animator.changing) invalidate();
+    }
     modelRef.current.root.rotation.y = MathUtils.degToRad(heading);
     const { full, simple, detailReady, prepareDetail } = modelRef.current;
     const close = camera.zoom * viewport.dpr >= DETAIL_FROM;
@@ -172,15 +257,18 @@ function Character({
 const matrix = new Matrix4();
 
 /** One soft shadow each, drawn together. */
-function Shadows({ ceoRef }: Pick<CharactersProps, 'ceoRef'>) {
+function Shadows({ ceoRef, demo }: Pick<CharactersProps, 'ceoRef' | 'demo'>) {
   const ref = useRef<InstancedMesh>(null);
   const drawnRef = useRef<StandingPlace>(null);
+  useEffect(() => {
+    drawnRef.current = null;
+  }, [demo]);
   useFrame(() => {
     const mesh = ref.current;
     const ceo = ceoRef.current;
     if (!mesh || drawnRef.current === ceo) return;
     AVATARS.forEach((avatar, index) => {
-      const { x, z } = currentPlace(avatar, ceo);
+      const { x, z } = currentPlace(avatar, ceo, demo);
       mesh.setMatrixAt(index, matrix.makeTranslation(x, SHADOW_HEIGHT, z));
     });
     mesh.instanceMatrix.needsUpdate = true;

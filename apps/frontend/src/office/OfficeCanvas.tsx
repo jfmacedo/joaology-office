@@ -5,11 +5,13 @@ import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { CameraControls, type CameraActionHandler } from './CameraControls.tsx';
 import type { Point, Walker } from './movement.ts';
 import { OfficeScene } from './OfficeScene.tsx';
+import type { AnimationState } from './people/animation/states.ts';
 import { AVATARS } from './people/avatars.ts';
 import {
   CeoMovement,
   type ClickHandler,
   type MoveHandler,
+  type Rejection,
 } from './people/CeoMovement.tsx';
 import { NameTag, NameTagTracker } from './people/NameTag.tsx';
 import { QUALITY, type Quality } from './quality.ts';
@@ -21,7 +23,11 @@ interface OfficeCanvasProps {
   showGuides: boolean;
   quality: Quality;
   selectedId: string | null;
+  demo: AnimationState;
+  lively: boolean;
   onSelect: (personId: string | null) => void;
+  /** Whether the CEO can get where the owner last wanted. */
+  onDestination: (reachable: boolean) => void;
   onCharactersFailure: () => void;
   onFailure: () => void;
 }
@@ -48,7 +54,10 @@ export default function OfficeCanvas({
   showGuides,
   quality,
   selectedId,
+  demo,
+  lively,
   onSelect,
+  onDestination,
   onCharactersFailure,
   onFailure,
 }: OfficeCanvasProps) {
@@ -58,6 +67,7 @@ export default function OfficeCanvas({
   const tagRef = useRef<HTMLDivElement>(null);
   const ceoRef = useRef<Walker>({ ...CEO_START, facing: CEO_START.heading });
   const routeRef = useRef<readonly Point[]>([]);
+  const rejectionRef = useRef<Rejection>(null);
   const clickRef = useRef<ClickHandler>(null);
   return (
     <>
@@ -93,11 +103,14 @@ export default function OfficeCanvas({
           clickRef={clickRef}
           ceoRef={ceoRef}
           routeRef={routeRef}
+          rejectionRef={rejectionRef}
+          onDestination={onDestination}
         />
         <NameTagTracker
           tagRef={tagRef}
           selectedId={selectedId}
           ceoRef={ceoRef}
+          demo={demo}
         />
         <OfficeScene
           showGuides={showGuides}
@@ -105,6 +118,9 @@ export default function OfficeCanvas({
           selectedId={selectedId}
           ceoRef={ceoRef}
           routeRef={routeRef}
+          rejectionRef={rejectionRef}
+          demo={demo}
+          lively={lively}
           onSelect={onSelect}
           onFailure={onCharactersFailure}
         />

@@ -29,15 +29,18 @@ function isSolid(object: Object3D): object is Mesh {
 }
 
 /**
- * Whether furniture or a wall is in front of the floor. One can see and click
- * through glass. People receive their own clicks.
+ * Where furniture or a wall is in front of the floor, or null if nothing is.
+ * One can see and click through glass. People receive their own clicks.
  */
-export function isFloorCovered(scene: Object3D, raycaster: Raycaster): boolean {
+export function coveringPoint(
+  scene: Object3D,
+  raycaster: Raycaster,
+): Vector3 | null {
   const solids: Object3D[] = [];
   // Walls facing away from the camera are hidden, and cover nothing.
   scene.traverseVisible((object) => {
     if (isSolid(object)) solids.push(object);
   });
   const [nearest] = raycaster.intersectObjects(solids, false);
-  return nearest !== undefined && nearest.point.y > FLOOR_LAYERS;
+  return nearest && nearest.point.y > FLOOR_LAYERS ? nearest.point : null;
 }

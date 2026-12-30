@@ -12,6 +12,8 @@ const LONGEST_STEP = 0.25;
 const TURN_RATE = 12;
 /** Degrees from which a turn counts as finished. */
 const TURN_DONE = 0.5;
+/** Who gets less far than this share of a step looks where they want to go. */
+const SLIDING = 0.25;
 
 /** A position on the floor, in office coordinates. */
 export type Point = Pick<StandingPlace, 'x' | 'z'>;
@@ -29,6 +31,15 @@ interface ViewDirection {
 
 const clamp = (value: number, size: number) =>
   Math.min(Math.max(value, EDGE_MARGIN), size - EDGE_MARGIN);
+
+/** Where a step ends, given what is in the way. */
+export type Mover = (from: Point, dx: number, dz: number) => Point;
+
+/** An empty floor, where only the edges stop anyone. */
+const emptyFloor: Mover = ({ x, z }, dx, dz) => ({
+  x: clamp(x + dx, OFFICE_WIDTH),
+  z: clamp(z + dz, OFFICE_DEPTH),
+});
 
 /** The shortest turn from one heading to another, from -180 to 180 degrees. */
 function turnBetween(from: number, to: number): number {
@@ -69,12 +80,16 @@ export function isActive(
   );
 }
 
-/** Moves relative to the camera. The result does not depend on frame rate. */
+/**
+ * Moves relative to the camera. The result does not depend on frame rate.
+ * Whoever slides along an obstacle looks where they are really going.
+ */
 export function walk(
   walker: Walker,
   input: MovementInput,
   view: ViewDirection,
   elapsed: number,
+  move: Mover = emptyFloor,
 ): Walker {
   const seconds = Math.min(elapsed, LONGEST_STEP);
   const dx = view.x * input.forward - view.z * input.right;
@@ -83,11 +98,14 @@ export function walk(
   const length = Math.hypot(dx, dz);
   if (length === 0) return place(walker, walker, walker.facing, seconds);
   const distance = WALK_SPEED * seconds;
-  const next = {
-    x: clamp(walker.x + (dx / length) * distance, OFFICE_WIDTH),
-    z: clamp(walker.z + (dz / length) * distance, OFFICE_DEPTH),
-  };
-  return place(walker, next, headingOf(dx, dz), seconds);
+  const next = move(walker, (dx / length) * distance, (dz / length) * distance);
+  const movedX = next.x - walker.x;
+  const movedZ = next.z - walker.z;
+  const facing =
+    Math.hypot(movedX, movedZ) > distance * SLIDING
+      ? headingOf(movedX, movedZ)
+      : headingOf(dx, dz);
+  return place(walker, next, facing, seconds);
 }
 
 /**
