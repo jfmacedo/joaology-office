@@ -133,6 +133,27 @@ describe('activity of employees', () => {
     expect(store.getState().notices).toEqual([]);
   });
 
+  it('shows tasks with their kind, and never needs their title', () => {
+    const store = createEventStore();
+    store.addActivity([
+      {
+        id: 'task',
+        at: 5,
+        agentId: 'agent-01',
+        taskId: 'one',
+        event: 'task-failed',
+        problem: 'cut_off',
+      },
+    ]);
+    expect(store.getState().activity[0]).toMatchObject({
+      kind: 'task',
+      level: 'error',
+      event: 'task-failed',
+      taskId: 'one',
+      problem: 'cut_off',
+    });
+  });
+
   it('is limited like everything else', () => {
     const store = newStore();
     store.addActivity(

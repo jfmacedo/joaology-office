@@ -31,7 +31,7 @@ SEC identifiers refer to the test scenarios in section 10 of the specification. 
 | T05 | Command injection or dangerous code | Typed arguments, no shell interpolation, isolated runner that fails closed | SEC14 | P18 |
 | T06 | Requests to internal or unsafe network targets (SSRF) | Destination allowlist, private address blocking, redirect revalidation | SEC13 | P24 |
 | T07 | Approval replay or substitution | Exact parameter digest, single use, 60-minute expiry, session binding | SEC02, SEC09 | P13, P19 |
-| T08 | Credential exposure | Protected storage, no secrets in prompts or logs, scanning of staged changes | SEC06, SEC10 | P02 (CI scan), P15 |
+| T08 | Credential exposure | Protected storage, no secrets in prompts or logs, scanning of staged changes | SEC06, SEC10 | P02 (CI scan), P14 B, P24 |
 | T09 | Session abuse or CSRF | Password hashing, rate limits, protected cookie, origin checks, authenticated WebSocket | SEC11 | P11 |
 | T10 | Resource exhaustion | Bounded queue, context, retries and time; emergency stop | SEC07, SEC08 | P12, P13, P20 |
 | T11 | Compromised dependency or unlicensed asset | Lockfiles, dependency review, asset licence manifest | Manual review | P02, P05, P25 |
@@ -92,7 +92,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Every control needs the CEO's session, a trusted origin and the CSRF token. Resuming and approving need a confirmation. |
 | T08 | The activity says who asked and what was decided, never the details. |
 
-**Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 A, and all tools stay off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
+**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 A, and all tools stay off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
 
 ## Controls built in P13 B
 
@@ -102,19 +102,81 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T08 | A state names an employee, one of eight words and a short problem code, never words of a conversation. Signing out forgets the results. |
 | T01, T02 | The backend derives states from its own records. Text from a model can't set a state, and a state gives no permission. |
 
+## Controls built in P14 A
+
+| Risk | Control |
+|---|---|
+| T13 | Every value reaches SQL as a parameter. The database refuses wrong types, unknown references and duplicates itself, and everything read from it is checked again. |
+| T01, T02 | Stored permissions never count for more than the approved ones in the code. Anything beyond them is ignored and reported in the terminal. Profile changes can't touch identity, role or permissions, and no agent can make them. |
+| T09 | Reading employees needs the session, and changing them also a trusted origin and the CSRF token. |
+| T08 | The database and its copy are readable only by the owner's account, and always outside the source tree. A damaged database stops the start instead of being changed. |
+
+## Controls built in P14 B
+
+| Risk | Control |
+|---|---|
+| T08 | Private texts, credentials and copies are encrypted with AES-256-GCM. The key is in the macOS Keychain, not beside the data. It is never printed, logged or passed as an argument of a program. |
+| T08 | The recovery key is shown once, only in a terminal window and after the CEO's password. It has 160 random bits and is stored nowhere. |
+| T13 | A changed, swapped or foreign encrypted text is noticed and stops the start. |
+| Loss of data | No new key is ever made for data that needs an old one. The upgrade is all or nothing, and was tested with forced stops. |
+
+## Controls built in P14 C
+
+| Risk | Control |
+|---|---|
+| T08 | Titles, descriptions and results of tasks are encrypted from the first version, each bound to its own row. Problems are stored as short codes, never as the text of an error. The activity and the terminal never hold words of a task. |
+| T09 | Reading tasks needs the session, and every change also a trusted origin and the CSRF token. Unknown fields, states and results in a request are refused. |
+| T01, T02 | Only the CEO creates and starts tasks. A result is only a text: it never reaches the gateway, and no tool is enabled. It is shown without HTML, links or pictures. |
+| T07 | An attempt that may have had an effect outside is never repeated by itself. Tasks can't approve anything. |
+| T10 | One task at a time, at most 200 open ones, the limits of the queue for time and length, and one automatic repetition after a restart. The emergency pause stops all of them, and resuming starts none. |
+| T13 | States change only along fixed ways, and the database refuses a second running attempt and a completed one without a result. A damaged or swapped task is left out and reported, and the others stay usable. |
+
+This changes one control of P12 A: tasks go on when no page is open or the CEO has signed out, because their results are saved. Conversations still stop.
+
+## Controls built in P14 D
+
+| Risk | Control |
+|---|---|
+| T04 | A real path is only the private folder and a random ID. Names with `..`, hidden parts, backslashes, invisible characters or more than 300 characters are refused. Links, second names and replaced folders are not followed. |
+| T04 | Only listed kinds, checked by ending and content, at most 25 MB each and 2 GB together. The session is checked before a content is received. |
+| T08 | Contents, names, folders and checksums are encrypted. The activity and the terminal never name a file. |
+| T09 | Reading needs the session, and every change also a trusted origin and the CSRF token. |
+| T01, T02 | No employee can open a file, because `file.read` is off. Who may read one later follows only from the stored permissions, and new files are for the CEO only. A model can't add, change or delete a file. |
+| T13 | A content is only sent as something to save, never as a page. The interface shows text as text. A changed or swapped content is not opened. |
+
+## Controls built in P14 E
+
+| Risk | Control |
+|---|---|
+| T08 | A request to the AI is stored with employee, purpose, times, state and length, never with words. Errors in counting are reported without content. |
+| T09 | Figures need the session. The only input is a time, and anything else in the address is refused. |
+| T10 | Counting is done by the database with an index, and the page asks once at a time. It can't stop or change an answer. |
+| T01, T02 | Employees and models can't write figures. No permission, tool or approval changed. |
+
 ## Residual risks
 
 These remain even if every planned control works:
 
 - Malware or another user with access to the Mac. Programs in the owner's account can read the database and reset the password.
+- The Keychain entry was made with macOS's own tool, so other programs in the owner's account can ask that tool for the key without a question from macOS. Encryption protects a copied folder, disk or backup, not a Mac with malware in the owner's account.
+- If the Keychain entry and the recovery key are both lost, or `office-keys.json` is lost, the encrypted data can't be opened by anyone.
+- While the backend runs, the key is in its memory.
+- Old unencrypted text is removed from the files, but parts could remain on the disk itself or in earlier system backups such as Time Machine.
+- An older state of an encrypted text can't be told from the present one if somebody puts back a whole older database.
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.
-- Incorrect or invented model output.
+- Incorrect or invented model output. *Completed* means that the text is complete, not that it is right.
+- The check of a file notices mistakes and simple disguises. It is no virus scanner, so a harmful PDF or Office document can be kept. It is as dangerous as before once it is saved and opened in another program.
+- A program in the owner's account could exchange the folder between a check and its use. It could read the files anyway.
+- The number, size and dates of files, their area and their employee stay readable. A deleted file can remain on the disk in encrypted form.
+- When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures, and P20 decides about deleting it.
+- A file that was saved to the computer is no longer protected by the office.
+- Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.
 - Implementation errors and weaknesses in code isolation.
 - Compromised external services, once connectors are enabled.
-- SQLite is not encrypted by default. Only fields given specific protection will be encrypted.
+- The database as a whole is not encrypted. Names, permissions, dates and the length of texts stay readable, and so does the password hash, which can only be guessed slowly.
 - Ignore rules can't recognise a secret in an unexpected file or remove one already committed.
 - The CI secret scan runs after a push, so it can report a leak but not prevent it. It can also miss unusual secrets.

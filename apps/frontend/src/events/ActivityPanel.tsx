@@ -1,12 +1,16 @@
+import { fileNameOf } from '@office/shared';
 import { useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { PANEL_LIMITS } from '../app/panelSize.ts';
 import { ResizeHandle } from '../app/ResizeHandle.tsx';
 import { usePanelOpen } from '../app/usePanelOpen.ts';
 import { usePreference } from '../config/usePreference.ts';
+import { useFileState } from '../files/fileStore.ts';
 import { QueueBar } from '../live/QueueBar.tsx';
 import { findPerson } from '../people/roster.ts';
 import { useI18n } from '../i18n/I18n.ts';
+import { taskProblemText } from '../tasks/TaskParts.tsx';
+import { useTaskState } from '../tasks/taskStore.ts';
 import {
   filterActivity,
   FILTERS,
@@ -18,9 +22,28 @@ import { useEvents } from './useEvents.ts';
 
 function EventText({ entry }: { entry: ActivityEntry }) {
   const { t, locale } = useI18n();
+  const { tasks } = useTaskState();
+  const { list } = useFileState();
+  if ('fileId' in entry) {
+    const file = list?.files.find(({ id }) => id === entry.fileId);
+    return t.fileEvents[entry.event](
+      file ? t.tasks.named(fileNameOf(file.path)) : t.files.unnamed,
+    );
+  }
   if (entry.agentId === undefined) return t.events[entry.event];
-  const { agentId, event } = entry;
-  const text = t.agentEvents[event](findPerson(agentId, locale)?.name ?? '');
+  const name = findPerson(entry.agentId, locale)?.name ?? '';
+  if ('taskId' in entry) {
+    const { taskId, event, problem } = entry;
+    const title = tasks?.get(taskId)?.title;
+    const text = t.taskEvents[event](
+      name,
+      title ? t.tasks.named(title) : t.tasks.unnamed,
+    );
+    const reason = taskProblemText(t, { state: 'failed', problem });
+    return reason ? `${text} ${reason}` : text;
+  }
+  const { event } = entry;
+  const text = t.agentEvents[event](name);
   if ('test' in entry) {
     if (!entry.test) return text;
     return (
@@ -44,7 +67,9 @@ export function ActivityPanel() {
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const activity = useEvents('activity');
   const shown = filterActivity(activity, filter);
-  const onlySystem = activity.every(({ kind }) => kind === 'system');
+  const onlySystem = activity.every(
+    ({ kind }) => kind === 'system' || kind === 'file',
+  );
   const label = open ? t.panels.activity.collapse : t.panels.activity.expand;
   return (
     <section

@@ -43,13 +43,18 @@ export function pauseFile(configured = process.env.OFFICE_DATA_DIR): string {
   return privatePath('paused.json', configured);
 }
 
-/** The folder for the database, readable only by the owner's account. */
-export function openDatabaseFolder(
-  configured = process.env.OFFICE_DATA_DIR,
-): string {
-  const folder = privatePath('database', configured);
+/** A folder that only the owner's account can open. */
+function openPrivateFolder(name: string, configured: string | undefined) {
+  const folder = privatePath(name, configured);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   // Also if the folder existed before, with wider access.
   chmodSync(folder, 0o700);
   return folder;
 }
+
+export const openDatabaseFolder = (configured = process.env.OFFICE_DATA_DIR) =>
+  openPrivateFolder('database', configured);
+
+/** For the encrypted contents of the CEO's files. */
+export const openFilesFolder = (configured = process.env.OFFICE_DATA_DIR) =>
+  openPrivateFolder('files', configured);

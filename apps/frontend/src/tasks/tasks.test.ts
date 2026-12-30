@@ -1,9 +1,9 @@
-import { INITIAL_TEAM } from '@office/shared';
+import { INITIAL_TEAM, TASK_STATES } from '@office/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { enGB } from '../i18n/en-GB.ts';
-import { arrangeTasks, COLUMNS, TASK_STATES } from './board.ts';
+import { arrangeTasks, COLUMNS } from './board.ts';
 import { demoTasks } from './demoTasks.ts';
 import { TaskBoard } from './TaskBoard.tsx';
 

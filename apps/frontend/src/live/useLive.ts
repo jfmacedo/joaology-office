@@ -2,7 +2,10 @@ import { use, useEffect } from 'react';
 import { SessionContext } from '../auth/useSession.ts';
 import { chatStore } from '../chat/chatStore.ts';
 import { eventStore } from '../events/eventStore.ts';
+import { figureStore } from '../figures/figureStore.ts';
+import { fileStore } from '../files/fileStore.ts';
 import { watchLive } from '../services/live.ts';
+import { taskStore } from '../tasks/taskStore.ts';
 import { liveStore } from './liveStore.ts';
 
 /** Keeps everything live up to date while the office is open. */
@@ -23,6 +26,9 @@ export function useLive() {
             eventStore.addActivity(event.activity);
             // Changes may have been missed.
             chatStore.reload();
+            void taskStore.load();
+            void figureStore.load();
+            void fileStore.load();
             break;
           case 'queue':
             liveStore.set({ queue: event.queue });
@@ -39,12 +45,25 @@ export function useLive() {
           case 'activity':
             eventStore.addActivity([event.activity]);
             break;
+          case 'task':
+            taskStore.apply(event.task);
+            void figureStore.load();
+            break;
+          case 'files':
+            void fileStore.load();
+            break;
+          case 'figures':
+            void figureStore.load();
+            break;
           case 'chat':
             chatStore.apply(event.agentId, event.event);
         }
       },
       onLost: () => {
         liveStore.reset();
+        taskStore.disconnect();
+        figureStore.disconnect();
+        fileStore.disconnect();
         // It also closes when the session has ended.
         void refresh();
       },
@@ -52,6 +71,9 @@ export function useLive() {
     return () => {
       stop();
       liveStore.reset();
+      taskStore.disconnect();
+      figureStore.disconnect();
+      fileStore.disconnect();
     };
   }, [refresh]);
 }

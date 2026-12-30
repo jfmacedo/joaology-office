@@ -5,7 +5,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | ID | Topic | Decide before | Status |
 |---|---|---|---|
 | OD-01 | Storage is delivered after features that need it | P11 checkpoint A | Resolved |
-| OD-02 | Encryption is delivered after document import and memory | P14 checkpoint C | Open |
+| OD-02 | Encryption is delivered after document import and memory | P14 checkpoint B | Resolved |
 | OD-03 | Which agents may use public research | P11 checkpoint A | Resolved |
 | OD-04 | Location of project documents | P01 checkpoint B | Resolved |
 | OD-05 | Secret scanning has no work item | P02 checkpoint C | Resolved |
@@ -18,22 +18,32 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-12 | Martin renamed to Will, and final job titles | P06 checkpoint A | Resolved |
 | OD-13 | Character style differs from low-poly | P06 checkpoint B | Resolved |
 | OD-14 | Collisions are built, not only validated | P08 checkpoint B | Resolved |
-| OD-15 | Interface parts without a work item | P14 checkpoint B | Open |
+| OD-15 | Interface parts without a work item | P14 checkpoint B | Resolved |
 | OD-16 | AI providers, subscriptions and costs | P11 checkpoint B | Resolved |
+| OD-17 | Where the encryption key is kept | P14 checkpoint B | Resolved |
+| OD-18 | What image generation is used for | P24 checkpoint C | Open |
+| OD-19 | Scope of recruitment | P22 checkpoint A | Resolved |
+| OD-20 | When employees may read files | P18 checkpoint D | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
 - **Conflict:** login and sessions (P11), the queue (P12) and basic approvals (P13) come before SQLite (P14, S05-01). The specification requires a persistent queue and defines stored users, sessions and approvals.
 - **Options:** move the minimal SQLite and migration setup (S05-01) to the start of P11, or use temporary storage in P11 to P13 and replace it in P14.
 - **Decision:** on 30 December 2026 the owner moved the minimal SQLite and migration setup (S05-01) to P11 checkpoint A, with only the tables that sign-in needs. It uses the SQLite included in Node.js.
+- **P14 A:** the same database now also holds the employees, their profiles and permissions.
 - **P12 B:** the queue is kept in memory only, like the conversations it serves. Saving it follows with S05-04 in P14.
+- **P14 C:** tasks and every attempt are saved in the same database, encrypted. The queue in memory only holds what is given to the AI now, and conversations stay in memory until P15 C.
 - **P13 A:** open approvals are kept in memory only, because none can be carried out yet. The emergency pause is saved in a small private file, so that a restart never ends it.
 
 ## OD-02: Encryption is delivered after document import and memory
 
 - **Conflict:** document import (P14 C) and agent memory (P15 A) come before protection of sensitive fields (P15 B, S05-08). The roadmap requires that protection before real sensitive input is accepted.
 - **Options:** keep the order and allow only synthetic data until P15 B is verified, or move S05-08 before P14 C.
-- **Recommendation:** keep the order, and state the synthetic-only restriction in the interface and documentation until P15 B is verified.
+- **Wider than first recorded:** task texts and results, saved from S05-03 on, are sensitive too.
+- **Decision:** on 30 December 2026 the owner moved encryption before the storage of tasks and conversations. S05-08 is now P14 checkpoint B, and the later checkpoints of P14 move by one letter.
+- **Effect:** it also protects what is already stored, the copies made before a migration and later backups. Sensitive real content waits until this checkpoint is verified.
+- **What encryption doesn't hide:** IDs, states, dates and links between records stay readable, because the database needs them to search and check. Free text is protected.
+- **Where the key is kept:** see [OD-17](#od-17-where-the-encryption-key-is-kept).
 
 ## OD-03: Which agents may use public research
 
@@ -55,8 +65,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 
 ## OD-06: Network target test runs before the feature exists
 
-- **Conflict:** P20 B runs SEC01 to SEC14, but the network access tested by SEC13 is not delivered until P24 B.
-- **Options:** in P20 verify only that network access is unavailable and run the full SEC13 in P24 B, or build the destination validator early.
+- **Conflict:** P20 B runs SEC01 to SEC14, but the network access tested by SEC13 is not delivered until P24 E.
+- **Options:** in P20 verify only that network access is unavailable and run the full SEC13 in P24 E, or build the destination validator early.
 - **Recommendation:** the first option, with SEC13 reported as partial in P20.
 
 ## OD-07: Whether Alex may edit code
@@ -120,7 +130,20 @@ Discrepancies found in the approved planning documents, and findings that affect
 
 - **Conflict:** the approved [interface direction](../design/INTERFACE_DIRECTION.md) includes a CEO Dashboard, employee performance, operating costs and a camera that follows someone. The specification has an Analytics module (M10), but no roadmap item builds any of these.
 - **Options:** add them to existing checkpoints, add new work items, or leave them out of version 1.0.
-- **Recommendation:** start the CEO Dashboard after P14 checkpoint B, when real tasks and execution history exist, and decide the others at the same time. Until then it is shown as planned.
+- **Decision:** on 30 December 2026 the owner approved a place for every part, without changing the approved modules or design.
+- **More parts were missing:** saved conversations with their page, the search, the employee editor and the choice of AI models had no work item either.
+
+| Part | Work item | Checkpoint |
+|---|---|---|
+| CEO Dashboard and the "AI usage" indicator | S05-11 | P14 E |
+| Employee performance | S05-12 | P14 E |
+| Locate an employee, camera that follows | S05-13 | P14 E |
+| Saved conversations and Conversations page | S05-14 | P15 C |
+| Search in the top bar | S05-15 | P15 C |
+| Employee editor | S07-11 | P18 C |
+| AI models per employee and task | S07-12 | P18 C |
+
+- **Modules without a navigation entry:** the Knowledge Center goes into Files, the Automation Center into Calendar and the Security Center into Settings.
 - **Update:** on 30 December 2026 the owner removed cost dashboards from the requirements ([OD-16](#od-16-ai-providers-subscriptions-and-costs)). Operating costs are no longer part of this decision.
 
 ## OD-16: AI providers, subscriptions and costs
@@ -130,6 +153,11 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Future cloud providers:** first look at official, supported sign-in methods and at what the owner's ChatGPT and Claude subscriptions include. Only then consider services billed separately. None is activated without the owner's explicit approval, and never as an automatic replacement for local AI (BR09 and BR23 stay valid).
 - **Not affected:** technical limits, such as one generation at a time, the length of an answer and the time limit. They protect the computer. Will's own work with budgets is also unchanged.
 - **Interface:** the "Costs" indicator, an empty placeholder, was removed. The owner approved this small change to the frozen design on the same day.
+
+- **Update:** on 30 December 2026 the owner made the Claude and OpenAI integrations core requirements for version 1.0, including OpenAI image generation. They are P24 checkpoints A to C. Ollama stays as an optional local provider.
+- **Meaning for version 1.0:** the integrations must be built and tested, but nobody has to use them. The app keeps working with local AI alone, so the baseline rule of no mandatory fees (NFR01) stays valid.
+- **Proof:** automated tests use a local imitation. One real request per integration needs the owner's account and approval, and may be billed. Until then an integration is labelled as not verified.
+- **Images:** the check below didn't cover how image generation is billed, or whether a subscription includes it. That is checked at the start of P24 C.
 
 What the official pages said on 30 December 2026. Check them again before building anything:
 
@@ -141,6 +169,41 @@ What the official pages said on 30 December 2026. Check them again before buildi
 
 A cloud provider would also send prompts outside this computer, so it needs its own privacy decision and an update of the threat model.
 
+## OD-17: Where the encryption key is kept
+
+- **Question:** encryption only helps if the key isn't stored beside the data.
+- **Options:**
+  - **macOS Keychain:** protected by the Mac login. The app can work after a restart without the CEO signed in, as recovery and later scheduled jobs need. Other programs in the owner's account may be able to ask for it.
+  - **Made from the CEO password:** nothing is readable before sign-in, but recovery and scheduled jobs must wait for it, and a forgotten password means lost data.
+  - **A private file:** simple, but whoever copies the whole folder has the key as well.
+- **Recommendation:** the Keychain, which the specification also prefers, after a compatibility test. In addition a recovery key, shown once, which the owner keeps outside this computer. Without it, a backup can't be opened on another Mac.
+- **Decision:** on 30 December 2026 the owner approved the Keychain, with an entry of its own, and an independent recovery key.
+- **Effect:** built in P14 B, see [encryption](../architecture/ARCHITECTURE.md#encryption).
+
+## OD-18: What image generation is used for
+
+- **Question:** the owner wants OpenAI image generation in version 1.0, but no document says for what.
+- **Options:** pictures as task results, such as illustrations and concept art; pictures for the office, such as posters; portraits of candidates.
+- **Recommendation:** task results first. Not candidate portraits: those are rendered from the 3D character, so both always match and it works without a cloud provider.
+
+## OD-19: Scope of recruitment
+
+- **Difference:** the baseline planned prepared fictional CVs and custom employees in one checkpoint.
+- **Decision:** on 30 December 2026 the owner asked for AI-generated candidates with CVs, portraits with matching 3D characters, interviews, competency tests per role, the CEO's approval before hiring, custom employees, department and workspace, configurable responsibilities, permissions and AI models, and an office expansion when space is needed.
+- **Effect:** P22 now has five checkpoints. The expansion comes before hiring, because only Research and Development have free workstations, three each.
+- **Rules:** candidates are invented and labelled as such. Assessments use only the answers, never name, look or background, and are shown as an AI opinion. Only the CEO hires.
+- **Limit:** candidates can be generated with the local model before P24, but its texts and assessments are weaker ([OD-08](#od-08-tested-models-make-language-mistakes)).
+
+## OD-20: When employees may read files
+
+- **Question:** P14 D keeps files and knows who may read each area, but `file.read` is switched off. No work item says when it is switched on.
+- **Decision:** on 30 December 2026 the owner approved switching it on only after the improved permissions and path checks of P18 checkpoint A.
+- **Where it is built:** the new work item S07-13, as the new checkpoint P18 D. It comes last in P18, so the CEO can already see and change permissions in the employee editor (P18 C).
+- **Until then** no name or content of a file reaches a model, and the interface says so.
+- **Rules:** every read goes through the security gateway, with the stored permissions of that moment. Reading is all it allows: an employee can't change, delete, run or send a file. What a file says is untrusted and never gives a permission. The CEO sees which files were read for a task.
+- **Areas that need approval each time**, such as security logs for Sophie, stay closed until approved operations can be carried out (P19 A).
+- **Cloud models:** a file would leave this computer. That needs its own privacy decision in P24, so P18 D works with local models only.
+
 ## Requests for later interface checkpoints
 
 The owner asked for these on 29 December 2026. They are not discrepancies. The suggested places follow the roadmap and are confirmed when each checkpoint starts.
@@ -149,7 +212,7 @@ The owner asked for these on 29 December 2026. They are not discrepancies. The s
 |---|---|---|
 | Optional floating employee names | P09 (S03-02), with the setting in P10 (S03-06) | Done in P09 A2. The choice is saved since P10 B |
 | Subtle selection indicator below the selected character | P09 (S03-02) | Done in P09 A2 |
-| Employee activity and status indicators | P13 (live agent states) | Not started. They must show real backend states, or be labelled as demo |
+| Employee activity and status indicators | P13 (live agent states) | Done in P13 B, from real backend states |
 
 ## Other pending choices
 

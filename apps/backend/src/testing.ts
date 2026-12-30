@@ -1,15 +1,22 @@
-// Helpers for tests. Everything is synthetic and kept in memory.
+// Helpers for tests. Everything is synthetic. Only files are written to disk, in a
+// temporary folder.
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { CSRF_HEADER, SETUP_PATH, type SessionState } from '@office/shared';
 import { expect } from 'vitest';
+import { createRoster } from './agents/roster.ts';
 import { createAi } from './ai/ai.ts';
 import { readSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
 import { HOST } from './config.ts';
+import { createVault } from './files/vault.ts';
 import { createOfficeServer, type OfficeOptions } from './server.ts';
 import { createPauseMemory } from './supervision/pauseFile.ts';
-import { openDatabase } from './storage/database.ts';
+import { createCipher, createKey } from './storage/cipher.ts';
+import { openMemoryDatabase, type Storage } from './storage/database.ts';
 
 export const ORIGIN = 'http://127.0.0.1:5173';
 export const PASSWORD = 'synthetic test phrase';
@@ -20,16 +27,27 @@ export const MOCK_SETTINGS = readSettings({
   models: { standard: { provider: 'test', name: 'mock:1' } },
 });
 
+/** An empty database in memory, with a key that exists only here. */
+export function openTestStorage(): Storage {
+  const cipher = createCipher('test', createKey());
+  return { database: openMemoryDatabase(cipher), cipher };
+}
+
 /** An office whose clock can be moved. */
 export async function startTestOffice({
   checkInterval = 20,
   ai = createAi(MOCK_SETTINGS),
   abandonedAfter = 50,
   pauseStore = createPauseMemory(),
+  storage = openTestStorage(),
 }: Partial<
-  Pick<OfficeOptions, 'checkInterval' | 'ai' | 'abandonedAfter' | 'pauseStore'>
+  Pick<
+    OfficeOptions,
+    'checkInterval' | 'ai' | 'abandonedAfter' | 'pauseStore' | 'storage'
+  >
 > = {}) {
-  const database = openDatabase();
+  const { database } = storage;
+  const filesFolder = mkdtempSync(join(tmpdir(), 'office-test-'));
   const clock = { now: Date.UTC(2030, 0, 1) };
   const codes: string[] = [];
   const auth = createAuth({
@@ -37,8 +55,12 @@ export async function startTestOffice({
     onSetupCode: (code) => codes.push(code),
     now: () => clock.now,
   });
+  const roster = createRoster(storage, { now: () => clock.now });
   const office = createOfficeServer({
     auth,
+    roster,
+    storage,
+    vault: createVault(filesFolder, storage.cipher),
     ai,
     trustedOrigins: [ORIGIN],
     checkInterval,
@@ -67,7 +89,9 @@ export async function startTestOffice({
 
   return {
     auth,
+    roster,
     database,
+    filesFolder,
     clock,
     codes,
     port,
@@ -88,6 +112,7 @@ export async function startTestOffice({
       office.server.closeAllConnections();
       await closed;
       database.close();
+      rmSync(filesFolder, { recursive: true });
     },
   };
 }

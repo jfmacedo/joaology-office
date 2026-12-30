@@ -59,6 +59,13 @@ function createSetupCode(): string {
 /** Letter case, spaces and dashes don't matter. */
 const plainCode = (code: string) => code.replaceAll(/[\s-]/g, '').toUpperCase();
 
+export function storedPasswordHash(database: DatabaseSync): string | undefined {
+  const row = database
+    .prepare('SELECT password_hash FROM users WHERE id = ?')
+    .get(INITIAL_TEAM.ceo.id);
+  return row && String(row.password_hash);
+}
+
 export function createAuth({
   database,
   onSetupCode,
@@ -69,12 +76,7 @@ export function createAuth({
   const endListeners = new Set<(sessionId: string) => void>();
   let setupCode: string | undefined;
 
-  const passwordHash = (): string | undefined => {
-    const row = database
-      .prepare('SELECT password_hash FROM users WHERE id = ?')
-      .get(INITIAL_TEAM.ceo.id);
-    return row && String(row.password_hash);
-  };
+  const passwordHash = () => storedPasswordHash(database);
 
   /** Also makes the setup code, once, when there is no password. */
   const needsSetup = (): boolean => {

@@ -1,7 +1,9 @@
-import { INITIAL_TEAM, type AgentState } from '@office/shared';
+import { INITIAL_TEAM, totalOf, type AgentState } from '@office/shared';
+import { useCurrentFigures } from '../figures/figureStore.ts';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useAgentStates, useApprovals, useControl } from '../live/liveStore.ts';
+import { useCurrentTasks } from '../tasks/taskStore.ts';
 import { Icon, type IconName } from './Icon.tsx';
 
 const EMPLOYEES = INITIAL_TEAM.employees.filter(({ active }) => active).length;
@@ -30,6 +32,13 @@ export function Indicators() {
       agents?.filter(({ state }) => states.includes(state)).length ?? 0,
     );
   const approvals = useApprovals()?.length;
+  const tasks = useCurrentTasks();
+  const today = useCurrentFigures('today');
+  const usage = today && totalOf(today.employees);
+  const requests =
+    usage && format.number(usage.taskRequests + usage.chatRequests);
+  // Not from the task list, which holds only the latest finished ones.
+  const everything = useCurrentFigures('all');
   const control = useControl();
   const paused = control?.paused;
   const measured: Partial<
@@ -46,6 +55,27 @@ export function Indicators() {
       },
       available: { value: count('available'), help: t.queue.availableHelp },
     }),
+    ...(tasks && {
+      inProgress: {
+        value: format.number(
+          tasks.filter(({ state }) => state === 'running').length,
+        ),
+        help: t.tasks.inProgressHelp,
+      },
+    }),
+    ...(everything && {
+      completed: {
+        value: format.number(totalOf(everything.employees).completed),
+        help: t.tasks.completedHelp,
+      },
+    }),
+    ...(usage &&
+      requests !== undefined && {
+        aiUsage: {
+          value: requests,
+          help: t.figures.usageHelp(requests, format.number(usage.characters)),
+        },
+      }),
     ...(approvals !== undefined && {
       approvals: {
         value: format.number(approvals),

@@ -1,8 +1,10 @@
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { WebGLRenderer, type WebGLRendererParameters } from 'three';
+import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { CameraControls, type CameraActionHandler } from './CameraControls.tsx';
+import { FollowCamera } from './FollowCamera.tsx';
 import type { Point, Walker } from './movement.ts';
 import { OfficeScene } from './OfficeScene.tsx';
 import type { AnimationState } from './people/animation/states.ts';
@@ -33,6 +35,9 @@ interface OfficeCanvasProps {
   demo: AnimationState;
   lively: boolean;
   onSelect: (personId: string | null) => void;
+  /** The employee whom the camera follows. */
+  followedId: string | null;
+  onFollowEnd: () => void;
   /** Whether the CEO can get where the owner last wanted. */
   onDestination: (reachable: boolean) => void;
   onCharactersFailure: () => void;
@@ -77,12 +82,15 @@ export default function OfficeCanvas({
   demo,
   lively,
   onSelect,
+  followedId,
+  onFollowEnd,
   onDestination,
   onCharactersFailure,
   onFailure,
 }: OfficeCanvasProps) {
   const settings = QUALITY[quality];
   const reducedMotion = usePrefersReducedMotion();
+  const controlsRef = useRef<MapControls>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const tagsRef = useRef<HTMLDivElement>(null);
   const ceoRef = useRef<Walker>({ ...CEO_START, facing: CEO_START.heading });
@@ -118,8 +126,11 @@ export default function OfficeCanvas({
       >
         <ContextLossMonitor onFailure={onFailure} />
         <ResumeDrawing />
-        <CameraControls actionRef={actionRef} reducedMotion={reducedMotion} />
-        <RoomLabelTracker labelsRef={labelsRef} />
+        <CameraControls
+          actionRef={actionRef}
+          controlsRef={controlsRef}
+          reducedMotion={reducedMotion}
+        />
         <CeoMovement
           moveRef={moveRef}
           clickRef={clickRef}
@@ -129,6 +140,14 @@ export default function OfficeCanvas({
           onDestination={onDestination}
         />
         <StaffMovement staff={staff} ceoRef={ceoRef} demo={demo} />
+        <FollowCamera
+          followedId={followedId}
+          staff={staff}
+          controlsRef={controlsRef}
+          reducedMotion={reducedMotion}
+          onEnd={onFollowEnd}
+        />
+        <RoomLabelTracker labelsRef={labelsRef} />
         <NameTagTracker
           tagsRef={tagsRef}
           selectedId={selectedId}

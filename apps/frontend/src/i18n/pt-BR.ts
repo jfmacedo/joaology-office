@@ -130,6 +130,7 @@ export const ptBR: Messages = {
     taskHistory: 'Histórico de tarefas',
     scheduleMeeting: 'Agendar reunião',
     locate: 'Localizar funcionário',
+    stopFollowing: 'Parar de seguir',
     performance: 'Desempenho',
   },
 
@@ -163,6 +164,8 @@ export const ptBR: Messages = {
     cutOff: 'A resposta atingiu o limite de tamanho. Peça para continuar.',
     unavailable: (service) =>
       `${service} não responde. Verifique se está em execução.`,
+    onTask: (name) =>
+      `${name} está trabalhando em uma tarefa. Você pode escrever quando ela terminar.`,
     problems: {
       busy: 'Este funcionário ainda está ocupado com outro pedido.',
       cancelled: 'Interrompida.',
@@ -186,6 +189,9 @@ export const ptBR: Messages = {
     nothing: 'Nenhum pedido agora',
     cancel: (name) => `Cancelar o pedido para ${name}`,
     cancelAll: 'Cancelar todos',
+    task: 'Tarefa',
+    cancelTask: (name) => `Cancelar a tarefa de ${name}`,
+    tasksLater: (count) => `Tarefas aguardando: ${count}`,
     failed: 'O backend não respondeu. Tente novamente.',
     unavailable: 'O serviço de IA não responde.',
     workingHelp: 'Funcionários que a IA está respondendo agora',
@@ -260,7 +266,7 @@ export const ptBR: Messages = {
   },
 
   team: {
-    note: 'Apenas perfis. Para conversar com um funcionário, selecione-o na visualização do escritório. A disponibilidade em tempo real ainda não existe.',
+    note: 'Apenas perfis. Para conversar com um funcionário, selecione-o na visualização do escritório. Lá também aparece quem está livre agora.',
     rooms: 'Salas',
     room: 'Sala',
     usedBy: 'Usada por',
@@ -342,6 +348,9 @@ export const ptBR: Messages = {
       'João não consegue chegar até lá. Clique em um lugar livre no chão.',
     charactersFailed:
       'Não foi possível carregar os personagens. Recarregue a página para tentar novamente.',
+    following: (name) => `A câmera segue ${name}.`,
+    deskIn: (name, room) => `Mesa de ${name}: ${room}`,
+    stopFollowing: 'Parar (Esc)',
     exitFocusMode: 'Sair do modo foco (Esc)',
     unavailable: 'Visualização 3D indisponível',
     unavailableHelp:
@@ -393,7 +402,7 @@ export const ptBR: Messages = {
       'clique em um lugar livre no chão. Pelo teclado, clique na visualização 3D ou chegue a ela com Tab e mantenha pressionadas as teclas W, A, S, D ou as setas. Para cima é sempre para longe de você, seja qual for a rotação da visualização. João desvia de paredes, móveis e pessoas.',
     camera: 'Câmera, pelo teclado:',
     cameraText:
-      'Shift + setas para mover, Q e E para girar, mais e menos para o zoom e Home para restaurar.',
+      'Shift + setas para mover, Q e E para girar, mais e menos para o zoom e Home para restaurar. Qualquer um deles para de seguir um funcionário, e Esc também.',
     mouse: 'Mouse:',
     mouseText:
       'arraste para mover a câmera, arraste com o botão direito para girar, use a roda para o zoom e clique em uma pessoa para selecioná-la.',
@@ -427,6 +436,7 @@ export const ptBR: Messages = {
       conversation: 'Conversa',
       meeting: 'Reunião',
       approval: 'Aprovação',
+      file: 'Arquivo',
       system: 'Sistema',
     },
     levels: {
@@ -465,6 +475,26 @@ export const ptBR: Messages = {
     'approval-cancelled': (name) => `Um pedido de ${name} foi retirado`,
   },
 
+  taskEvents: {
+    'task-created': (name, task) => `Você salvou ${task} para ${name}`,
+    'task-queued': (name, task) => `Você deu a ${name} ${task}`,
+    'task-started': (name, task) => `${name} começou ${task}`,
+    'task-completed': (name, task) => `${name} concluiu ${task}`,
+    'task-failed': (name, task) => `${name} não conseguiu concluir ${task}.`,
+    'task-cancelled': (name, task) => `Você cancelou ${task} (${name})`,
+    'task-held': (name, task) => `A pausa interrompeu ${task} (${name})`,
+    'task-recovered': (name, task) =>
+      `O backend foi reiniciado. ${name} escreve ${task} mais uma vez`,
+    'task-interrupted': (name, task) =>
+      `O backend foi reiniciado. Espera por você: ${task} (${name})`,
+  },
+
+  fileEvents: {
+    'file-added': (file) => `Você adicionou ${file}`,
+    'file-changed': (file) => `Você mudou os dados de ${file}`,
+    'file-deleted': (file) => `Você excluiu ${file}`,
+  },
+
   notifications: {
     title: 'Notificações',
     unread: (count) => `Notificações, não lidas: ${count}`,
@@ -483,11 +513,70 @@ export const ptBR: Messages = {
     demoText:
       'Estas tarefas são inventadas. Ninguém está trabalhando nelas, e elas não são contadas em nenhum outro lugar.',
     noneTitle: 'Ainda não há tarefas.',
-    noneText: 'Criar e executar tarefas reais está planejado.',
+    noneText: 'Dê a primeira a um funcionário com “Nova tarefa”.',
+    unknownTitle: 'Sem conexão com o backend.',
+    unknownText: 'O que aparece aqui pode estar desatualizado.',
     showDemo: 'Mostrar tarefas de demonstração',
     employee: 'Funcionário',
     everyone: 'Todos',
-    create: 'Nova tarefa (planejado)',
+    create: 'Nova tarefa',
+    edit: 'Editar tarefa',
+    title: 'Título',
+    description: 'O que deve ser feito?',
+    choose: 'Escolha…',
+    priority: 'Prioridade',
+    deadline: 'Prazo',
+    deadlineOptional: 'Prazo (opcional)',
+    overdue: 'Atrasada',
+    onlyText:
+      'O funcionário escreve um texto como resultado. Nada é enviado, reservado ou alterado fora do escritório.',
+    pausedHelp:
+      'O escritório está pausado. Você pode salvar tarefas e iniciá-las depois de retomar.',
+    saveDraft: 'Salvar rascunho',
+    save: 'Salvar',
+    start: 'Iniciar',
+    startAgain: 'Iniciar de novo',
+    cancelTask: 'Cancelar tarefa',
+    close: 'Fechar',
+    createdAt: 'Criada em',
+    result: 'Resultado',
+    partialResult: 'Resultado incompleto',
+    writtenBy: (model) => `Escrito por ${model}.`,
+    history: 'Tentativas',
+    attempt: (number) => `Tentativa ${number}`,
+    none: 'Nenhuma',
+    more: (count) => `e mais ${count}`,
+    worksOn: (title) => `Trabalha em “${title}”`,
+    named: (title) => `a tarefa “${title}”`,
+    unnamed: 'uma tarefa',
+    inProgressHelp: 'Tarefas em que um funcionário trabalha agora',
+    completedHelp: 'Tarefas com um resultado completo',
+    problems: {
+      paused: 'Interrompida pela pausa de emergência. Inicie quando quiser.',
+      interrupted:
+        'O backend parou durante esta tarefa. Verifique antes de iniciar de novo.',
+      repeated:
+        'O backend parou durante esta tarefa, então ela é escrita mais uma vez.',
+      cut_off:
+        'O resultado atingiu o limite de tamanho. Peça menos ou divida a tarefa.',
+      too_long: 'Isto é longo demais para o modelo. Encurte a descrição.',
+    },
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'O backend não confirmou isto. Tente novamente.',
+      outdated:
+        'A tarefa mudou nesse meio-tempo. Feche isto e verifique de novo.',
+      paused: 'O escritório está pausado.',
+      too_many:
+        'Há tarefas abertas demais. Conclua ou cancele algumas primeiro.',
+    },
+    attemptStates: {
+      running: 'em execução',
+      completed: 'concluída',
+      failed: 'com falha',
+      cancelled: 'cancelada',
+      interrupted: 'interrompida',
+    },
     count: 'tarefas',
     demoCount: 'tarefas de demonstração',
     columns: {
@@ -505,7 +594,7 @@ export const ptBR: Messages = {
       queued: 'Na fila',
       running: 'Em execução',
       waiting_dependency: 'Aguardando outra tarefa',
-      waiting_input: 'Aguardando informações',
+      waiting_input: 'Aguardando você',
       awaiting_approval: 'Aguardando sua aprovação',
       completed: 'Concluída',
       failed: 'Com falha',
@@ -516,6 +605,115 @@ export const ptBR: Messages = {
       medium: 'Prioridade média',
       low: 'Prioridade baixa',
     },
+  },
+
+  files: {
+    title: 'Arquivos',
+    noneTitle: 'Ainda não há arquivos.',
+    noneText:
+      'Adicione os primeiros com “Adicionar arquivos”. Eles ficam criptografados neste computador.',
+    search: 'Pesquisar',
+    add: 'Adicionar arquivos',
+    addNow: 'Adicionar',
+    adding: 'Adicionando…',
+    edit: 'Editar dados',
+    save: 'Salvar no computador',
+    remove: 'Excluir arquivo',
+    removeHelp:
+      'O arquivo é excluído definitivamente. Isso não pode ser desfeito.',
+    choose: 'Escolher arquivos',
+    kinds: (size) =>
+      `Texto, CSV, JSON, PDF, Word, Excel, PowerPoint e imagens, até ${size} cada.`,
+    name: 'Nome',
+    area: 'Área',
+    allAreas: 'Todas as áreas',
+    belongsTo: 'Pertence a',
+    you: 'Você',
+    nobody: 'Ninguém em especial',
+    folder: 'Pasta',
+    folderOptional: 'Pasta (opcional)',
+    tasks: 'Tarefas',
+    tasksOptional: 'Tarefas (opcional)',
+    size: 'Tamanho',
+    addedAt: 'Adicionado',
+    origin: 'Origem',
+    addedByYou: 'Adicionado por você',
+    byAi: 'Feito por uma IA.',
+    byAiShort: 'IA',
+    readers: 'Pode ser lido por',
+    onlyYou: 'só você',
+    youToo: 'você',
+    withApproval: (name) => `${name} (só com a sua aprovação)`,
+    notReadYet:
+      'Os funcionários ainda não conseguem abrir arquivos. Isto só define quem terá permissão.',
+    notUsedYet: 'O funcionário ainda não consegue abrir estes arquivos.',
+    hiddenFrom: (name) =>
+      `${name} não pode ler todos estes arquivos, por causa da área deles.`,
+    keepResult: 'Salvar resultado como arquivo',
+    preview: 'Conteúdo do arquivo',
+    loading: 'Carregando…',
+    noPreview: 'Este arquivo não pode ser mostrado aqui. Salve-o para abri-lo.',
+    onlyStart: 'Só o começo é mostrado. Salve o arquivo para ver tudo.',
+    shown: (shown, all) => `${shown} de ${all} arquivos`,
+    unnamed: 'um arquivo',
+    someFailed: 'Alguns arquivos não foram adicionados.',
+    areas: {
+      'ceo-private': 'Só eu',
+      'own-workspace': 'Espaço de um funcionário',
+      'approved-summaries': 'Resumos aprovados',
+      'finance-documents': 'Documentos financeiros',
+      'academic-documents': 'Documentos acadêmicos',
+      'language-records': 'Aprendizado de idiomas',
+      'research-documents': 'Documentos de pesquisa',
+      'project-code': 'Arquivos de projeto',
+      'security-logs': 'Registros de segurança',
+    },
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'O backend não confirmou isto. Tente novamente.',
+      outdated: 'O arquivo mudou nesse meio-tempo. Feche isto e verifique.',
+      damaged:
+        'O arquivo guardado não existe mais ou foi alterado fora do escritório, por isso não é aberto.',
+      name_taken: 'Outro arquivo neste lugar tem o mesmo nome.',
+      no_access: 'Este funcionário não pode ler arquivos desta área.',
+      storage_full: 'Não há espaço para mais arquivos. Exclua alguns primeiro.',
+      too_large: 'Este arquivo é grande demais.',
+      unsupported:
+        'Este tipo de arquivo não pode ser guardado, ou o conteúdo não corresponde ao nome.',
+      bad_name:
+        'Este nome não pode ser usado. Evite : % \\ e um ponto no começo ou no fim.',
+    },
+  },
+
+  figures: {
+    now: 'Agora',
+    results: 'Resultados',
+    byEmployee: 'Por funcionário',
+    period: 'Período',
+    periods: {
+      today: 'Hoje',
+      week: 'Últimos 7 dias',
+      month: 'Últimos 30 dias',
+      all: 'Desde o início',
+    },
+    completed: 'Tarefas concluídas',
+    failed: 'Tarefas com falha',
+    cancelled: 'Tarefas canceladas',
+    workingTime: 'Tempo de trabalho da IA',
+    taskRequests: 'Pedidos à IA em tarefas',
+    chatRequests: 'Pedidos à IA em conversas',
+    characters: 'Caracteres escritos',
+    meaning:
+      'Uma tarefa conta no dia em que terminou, e um pedido no dia em que começou. O tempo de trabalho é o tempo de que a IA precisou. O movimento no escritório 3D nunca conta.',
+    unanswered: (count) => `Pedidos à IA sem resposta completa: ${count}.`,
+    unknown: (count) =>
+      `Pedidos à IA com tempo ou texto desconhecido, que faltam nas somas: ${count}.`,
+    simulated: (count) =>
+      `Respostas de teste inventadas incluídas aqui: ${count}.`,
+    notKnown: 'O backend não respondeu, então nada é conhecido agora.',
+    performanceOf: (name) => `Desempenho de ${name}`,
+    usageHelp: (requests, characters) =>
+      `Pedidos à IA hoje: ${requests}. Caracteres escritos: ${characters}`,
   },
 
   demoTasks: {

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Dialog } from '../app/Dialog.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 
 interface ConfirmDialogProps {
@@ -12,10 +13,7 @@ interface ConfirmDialogProps {
   children: ReactNode;
 }
 
-/**
- * Asks before something sensitive. The browser keeps the focus inside, and
- * the safe answer has it first.
- */
+/** Asks before something sensitive. The safe answer has the focus first. */
 export function ConfirmDialog({
   title,
   confirm,
@@ -26,29 +24,8 @@ export function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   const { t } = useI18n();
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    // Closing gives the focus back to where it was.
-    return () => dialog?.close();
-  }, []);
   return (
-    <dialog
-      ref={ref}
-      className="confirm-dialog"
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      // Escape must close only this, and keys must not move João.
-      onKeyDown={(event) => {
-        event.stopPropagation();
-      }}
-    >
-      <h2 id={titleId}>{title}</h2>
+    <Dialog title={title} onClose={onClose}>
       {children}
       <div role="alert" className="problem">
         {problem}
@@ -66,6 +43,6 @@ export function ConfirmDialog({
           {confirm}
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }

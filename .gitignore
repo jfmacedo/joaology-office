@@ -22,6 +22,11 @@ CLAUDE.local.md
 *.sqlite3
 *.sqlite3-*
 
+# Encryption keys and encrypted copies
+office-keys.json*
+*.encrypted
+*.keychain-db
+
 # Private runtime data (root only, so source folders are unaffected)
 /runtime/
 /private/

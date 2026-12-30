@@ -23,8 +23,10 @@ const DELETE_OWN = { 'own-workspace': 'approval' } as const;
 
 /**
  * The initial permission matrix (specification, section 9.2), with the owner's
- * decisions OD-03 and OD-07. It is code, so no prompt, message or answer of a
- * model can change it. The names of the agents grant nothing.
+ * decisions OD-03 and OD-07. The database gets a copy, and only that copy is
+ * used, but it never counts for more than this. It is code, so no prompt,
+ * message or answer of a model can change it. The names of the agents grant
+ * nothing.
  */
 export const INITIAL_POLICY: Policy = new Map<string, Grants>([
   [

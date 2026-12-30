@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openDatabase } from '../storage/database.ts';
+import { openTestStorage } from '../testing.ts';
 import { PASSWORD } from '../testing.ts';
 import { createAttempts } from './attempts.ts';
 import { createAuth } from './auth.ts';
@@ -47,7 +47,7 @@ describe('attempts', () => {
 
 describe('stored data', () => {
   it('contains neither the password, the session nor the code', async () => {
-    const database = openDatabase();
+    const { database } = openTestStorage();
     const codes: string[] = [];
     const auth = createAuth({ database, onSetupCode: (c) => codes.push(c) });
     auth.needsSetup();

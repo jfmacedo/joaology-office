@@ -1,0 +1,101 @@
+import {
+  CHAT_LANGUAGES,
+  LONGEST_DESCRIPTION,
+  LONGEST_TITLE,
+  PRIORITIES,
+  type NewTask,
+  type TaskChange,
+  type TaskContent,
+} from '@office/shared';
+import { line } from '../security/tools.ts';
+
+/** An ID that a page has chosen. */
+export const isId = (value: unknown): value is string =>
+  typeof value === 'string' && ID.test(value);
+
+const ID = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
+/** The end of the year 2100, so that a wrong unit is noticed. */
+const LATEST_DEADLINE = Date.UTC(2101, 0, 1);
+
+const isTitle = line(LONGEST_TITLE);
+/** Control characters other than a tab and a new line. */
+const HIDDEN = /[^\P{Cc}\t\n]/u;
+
+type Reader = (value: unknown) => unknown;
+
+/** The checked value of each part, or undefined if it is wrong. */
+const READERS: { [Name in keyof TaskContent]: Reader } = {
+  title(value) {
+    if (typeof value !== 'string') return undefined;
+    const text = value.normalize('NFC').trim();
+    return isTitle(text) ? text : undefined;
+  },
+  description(value) {
+    if (typeof value !== 'string') return undefined;
+    const text = value.normalize('NFC').replaceAll('\r\n', '\n').trim();
+    return text.length <= LONGEST_DESCRIPTION && !HIDDEN.test(text)
+      ? text
+      : undefined;
+  },
+  // Whether this employee exists is checked with the stored team.
+  assigneeId: (value) =>
+    typeof value === 'string' && value.length <= 40 ? value : undefined,
+  priority: (value) => PRIORITIES.find((one) => one === value),
+  dueAt: (value) =>
+    value === null ||
+    (Number.isSafeInteger(value) &&
+      Number(value) > 0 &&
+      Number(value) < LATEST_DEADLINE)
+      ? value
+      : undefined,
+};
+
+function readContent(
+  given: Record<string, unknown>,
+): Partial<TaskContent> | undefined {
+  const content: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(given)) {
+    if (!Object.hasOwn(READERS, name)) return undefined;
+    const read = READERS[name as keyof TaskContent](value);
+    if (read === undefined) return undefined;
+    content[name] = read;
+  }
+  return content;
+}
+
+export const asObject = (value: unknown) =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/** The checked task, or undefined if anything is wrong, missing or extra. */
+export function readNewTask(value: unknown): NewTask | undefined {
+  const { id, language, start, ...others } = asObject(value);
+  const content = readContent(others);
+  const spoken = CHAT_LANGUAGES.find((one) => one === language);
+  if (
+    !isId(id) ||
+    !spoken ||
+    typeof start !== 'boolean' ||
+    !content ||
+    Object.keys(content).length !== Object.keys(READERS).length
+  ) {
+    return undefined;
+  }
+  return { ...(content as TaskContent), id, language: spoken, start };
+}
+
+export function readVersion(value: unknown): number | undefined {
+  const { version, ...others } = asObject(value);
+  return Number.isSafeInteger(version) && Object.keys(others).length === 0
+    ? Number(version)
+    : undefined;
+}
+
+export function readTaskChange(value: unknown): TaskChange | undefined {
+  const { version, ...others } = asObject(value);
+  const content = readContent(others);
+  if (!content || Object.keys(content).length === 0) return undefined;
+  const seen = readVersion({ version });
+  return seen === undefined ? undefined : { ...content, version: seen };
+}

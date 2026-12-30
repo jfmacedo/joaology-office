@@ -68,6 +68,8 @@ export interface Work {
   state: QueueState;
   /** From 1, and only while waiting. */
   position?: number;
+  /** Missing for a message in a conversation. */
+  taskId?: string | undefined;
 }
 
 /** What one employee is doing, or undefined for nothing. */
@@ -77,7 +79,12 @@ export function workOf(
 ): Work | undefined {
   const entry = queue?.find((one) => one.agentId === agentId);
   if (!entry || !queue) return undefined;
-  if (entry.state !== 'waiting') return { state: entry.state };
+  const { state, taskId } = entry;
+  if (state !== 'waiting') return { state, ...(taskId && { taskId }) };
   const waiting = queue.filter(({ state }) => state === 'waiting');
-  return { state: 'waiting', position: waiting.indexOf(entry) + 1 };
+  return {
+    state,
+    position: waiting.indexOf(entry) + 1,
+    ...(taskId && { taskId }),
+  };
 }

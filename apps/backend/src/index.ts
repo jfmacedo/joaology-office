@@ -1,15 +1,19 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { createRoster } from './agents/roster.ts';
 import { createAi } from './ai/ai.ts';
 import { DEFAULT_SETTINGS, loadSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
+import { createVault } from './files/vault.ts';
 import { HOST, PORT, TRUSTED_ORIGINS } from './config.ts';
 import { createOfficeServer } from './server.ts';
-import { openDatabase } from './storage/database.ts';
+import { openDatabase, type Storage } from './storage/database.ts';
 import {
   aiSettingsFile,
   openDatabaseFolder,
+  openFilesFolder,
   pauseFile,
 } from './storage/dataDirectory.ts';
+import { createKeychain } from './storage/keychain.ts';
+import { hasRecoveryKey } from './storage/keys.ts';
 import { createPauseFile } from './supervision/pauseFile.ts';
 
 /** A mistake in the file switches the AI off, and never the office. */
@@ -24,7 +28,13 @@ function openAi() {
   }
 }
 
-function start(database: DatabaseSync) {
+function start(storage: Storage, folder: string) {
+  const { database } = storage;
+  const roster = createRoster(storage, {
+    onProblem: (problem) => {
+      console.error(`Employees: ${problem}`);
+    },
+  });
   const auth = createAuth({
     database,
     // The only secret ever printed. It works once, and only until the CEO has
@@ -35,6 +45,18 @@ function start(database: DatabaseSync) {
   });
   const office = createOfficeServer({
     auth,
+    roster,
+    storage,
+    vault: createVault(openFilesFolder(), storage.cipher),
+    onTaskProblem: (problem) => {
+      console.error(`Tasks: ${problem}`);
+    },
+    onFileProblem: (problem) => {
+      console.error(`Files: ${problem}`);
+    },
+    onFigureProblem: (problem) => {
+      console.error(`Figures: ${problem}`);
+    },
     ai: openAi(),
     pauseStore: createPauseFile(pauseFile()),
     trustedOrigins: TRUSTED_ORIGINS,
@@ -46,7 +68,12 @@ function start(database: DatabaseSync) {
   });
   server.listen(PORT, HOST, () => {
     console.log(`Backend listening on http://${HOST}:${String(PORT)}`);
-    auth.needsSetup();
+    const needsPassword = auth.needsSetup();
+    if (!needsPassword && !hasRecoveryKey(folder)) {
+      console.log(
+        'No recovery key yet. In another terminal, run: npm run recovery-key',
+      );
+    }
   });
   server.once('close', () => {
     database.close();
@@ -59,7 +86,8 @@ function start(database: DatabaseSync) {
 }
 
 try {
-  start(openDatabase(openDatabaseFolder()));
+  const folder = openDatabaseFolder();
+  start(openDatabase(folder, createKeychain()), folder);
 } catch (error) {
   console.error(
     `Backend could not start: ${error instanceof Error ? error.message : 'unknown error'}`,

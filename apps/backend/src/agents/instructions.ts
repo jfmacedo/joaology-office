@@ -1,4 +1,9 @@
-import { INITIAL_TEAM, type Employee, type Team } from '@office/shared';
+import {
+  INITIAL_TEAM,
+  type AgentProfile,
+  type Employee,
+  type Team,
+} from '@office/shared';
 import { longDate, namedDays } from './dates.ts';
 import { languageOf, type Language } from './language.ts';
 import {
@@ -12,6 +17,7 @@ import {
 export const INSTRUCTIONS_VERSION = 2;
 
 interface Instructions {
+  /** Only for a new database. The stored one can be changed by the CEO. */
   personality: string;
   expertise: string;
   /** How this employee works, and what the CEO must be told. */
@@ -79,17 +85,6 @@ export const INSTRUCTIONS: Readonly<Record<string, Instructions>> = {
 
 const nameOf = new Intl.DisplayNames('en', { type: 'language' });
 const list = new Intl.ListFormat('en');
-/** The employee, if there is an active one with this ID and instructions. */
-export function findAgent(
-  agentId: string,
-  team: Team = INITIAL_TEAM,
-): Employee | undefined {
-  return team.employees.find(
-    ({ id, active }) =>
-      id === agentId && active && Object.hasOwn(INSTRUCTIONS, id),
-  );
-}
-
 /**
  * The same for everyone, and therefore first: the model remembers a common
  * start, so changing to another employee is quicker.
@@ -111,7 +106,7 @@ function sharedRules({ ceo }: Team, today: Date): string[] {
 
 /** What the model is told before the conversation. */
 export function instructionsFor(
-  employee: Employee,
+  employee: Employee & Partial<Pick<AgentProfile, 'personality'>>,
   today = new Date(),
   team: Team = INITIAL_TEAM,
 ): string {
@@ -124,7 +119,7 @@ export function instructionsFor(
   return [
     ...sharedRules(team, today),
     `You are ${displayName}, ${role} (${department?.name ?? departmentId}).`,
-    `Personality: ${own.personality}.`,
+    `Personality: ${employee.personality ?? own.personality}.`,
     `Expertise: ${own.expertise}.`,
     `Responsibilities: ${responsibilities.join('; ')}.`,
     own.method,

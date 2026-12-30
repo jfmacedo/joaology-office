@@ -318,6 +318,14 @@ Measured on 30 December 2026 in Chrome with all seven employees asked in a row, 
 - After cancelling the running answer, the next one started after 22 to 112 ms.
 - The 3D view stayed at 60 FPS with seven requests in the queue, with no frame longer than 19 ms. It was the same with an empty queue.
 
+### Figures and the following camera
+
+Measured on 30 December 2026 in Chrome at 1440 × 900, with synthetic data:
+
+- The camera followed a walking employee at 60 FPS, with no frame longer than 18 ms. It was the same with the whole office in view.
+- With 100,000 stored requests to the AI, the figures since the beginning took about 110 ms, and those of one day 5 ms.
+- For three real tasks, the counted time and the times of the attempts differed by 3 ms in 89 seconds.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

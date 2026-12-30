@@ -129,6 +129,7 @@ export const enGB = {
     taskHistory: 'Task history',
     scheduleMeeting: 'Schedule meeting',
     locate: 'Locate employee',
+    stopFollowing: 'Stop following',
     performance: 'Performance',
   },
 
@@ -163,6 +164,8 @@ export const enGB = {
     cutOff: 'The answer reached its length limit. Ask to continue.',
     unavailable: (service: string) =>
       `${service} does not answer. Check that it is running.`,
+    onTask: (name: string) =>
+      `${name} is working on a task. You can write when it is finished.`,
     problems: {
       busy: 'This employee is still busy with another request.',
       cancelled: 'Stopped.',
@@ -187,6 +190,9 @@ export const enGB = {
     nothing: 'No request now',
     cancel: (name: string) => `Cancel the request to ${name}`,
     cancelAll: 'Cancel all',
+    task: 'Task',
+    cancelTask: (name: string) => `Cancel the task of ${name}`,
+    tasksLater: (count: string) => `Tasks waiting: ${count}`,
     failed: 'The backend did not answer. Try again.',
     unavailable: 'The AI service does not answer.',
     workingHelp: 'Employees who are being answered by the AI now',
@@ -262,7 +268,7 @@ export const enGB = {
   },
 
   team: {
-    note: 'Profiles only. To talk to an employee, select one in the Office View. Live availability is not implemented yet.',
+    note: 'Profiles only. To talk to an employee, select one in the Office View. Who is free now is shown there too.',
     rooms: 'Rooms',
     room: 'Room',
     usedBy: 'Used by',
@@ -343,6 +349,9 @@ export const enGB = {
     unreachable: "João can't walk there. Click a free place on the floor.",
     charactersFailed:
       'The characters could not be loaded. Reload the page to try again.',
+    following: (name: string) => `The camera follows ${name}.`,
+    deskIn: (name: string, room: string) => `${name}’s desk: ${room}`,
+    stopFollowing: 'Stop (Esc)',
     exitFocusMode: 'Exit Focus Mode (Esc)',
     unavailable: '3D view unavailable',
     /** The link stands between the two parts of the sentence. */
@@ -396,7 +405,7 @@ export const enGB = {
       'click a free place on the floor. By keyboard, click the 3D view or reach it with Tab, then hold W, A, S, D or the arrow keys. Up is always away from you, whichever way the view is turned. João walks around walls, furniture and people.',
     camera: 'Camera, by keyboard:',
     cameraText:
-      'Shift + arrows to move, Q and E to rotate, plus and minus to zoom, and Home to reset.',
+      'Shift + arrows to move, Q and E to rotate, plus and minus to zoom, and Home to reset. Any of them stops following an employee, and so does Escape.',
     mouse: 'Mouse:',
     mouseText:
       'drag to move the camera, right-drag to rotate, scroll to zoom, and click a person to select them.',
@@ -430,6 +439,7 @@ export const enGB = {
       conversation: 'Conversation',
       meeting: 'Meeting',
       approval: 'Approval',
+      file: 'File',
       system: 'System',
     },
     levels: {
@@ -472,6 +482,33 @@ export const enGB = {
       `A request from ${name} was withdrawn`,
   },
 
+  /** What happened to a task. */
+  taskEvents: {
+    'task-created': (name: string, task: string) =>
+      `You saved ${task} for ${name}`,
+    'task-queued': (name: string, task: string) => `You gave ${name} ${task}`,
+    'task-started': (name: string, task: string) => `${name} started ${task}`,
+    'task-completed': (name: string, task: string) =>
+      `${name} completed ${task}`,
+    'task-failed': (name: string, task: string) =>
+      `${name} could not complete ${task}.`,
+    'task-cancelled': (name: string, task: string) =>
+      `You cancelled ${task} (${name})`,
+    'task-held': (name: string, task: string) =>
+      `The pause stopped ${task} (${name})`,
+    'task-recovered': (name: string, task: string) =>
+      `The backend was restarted. ${name} writes ${task} once more`,
+    'task-interrupted': (name: string, task: string) =>
+      `The backend was restarted. ${task} (${name}) waits for you`,
+  },
+
+  /** What the CEO did with a file. */
+  fileEvents: {
+    'file-added': (file: string) => `You added ${file}`,
+    'file-changed': (file: string) => `You changed the details of ${file}`,
+    'file-deleted': (file: string) => `You deleted ${file}`,
+  },
+
   notifications: {
     title: 'Notifications',
     unread: (count: string) => `Notifications, ${count} unread`,
@@ -489,11 +526,71 @@ export const enGB = {
     demoText:
       'These tasks are invented. Nobody is working on them, and they are not counted anywhere else.',
     noneTitle: 'No tasks yet.',
-    noneText: 'Creating and running real tasks is planned.',
+    noneText: 'Give an employee the first one with “New task”.',
+    unknownTitle: 'No connection to the backend.',
+    unknownText: 'What is shown here may be out of date.',
     showDemo: 'Show demo tasks',
     employee: 'Employee',
     everyone: 'Everyone',
-    create: 'New task (planned)',
+    create: 'New task',
+    edit: 'Edit task',
+    title: 'Title',
+    description: 'What should be done?',
+    choose: 'Choose…',
+    priority: 'Priority',
+    deadline: 'Deadline',
+    deadlineOptional: 'Deadline (optional)',
+    overdue: 'Overdue',
+    onlyText:
+      'The employee writes a text as the result. Nothing is sent, booked or changed outside the office.',
+    pausedHelp:
+      'The office is paused. Tasks can be saved, and started after you resume.',
+    saveDraft: 'Save as draft',
+    save: 'Save',
+    start: 'Start',
+    startAgain: 'Start again',
+    cancelTask: 'Cancel task',
+    close: 'Close',
+    createdAt: 'Created',
+    result: 'Result',
+    partialResult: 'Incomplete result',
+    writtenBy: (model: string) => `Written by ${model}.`,
+    history: 'Attempts',
+    attempt: (number: string) => `Attempt ${number}`,
+    none: 'None',
+    more: (count: string) => `and ${count} more`,
+    worksOn: (title: string) => `Works on “${title}”`,
+    named: (title: string) => `“${title}”`,
+    unnamed: 'a task',
+    inProgressHelp: 'Tasks that an employee works on now',
+    completedHelp: 'Tasks that have a complete result',
+    /** Why it has stopped or waits. */
+    problems: {
+      paused: 'Stopped by the emergency pause. Start it when you are ready.',
+      interrupted:
+        'The backend stopped during this task. Check it before you start it again.',
+      repeated:
+        'The backend stopped during this task, so it is written once more.',
+      cut_off:
+        'The result reached the length limit. Ask for less, or split the task.',
+      too_long: 'This is too long for the model. Shorten the description.',
+    },
+    /** Why the backend didn't do it. */
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable: 'The backend did not confirm this. Try again.',
+      outdated:
+        'The task has changed meanwhile. Close this and check it again.',
+      paused: 'The office is paused.',
+      too_many: 'There are too many open tasks. Finish or cancel some first.',
+    },
+    attemptStates: {
+      running: 'running',
+      completed: 'completed',
+      failed: 'failed',
+      cancelled: 'cancelled',
+      interrupted: 'interrupted',
+    },
     count: 'tasks',
     demoCount: 'demo tasks',
     columns: {
@@ -511,7 +608,7 @@ export const enGB = {
       queued: 'Queued',
       running: 'Running',
       waiting_dependency: 'Waiting for another task',
-      waiting_input: 'Waiting for information',
+      waiting_input: 'Waiting for you',
       awaiting_approval: 'Awaiting your approval',
       completed: 'Completed',
       failed: 'Failed',
@@ -522,6 +619,117 @@ export const enGB = {
       medium: 'Medium priority',
       low: 'Low priority',
     },
+  },
+
+  files: {
+    title: 'Files',
+    noneTitle: 'No files yet.',
+    noneText:
+      'Add the first ones with “Add files”. They are kept encrypted on this computer.',
+    search: 'Search',
+    add: 'Add files',
+    addNow: 'Add',
+    adding: 'Adding…',
+    edit: 'Edit details',
+    save: 'Save to computer',
+    remove: 'Delete file',
+    removeHelp: 'The file is deleted for good. This cannot be undone.',
+    choose: 'Choose files',
+    kinds: (size: string) =>
+      `Text, CSV, JSON, PDF, Word, Excel, PowerPoint and pictures, up to ${size} each.`,
+    name: 'Name',
+    area: 'Area',
+    allAreas: 'All areas',
+    belongsTo: 'Belongs to',
+    you: 'You',
+    nobody: 'Nobody in particular',
+    folder: 'Folder',
+    folderOptional: 'Folder (optional)',
+    tasks: 'Tasks',
+    tasksOptional: 'Tasks (optional)',
+    size: 'Size',
+    addedAt: 'Added',
+    origin: 'Origin',
+    addedByYou: 'Added by you',
+    byAi: 'Made by an AI.',
+    byAiShort: 'AI',
+    readers: 'May be read by',
+    onlyYou: 'only you',
+    youToo: 'you',
+    withApproval: (name: string) => `${name} (only with your approval)`,
+    notReadYet:
+      'Employees can’t open files yet. This only sets who will be allowed to.',
+    notUsedYet: 'The employee can’t open these files yet.',
+    hiddenFrom: (name: string) =>
+      `${name} may not read all of these files, because of their area.`,
+    keepResult: 'Save result as a file',
+    preview: 'Content of the file',
+    loading: 'Loading…',
+    noPreview: 'This file can’t be shown here. Save it to open it.',
+    onlyStart: 'Only the beginning is shown. Save the file to see all of it.',
+    shown: (shown: string, all: string) => `${shown} of ${all} files`,
+    unnamed: 'a file',
+    someFailed: 'Some files were not added.',
+    areas: {
+      'ceo-private': 'Only me',
+      'own-workspace': 'Workspace of one employee',
+      'approved-summaries': 'Approved summaries',
+      'finance-documents': 'Finance documents',
+      'academic-documents': 'Academic documents',
+      'language-records': 'Language learning',
+      'research-documents': 'Research documents',
+      'project-code': 'Project files',
+      'security-logs': 'Security logs',
+    },
+    /** Why it was not done. */
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable: 'The backend did not confirm this. Try again.',
+      outdated: 'The file has changed meanwhile. Close this and check it.',
+      damaged:
+        'The stored file is missing or was changed outside the office, so it is not opened.',
+      name_taken: 'Another file in this place has the same name.',
+      no_access: 'This employee may not read files in this area.',
+      storage_full: 'There is no room for more files. Delete some first.',
+      too_large: 'This file is too large.',
+      unsupported:
+        'This kind of file can’t be kept, or its content doesn’t match its name.',
+      bad_name:
+        'This name can’t be used. Avoid : % \\ and a dot at the start or end.',
+    },
+  },
+
+  /** Counted by the backend, from what is stored. */
+  figures: {
+    now: 'Now',
+    results: 'Results',
+    byEmployee: 'By employee',
+    period: 'Period',
+    periods: {
+      today: 'Today',
+      week: 'Last 7 days',
+      month: 'Last 30 days',
+      all: 'All time',
+    },
+    completed: 'Completed tasks',
+    failed: 'Failed tasks',
+    cancelled: 'Cancelled tasks',
+    workingTime: 'AI working time',
+    taskRequests: 'AI requests for tasks',
+    chatRequests: 'AI requests in conversations',
+    characters: 'Characters written',
+    meaning:
+      'A task counts on the day it ended, and a request on the day it began. Working time is the time the AI needed. Movement in the 3D office never counts.',
+    unanswered: (count: string) =>
+      `AI requests without a complete answer: ${count}.`,
+    unknown: (count: string) =>
+      `AI requests whose time or text is unknown, and missing from the sums: ${count}.`,
+    simulated: (count: string) =>
+      `Invented test answers included here: ${count}.`,
+    notKnown: 'The backend did not answer, so nothing is known now.',
+    performanceOf: (name: string) => `Performance of ${name}`,
+    usageHelp: (requests: string, characters: string) =>
+      `Requests to the AI today: ${requests}. Characters written: ${characters}`,
   },
 
   /** Invented examples, by the ID of the demo task. */

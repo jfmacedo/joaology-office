@@ -18,6 +18,8 @@ const CHECK_MS = 3_000;
 
 export interface AiJob {
   agentId: string;
+  /** If this is a task, and not a message. */
+  taskId?: string;
   /**
    * A model chosen for this one task. It comes from the CEO or the backend,
    * never from the text of a model.
@@ -176,9 +178,9 @@ export function createAi(
      */
     async generate(job: AiJob): Promise<AiResult> {
       const { provider, model } = find(job);
-      const { agentId, signal, onQueued, onStart, onText } = job;
+      const { agentId, taskId, signal, onQueued, onStart, onText } = job;
       return queue.run(
-        { agentId, lane: provider.lane, signal, onQueued, onStart },
+        { agentId, taskId, lane: provider.lane, signal, onQueued, onStart },
         async (onWriting, stopping) => {
           const answer = await limited(answerMs, stopping, (ownSignal) =>
             provider.generate(

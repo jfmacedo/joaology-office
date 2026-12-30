@@ -1,29 +1,11 @@
-/** The states of the specification, section 8. Their names are translated. */
-export const TASK_STATES = [
-  'draft',
-  'queued',
-  'running',
-  'waiting_dependency',
-  'waiting_input',
-  'awaiting_approval',
-  'completed',
-  'failed',
-  'cancelled',
-] as const;
+import { PRIORITIES, type Task, type TaskState } from '@office/shared';
 
-export type TaskState = (typeof TASK_STATES)[number];
-
-export const PRIORITIES = ['high', 'medium', 'low'] as const;
-export type Priority = (typeof PRIORITIES)[number];
-
-export interface Task {
-  id: string;
-  title: string;
-  description: string;
-  assigneeId: string;
-  priority: Priority;
-  state: TaskState;
-}
+/** What a card shows. Demo tasks have no more than this. */
+export type CardTask = Pick<
+  Task,
+  'id' | 'title' | 'description' | 'assigneeId' | 'priority' | 'state'
+> &
+  Partial<Task>;
 
 export interface Column {
   id: 'planned' | 'running' | 'waiting' | 'completed' | 'stopped';
@@ -54,11 +36,17 @@ export const COLUMNS: readonly Column[] = [
   },
 ];
 
-/** The tasks of each column, the most important first. */
+const isFinished = ({ state }: CardTask) =>
+  state === 'completed' || state === 'failed' || state === 'cancelled';
+
+/**
+ * The tasks of each column. The most important ones come first, and of the
+ * finished ones the latest.
+ */
 export function arrangeTasks(
-  tasks: readonly Task[],
+  tasks: readonly CardTask[],
   assigneeId?: string,
-): (Column & { tasks: readonly Task[] })[] {
+): (Column & { tasks: readonly CardTask[] })[] {
   return COLUMNS.map((column) => ({
     ...column,
     tasks: tasks
@@ -67,9 +55,11 @@ export function arrangeTasks(
           column.states.includes(task.state) &&
           (!assigneeId || task.assigneeId === assigneeId),
       )
-      .toSorted(
-        (a, b) =>
-          PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority),
+      .toSorted((a, b) =>
+        isFinished(a) && isFinished(b)
+          ? (b.updatedAt ?? 0) - (a.updatedAt ?? 0)
+          : PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) ||
+            (a.createdAt ?? 0) - (b.createdAt ?? 0),
       ),
   }));
 }
