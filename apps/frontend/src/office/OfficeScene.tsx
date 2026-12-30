@@ -14,7 +14,11 @@ import {
 } from './officeBoxes.ts';
 import { DRAW_ORDER, PANE_MATERIAL } from './materials.ts';
 import type { Point } from './movement.ts';
-import { DestinationMarker } from './people/CeoMovement.tsx';
+import {
+  DestinationMarker,
+  RejectionMarker,
+  type Rejection,
+} from './people/CeoMovement.tsx';
 import { Characters, type CharactersProps } from './people/Characters.tsx';
 import type { QualitySettings } from './quality.ts';
 import { ViewedFrom } from './ViewedFrom.tsx';
@@ -56,6 +60,7 @@ interface OfficeSceneProps extends Omit<CharactersProps, 'detail'> {
   showGuides: boolean;
   settings: QualitySettings;
   routeRef: RefObject<readonly Point[]>;
+  rejectionRef: RefObject<Rejection | null>;
 }
 
 /** The building, its furniture and the team. Guides are optional. */
@@ -63,6 +68,7 @@ export function OfficeScene({
   showGuides,
   settings,
   routeRef,
+  rejectionRef,
   ...people
 }: OfficeSceneProps) {
   const { detail, shadowSize, signScale } = settings;
@@ -98,6 +104,7 @@ export function OfficeScene({
           args={[-28, 28, 28, -28, 1, 90]}
         />
       </directionalLight>
+      <RejectionMarker rejectionRef={rejectionRef} />
       {/* Moves the plan's north-west origin so the office is centred. */}
       <group position={[-OFFICE_WIDTH / 2, 0, -OFFICE_DEPTH / 2]}>
         <Boxes boxes={FLOOR} receiveShadow renderOrder={DRAW_ORDER.floor} />

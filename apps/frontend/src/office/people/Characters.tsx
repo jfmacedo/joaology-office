@@ -30,6 +30,8 @@ const SHADOW_HEIGHT = 0.046;
 const CLICK_TOLERANCE = 4;
 /** Moving further than this between two frames is not walking, in metres. */
 const JUMP = 1;
+/** Slower than this, someone is standing against an obstacle, in m/s. */
+const SLOWEST_WALK = 0.15;
 /** Longer pauses between frames do not count, in seconds. */
 const LONGEST_STEP = 0.1;
 /** Milliseconds between frames while people only breathe and look around. */
@@ -188,8 +190,8 @@ function Character({
       // Changing the demo puts people on their chairs without a walk.
       const changed = lastRef.current.demo !== demo;
       const jumped = covered > (changed ? 0.3 : JUMP);
-      const moving = covered > 0 && !jumped && !changed;
       const seconds = Math.min(delta, LONGEST_STEP);
+      const moving = covered > SLOWEST_WALK * seconds && !jumped && !changed;
       const shown = avatar.controlledByOwner ? 'idle' : demo;
       const onTheSpot = shown === 'walking' && lively && !moving;
       animator.play(currentState(moving, shown), jumped);

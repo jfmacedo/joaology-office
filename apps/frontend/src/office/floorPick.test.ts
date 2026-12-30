@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyCameraAction, limitPan, resetCamera } from './camera.ts';
-import { floorPoint, isFloorCovered } from './floorPick.ts';
+import { floorPoint, coveringPoint } from './floorPick.ts';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
 
 /** Looks at an office position after some camera actions, as a click would. */
@@ -61,18 +61,18 @@ describe('clicking the floor', () => {
 
   it('is stopped by furniture and walls in front of the floor', () => {
     const middle = aimAt(OFFICE_WIDTH / 2, OFFICE_DEPTH / 2);
-    expect(isFloorCovered(block(1), middle)).toBe(true);
+    expect(coveringPoint(block(1), middle)).not.toBeNull();
     // The floor behind the block is hidden by it as well.
     const behind = aimAt(OFFICE_WIDTH / 2 - 0.8, OFFICE_DEPTH / 2 - 0.8);
-    expect(isFloorCovered(block(1), behind)).toBe(true);
+    expect(coveringPoint(block(1), behind)).not.toBeNull();
     const beside = aimAt(OFFICE_WIDTH / 2 + 2, OFFICE_DEPTH / 2);
-    expect(isFloorCovered(block(1), beside)).toBe(false);
+    expect(coveringPoint(block(1), beside)).toBeNull();
   });
 
   it('goes through rugs, glass and hidden walls', () => {
     const middle = aimAt(OFFICE_WIDTH / 2, OFFICE_DEPTH / 2);
-    expect(isFloorCovered(block(0.042), middle)).toBe(false);
-    expect(isFloorCovered(block(1, { transparent: true }), middle)).toBe(false);
-    expect(isFloorCovered(block(1, { visible: false }), middle)).toBe(false);
+    expect(coveringPoint(block(0.042), middle)).toBeNull();
+    expect(coveringPoint(block(1, { transparent: true }), middle)).toBeNull();
+    expect(coveringPoint(block(1, { visible: false }), middle)).toBeNull();
   });
 });

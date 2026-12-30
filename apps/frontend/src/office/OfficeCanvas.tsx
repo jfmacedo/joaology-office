@@ -11,6 +11,7 @@ import {
   CeoMovement,
   type ClickHandler,
   type MoveHandler,
+  type Rejection,
 } from './people/CeoMovement.tsx';
 import { NameTag, NameTagTracker } from './people/NameTag.tsx';
 import { QUALITY, type Quality } from './quality.ts';
@@ -25,6 +26,8 @@ interface OfficeCanvasProps {
   demo: AnimationState;
   lively: boolean;
   onSelect: (personId: string | null) => void;
+  /** Whether the CEO can get where the owner last wanted. */
+  onDestination: (reachable: boolean) => void;
   onCharactersFailure: () => void;
   onFailure: () => void;
 }
@@ -54,6 +57,7 @@ export default function OfficeCanvas({
   demo,
   lively,
   onSelect,
+  onDestination,
   onCharactersFailure,
   onFailure,
 }: OfficeCanvasProps) {
@@ -63,6 +67,7 @@ export default function OfficeCanvas({
   const tagRef = useRef<HTMLDivElement>(null);
   const ceoRef = useRef<Walker>({ ...CEO_START, facing: CEO_START.heading });
   const routeRef = useRef<readonly Point[]>([]);
+  const rejectionRef = useRef<Rejection>(null);
   const clickRef = useRef<ClickHandler>(null);
   return (
     <>
@@ -98,6 +103,8 @@ export default function OfficeCanvas({
           clickRef={clickRef}
           ceoRef={ceoRef}
           routeRef={routeRef}
+          rejectionRef={rejectionRef}
+          onDestination={onDestination}
         />
         <NameTagTracker
           tagRef={tagRef}
@@ -111,6 +118,7 @@ export default function OfficeCanvas({
           selectedId={selectedId}
           ceoRef={ceoRef}
           routeRef={routeRef}
+          rejectionRef={rejectionRef}
           demo={demo}
           lively={lively}
           onSelect={onSelect}

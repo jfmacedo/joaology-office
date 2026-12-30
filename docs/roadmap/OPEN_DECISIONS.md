@@ -17,6 +17,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-11 | No space for the planned garden | S09-10 | Resolved |
 | OD-12 | Martin renamed to Will, and final job titles | P06 checkpoint A | Resolved |
 | OD-13 | Character style differs from low-poly | P06 checkpoint B | Resolved |
+| OD-14 | Collisions are built, not only validated | P08 checkpoint B | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -100,6 +101,12 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Conflict:** the specification describes a low-poly environment with human characters, and `CLAUDE.md` asks for low-poly avatars.
 - **Decision:** on 29 December 2026 the owner approved stylised 3D animation characters, with adult cartoon proportions, expressive faces and smooth rounded geometry.
 - **Effect:** applies to the characters from P06 checkpoint B. They must still be original, human and light enough for the target Mac.
+
+## OD-14: Collisions are built, not only validated
+
+- **Conflict:** the 25-prompt plan describes P08 checkpoint B (S02-07) as `test: validate collision and pathfinding`, but no earlier work item builds either of them.
+- **Decision:** on 30 December 2026 the owner asked for both to be implemented in P08 checkpoint B, with `feat: implement collision detection and pathfinding` as the commit.
+- **Effect:** the checks named in the plan are still covered: desk, wall, corner, door, unreachable destination and all rooms.
 
 ## Requests for later interface checkpoints
 

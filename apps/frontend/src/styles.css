@@ -145,3 +145,19 @@ td {
 .selected-person {
   align-self: center;
 }
+
+.walk-notice {
+  pointer-events: none;
+}
+
+.walk-notice > span {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  padding: 0.3rem 0.75rem;
+  border-radius: 1rem;
+  background: #fffdf9;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  font-size: 0.875rem;
+  transform: translateX(-50%);
+}

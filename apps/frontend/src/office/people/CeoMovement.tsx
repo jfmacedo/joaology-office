@@ -8,10 +8,14 @@ import {
   Vector2,
   Vector3,
   type BufferGeometry,
+  MathUtils,
   type Mesh,
+  type MeshBasicMaterial,
+  PlaneGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { floorPoint, isFloorCovered } from '../floorPick.ts';
+import { coveringPoint, floorPoint } from '../floorPick.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
 import {
   followRoute,
@@ -22,10 +26,28 @@ import {
   type Walker,
 } from '../movement.ts';
 import { NO_MOVEMENT, type MovementInput } from '../movementKeys.ts';
-import { planRoute } from '../walkable.ts';
+import {
+  isRouteClear,
+  moveInOffice,
+  OFFICE_SPACE,
+  planRoute,
+  preparePathfinding,
+} from '../walkable.ts';
 
 export type MoveHandler = (input: MovementInput) => void;
 export type ClickHandler = (event: MouseEvent) => void;
+
+/** A click on a place nobody can walk to, marked for a moment. */
+export interface Rejection {
+  point: Vector3;
+  /** Seconds left to show it. */
+  left: number;
+}
+
+/** Seconds for which a rejected click is marked. */
+const REJECTION_TIME = 0.9;
+/** Seconds for which it fades at the end. */
+const REJECTION_FADE = 0.5;
 
 /** A press that moved further than this, in pixels, was a camera drag. */
 const CLICK_TOLERANCE = 4;
@@ -37,36 +59,55 @@ interface CeoMovementProps {
   ceoRef: RefObject<Walker>;
   /** The points still to walk through. Empty when not walking to a place. */
   routeRef: RefObject<readonly Point[]>;
+  rejectionRef: RefObject<Rejection | null>;
+  /** Whether the CEO can get where the owner last wanted. */
+  onDestination: (reachable: boolean) => void;
 }
 
 const view = new Vector3();
 
 /**
- * Moves the CEO while keys are held, or to a clicked place. Must come after the camera controls and
- * before everything that shows where the CEO is.
+ * Moves the CEO while keys are held, or to a clicked place, around everything
+ * in the way. Must come after the camera controls and before everything that
+ * shows where the CEO is.
  */
 export function CeoMovement({
   moveRef,
   clickRef,
   ceoRef,
   routeRef,
+  rejectionRef,
+  onDestination,
 }: CeoMovementProps) {
   const get = useThree((state) => state.get);
   const element = useThree((state) => state.gl.domElement);
   const invalidate = useThree((state) => state.invalidate);
   const inputRef = useRef(NO_MOVEMENT);
   const activeRef = useRef(false);
+  /** The state of the office for which the current route was checked. */
+  const revisionRef = useRef(OFFICE_SPACE.revision);
+
+  useEffect(() => {
+    // Not while loading, and still well before anyone can click.
+    const timer = window.setTimeout(preparePathfinding);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     moveRef.current = (input) => {
       inputRef.current = input;
-      if (isMoving(input)) routeRef.current = [];
+      if (isMoving(input)) {
+        routeRef.current = [];
+        onDestination(true);
+      }
       invalidate();
     };
     return () => {
       moveRef.current = null;
     };
-  }, [moveRef, routeRef, invalidate]);
+  }, [moveRef, routeRef, onDestination, invalidate]);
 
   useEffect(() => {
     const start = new Vector2();
@@ -98,10 +139,26 @@ export function CeoMovement({
       const raycaster = new Raycaster();
       raycaster.setFromCamera(pointer, camera);
       const destination = floorPoint(raycaster);
-      const route = destination && planRoute(ceoRef.current, destination);
-      // An invalid click changes nothing, not even a walk under way.
-      if (!route || isFloorCovered(scene, raycaster)) return;
-      routeRef.current = route;
+      if (!destination) return;
+      const covered = coveringPoint(scene, raycaster);
+      const { x, z } = destination;
+      const outside = x < 0 || z < 0 || x > OFFICE_WIDTH || z > OFFICE_DEPTH;
+      if (outside && !covered) return;
+      const route = covered ? null : planRoute(ceoRef.current, destination);
+      if (route) {
+        routeRef.current = route;
+        revisionRef.current = OFFICE_SPACE.revision;
+      }
+      // An invalid click is only marked. A walk under way goes on.
+      rejectionRef.current = route
+        ? null
+        : {
+            point:
+              covered ??
+              new Vector3(x - OFFICE_WIDTH / 2, 0, z - OFFICE_DEPTH / 2),
+            left: REJECTION_TIME,
+          };
+      onDestination(route !== null);
       invalidate();
     };
     return () => {
@@ -109,7 +166,16 @@ export function CeoMovement({
       element.removeEventListener('pointermove', onMove);
       clickRef.current = null;
     };
-  }, [clickRef, ceoRef, routeRef, element, get, invalidate]);
+  }, [
+    clickRef,
+    ceoRef,
+    routeRef,
+    rejectionRef,
+    onDestination,
+    element,
+    get,
+    invalidate,
+  ]);
 
   useFrame(({ camera }, delta) => {
     const input = inputRef.current;
@@ -123,13 +189,22 @@ export function CeoMovement({
     // includes the whole pause before it.
     const elapsed = activeRef.current ? delta : 0;
     activeRef.current = true;
+    const destination = routeRef.current.at(-1);
+    if (destination && revisionRef.current !== OFFICE_SPACE.revision) {
+      // Somebody moved. A new way is only needed if they are on this one.
+      revisionRef.current = OFFICE_SPACE.revision;
+      if (!isRouteClear(ceoRef.current, routeRef.current)) {
+        routeRef.current = planRoute(ceoRef.current, destination) ?? [];
+        if (routeRef.current.length === 0) onDestination(false);
+      }
+    }
     if (routeRef.current.length > 0) {
       const next = followRoute(ceoRef.current, routeRef.current, elapsed);
       ceoRef.current = next.walker;
       routeRef.current = next.route;
     } else {
       camera.getWorldDirection(view);
-      ceoRef.current = walk(ceoRef.current, input, view, elapsed);
+      ceoRef.current = walk(ceoRef.current, input, view, elapsed, moveInOffice);
     }
     invalidate();
   });
@@ -181,5 +256,46 @@ export function DestinationMarker({
       material={FURNITURE_MATERIALS.halo}
       renderOrder={DRAW_ORDER.halo}
     />
+  );
+}
+
+/** A small cross, drawn over whatever was clicked. */
+const REJECTED = mergeGeometries(
+  [Math.PI / 4, -Math.PI / 4].map((turn) =>
+    new PlaneGeometry(0.55, 0.1).rotateX(-Math.PI / 2).rotateY(turn),
+  ),
+);
+
+/** Marks a click where nobody can walk to, and fades. */
+export function RejectionMarker({
+  rejectionRef,
+}: Pick<CeoMovementProps, 'rejectionRef'>) {
+  const ref = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null);
+  const shownRef = useRef<Rejection>(null);
+  useFrame(({ invalidate }, delta) => {
+    const mesh = ref.current;
+    const rejection = rejectionRef.current;
+    if (!mesh) return;
+    mesh.visible = rejection !== null;
+    if (!rejection) return;
+    // The first frame's time includes the pause before the click.
+    if (shownRef.current === rejection) rejection.left -= Math.min(delta, 0.1);
+    shownRef.current = rejection;
+    mesh.position.copy(rejection.point);
+    mesh.position.y += MARKER_HEIGHT;
+    mesh.material.opacity =
+      MathUtils.clamp(rejection.left / REJECTION_FADE, 0, 1) * 0.9;
+    if (rejection.left <= 0) rejectionRef.current = null;
+    invalidate();
+  });
+  return (
+    <mesh
+      ref={ref}
+      visible={false}
+      geometry={REJECTED}
+      renderOrder={DRAW_ORDER.halo + 1}
+    >
+      <meshBasicMaterial color="#b3402e" transparent depthTest={false} />
+    </mesh>
   );
 }

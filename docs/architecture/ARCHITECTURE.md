@@ -105,9 +105,8 @@ The code is in `apps/frontend/src/office/people`. The models are made in Blender
 - **Speed and direction:** 3 m/s at any frame rate, also diagonally, relative to the current camera view. The CEO turns smoothly towards the direction of travel. A pause of over 0.25 seconds between frames counts as 0.25 seconds.
 - **Stopping:** all held keys are forgotten when the view or window loses focus, or when Command, Control or Option is used.
 - **Click-to-move:** a click that hits nobody is projected onto the floor in 3D (`floorPick.ts`). It is ignored if furniture or a wall is in front of that spot, but glass, rugs and hidden walls don't count. A press that moved more than 4 pixels is a camera drag, even if it ends where it began.
-- **Destinations:** `walkable.ts` accepts only places where the CEO can stand: 0.45 m inside the edges and 0.25 m from the floor areas of walls, furniture and employees. A ring marks the destination until arrival. A new valid click replaces it, an invalid one changes nothing, and movement keys cancel it. Losing focus does not.
-- **Ready for pathfinding:** `planRoute` returns the points to walk through, and `followRoute` already handles several. For now there is only one, so the way there is a straight line. P08 Checkpoint B can replace `planRoute` without changing the rest.
-- **Limits:** the CEO stays 0.45 m inside the edges of the floor, but can pass through walls, furniture and people until P08 Checkpoint B. The position is kept only while the 3D view is open. The camera does not follow.
+- **Destinations:** a ring marks the destination until arrival. A new valid click replaces it, and movement keys cancel it. Losing focus does not. A click on furniture, a wall or unreachable floor is marked with a small cross and a short notice, which screen readers announce too. A walk under way goes on. Clicks outside the building do nothing.
+- **Limits:** the position is kept only while the 3D view is open. The camera does not follow.
 - **Failure:** if neither someone's own file nor the fallback can be loaded, everyone else is still shown. If nobody can be loaded, the page says so and the office keeps working.
 
 ## Furniture
@@ -123,6 +122,20 @@ The code is in `apps/frontend/src/office/furniture`.
 - **Languages layout:** the owner's sketch has its door on the south side. The approved entrance is on the north, so the sketch was turned to put the shelves, map and clocks on the west wall. Charlotte has a separate desk.
 - **Room to grow:** Development has a shared table with four equipped places and two spare middle places. Research has four single desks and a shared table.
 - Every asset is original. See [asset origins and licences](../ASSETS.md).
+
+## Navigation
+
+The code is in `apps/frontend/src/office/navigation`, and `walkable.ts` applies it to this office. It needs neither Three.js nor any new dependency.
+
+- **Obstacles:** the rectangles under all walls, glass fronts, windows and blocking furniture, taken from the same plan that is drawn, and a circle for each person. Glass blocks the way like any other wall. Nothing depends on the camera, so walls hidden or lowered in the view still block.
+- **Body size:** a circle of 0.30 m radius. Standing, 97% of every body is within 0.26 m of its middle, and elbows reach 0.33 m. Two people stay 0.60 m apart. Everyone also stays 0.45 m inside the edges of the floor.
+- **Doors:** the openings of the approved floor plan. There are no door leaves that open or close.
+- **Collisions:** `space.ts` checks a movement at least every 5 cm, so a slow frame can't carry anyone through a wall. Whoever walks into something at an angle slides along it and looks in that direction. Whoever is stopped stands still, without walking on the spot.
+- **Routes:** `pathfinder.ts` uses A* on a 10 cm grid that is made once. It prefers to keep 0.55 m from obstacles, and squeezes past only where that is much shorter. The route is then straightened and its corners rounded. Every piece is checked against the exact obstacles, not only the grid.
+- **When routes are calculated:** once per click. During a walk, a new route is calculated only if someone has moved into the way.
+- **People:** the seven employees keep their standing places, also while the animation demo shows them seated.
+- **Targets for later:** `targets.ts` lists every workstation, and places to stand in the CEO office, meeting room, café, collaboration lounge, games lounge, reception and innovation lab. All shared rooms have at least seven, one per employee. Any person can be given a route, but nothing moves the employees yet.
+- **Closed off:** about 1.2 m² behind the developer table in Development. The chairs there are about 0.57 m from the bookshelves, and a body needs 0.60 m. A few gaps of up to 0.25 m² behind furniture are too narrow for a body. Every room and every workstation can be reached, apart from the spots where employees already stand.
 
 ## 3D performance
 

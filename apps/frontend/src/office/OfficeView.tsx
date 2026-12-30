@@ -78,6 +78,7 @@ export function OfficeView() {
   const lively = livelyChoice ?? !reducedMotion;
   const [demo, setDemo] = useState<AnimationState>('idle');
   const [charactersFailed, setCharactersFailed] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const actionRef = useRef<CameraActionHandler>(null);
   const moveRef = useRef<MoveHandler>(null);
   const heldKeysRef = useRef<HeldKeys>(new Map());
@@ -95,6 +96,9 @@ export function OfficeView() {
       window.removeEventListener('blur', stopMovement);
     };
   }, [stopMovement]);
+  const handleDestination = useCallback((reachable: boolean) => {
+    setUnreachable(!reachable);
+  }, []);
   const handleFailure = useCallback(() => {
     heldKeysRef.current.clear();
     setAvailable(false);
@@ -157,10 +161,18 @@ export function OfficeView() {
             demo={demo}
             lively={lively}
             onSelect={setSelectedId}
+            onDestination={handleDestination}
             onCharactersFailure={handleCharactersFailure}
             onFailure={handleFailure}
           />
         </ErrorBoundary>
+        <div className="walk-notice" role="status">
+          {unreachable && (
+            <span>
+              João can&apos;t walk there. Click a free place on the floor.
+            </span>
+          )}
+        </div>
       </div>
       <div className="office-toolbar" role="group" aria-label="View controls">
         {BUTTONS.map(([action, label]) => (
@@ -237,7 +249,7 @@ export function OfficeView() {
           <strong>Move João:</strong> click a free place on the floor. By
           keyboard, click the 3D view or reach it with Tab, then hold W, A, S, D
           or the arrow keys. Up is always away from you, whichever way the view
-          is turned.
+          is turned. João walks around walls, furniture and people.
         </p>
         <p>
           <strong>Camera, by keyboard:</strong> Shift + arrows to move, Q and E

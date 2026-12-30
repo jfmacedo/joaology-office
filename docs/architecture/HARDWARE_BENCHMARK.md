@@ -216,6 +216,21 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 - Walking is as fast as before the animations. The first step causes no visible pause.
 - Idle movement draws about 30 frames per second. The browser then uses 44 to 52% of one processor core, against 21 to 24% with idle movement off. Turning it off leaves more for local AI. The effect on answer speed was not measured.
 
+**Work item:** S02-07, with collisions and pathfinding. Same method, one run of 3.4 seconds per row, and seven clicks per quality level with the whole office in view.
+
+| Measurement | Walking | Processing one click |
+|---|---|---|
+| Intel, Low, whole office | 60 FPS | 25 to 47 ms |
+| Intel, Medium, whole office | 60 FPS | 44 to 68 ms |
+| Intel, Medium, zoomed in | 49 FPS | not measured |
+| Intel, High, zoomed in | 29 FPS | not measured |
+| Radeon, Medium, zoomed in | 60 FPS | not measured |
+
+- Intel, High, whole office took 52 to 86 ms per click.
+- One of five runs on Intel, Low showed 40 FPS. It did not happen again.
+- In Node.js, checking one frame of movement takes about 0.003 ms. A route takes 4 ms in the middle case, 20 ms or less in 95%, and 73 ms at most. Rejecting a closed-off place takes 0.3 ms, and preparing the grid once takes 20 ms.
+- Most of a click is still the check for anything in front of the floor. Nothing is searched while walking.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.
