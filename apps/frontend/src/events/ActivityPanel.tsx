@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { ResizeHandle } from '../app/ResizeHandle.tsx';
+import { useI18n } from '../i18n/I18n.ts';
 import {
-  EMPTY_TEXT,
   filterActivity,
-  FILTER_LABELS,
   FILTERS,
   type ActivityFilter,
 } from './activityFilters.ts';
@@ -15,13 +14,14 @@ const LIMITS = { min: 112, max: 420, start: 152 };
 
 /** Below the office. Shows only what really happened. */
 export function ActivityPanel({ startOpen }: { startOpen: boolean }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(startOpen);
   const [height, setHeight] = useState(LIMITS.start);
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const activity = useEvents('activity');
   const shown = filterActivity(activity, filter);
   const onlySystem = activity.every(({ kind }) => kind === 'system');
-  const label = `${open ? 'Collapse' : 'Expand'} activity`;
+  const label = open ? t.panels.activity.collapse : t.panels.activity.expand;
   return (
     <section
       className="activity-panel"
@@ -31,10 +31,10 @@ export function ActivityPanel({ startOpen }: { startOpen: boolean }) {
       <div className="activity-header">
         <h2 id="activity-title">
           <Icon name="activity" />
-          Activity
+          {t.panels.activity.title}
         </h2>
         {open && (
-          <div className="filters" role="group" aria-label="Filter activity">
+          <div className="filters" role="group" aria-label={t.activity.filter}>
             {FILTERS.map((option) => (
               <button
                 key={option}
@@ -44,7 +44,7 @@ export function ActivityPanel({ startOpen }: { startOpen: boolean }) {
                   setFilter(option);
                 }}
               >
-                {FILTER_LABELS[option]}
+                {t.activity.filters[option]}
               </button>
             ))}
           </div>
@@ -68,33 +68,35 @@ export function ActivityPanel({ startOpen }: { startOpen: boolean }) {
         id="activity"
         className="activity-body"
         role="region"
-        aria-label="Activity list"
+        aria-label={t.activity.list}
         tabIndex={0}
         hidden={!open}
       >
         {shown.length > 0 && (
           <ol>
-            {shown.map(({ id, at, kind, level, text, count }) => (
+            {shown.map(({ id, at, kind, level, event, count }) => (
               <li key={id}>
                 <LevelIcon level={level} />
                 <span>
-                  {text} <Count count={count} />
+                  {t.events[event]} <Count count={count} />
                 </span>
-                <span className="secondary kind">{kind}</span>
+                <span className="secondary kind">{t.activity.kinds[kind]}</span>
                 <EventTime at={at} />
               </li>
             ))}
           </ol>
         )}
-        {shown.length === 0 && <p className="empty">{EMPTY_TEXT[filter]}</p>}
+        {shown.length === 0 && (
+          <p className="empty">{t.activity.empty[filter]}</p>
+        )}
         {filter === 'all' && shown.length > 0 && onlySystem && (
-          <p className="empty">No agent activity yet. AI is not connected.</p>
+          <p className="empty">{t.activity.noAgents}</p>
         )}
       </div>
       {open && (
         <ResizeHandle
           side="bottom"
-          label="Height of activity"
+          label={t.panels.activity.size}
           controls="activity"
           size={height}
           limits={LIMITS}

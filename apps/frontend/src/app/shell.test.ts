@@ -2,6 +2,7 @@ import { INITIAL_TEAM } from '@office/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { enGB } from '../i18n/en-GB.ts';
 import { ROOMS } from '../office/layout.ts';
 import { TeamPage } from '../pages/TeamPage.tsx';
 import { Indicators } from './Indicators.tsx';
@@ -21,13 +22,13 @@ describe('sidebar', () => {
   });
 
   it('never links to something that is only planned', () => {
-    const planned = NAVIGATION.filter((item) => 'planned' in item);
+    const planned = NAVIGATION.filter((item) => item.planned);
     expect(markup.match(/<a /g)).toHaveLength(
       NAVIGATION.length - planned.length,
     );
-    for (const { label } of planned) {
+    for (const { id } of planned) {
       expect(markup).toContain(
-        `aria-disabled="true" aria-label="${label}, planned"`,
+        `aria-disabled="true" aria-label="${enGB.navigation[id]}, planned"`,
       );
     }
   });

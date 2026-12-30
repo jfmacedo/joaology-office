@@ -27,14 +27,5 @@ export function currentState(
   return moving ? 'walking' : otherwise;
 }
 
-/** Names for the demo, which shows movements and no real activity. */
-export const ANIMATION_LABELS: Record<AnimationState, string> = {
-  idle: 'Off (standing)',
-  walking: 'Walking on the spot',
-  sitting: 'Sitting',
-  typing: 'Typing',
-  talking: 'Conversation',
-};
-
 /** Metres from the seat to the keyboard that suit the typing movement. */
 export const TYPING_REACH = 0.64;

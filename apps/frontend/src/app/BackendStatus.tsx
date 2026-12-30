@@ -1,15 +1,11 @@
 import { useEffect, useState } from 'react';
 import { eventStore } from '../events/eventStore.ts';
+import { useI18n } from '../i18n/I18n.ts';
 import { watchBackend, type BackendState } from '../services/health.ts';
-
-const TEXT: Record<BackendState | 'checking', string> = {
-  checking: 'Checking backend…',
-  connected: 'Backend connected',
-  unavailable: 'Backend unavailable',
-};
 
 /** Keeps its own state, so a change redraws nothing else. */
 export function BackendStatus() {
+  const { t } = useI18n();
   const [state, setState] = useState<BackendState | 'checking'>('checking');
   useEffect(
     () =>
@@ -21,7 +17,7 @@ export function BackendStatus() {
   );
   return (
     <p className="backend-status" role="status" data-state={state}>
-      {TEXT[state]}
+      {t.backend[state]}
     </p>
   );
 }

@@ -1,3 +1,4 @@
+import type { Messages } from '../i18n/en-GB.ts';
 import type { BackendState } from '../services/health.ts';
 
 /** Why something appears in the activity feed. The filters use the same words. */
@@ -6,6 +7,9 @@ export type ActivityKind =
 
 export type Level = 'info' | 'success' | 'warning' | 'error';
 
+/** What happened. The words are in the translations. */
+export type EventId = keyof Messages['events'];
+
 /** Something that really happened. Demo content must never be added here. */
 export interface ActivityEntry {
   id: number;
@@ -13,7 +17,7 @@ export interface ActivityEntry {
   at: number;
   kind: ActivityKind;
   level: Level;
-  text: string;
+  event: EventId;
   /** How often it happened in a row. */
   count: number;
 }
@@ -24,7 +28,7 @@ export interface Notice {
   key: string;
   at: number;
   level: Level;
-  text: string;
+  event: EventId;
   count: number;
   read: boolean;
   /** An example, not something that happened. */
@@ -41,14 +45,10 @@ export interface EventState {
 export const MAX_ACTIVITY = 200;
 export const MAX_NOTICES = 50;
 
-const EXAMPLES: readonly Pick<Notice, 'key' | 'level' | 'text'>[] = [
-  {
-    key: 'demo-approval',
-    level: 'warning',
-    text: 'An employee asks for your approval.',
-  },
-  { key: 'demo-completed', level: 'success', text: 'A task is completed.' },
-  { key: 'demo-failed', level: 'error', text: 'A task has failed.' },
+const EXAMPLES: readonly Pick<Notice, 'key' | 'level' | 'event'>[] = [
+  { key: 'demo-approval', level: 'warning', event: 'demo-approval' },
+  { key: 'demo-completed', level: 'success', event: 'demo-completed' },
+  { key: 'demo-failed', level: 'error', event: 'demo-failed' },
 ];
 
 /** Keeps events only while the page is open. */
@@ -63,12 +63,12 @@ export function createEventStore(now: () => number = Date.now) {
     for (const listener of listeners) listener();
   };
 
-  const record = (entry: Pick<ActivityEntry, 'kind' | 'level' | 'text'>) => {
+  const record = (entry: Pick<ActivityEntry, 'kind' | 'level' | 'event'>) => {
     const [latest, ...older] = state.activity;
     const repeated =
       latest?.kind === entry.kind &&
       latest.level === entry.level &&
-      latest.text === entry.text;
+      latest.event === entry.event;
     const added = {
       ...entry,
       id: repeated ? latest.id : nextId++,
@@ -80,7 +80,7 @@ export function createEventStore(now: () => number = Date.now) {
   };
 
   const notify = (
-    notice: Pick<Notice, 'key' | 'level' | 'text'>,
+    notice: Pick<Notice, 'key' | 'level' | 'event'>,
     demo = false,
   ) => {
     const earlier = state.notices.find(({ key }) => key === notice.key);
@@ -97,9 +97,9 @@ export function createEventStore(now: () => number = Date.now) {
   };
 
   /** A system event that the owner should also be told about. */
-  const announce = (key: string, level: Level, text: string) => {
-    record({ kind: 'system', level, text });
-    notify({ key, level, text });
+  const announce = (level: Level, event: EventId, key: string = event) => {
+    record({ kind: 'system', level, event });
+    notify({ key, level, event });
   };
 
   return {
@@ -118,27 +118,28 @@ export function createEventStore(now: () => number = Date.now) {
       if (next === before) return;
       backend = next;
       if (next === 'unavailable') {
+        // The same problem for the owner, so they share one notice.
         announce(
-          'backend-unavailable',
           'error',
-          before ? 'Backend connection lost' : 'Backend unavailable',
+          before ? 'backend-lost' : 'backend-unavailable',
+          'backend-unavailable',
         );
       } else if (before) {
-        announce('backend-restored', 'success', 'Backend connection restored');
+        announce('success', 'backend-restored');
       } else {
         // Normal at the start, so it needs no notification.
-        record({ kind: 'system', level: 'success', text: 'Backend connected' });
+        record({
+          kind: 'system',
+          level: 'success',
+          event: 'backend-connected',
+        });
       }
     },
     reportViewFailure: () => {
-      announce('view-unavailable', 'error', '3D view unavailable');
+      announce('error', 'view-unavailable');
     },
     reportCharactersFailure: () => {
-      announce(
-        'characters-unavailable',
-        'error',
-        'The characters could not be loaded',
-      );
+      announce('error', 'characters-unavailable');
     },
     showExamples: () => {
       for (const example of EXAMPLES) notify(example, true);

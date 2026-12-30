@@ -1,3 +1,4 @@
+import { enGB } from '../../../i18n/en-GB.ts';
 import { INITIAL_TEAM } from '@office/shared';
 import { Object3D, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -9,7 +10,6 @@ import { readCharacters, type CharacterModel } from '../models.ts';
 import { Animator, FADE } from './animator.ts';
 import { ballOf, CONTACT, createClip, MOTIONS, strideLength } from './clips.ts';
 import {
-  ANIMATION_LABELS,
   ANIMATION_STATES,
   currentState,
   isAnimationState,
@@ -96,7 +96,7 @@ describe('animation states', () => {
     expect(Object.keys(MOTIONS).toSorted()).toEqual(
       [...ANIMATION_STATES].toSorted(),
     );
-    expect(new Set(Object.values(ANIMATION_LABELS)).size).toBe(
+    expect(new Set(Object.values(enGB.animations)).size).toBe(
       ANIMATION_STATES.length,
     );
   });

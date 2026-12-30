@@ -1,0 +1,344 @@
+/** All interface text. The other languages must have exactly the same keys. */
+export const enGB = {
+  you: 'you',
+  planned: 'Planned',
+  notAvailable: 'Not available yet',
+  demo: 'Demo',
+  skipToContent: 'Skip to content',
+
+  navigation: {
+    label: 'Main',
+    office: 'Office View',
+    dashboard: 'CEO Dashboard',
+    team: 'Team',
+    tasks: 'Task Manager',
+    conversations: 'Conversations',
+    meetings: 'Meetings',
+    calendar: 'Calendar',
+    recruitment: 'Recruitment',
+    files: 'Files',
+    reports: 'Reports',
+    build: 'Build Mode',
+    settings: 'Settings',
+    collapse: 'Collapse',
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar',
+  },
+
+  topBar: {
+    search: 'Search, planned',
+    searchHint: 'Search people, tasks and files (planned)',
+  },
+
+  backend: {
+    checking: 'Checking backend…',
+    connected: 'Backend connected',
+    unavailable: 'Backend unavailable',
+  },
+
+  indicators: {
+    label: 'Company overview',
+    team: 'Team',
+    teamSize: (employees: string) => `${employees} employees and the CEO`,
+    activeAgents: 'Active agents',
+    working: 'Working',
+    available: 'Available',
+    inProgress: 'In progress',
+    completed: 'Completed',
+    approvals: 'Approvals',
+    aiUsage: 'AI usage',
+    system: 'System',
+    costs: 'Costs',
+  },
+
+  panels: {
+    resize: 'Drag to resize. Double-click to reset.',
+    directory: {
+      title: 'Employees',
+      collapse: 'Collapse employees',
+      expand: 'Expand employees',
+      size: 'Width of employees',
+    },
+    profile: {
+      title: 'Employee profile',
+      collapse: 'Collapse employee profile',
+      expand: 'Expand employee profile',
+      size: 'Width of employee profile',
+    },
+    activity: {
+      title: 'Activity',
+      collapse: 'Collapse activity',
+      expand: 'Expand activity',
+      size: 'Height of activity',
+    },
+  },
+
+  people: {
+    leadership: 'Leadership',
+    search: 'Search employees',
+    searchHint: 'Search employees…',
+    found: (count: string) => `${count} found`,
+    nobodyFound: 'Nobody matches this search.',
+    selected: (name: string, role: string) => `Selected: ${name}, ${role}`,
+  },
+
+  profile: {
+    empty: 'Select someone in the list or in the office to see their profile.',
+    ceoHelp:
+      'You control this character: click the floor, or use W, A, S, D or the arrow keys in the 3D view.',
+    responsibilities: 'Responsibilities',
+    aiActivity: 'AI activity',
+    aiNotConnected: 'AI is not connected yet.',
+    availability: 'Availability',
+    currentActivity: 'Current activity',
+    currentTasks: 'Current tasks',
+    recentActivity: 'Recent activity',
+    aiModel: 'AI model',
+    actions: 'Actions',
+    startConversation: 'Start conversation',
+    assignTask: 'Assign task',
+    taskHistory: 'Task history',
+    scheduleMeeting: 'Schedule meeting',
+    locate: 'Locate employee',
+    performance: 'Performance',
+  },
+
+  team: {
+    note: 'Profiles only. AI features and live availability are not implemented yet.',
+    rooms: 'Rooms',
+    room: 'Room',
+    usedBy: 'Used by',
+    size: 'Size',
+    workstations: 'Workstations planned',
+    system: 'System',
+    everyone: 'Everyone',
+  },
+
+  settings: {
+    language: 'Language',
+    languageHelp: 'Your choice is saved in this browser.',
+    appearance: 'Appearance',
+    dark: 'Dark',
+    light: 'Light',
+    themeHelp:
+      'The theme returns to Dark when the page is reloaded. Saved preferences are planned.',
+    viewHelp:
+      'Graphics quality and movement settings are in the 3D view, under View options.',
+  },
+
+  view: {
+    label: '3D office preview',
+    canvas: '3D view',
+    loading: 'Loading 3D view…',
+    unreachable: "João can't walk there. Click a free place on the floor.",
+    charactersFailed:
+      'The characters could not be loaded. Reload the page to try again.',
+    exitFocusMode: 'Exit Focus Mode (Esc)',
+    unavailable: '3D view unavailable',
+    /** The link stands between the two parts of the sentence. */
+    unavailableHelp:
+      'Your browser could not start or keep running WebGL 2. The rest of the page still works, and the',
+    teamLink: 'Team page',
+    teamLinkHelp: 'lists everyone and every room.',
+    tryAgain: 'Try again',
+  },
+
+  toolbar: {
+    label: 'View controls',
+    rotateLeft: 'Rotate left',
+    rotateRight: 'Rotate right',
+    pan: 'Pan',
+    panUp: 'Pan up',
+    panLeft: 'Pan left',
+    panRight: 'Pan right',
+    panDown: 'Pan down',
+    zoomOut: 'Zoom out',
+    zoomIn: 'Zoom in',
+    reset: 'Reset view',
+    names: 'Employee names',
+    guides: 'Navigation guides',
+    options: 'View options',
+    quality: 'Graphics quality',
+    idleMovement: 'Idle movement',
+    demo: 'Animation demo',
+    demoHelp: (employees: string) =>
+      `The demo shows a movement on all ${employees} employees. It is only a preview: nobody is working or talking.`,
+    help: 'Controls and help',
+    fullscreen: 'Fullscreen',
+    noFullscreen: 'Fullscreen (not available in this browser)',
+    focusMode: 'Focus Mode',
+  },
+
+  quality: { low: 'Low', medium: 'Medium', high: 'High' },
+
+  /** Movements only. They show no real activity. */
+  animations: {
+    idle: 'Off (standing)',
+    walking: 'Walking on the spot',
+    sitting: 'Sitting',
+    typing: 'Typing',
+    talking: 'Conversation',
+  },
+
+  help: {
+    move: 'Move João:',
+    moveText:
+      'click a free place on the floor. By keyboard, click the 3D view or reach it with Tab, then hold W, A, S, D or the arrow keys. Up is always away from you, whichever way the view is turned. João walks around walls, furniture and people.',
+    camera: 'Camera, by keyboard:',
+    cameraText:
+      'Shift + arrows to move, Q and E to rotate, plus and minus to zoom, and Home to reset.',
+    mouse: 'Mouse:',
+    mouseText:
+      'drag to move the camera, right-drag to rotate, scroll to zoom, and click a person to select them.',
+  },
+
+  activity: {
+    filter: 'Filter activity',
+    list: 'Activity list',
+    noAgents: 'No agent activity yet. AI is not connected.',
+    filters: {
+      all: 'All',
+      tasks: 'Tasks',
+      conversations: 'Conversations',
+      meetings: 'Meetings',
+      approvals: 'Approvals',
+      system: 'System',
+      errors: 'Errors',
+    },
+    /** What is said when a filter finds nothing. */
+    empty: {
+      all: 'Nothing has happened yet',
+      tasks: 'No task activity yet',
+      conversations: 'No conversations yet',
+      meetings: 'No meetings yet',
+      approvals: 'No approval requests yet',
+      system: 'No system events yet',
+      errors: 'No errors',
+    },
+    kinds: {
+      task: 'Task',
+      conversation: 'Conversation',
+      meeting: 'Meeting',
+      approval: 'Approval',
+      system: 'System',
+    },
+    levels: {
+      info: 'Information',
+      success: 'Success',
+      warning: 'Warning',
+      error: 'Error',
+    },
+    times: (count: string) => `${count} times`,
+  },
+
+  events: {
+    'backend-connected': 'Backend connected',
+    'backend-unavailable': 'Backend unavailable',
+    'backend-lost': 'Backend connection lost',
+    'backend-restored': 'Backend connection restored',
+    'view-unavailable': '3D view unavailable',
+    'characters-unavailable': 'The characters could not be loaded',
+    'demo-approval': 'An employee asks for your approval.',
+    'demo-completed': 'A task is completed.',
+    'demo-failed': 'A task has failed.',
+  },
+
+  notifications: {
+    title: 'Notifications',
+    unread: (count: string) => `Notifications, ${count} unread`,
+    markAllRead: 'Mark all as read',
+    markRead: 'Mark as read',
+    read: 'Read',
+    clear: 'Clear',
+    empty:
+      'No notifications. Problems with the backend or the 3D view will appear here.',
+    showExamples: 'Show examples',
+    examplesHelp: 'Adds three labelled demo notices.',
+  },
+
+  tasks: {
+    demoTitle: 'Demo data.',
+    demoText:
+      'These tasks are invented. Nobody is working on them, and they are not counted anywhere else.',
+    noneTitle: 'No tasks yet.',
+    noneText: 'Creating and running real tasks is planned.',
+    showDemo: 'Show demo tasks',
+    employee: 'Employee',
+    everyone: 'Everyone',
+    create: 'New task (planned)',
+    count: 'tasks',
+    demoCount: 'demo tasks',
+    columns: {
+      planned: { title: 'To do', empty: 'Nothing to do' },
+      running: { title: 'In progress', empty: 'Nothing in progress' },
+      waiting: { title: 'Waiting', empty: 'Nothing is waiting' },
+      completed: { title: 'Completed', empty: 'Nothing completed' },
+      stopped: {
+        title: 'Failed or cancelled',
+        empty: 'Nothing failed or cancelled',
+      },
+    },
+    states: {
+      draft: 'Draft',
+      queued: 'Queued',
+      running: 'Running',
+      waiting_dependency: 'Waiting for another task',
+      waiting_input: 'Waiting for information',
+      awaiting_approval: 'Awaiting your approval',
+      completed: 'Completed',
+      failed: 'Failed',
+      cancelled: 'Cancelled',
+    },
+    priorities: {
+      high: 'High priority',
+      medium: 'Medium priority',
+      low: 'Low priority',
+    },
+  },
+
+  /** Invented examples, by the ID of the demo task. */
+  demoTasks: {
+    'demo-1': {
+      title: 'Plan the week',
+      description: 'Collect open topics and suggest an order.',
+    },
+    'demo-2': {
+      title: 'Sort sample expenses',
+      description: 'Group the rows of an invented CSV file.',
+    },
+    'demo-3': {
+      title: 'Practise Czech greetings',
+      description: 'Prepare a short vocabulary list.',
+    },
+    'demo-4': {
+      title: 'Compare note-taking methods',
+      description: 'Look at three methods and their limits.',
+    },
+    'demo-5': {
+      title: 'Write a revision quiz',
+      description: 'Needs the comparison of note-taking methods first.',
+    },
+    'demo-6': {
+      title: 'Review a sample configuration',
+      description: 'Needs to know which example file to use.',
+    },
+    'demo-7': {
+      title: 'Rename a sample project',
+      description: 'Would change files, so it needs your approval.',
+    },
+    'demo-8': {
+      title: 'Draft a packing list',
+      description: 'Shows a completed task. There is no real result.',
+    },
+    'demo-9': {
+      title: 'Run sample tests',
+      description: 'Shows a failed task. Nothing was run.',
+    },
+    'demo-10': {
+      title: 'Translate a sample menu',
+      description: 'Shows a task that the owner cancelled.',
+    },
+  },
+};
+
+export type Messages = typeof enGB;

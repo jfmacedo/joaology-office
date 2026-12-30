@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
+import { useI18n } from '../i18n/I18n.ts';
 import { Count, EventTime, LevelIcon } from './EventParts.tsx';
 import { eventStore, type Notice } from './eventStore.ts';
 import { useEvents } from './useEvents.ts';
 
 /** The bell in the top bar, and the list that it opens. */
 export function NotificationCenter() {
+  const { t, format } = useI18n();
   const notices = useEvents('notices');
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -40,10 +42,10 @@ export function NotificationCenter() {
         className="icon-button"
         aria-label={
           unread > 0
-            ? `Notifications, ${String(unread)} unread`
-            : 'Notifications'
+            ? t.notifications.unread(format.number(unread))
+            : t.notifications.title
         }
-        title="Notifications"
+        title={t.notifications.title}
         aria-expanded={open}
         aria-controls="notifications"
         onClick={() => {
@@ -60,7 +62,7 @@ export function NotificationCenter() {
       <section
         id="notifications"
         className="notification-list"
-        aria-label="Notifications"
+        aria-label={t.notifications.title}
         hidden={!open}
       >
         <NoticeList notices={notices} unread={unread} />
@@ -75,53 +77,51 @@ interface NoticeListProps {
 }
 
 export function NoticeList({ notices, unread }: NoticeListProps) {
+  const { t } = useI18n();
   return (
     <>
       <div className="notification-header">
-        <h2>Notifications</h2>
+        <h2>{t.notifications.title}</h2>
         <button
           type="button"
           aria-disabled={unread === 0}
           onClick={eventStore.markAllRead}
         >
-          Mark all as read
+          {t.notifications.markAllRead}
         </button>
         <button
           type="button"
           aria-disabled={notices.length === 0}
           onClick={eventStore.clearNotices}
         >
-          Clear
+          {t.notifications.clear}
         </button>
       </div>
       {notices.length === 0 ? (
-        <p className="empty">
-          No notifications. Problems with the backend or the 3D view will appear
-          here.
-        </p>
+        <p className="empty">{t.notifications.empty}</p>
       ) : (
         <ul>
-          {notices.map(({ id, at, level, text, count, read, demo }) => (
+          {notices.map(({ id, at, level, event, count, read, demo }) => (
             <li key={id} data-read={read}>
               <LevelIcon level={level} />
               <div>
                 <p>
-                  {demo && <span className="demo-tag">Demo</span>} {text}{' '}
-                  <Count count={count} />
+                  {demo && <span className="demo-tag">{t.demo}</span>}{' '}
+                  {t.events[event]} <Count count={count} />
                 </p>
                 <EventTime at={at} />
               </div>
               {read ? (
-                <span className="secondary">Read</span>
+                <span className="secondary">{t.notifications.read}</span>
               ) : (
                 <button
                   type="button"
-                  aria-label={`Mark as read: ${text}`}
+                  aria-label={`${t.notifications.markRead}: ${t.events[event]}`}
                   onClick={() => {
                     eventStore.markRead(id);
                   }}
                 >
-                  Mark as read
+                  {t.notifications.markRead}
                 </button>
               )}
             </li>
@@ -130,9 +130,9 @@ export function NoticeList({ notices, unread }: NoticeListProps) {
       )}
       <div className="notification-footer">
         <button type="button" onClick={eventStore.showExamples}>
-          Show examples
+          {t.notifications.showExamples}
         </button>
-        <span className="secondary">Adds three labelled demo notices.</span>
+        <span className="secondary">{t.notifications.examplesHelp}</span>
       </div>
     </>
   );

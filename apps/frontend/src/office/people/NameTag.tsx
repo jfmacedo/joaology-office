@@ -1,6 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, type RefObject } from 'react';
 import { Vector3 } from 'three';
+import { teamIn } from '../../i18n/content.ts';
+import { useI18n } from '../../i18n/I18n.ts';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
 import type { StandingPlace } from '../workstations.ts';
 import { isSeated, type AnimationState } from './animation/states.ts';
@@ -19,10 +21,15 @@ interface NameTagsProps {
 
 /** Names over the canvas. Screen readers get them from the directory. */
 export function NameTags({ tagsRef, selectedId, showNames }: NameTagsProps) {
+  const { locale } = useI18n();
+  const { ceo, employees } = teamIn(locale);
   return (
     <div ref={tagsRef} className="name-tags" aria-hidden="true">
-      {AVATARS.map(({ personId, displayName, role, accent }) => {
+      {AVATARS.map(({ personId, displayName, accent }) => {
         const selected = personId === selectedId;
+        const role = [ceo, ...employees].find(
+          ({ id }) => id === personId,
+        )?.role;
         return (
           <span
             key={personId}
@@ -31,7 +38,7 @@ export function NameTags({ tagsRef, selectedId, showNames }: NameTagsProps) {
             style={{ borderColor: accent }}
           >
             <strong>{displayName}</strong>
-            {selected && ` ${role}`}
+            {selected && role && ` ${role}`}
           </span>
         );
       })}

@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../app/Icon.tsx';
+import { INITIAL_TEAM } from '@office/shared';
+import { useI18n } from '../i18n/I18n.ts';
 import { useTooltip } from '../app/Tooltip.tsx';
 import type { CameraAction } from './cameraActions.ts';
 import {
-  ANIMATION_LABELS,
   ANIMATION_STATES,
   isAnimationState,
   type AnimationState,
 } from './people/animation/states.ts';
-import { isQuality, QUALITY, QUALITY_LEVELS, type Quality } from './quality.ts';
+import { isQuality, QUALITY_LEVELS, type Quality } from './quality.ts';
+
+const EMPLOYEES = INITIAL_TEAM.employees.filter(({ active }) => active).length;
 
 type Toggle = readonly [on: boolean, change: (on: boolean) => void];
 
@@ -28,29 +31,39 @@ export interface ViewportToolbarProps {
 
 type PopoverId = 'pan' | 'options' | 'help';
 
-const PAN: readonly (readonly [CameraAction, IconName, string])[] = [
-  ['pan-up', 'arrow-up', 'Pan up'],
-  ['pan-left', 'arrow-left', 'Pan left'],
-  ['pan-right', 'arrow-right', 'Pan right'],
-  ['pan-down', 'arrow-down', 'Pan down'],
-];
+const PAN = [
+  ['pan-up', 'arrow-up', 'panUp'],
+  ['pan-left', 'arrow-left', 'panLeft'],
+  ['pan-right', 'arrow-right', 'panRight'],
+  ['pan-down', 'arrow-down', 'panDown'],
+] as const;
 
-/** Tools that show their name when there is enough room. */
-const NAMED = new Set([
-  'Rotate left',
-  'Rotate right',
-  'Pan',
-  'Zoom out',
-  'Zoom in',
-  'Fullscreen',
-  'Focus Mode',
+/** Tools that show their name when there is enough room, by their icon. */
+const NAMED: ReadonlySet<IconName> = new Set([
+  'rotate-left',
+  'rotate-right',
+  'hand',
+  'zoom-out',
+  'zoom-in',
+  'fullscreen',
+  'target',
 ]);
 
-function ToolContent({ icon, label }: { icon: IconName; label: string }) {
+interface ToolContentProps {
+  icon: IconName;
+  label: string;
+  named?: boolean;
+}
+
+function ToolContent({
+  icon,
+  label,
+  named = NAMED.has(icon),
+}: ToolContentProps) {
   return (
     <>
       <Icon name={icon} />
-      {NAMED.has(label) && <span className="tool-label">{label}</span>}
+      {named && <span className="tool-label">{label}</span>}
     </>
   );
 }
@@ -68,6 +81,7 @@ export function ViewportToolbar({
   fullscreen,
   focusMode,
 }: ViewportToolbarProps) {
+  const { t, format } = useI18n();
   const [open, setOpen] = useState<PopoverId | null>(null);
   const { tooltip, propsFor, hide } = useTooltip('above');
   const barRef = useRef<HTMLDivElement>(null);
@@ -97,7 +111,12 @@ export function ViewportToolbar({
       {...propsFor(label)}
       onClick={onClick}
     >
-      <ToolContent icon={icon} label={label} />
+      {/* The reason why something is unavailable is too long to show. */}
+      <ToolContent
+        icon={icon}
+        label={label}
+        {...(state['aria-disabled'] && { named: false })}
+      />
     </button>
   );
   const camera = (action: CameraAction, icon: IconName, label: string) =>
@@ -153,7 +172,7 @@ export function ViewportToolbar({
       ref={barRef}
       className="viewport-toolbar"
       role="group"
-      aria-label="View controls"
+      aria-label={t.toolbar.label}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         hide();
@@ -167,18 +186,18 @@ export function ViewportToolbar({
         setOpen(null);
       }}
     >
-      {camera('rotate-left', 'rotate-left', 'Rotate left')}
-      {camera('rotate-right', 'rotate-right', 'Rotate right')}
+      {camera('rotate-left', 'rotate-left', t.toolbar.rotateLeft)}
+      {camera('rotate-right', 'rotate-right', t.toolbar.rotateRight)}
       {popover(
         'pan',
         'hand',
-        'Pan',
-        PAN.map(([action, icon, label]) => (
+        t.toolbar.pan,
+        PAN.map(([action, icon, id]) => (
           <button
             key={action}
             type="button"
             className="tool"
-            aria-label={label}
+            aria-label={t.toolbar[id]}
             data-direction={action}
             onClick={() => {
               onAction(action);
@@ -188,19 +207,19 @@ export function ViewportToolbar({
           </button>
         )),
       )}
-      {camera('zoom-out', 'zoom-out', 'Zoom out')}
-      {camera('zoom-in', 'zoom-in', 'Zoom in')}
-      {camera('reset', 'reset', 'Reset view')}
+      {camera('zoom-out', 'zoom-out', t.toolbar.zoomOut)}
+      {camera('zoom-in', 'zoom-in', t.toolbar.zoomIn)}
+      {camera('reset', 'reset', t.toolbar.reset)}
       <span className="divider" />
-      {toggle('name-tag', 'Employee names', names)}
-      {toggle('route', 'Navigation guides', guides)}
+      {toggle('name-tag', t.toolbar.names, names)}
+      {toggle('route', t.toolbar.guides, guides)}
       {popover(
         'options',
         'sliders',
-        'View options',
+        t.toolbar.options,
         <>
           <label>
-            Graphics quality
+            {t.toolbar.quality}
             <select
               value={quality}
               onChange={({ target }) => {
@@ -209,13 +228,13 @@ export function ViewportToolbar({
             >
               {QUALITY_LEVELS.map((level) => (
                 <option key={level} value={level}>
-                  {QUALITY[level].label}
+                  {t.quality[level]}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Idle movement
+            {t.toolbar.idleMovement}
             <input
               type="checkbox"
               checked={lively[0]}
@@ -225,7 +244,7 @@ export function ViewportToolbar({
             />
           </label>
           <label>
-            Animation demo
+            {t.toolbar.demo}
             <select
               value={demo}
               aria-describedby="demo-help"
@@ -235,49 +254,40 @@ export function ViewportToolbar({
             >
               {ANIMATION_STATES.map((state) => (
                 <option key={state} value={state}>
-                  {ANIMATION_LABELS[state]}
+                  {t.animations[state]}
                 </option>
               ))}
             </select>
           </label>
           <p id="demo-help" className="secondary">
-            The demo shows a movement on all seven employees. It is only a
-            preview: nobody is working or talking.
+            {t.toolbar.demoHelp(format.number(EMPLOYEES))}
           </p>
         </>,
       )}
       {popover(
         'help',
         'help',
-        'Controls and help',
+        t.toolbar.help,
         // Also describes the 3D view to screen readers while it is closed.
         <div id="view-help">
           <p>
-            <strong>Move João:</strong> click a free place on the floor. By
-            keyboard, click the 3D view or reach it with Tab, then hold W, A, S,
-            D or the arrow keys. Up is always away from you, whichever way the
-            view is turned. João walks around walls, furniture and people.
+            <strong>{t.help.move}</strong> {t.help.moveText}
           </p>
           <p>
-            <strong>Camera, by keyboard:</strong> Shift + arrows to move, Q and
-            E to rotate, plus and minus to zoom, and Home to reset.
+            <strong>{t.help.camera}</strong> {t.help.cameraText}
           </p>
           <p>
-            <strong>Mouse:</strong> drag to move the camera, right-drag to
-            rotate, scroll to zoom, and click a person to select them.
+            <strong>{t.help.mouse}</strong> {t.help.mouseText}
           </p>
         </div>,
       )}
       <span className="divider" />
       {fullscreen
-        ? toggle('fullscreen', 'Fullscreen', fullscreen)
-        : button(
-            'fullscreen',
-            'Fullscreen (not available in this browser)',
-            () => undefined,
-            { 'aria-disabled': true },
-          )}
-      {toggle('target', 'Focus Mode', focusMode)}
+        ? toggle('fullscreen', t.toolbar.fullscreen, fullscreen)
+        : button('fullscreen', t.toolbar.noFullscreen, () => undefined, {
+            'aria-disabled': true,
+          })}
+      {toggle('target', t.toolbar.focusMode, focusMode)}
       {tooltip}
     </div>
   );

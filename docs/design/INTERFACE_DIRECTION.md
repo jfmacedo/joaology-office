@@ -85,7 +85,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Directory, profile, portraits, 3D toolbar, floating names, Focus Mode | P09 A2 (S03-02) |
 | Task board with demo data | P09 B (S03-03) |
 | Notifications and activity panel | P09 B (S03-04) |
-| Portuguese | P10 A |
+| Portuguese, with the saved language | P10 A (S03-05), built |
 | Saved interface preferences, configurable branding | P10 B |
 | Conversations, assigned model | P12 |
 | Basic approvals, real availability and activity | P13 |

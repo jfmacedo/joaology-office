@@ -1,20 +1,20 @@
-import { INITIAL_TEAM } from '@office/shared';
+import { teamIn } from '../i18n/content.ts';
+import { useI18n } from '../i18n/I18n.ts';
 import { OfficeDirectory } from '../office/OfficeDirectory.tsx';
-
-const { ceo, departments, employees } = INITIAL_TEAM;
 
 /** The team and the rooms as text. Needs no 3D view. */
 export function TeamPage() {
+  const { t, locale } = useI18n();
+  const { ceo, departments, employees } = teamIn(locale);
   return (
     <div className="page-content">
-      <p className="secondary">
-        Profiles only. AI features and live availability are not implemented
-        yet.
-      </p>
+      <p className="secondary">{t.team.note}</p>
       <div className="team-grid">
         <section className="card" aria-labelledby="team-ceo">
-          <h2 id="team-ceo">Leadership</h2>
-          <h3>{ceo.displayName} (you)</h3>
+          <h2 id="team-ceo">{t.people.leadership}</h2>
+          <h3>
+            {ceo.displayName} ({t.you})
+          </h3>
           <p className="job-title">{ceo.role}</p>
         </section>
         {departments
