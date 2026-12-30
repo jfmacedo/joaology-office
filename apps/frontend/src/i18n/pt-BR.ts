@@ -146,12 +146,10 @@ export const ptBR: Messages = {
     keys: 'Enter envia. Shift + Enter começa uma nova linha.',
     send: 'Enviar mensagem',
     stop: 'Parar resposta',
+    cancelRequest: 'Cancelar pedido',
     reading: (name) => `${name} está lendo sua mensagem…`,
     writing: (name) => `${name} está escrevendo…`,
     answered: (name) => `${name} respondeu.`,
-    otherAnswering: (name) =>
-      `${name} ainda está respondendo. Só um funcionário responde por vez.`,
-    stopOther: (name) => `Parar ${name}`,
     readFrom: (name) => `${name} não vê mais as mensagens acima.`,
     remove: 'Excluir conversa',
     confirmRemove: 'Sim, excluir',
@@ -166,15 +164,30 @@ export const ptBR: Messages = {
     unavailable: (service) =>
       `${service} não responde. Verifique se está em execução.`,
     problems: {
-      busy: 'Outra resposta ainda está sendo escrita. Tente depois.',
+      busy: 'Este funcionário ainda está ocupado com outro pedido.',
       cancelled: 'Interrompida.',
       cloud_model: 'Este modelo roda na nuvem, o que não é permitido.',
       disabled: 'A IA está desligada no arquivo de configurações.',
       failed: 'A resposta foi interrompida ou não pôde ser lida.',
       model_missing: 'O modelo de IA escolhido não está instalado.',
       timeout: 'A resposta demorou demais e foi interrompida.',
+      queue_full: 'Há pedidos demais na fila. Tente mais tarde.',
       too_long: 'Isto é longo demais para o modelo. Encurte sua mensagem.',
     },
+  },
+
+  queue: {
+    title: 'Fila da IA',
+    waiting: (position) => `Aguardando, número ${position} na fila`,
+    reading: 'Lendo a mensagem…',
+    writing: 'Escrevendo…',
+    inLine: 'Aguardando na fila…',
+    nothing: 'Nenhum pedido agora',
+    cancel: (name) => `Cancelar o pedido para ${name}`,
+    cancelAll: 'Cancelar todos',
+    failed: 'O backend não respondeu. Tente novamente.',
+    unavailable: 'O serviço de IA não responde.',
+    workingHelp: 'Funcionários que a IA está respondendo agora',
   },
 
   team: {
@@ -366,6 +379,14 @@ export const ptBR: Messages = {
     'demo-approval': 'Um funcionário pede sua aprovação.',
     'demo-completed': 'Uma tarefa foi concluída.',
     'demo-failed': 'Uma tarefa falhou.',
+  },
+
+  agentEvents: {
+    'request-queued': (name) => `${name} aguarda a IA`,
+    'request-started': (name) => `${name} começou uma resposta`,
+    'request-answered': (name) => `${name} respondeu`,
+    'request-cancelled': (name) => `O pedido para ${name} foi cancelado`,
+    'request-failed': (name) => `${name} não conseguiu responder.`,
   },
 
   notifications: {

@@ -1,3 +1,4 @@
+import type { AgentActivity } from '@office/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -61,7 +62,10 @@ describe('activity', () => {
   });
 
   it('filters by kind, and errors of every kind', () => {
-    const entry = (id: number, change: Partial<ActivityEntry>) => ({
+    const entry = (
+      id: number,
+      change: Partial<Pick<ActivityEntry, 'kind' | 'level'>>,
+    ) => ({
       id,
       at: id,
       kind: 'system' as const,
@@ -92,6 +96,51 @@ describe('activity', () => {
       system: [1],
       errors: [2],
     });
+  });
+});
+
+describe('activity of employees', () => {
+  const activity = (
+    id: string,
+    at: number,
+    change: Partial<AgentActivity> = {},
+  ): AgentActivity => ({
+    id,
+    at,
+    agentId: 'agent-01',
+    event: 'request-started',
+    ...change,
+  });
+
+  it('adds each one once, newest first', () => {
+    const store = newStore();
+    store.reportBackend('connected');
+    store.addAgentActivity([activity('a', 10), activity('b', 20)]);
+    // The snapshot after a lost connection.
+    store.addAgentActivity([
+      activity('a', 10),
+      activity('b', 20),
+      activity('c', 30, { event: 'request-failed', problem: 'timeout' }),
+    ]);
+    const { activity: entries } = store.getState();
+    expect(entries.map(({ at }) => at)).toEqual([30, 20, 10, 1]);
+    expect(entries[0]).toMatchObject({
+      kind: 'conversation',
+      level: 'error',
+      problem: 'timeout',
+    });
+    expect(new Set(entries.map(({ id }) => id)).size).toBe(4);
+    expect(store.getState().notices).toEqual([]);
+  });
+
+  it('is limited like everything else', () => {
+    const store = newStore();
+    store.addAgentActivity(
+      Array.from({ length: 300 }, (_, at) => activity(String(at), at)),
+    );
+    const { activity: entries } = store.getState();
+    expect(entries).toHaveLength(MAX_ACTIVITY);
+    expect(entries[0]!.at).toBe(299);
   });
 });
 

@@ -3,12 +3,14 @@ export const AI_STATUS_PATH = '/api/ai';
 
 /** Why there is no answer. Nothing else is tried instead. */
 export const AI_PROBLEMS = [
+  /** This employee already has a request that is not finished. */
   'busy',
   'cancelled',
   'cloud_model',
   'disabled',
   'failed',
   'model_missing',
+  'queue_full',
   'timeout',
   'too_long',
   'unavailable',

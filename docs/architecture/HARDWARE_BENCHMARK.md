@@ -310,6 +310,14 @@ Measured on 30 December 2026 with `qwen3:4b-instruct`, short questions and the r
 - Stopping took about 0.1 seconds.
 - The 3D view stayed at 60 FPS while an answer was written, with no frame longer than 17 ms.
 
+### Queue
+
+Measured on 30 December 2026 in Chrome with all seven employees asked in a row, through a counter between the office and Ollama:
+
+- Never more than one generation ran at the same time, and they ran in the order of asking.
+- After cancelling the running answer, the next one started after 22 to 112 ms.
+- The 3D view stayed at 60 FPS with seven requests in the queue, with no frame longer than 19 ms. It was the same with an empty queue.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

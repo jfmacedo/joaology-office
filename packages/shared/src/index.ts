@@ -1,5 +1,6 @@
 export {
   AI_STATUS_PATH,
+  isAiProblem,
   isAiStatus,
   type AiProblem,
   type AiStatus,
@@ -23,6 +24,16 @@ export {
   type HealthResponse,
 } from './health.ts';
 export { INITIAL_TEAM } from './initialTeam.ts';
+export {
+  isLiveEvent,
+  QUEUE_CANCEL_PATH,
+  type AgentActivity,
+  type AgentEvent,
+  type LiveEvent,
+  type Queue,
+  type QueueEntry,
+  type QueueState,
+} from './live.ts';
 export {
   CSRF_HEADER,
   EVENTS_PATH,

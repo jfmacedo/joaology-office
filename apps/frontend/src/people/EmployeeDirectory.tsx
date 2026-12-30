@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { useI18n } from '../i18n/I18n.ts';
+import { WorkStatus } from '../live/WorkStatus.tsx';
 import { Portrait } from './Portrait.tsx';
 import { GROUPS, searchGroups } from './roster.ts';
 
@@ -83,6 +84,7 @@ export function EmployeeDirectory({ selectedId, onSelect }: SelectionProps) {
                         <strong>{person.name}</strong>
                         <span className="job-title">{person.role}</span>
                       </span>
+                      <WorkStatus personId={person.id} />
                     </button>
                   </li>
                 ))}

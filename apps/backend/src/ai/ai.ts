@@ -1,6 +1,7 @@
 import type { AiProblem, AiStatus } from '@office/shared';
 import { createMock } from './mock.ts';
 import { createOllama } from './ollama.ts';
+import { createQueue, type Lane } from './queue.ts';
 import {
   AiError,
   type AiAnswer,
@@ -25,6 +26,10 @@ export interface AiJob {
   messages: readonly AiMessage[];
   maxTokens?: number;
   signal?: AbortSignal;
+  /** It has to wait for others. */
+  onQueued?: () => void;
+  /** It has left the queue, and the model is asked now. */
+  onStart?: () => void;
   onText?: (text: string) => void;
 }
 
@@ -36,6 +41,17 @@ export interface AiResult extends AiAnswer {
 
 function createProvider(settings: ProviderSettings): AiProvider {
   return settings.type === 'ollama' ? createOllama(settings.url) : createMock();
+}
+
+/**
+ * All local providers share one lane with one place, however many there are,
+ * because they share the memory and the processor. Any other provider gets a
+ * lane of its own, as wide as the settings say.
+ */
+export function laneOf(id: string, settings: ProviderSettings): Lane {
+  return settings.type === 'ollama'
+    ? { id: 'this-computer', limit: 1 }
+    : { id: `provider-${id}`, limit: settings.parallel ?? 1 };
 }
 
 /** The choice for the task comes first, then the agent's, then the default. */
@@ -87,7 +103,7 @@ async function limited<T>(
 }
 
 /**
- * The only way to a model. It runs one generation at a time and never tries
+ * The only way to a model, so nothing can pass the queue. It never tries
  * another model or provider after a problem.
  */
 export function createAi(
@@ -97,10 +113,10 @@ export function createAi(
   const providers = new Map(
     Object.entries(settings.providers).map(([id, provider]) => [
       id,
-      createProvider(provider),
+      { ...createProvider(provider), lane: laneOf(id, provider) },
     ]),
   );
-  let busy = false;
+  const queue = createQueue();
 
   function find(job: Pick<AiJob, 'agentId' | 'taskModel'>) {
     if (!settings.enabled) throw new AiError('disabled');
@@ -111,6 +127,10 @@ export function createAi(
   }
 
   return {
+    /** Who waits and who is answered now. */
+    queue: queue.entries,
+    onQueueChange: queue.onChange,
+
     /** Which exact model would answer, or why none can. */
     async check(
       job: Pick<AiJob, 'agentId' | 'taskModel'>,
@@ -146,36 +166,41 @@ export function createAi(
       }
     },
 
-    /** Rejects with an AiError if there is no complete answer. */
+    /**
+     * Waits for its turn, then asks the model. Waiting doesn't count towards
+     * the time limit. Rejects with an AiError if there is no complete answer.
+     */
     async generate(job: AiJob): Promise<AiResult> {
       const { provider, model } = find(job);
-      // Waiting in line comes with the queue in P12 B.
-      if (busy) throw new AiError('busy');
-      busy = true;
-      try {
-        const answer = await limited(answerMs, job.signal, (signal) =>
-          provider.generate(
-            {
-              model: model.name,
-              messages: job.messages,
-              maxTokens: Math.min(
-                job.maxTokens ?? LONGEST_ANSWER_TOKENS,
-                LONGEST_ANSWER_TOKENS,
-              ),
-            },
-            signal,
-            job.onText,
-          ),
-        );
-        return {
-          ...answer,
-          provider: model.provider,
-          model: model.name,
-          simulated: provider.simulated,
-        };
-      } finally {
-        busy = false;
-      }
+      const { agentId, signal, onQueued, onStart, onText } = job;
+      return queue.run(
+        { agentId, lane: provider.lane, signal, onQueued, onStart },
+        async (onWriting) => {
+          const answer = await limited(answerMs, signal, (ownSignal) =>
+            provider.generate(
+              {
+                model: model.name,
+                messages: job.messages,
+                maxTokens: Math.min(
+                  job.maxTokens ?? LONGEST_ANSWER_TOKENS,
+                  LONGEST_ANSWER_TOKENS,
+                ),
+              },
+              ownSignal,
+              (text) => {
+                onWriting();
+                onText?.(text);
+              },
+            ),
+          );
+          return {
+            ...answer,
+            provider: model.provider,
+            model: model.name,
+            simulated: provider.simulated,
+          };
+        },
+      );
     },
   };
 }

@@ -71,6 +71,17 @@ describe('AI settings', () => {
       provider({ type: 'ollama', url: 'https://example.com' }),
       'must be on this computer',
     ],
+    [
+      'several local answers at once',
+      provider({
+        type: 'ollama',
+        url: 'http://127.0.0.1:11434',
+        parallel: 2,
+      }),
+      'one answer at a time',
+    ],
+    ['no answers at all', provider({ type: 'mock', parallel: 0 }), 'from 1'],
+    ['too many answers', provider({ type: 'mock', parallel: 99 }), 'to 4'],
     ['a mock with an address', provider({ type: 'mock', url: 'x' }), 'no url'],
     ['a cloud model', model('gpt-oss:120b-cloud'), 'runs in the cloud'],
     ['a cloud tag', model('big-model:cloud'), 'runs in the cloud'],

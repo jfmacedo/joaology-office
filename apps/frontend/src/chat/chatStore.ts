@@ -18,7 +18,7 @@ export interface Chat {
   conversation?: Conversation;
   /** Kept while another employee is shown. */
   draft: string;
-  /** This page has sent a message and waits for the end of the answer. */
+  /** A message is on its way to the backend. */
   asking: boolean;
   /** Why the latest request did not work. */
   failure?: ChatFailure | undefined;
@@ -26,14 +26,33 @@ export interface Chat {
 
 export interface ChatState {
   chats: ReadonlyMap<string, Chat>;
-  /** Whose answer this page is receiving. Only one can answer at a time. */
-  askingId?: string | undefined;
 }
 
 const NEW: Chat = { draft: '', asking: false };
 
 export const chatOf = (state: ChatState, agentId: string): Chat =>
   state.chats.get(agentId) ?? NEW;
+
+/** How far a message is. It never goes back. */
+const progressOf = (turn: ChatTurn) =>
+  isAnswering(turn) ? ['waiting', 'reading', 'writing'].indexOf(turn.state) : 3;
+
+/** Adds a message, or brings it up to date. */
+function withTurn(turns: readonly ChatTurn[], turn: ChatTurn) {
+  const known = turns.find(({ id }) => id === turn.id);
+  if (known) {
+    const ahead = progressOf(known) - progressOf(turn);
+    const longer = known.answer.length > turn.answer.length;
+    // Loaded meanwhile, so this news is older.
+    if (ahead > 0 || (ahead === 0 && longer)) return turns;
+    return turns.map((one) => (one === known ? turn : one));
+  }
+  const last = turns.at(-1);
+  if (last && last.id > turn.id) return turns;
+  // The backend replaces an attempt that had no answer.
+  const retried = last?.question === turn.question && last.answer === '';
+  return [...turns.slice(0, retried ? -1 : undefined), turn];
+}
 
 /**
  * Conversations as the backend reports them. It lives outside React, so an
@@ -42,7 +61,7 @@ export const chatOf = (state: ChatState, agentId: string): Chat =>
  */
 export function createChatStore() {
   let state: ChatState = { chats: new Map() };
-  /** Changes with the conversations, so that late answers are recognised. */
+  /** Changes at sign-out, so that late answers are recognised. */
   let version = 0;
   const listeners = new Set<() => void>();
 
@@ -55,66 +74,71 @@ export function createChatStore() {
     const chat = chatOf(state, agentId);
     const chats = new Map(state.chats);
     chats.set(agentId, { ...chat, ...update(chat) });
-    const askingId = [...chats].find(([, { asking }]) => asking)?.[0];
-    publish({ chats, askingId });
-  };
-
-  const changeLast = (
-    agentId: string,
-    update: (turn: ChatTurn) => ChatTurn,
-  ) => {
-    change(agentId, ({ conversation }) => {
-      const last = conversation?.turns.at(-1);
-      if (!conversation || !last) return {};
-      const turns = [...conversation.turns.slice(0, -1), update(last)];
-      return { conversation: { ...conversation, turns } };
-    });
-  };
-
-  const apply = (agentId: string, event: ChatEvent) => {
-    switch (event.type) {
-      case 'start':
-        change(agentId, ({ conversation, draft }) => {
-          if (!conversation) return {};
-          const { question } = event.turn;
-          const last = conversation.turns.at(-1);
-          // The backend replaces an attempt that had no answer.
-          const retried = last?.question === question && last.answer === '';
-          const before = conversation.turns.slice(0, retried ? -1 : undefined);
-          return {
-            draft: draft.trim() === question ? '' : draft,
-            conversation: {
-              ...conversation,
-              readFrom: event.readFrom,
-              turns: [...before, event.turn],
-            },
-          };
-        });
-        break;
-      case 'text':
-        changeLast(agentId, (turn) => ({
-          ...turn,
-          answer: turn.answer + event.text,
-          state: 'writing',
-        }));
-        break;
-      case 'end':
-        changeLast(agentId, () => event.turn);
-    }
+    publish({ chats });
   };
 
   const load = async (agentId: string): Promise<ChatFailure | undefined> => {
-    if (chatOf(state, agentId).asking) return undefined;
     const before = version;
     const answer = await loadConversation(agentId);
-    // Something changed meanwhile, so this is already old.
+    // Signed out meanwhile.
     if (before !== version) return undefined;
     if (typeof answer === 'string') {
       change(agentId, () => ({ failure: answer }));
       return answer;
     }
-    change(agentId, () => ({ conversation: answer, failure: undefined }));
+    change(agentId, ({ conversation }) => {
+      // Live events can be faster than this answer.
+      const newer = conversation?.turns.filter(
+        ({ id }) => id >= (answer.turns.at(-1)?.id ?? Infinity),
+      );
+      const turns = (newer ?? []).reduce(withTurn, answer.turns);
+      return { conversation: { ...answer, turns }, failure: undefined };
+    });
     return undefined;
+  };
+
+  /** Takes over a live event. Conversations never opened stay unknown. */
+  const apply = (agentId: string, event: ChatEvent) => {
+    const { conversation } = chatOf(state, agentId);
+    if (!conversation) return;
+    const { turns } = conversation;
+    switch (event.type) {
+      case 'turn': {
+        const { turn, readFrom } = event;
+        change(agentId, () => ({
+          conversation: {
+            ...conversation,
+            readFrom,
+            turns: withTurn(turns, turn),
+          },
+        }));
+        break;
+      }
+      case 'text': {
+        const turn = turns.find(({ id }) => id === event.turnId);
+        if (!turn || turn.answer.length < event.at) {
+          // Something is missing.
+          void load(agentId);
+          return;
+        }
+        const end = event.at + event.text.length;
+        if (!isAnswering(turn) || turn.answer.length >= end) return;
+        const answer = turn.answer.slice(0, event.at) + event.text;
+        change(agentId, () => ({
+          conversation: {
+            ...conversation,
+            turns: turns.map((one) =>
+              one === turn ? { ...turn, answer, state: 'writing' } : one,
+            ),
+          },
+        }));
+        break;
+      }
+      case 'cleared':
+        change(agentId, () => ({
+          conversation: { ...conversation, turns: [], readFrom: 0 },
+        }));
+    }
   };
 
   return {
@@ -126,6 +150,12 @@ export function createChatStore() {
     },
     getState: () => state,
     load,
+    apply,
+
+    /** Loads everything again that was opened before. */
+    reload: () => {
+      for (const agentId of state.chats.keys()) void load(agentId);
+    },
 
     setDraft: (agentId: string, draft: string) => {
       change(agentId, () => ({ draft }));
@@ -133,22 +163,21 @@ export function createChatStore() {
 
     /** The text stays in the draft until the backend has it. */
     async ask(question: Question): Promise<ChatFailure | undefined> {
-      const { agentId } = question;
-      if (state.askingId !== undefined) return undefined;
-      const own = ++version;
+      const { agentId, text } = question;
+      // A second press of the key must not ask twice.
+      if (chatOf(state, agentId).asking) return undefined;
+      const before = version;
       change(agentId, () => ({ asking: true, failure: undefined }));
-      const failure = await askAgent(question, (event) => {
-        if (own === version) apply(agentId, event);
-      });
-      // Signed out meanwhile.
-      if (own !== version) return undefined;
-      version++;
-      if (failure) {
-        changeLast(agentId, (turn) =>
-          isAnswering(turn) ? { ...turn, state: 'failed' } : turn,
-        );
-      }
-      change(agentId, () => ({ asking: false, failure }));
+      const failure = await askAgent(question);
+      if (before !== version) return undefined;
+      change(agentId, ({ draft }) => ({
+        asking: false,
+        draft: !failure && draft.trim() === text ? '' : draft,
+        failure,
+      }));
+      // Shows the message even without live events, or the one that another
+      // page has sent.
+      if (!failure || failure === 'already_answering') return load(agentId);
       return failure;
     },
 

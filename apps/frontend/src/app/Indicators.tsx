@@ -1,12 +1,13 @@
 import { INITIAL_TEAM } from '@office/shared';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
+import { useQueue } from '../live/liveStore.ts';
 import { Icon, type IconName } from './Icon.tsx';
 
 const EMPLOYEES = INITIAL_TEAM.employees.filter(({ active }) => active).length;
 
-/** Nothing measures these yet, so no value may be shown. */
-const UNAVAILABLE = [
+/** Only `working` is measured. The others may not show a value yet. */
+const ITEMS = [
   ['chip', 'activeAgents'],
   ['activity', 'working'],
   ['person-check', 'available'],
@@ -23,6 +24,8 @@ const UNAVAILABLE = [
 export function Indicators() {
   const { t, format } = useI18n();
   const teamSize = t.indicators.teamSize(format.number(EMPLOYEES));
+  const queue = useQueue();
+  const working = queue?.filter(({ state }) => state !== 'waiting').length;
   return (
     <dl className="indicators" aria-label={t.indicators.label}>
       <div title={teamSize}>
@@ -35,18 +38,32 @@ export function Indicators() {
           <span className="visually-hidden">: {teamSize}</span>
         </dd>
       </div>
-      {UNAVAILABLE.map(([icon, id]) => (
-        <div key={id} data-unavailable title={t.notAvailable}>
-          <dt>
-            <Icon name={icon} />
-            {t.indicators[id]}
-          </dt>
-          <dd>
-            <span aria-hidden="true">—</span>
-            <span className="visually-hidden">{t.notAvailable}</span>
-          </dd>
-        </div>
-      ))}
+      {ITEMS.map(([icon, id]) => {
+        const value = id === 'working' ? working : undefined;
+        const known = value !== undefined;
+        return (
+          <div
+            key={id}
+            data-unavailable={known ? undefined : true}
+            title={known ? t.queue.workingHelp : t.notAvailable}
+          >
+            <dt>
+              <Icon name={icon} />
+              {t.indicators[id]}
+            </dt>
+            <dd>
+              {known ? (
+                format.number(value)
+              ) : (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="visually-hidden">{t.notAvailable}</span>
+                </>
+              )}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }

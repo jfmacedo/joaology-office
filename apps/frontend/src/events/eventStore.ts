@@ -1,3 +1,4 @@
+import type { AgentActivity, AgentEvent, AiProblem } from '@office/shared';
 import type { Messages } from '../i18n/en-GB.ts';
 import type { BackendState } from '../services/health.ts';
 
@@ -10,17 +11,29 @@ export type Level = 'info' | 'success' | 'warning' | 'error';
 /** What happened. The words are in the translations. */
 export type EventId = keyof Messages['events'];
 
-/** Something that really happened. Demo content must never be added here. */
-export interface ActivityEntry {
+const LEVELS: Record<AgentEvent, Level> = {
+  'request-queued': 'info',
+  'request-started': 'info',
+  'request-answered': 'success',
+  'request-cancelled': 'warning',
+  'request-failed': 'error',
+};
+
+interface Entry {
   id: number;
   /** Milliseconds since 1970, of the latest time it happened. */
   at: number;
   kind: ActivityKind;
   level: Level;
-  event: EventId;
   /** How often it happened in a row. */
   count: number;
 }
+
+/** Something that really happened. Demo content must never be added here. */
+export type ActivityEntry =
+  | (Entry & { event: EventId; agentId?: undefined })
+  /** What an employee did, and why it failed. */
+  | (Entry & { event: AgentEvent; agentId: string; problem?: AiProblem });
 
 export interface Notice {
   id: number;
@@ -56,6 +69,8 @@ export function createEventStore(now: () => number = Date.now) {
   let state: EventState = { activity: [], notices: [] };
   let nextId = 1;
   let backend: BackendState | undefined;
+  /** What the backend has already reported, for a repeated snapshot. */
+  let known = new Set<string>();
   const listeners = new Set<() => void>();
 
   const update = (change: Partial<EventState>) => {
@@ -63,7 +78,11 @@ export function createEventStore(now: () => number = Date.now) {
     for (const listener of listeners) listener();
   };
 
-  const record = (entry: Pick<ActivityEntry, 'kind' | 'level' | 'event'>) => {
+  const record = (entry: {
+    kind: ActivityKind;
+    level: Level;
+    event: EventId;
+  }) => {
     const [latest, ...older] = state.activity;
     const repeated =
       latest?.kind === entry.kind &&
@@ -112,6 +131,27 @@ export function createEventStore(now: () => number = Date.now) {
     getState: () => state,
     record,
     notify,
+    /** Each one is added once, however often it is reported. */
+    addAgentActivity: (reported: readonly AgentActivity[]) => {
+      const added = reported.filter(({ id }) => !known.has(id));
+      if (added.length === 0) return;
+      const entries = added.map(({ at, agentId, event, problem }) => ({
+        id: nextId++,
+        at,
+        kind: 'conversation' as const,
+        level: LEVELS[event],
+        event,
+        agentId,
+        ...(problem && { problem }),
+        count: 1,
+      }));
+      // Not all remembered ones can be needed again.
+      known = new Set([...known, ...added.map(({ id }) => id)].slice(-1_000));
+      const activity = [...entries.toReversed(), ...state.activity]
+        .toSorted((one, other) => other.at - one.at)
+        .slice(0, MAX_ACTIVITY);
+      update({ activity });
+    },
     /** Takes every check, but only a change is an event. */
     reportBackend: (next: BackendState) => {
       const before = backend;

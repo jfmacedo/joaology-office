@@ -1,4 +1,5 @@
 import {
+  isAiProblem,
   isAnswering,
   LONGEST_QUESTION,
   type AiProblem,
@@ -7,15 +8,15 @@ import {
 } from '@office/shared';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Icon } from '../app/Icon.tsx';
-import { usePreference } from '../config/usePreference.ts';
-import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
+import { useQueue, workOf } from '../live/liveStore.ts';
+import { Dots, workText } from '../live/WorkStatus.tsx';
 import { Portrait } from '../people/Portrait.tsx';
-import { findPerson, type Person } from '../people/roster.ts';
+import type { Person } from '../people/roster.ts';
 import { AnswerText } from './AnswerText.tsx';
 import { chatStore } from './chatStore.ts';
-import { useAskingId, type useChat } from './useChat.ts';
+import type { useChat } from './useChat.ts';
 
 function problemText({ chat }: Messages, problem: AiProblem, ai?: AiStatus) {
   return problem === 'unavailable'
@@ -41,28 +42,17 @@ export function AiInUse({ ai }: { ai: AiStatus }) {
   );
 }
 
-function Dots() {
-  const [motion] = usePreference('motion');
-  const prefersReduced = usePrefersReducedMotion();
-  const still = motion === 'reduced' || (motion === 'system' && prefersReduced);
-  return (
-    <span className="dots" data-still={still} aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
-
 interface TurnProps {
   turn: ChatTurn;
   name: string;
+  /** In words, while the message waits in the queue. */
+  waiting: string;
   ai: AiStatus;
   /** Only for the last message, while nobody answers. */
   onRetry?: (() => void) | undefined;
 }
 
-function Turn({ turn, name, ai, onRetry }: TurnProps) {
+function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
   const { t } = useI18n();
   const { question, answer, state } = turn;
   return (
@@ -79,14 +69,23 @@ function Turn({ turn, name, ai, onRetry }: TurnProps) {
       )}
       {isAnswering(turn) && (
         <p className="chat-note">
-          <Dots />
-          {state === 'reading' ? t.chat.reading(name) : t.chat.writing(name)}
+          {state === 'waiting' ? <Icon name="clock" /> : <Dots />}
+          {state === 'waiting'
+            ? waiting
+            : state === 'reading'
+              ? t.chat.reading(name)
+              : t.chat.writing(name)}
         </p>
       )}
-      {state !== 'reading' && state !== 'writing' && state !== 'complete' && (
+      {state === 'cut_off' && (
+        <p className="chat-note" data-problem="true">
+          {t.chat.cutOff}
+        </p>
+      )}
+      {isAiProblem(state) && (
         <p className="chat-note" data-problem={state !== 'cancelled'}>
-          {state === 'cut_off' ? t.chat.cutOff : problemText(t, state, ai)}
-          {onRetry && state !== 'cut_off' && (
+          {problemText(t, state, ai)}
+          {onRetry && (
             <button type="button" onClick={onRetry}>
               {t.chat.tryAgain}
             </button>
@@ -153,10 +152,10 @@ export function ChatPanel({
   csrfToken,
   report,
 }: ChatPanelProps) {
-  const { t, locale } = useI18n();
+  const { t, locale, format } = useI18n();
   const { id, name, role, avatarId, teaches } = person;
   const { conversation, draft, asking, failure } = chat;
-  const askingId = useAskingId();
+  const work = workOf(useQueue(), id);
   const listRef = useRef<HTMLDivElement>(null);
   /** Follows the answer, unless the owner has scrolled up to read. */
   const followRef = useRef(true);
@@ -166,11 +165,13 @@ export function ChatPanel({
     (turn) => turn.id >= (conversation?.readFrom ?? 0),
   );
   const answering = last !== undefined && isAnswering(last);
-  const other =
-    askingId !== undefined && askingId !== id
-      ? findPerson(askingId, locale)
-      : undefined;
-  const free = conversation !== undefined && askingId === undefined;
+  const free = conversation !== undefined && !asking && !answering;
+  const waiting =
+    work?.state === 'waiting'
+      ? workText(t, work, format.number)
+      : t.queue.inLine;
+  const stopLabel =
+    last?.state === 'waiting' ? t.chat.cancelRequest : t.chat.stop;
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -179,7 +180,7 @@ export function ChatPanel({
 
   const ask = (text: string) => {
     const question = text.trim();
-    if (!question || !free || answering) return;
+    if (!question || !free) return;
     followRef.current = true;
     void report(
       chatStore.ask({
@@ -188,11 +189,7 @@ export function ChatPanel({
         language: locale,
         csrfToken,
       }),
-      // A problem can also mean that the AI is not ready any more.
-    ).then(() => chatStore.load(id));
-  };
-  const stop = (agentId: string) => {
-    void report(chatStore.stop(agentId, csrfToken));
+    );
   };
 
   return (
@@ -273,6 +270,7 @@ export function ChatPanel({
                 key={turn.id}
                 turn={turn}
                 name={name}
+                waiting={waiting}
                 ai={conversation.ai}
                 onRetry={
                   turn === last && free
@@ -287,6 +285,7 @@ export function ChatPanel({
         )}
       </div>
       <p className="visually-hidden" role="status">
+        {last?.state === 'waiting' && waiting}
         {last?.state === 'reading' && t.chat.reading(name)}
         {last?.state === 'complete' && t.chat.answered(name)}
       </p>
@@ -298,19 +297,6 @@ export function ChatPanel({
             (!last || last.state === 'complete') &&
             problemText(t, conversation.ai.problem, conversation.ai)}
       </div>
-      {other && (
-        <p className="chat-note">
-          {t.chat.otherAnswering(other.name)}
-          <button
-            type="button"
-            onClick={() => {
-              stop(other.id);
-            }}
-          >
-            {t.chat.stopOther(other.name)}
-          </button>
-        </p>
-      )}
       <form
         className="chat-form"
         onSubmit={(event) => {
@@ -342,13 +328,13 @@ export function ChatPanel({
             }
           }}
         />
-        {asking || answering ? (
+        {answering ? (
           <button
             type="button"
-            aria-label={t.chat.stop}
-            title={t.chat.stop}
+            aria-label={stopLabel}
+            title={stopLabel}
             onClick={() => {
-              stop(id);
+              void report(chatStore.stop(id, csrfToken));
             }}
           >
             <Icon name="stop" />

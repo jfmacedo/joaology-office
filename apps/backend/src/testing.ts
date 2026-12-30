@@ -3,11 +3,11 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { CSRF_HEADER, SETUP_PATH, type SessionState } from '@office/shared';
 import { expect } from 'vitest';
-import { createAi, type Ai } from './ai/ai.ts';
+import { createAi } from './ai/ai.ts';
 import { readSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
 import { HOST } from './config.ts';
-import { createOfficeServer } from './server.ts';
+import { createOfficeServer, type OfficeOptions } from './server.ts';
 import { openDatabase } from './storage/database.ts';
 
 export const ORIGIN = 'http://127.0.0.1:5173';
@@ -23,7 +23,10 @@ export const MOCK_SETTINGS = readSettings({
 export async function startTestOffice({
   checkInterval = 20,
   ai = createAi(MOCK_SETTINGS),
-}: { checkInterval?: number; ai?: Pick<Ai, 'status' | 'generate'> } = {}) {
+  abandonedAfter = 50,
+}: Partial<
+  Pick<OfficeOptions, 'checkInterval' | 'ai' | 'abandonedAfter'>
+> = {}) {
   const database = openDatabase();
   const clock = { now: Date.UTC(2030, 0, 1) };
   const codes: string[] = [];
@@ -37,6 +40,7 @@ export async function startTestOffice({
     ai,
     trustedOrigins: [ORIGIN],
     checkInterval,
+    abandonedAfter,
   });
   office.server.listen(0, HOST);
   await once(office.server, 'listening');

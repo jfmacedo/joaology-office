@@ -34,7 +34,11 @@ async function refusal(socket: WebSocket): Promise<number | undefined> {
 async function connected() {
   const socket = connect({ origin: ORIGIN, cookie: session.cookie });
   const [data] = (await once(socket, 'message')) as [Buffer];
-  expect(JSON.parse(data.toString())).toEqual({ type: 'connected' });
+  expect(JSON.parse(data.toString())).toEqual({
+    type: 'snapshot',
+    queue: [],
+    activity: [],
+  });
   return socket;
 }
 

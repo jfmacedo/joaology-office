@@ -6,6 +6,7 @@ import { TopBar } from './app/TopBar.tsx';
 import { usePage } from './app/usePage.ts';
 import { chatStore } from './chat/chatStore.ts';
 import { usePreference } from './config/usePreference.ts';
+import { useLive } from './live/useLive.ts';
 import { I18N, I18nContext, useI18n } from './i18n/I18n.ts';
 import { OfficePage } from './pages/OfficePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
@@ -65,6 +66,8 @@ function Office() {
   if (focusMode && page !== 'office') setFocusMode(false);
   const mainRef = useRef<HTMLElement>(null);
   const shownRef = useRef(page);
+
+  useLive();
 
   // Conversations must not stay in the page after signing out.
   useEffect(() => chatStore.reset, []);

@@ -6,6 +6,8 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { AI_STATUS_PATH } from '@office/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HOST } from '../config.ts';
@@ -158,26 +160,70 @@ describe('local model', () => {
     expect(bodies[0]?.options).toMatchObject({ num_predict: 1024 });
   });
 
-  it('runs one generation at a time', async () => {
-    let finish = () => {};
+  it('runs one generation at a time, in the order of asking', async () => {
+    const finish: (() => void)[] = [];
     const { url, bodies } = await startOllama((response) => {
-      finish = () => response.end(part('Done') + line(LAST));
+      finish.push(() => response.end(part('Done') + line(LAST)));
     });
-    const ai = createAi(settingsFor(url));
+    const other = await startOllama();
+    // A second local provider shares the same place.
+    const ai = createAi(
+      settingsFor(url, {
+        providers: {
+          local: { type: 'ollama', url },
+          other: { type: 'ollama', url: other.url },
+        },
+        models: {
+          standard: { provider: 'local', name: MODEL },
+          second: { provider: 'other', name: MODEL },
+        },
+        agents: { 'agent-02': 'second' },
+      }),
+    );
     const first = ai.generate(JOB);
+    const second = ai.generate({ ...JOB, agentId: 'agent-02' });
+    const third = ai.generate({ ...JOB, agentId: 'agent-03' });
     expect(await problemOf(ai.generate(JOB))).toBe('busy');
     await vi.waitFor(() => {
-      expect(bodies).toHaveLength(1);
+      expect(finish).toHaveLength(1);
     });
-    finish();
+    expect(ai.queue().map(({ state }) => state)).toEqual([
+      'reading',
+      'waiting',
+      'waiting',
+    ]);
+    expect(other.requests).toEqual([]);
+    finish[0]!();
     expect((await first).text).toBe('Done');
-
-    const second = ai.generate(JOB);
+    expect((await second).text).toBe('Olá, João');
     await vi.waitFor(() => {
-      expect(bodies).toHaveLength(2);
+      expect(finish).toHaveLength(2);
     });
-    finish();
-    expect((await second).text).toBe('Done');
+    finish[1]!();
+    expect((await third).text).toBe('Done');
+    expect(bodies).toHaveLength(2);
+    expect(ai.queue()).toEqual([]);
+  });
+
+  it('goes on with the next request after a problem', async () => {
+    let count = 0;
+    const { url } = await startOllama((response, body) => {
+      count++;
+      // Too slow, then broken, then a normal answer.
+      if (count === 1) response.write(part('One'));
+      else if (count === 2) response.end('<html>');
+      else return greet(response, body);
+    });
+    const ai = createAi(settingsFor(url), { answerMs: 100 });
+    const ask = (agentId: string) => ai.generate({ ...JOB, agentId });
+    const [slow, broken, fine] = [
+      problemOf(ask('agent-01')),
+      problemOf(ask('agent-02')),
+      ask('agent-03'),
+    ];
+    expect(await slow).toBe('timeout');
+    expect(await broken).toBe('failed');
+    expect((await fine).text).toBe('Olá, João');
   });
 });
 
@@ -202,6 +248,38 @@ describe('problems', () => {
       expect(closed).toBe(true);
     });
   });
+
+  it.each(['cancelled', 'timeout'])(
+    'still stops after the memory was cleaned up: %s',
+    async (reason) => {
+      setFlagsFromString('--expose-gc');
+      const cleanMemory = runInNewContext('gc') as () => void;
+      let closed = false;
+      const { url } = await startOllama((response) => {
+        const timer = setInterval(() => response.write(part('x')), 5);
+        response.once('close', () => {
+          clearInterval(timer);
+          closed = true;
+        });
+      });
+      const ai = createAi(settingsFor(url), {
+        answerMs: reason === 'timeout' ? 300 : 60_000,
+      });
+      const controller = new AbortController();
+      const problem = problemOf(
+        ai.generate({ ...JOB, signal: controller.signal }),
+      );
+      for (let count = 0; count < 5; count++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        cleanMemory();
+      }
+      if (reason === 'cancelled') controller.abort();
+      expect(await problem).toBe(reason);
+      await vi.waitFor(() => {
+        expect(closed).toBe(true);
+      });
+    },
+  );
 
   it('asks nobody if the work was cancelled before', async () => {
     const { url, requests } = await startOllama();
