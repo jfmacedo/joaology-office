@@ -3,13 +3,17 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { WebGLRenderer, type WebGLRendererParameters } from 'three';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { CameraControls, type CameraActionHandler } from './CameraControls.tsx';
+import type { Walker } from './movement.ts';
 import { OfficeScene } from './OfficeScene.tsx';
+import { AVATARS } from './people/avatars.ts';
+import { CeoMovement, type MoveHandler } from './people/CeoMovement.tsx';
 import { NameTag, NameTagTracker } from './people/NameTag.tsx';
 import { QUALITY, type Quality } from './quality.ts';
 import { RoomLabels, RoomLabelTracker } from './RoomLabels.tsx';
 
 interface OfficeCanvasProps {
   actionRef: RefObject<CameraActionHandler | null>;
+  moveRef: RefObject<MoveHandler | null>;
   showGuides: boolean;
   quality: Quality;
   selectedId: string | null;
@@ -17,6 +21,8 @@ interface OfficeCanvasProps {
   onCharactersFailure: () => void;
   onFailure: () => void;
 }
+
+const CEO_START = AVATARS.find((avatar) => avatar.controlledByOwner)!.place;
 
 /** Reports a graphics context lost while the scene is in use. */
 function ContextLossMonitor({
@@ -34,6 +40,7 @@ function ContextLossMonitor({
 
 export default function OfficeCanvas({
   actionRef,
+  moveRef,
   showGuides,
   quality,
   selectedId,
@@ -45,6 +52,7 @@ export default function OfficeCanvas({
   const reducedMotion = usePrefersReducedMotion();
   const labelsRef = useRef<HTMLDivElement>(null);
   const tagRef = useRef<HTMLDivElement>(null);
+  const ceoRef = useRef<Walker>({ ...CEO_START, facing: CEO_START.heading });
   return (
     <>
       <Canvas
@@ -73,11 +81,17 @@ export default function OfficeCanvas({
         <ContextLossMonitor onFailure={onFailure} />
         <CameraControls actionRef={actionRef} reducedMotion={reducedMotion} />
         <RoomLabelTracker labelsRef={labelsRef} />
-        <NameTagTracker tagRef={tagRef} selectedId={selectedId} />
+        <CeoMovement moveRef={moveRef} ceoRef={ceoRef} />
+        <NameTagTracker
+          tagRef={tagRef}
+          selectedId={selectedId}
+          ceoRef={ceoRef}
+        />
         <OfficeScene
           showGuides={showGuides}
           settings={settings}
           selectedId={selectedId}
+          ceoRef={ceoRef}
           onSelect={onSelect}
           onFailure={onCharactersFailure}
         />

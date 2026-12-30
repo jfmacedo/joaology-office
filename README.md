@@ -2,7 +2,7 @@
 
 > A local-first, personal AI agency that represents specialised AI agents as human employees in an interactive 3D office.
 
-**Status: early foundation.** There is a 3D preview of the furnished office with camera controls, and a backend health check. The CEO and the seven employees stand in the office as 3D characters that can be selected. They don't move yet, and there are no agent or AI features. The sections on vision, team, principles and technology describe intended design.
+**Status: early foundation.** There is a 3D preview of the furnished office with camera controls, and a backend health check. The CEO and the seven employees stand in the office as 3D characters that can be selected. The CEO can be moved with WASD or the arrow keys, but still passes through walls and furniture. The employees don't move yet, and there are no agent or AI features. The sections on vision, team, principles and technology describe intended design.
 
 "Joaology Office" is a working name. Branding is planned to be configurable.
 

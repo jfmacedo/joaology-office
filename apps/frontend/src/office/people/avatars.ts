@@ -47,3 +47,8 @@ export function officeAvatars(team: Team): Avatar[] {
 }
 
 export const AVATARS: readonly Avatar[] = officeAvatars(INITIAL_TEAM);
+
+/** Where someone is now. Only the CEO moves; everyone else stays in place. */
+export function currentPlace(avatar: Avatar, ceo: StandingPlace) {
+  return avatar.controlledByOwner ? ceo : avatar.place;
+}

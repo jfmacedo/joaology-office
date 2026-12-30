@@ -8,6 +8,13 @@ import {
 } from 'react';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
+import {
+  movementInput,
+  pressKey,
+  releaseKey,
+  type HeldKeys,
+} from './movementKeys.ts';
+import type { MoveHandler } from './people/CeoMovement.tsx';
 import { PeoplePicker } from './people/PeoplePicker.tsx';
 import { actionForKey, type CameraAction } from './cameraActions.ts';
 import {
@@ -60,7 +67,24 @@ export function OfficeView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [charactersFailed, setCharactersFailed] = useState(false);
   const actionRef = useRef<CameraActionHandler>(null);
+  const moveRef = useRef<MoveHandler>(null);
+  const heldKeysRef = useRef<HeldKeys>(new Map());
+  const updateMovement = useCallback(() => {
+    moveRef.current?.(movementInput(heldKeysRef.current));
+  }, []);
+  // Keys released elsewhere are not reported, so none may stay held.
+  const stopMovement = useCallback(() => {
+    heldKeysRef.current.clear();
+    updateMovement();
+  }, [updateMovement]);
+  useEffect(() => {
+    window.addEventListener('blur', stopMovement);
+    return () => {
+      window.removeEventListener('blur', stopMovement);
+    };
+  }, [stopMovement]);
   const handleFailure = useCallback(() => {
+    heldKeysRef.current.clear();
     setAvailable(false);
   }, []);
   const handleCharactersFailure = useCallback(() => {
@@ -88,10 +112,12 @@ export function OfficeView() {
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
+    const moves = pressKey(heldKeysRef.current, event);
+    updateMovement();
     const action = actionForKey(event);
-    if (!action) return;
+    if (!moves && !action) return;
     event.preventDefault();
-    actionRef.current?.(action);
+    if (action) actionRef.current?.(action);
   };
 
   return (
@@ -100,13 +126,19 @@ export function OfficeView() {
         className="office-canvas"
         role="application"
         aria-label="3D view"
-        aria-describedby="camera-help"
+        aria-describedby="view-help"
         tabIndex={0}
         onKeyDown={handleKeyDown}
+        onKeyUp={(event) => {
+          releaseKey(heldKeysRef.current, event);
+          updateMovement();
+        }}
+        onBlur={stopMovement}
       >
         <ErrorBoundary onError={handleFailure}>
           <OfficeCanvas
             actionRef={actionRef}
+            moveRef={moveRef}
             showGuides={showGuides}
             quality={quality}
             selectedId={selectedId}
@@ -161,12 +193,21 @@ export function OfficeView() {
           The characters could not be loaded. Reload the page to try again.
         </p>
       )}
-      <p id="camera-help">
-        Mouse: drag to move, right-drag to rotate, scroll to zoom, click a
-        person to select them. Keyboard: select the view, then use Shift +
-        arrows to move, Q and E to rotate, plus and minus to zoom, and Home to
-        reset.
-      </p>
+      <div id="view-help" className="view-help">
+        <p>
+          <strong>Move João:</strong> click the 3D view, or reach it with Tab.
+          Then hold W, A, S, D or the arrow keys. Up is always away from you,
+          whichever way the view is turned.
+        </p>
+        <p>
+          <strong>Camera, by keyboard:</strong> Shift + arrows to move, Q and E
+          to rotate, plus and minus to zoom, and Home to reset.
+        </p>
+        <p>
+          <strong>Mouse:</strong> drag to move the camera, right-drag to rotate,
+          scroll to zoom, and click a person to select them.
+        </p>
+      </div>
     </section>
   );
 }
