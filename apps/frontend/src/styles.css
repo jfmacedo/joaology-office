@@ -1,26 +1,486 @@
-:root {
-  color: #2b2622;
-  background: #f6f2ec;
-  font-family: system-ui, sans-serif;
+/* Colours. Automated tests check their contrast. */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #10131b;
+  --sidebar: #151821;
+  --panel: #1d2230;
+  --control: #262c3d;
+  --border: #323a4f;
+  --text: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --status-text: #e2e8f0;
+  --accent: #8b5cf6;
+  --accent-fill: #7c3aed;
+  --on-accent: #ffffff;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #ef4444;
+  --focus: #c4b5fd;
 }
 
-body {
+[data-theme='light'] {
+  color-scheme: light;
+  --background: #f3f4f9;
+  --sidebar: #ffffff;
+  --panel: #ffffff;
+  --control: #eceef5;
+  --border: #cdd3e0;
+  --text: #1a2030;
+  --text-secondary: #4d5a72;
+  --status-text: #1a2030;
+  --accent: #7c3aed;
+  --accent-fill: #7c3aed;
+  --on-accent: #ffffff;
+  --success: #15803d;
+  --warning: #b45309;
+  --error: #b91c1c;
+  --focus: #5b21b6;
+}
+
+/* Basics */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color: var(--text);
+  background: var(--background);
+  font-family: system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.4;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd {
   margin: 0;
 }
 
-main {
-  box-sizing: border-box;
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+select {
+  padding: 0.375rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: inherit;
+  background: var(--control);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+button:hover,
+select:hover {
+  border-color: var(--accent);
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent-fill);
+}
+
+label {
   display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.secondary {
+  color: var(--text-secondary);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Frame of the application */
+
+.app {
+  display: grid;
+  grid-template: 'top top' auto 'side main' minmax(0, 1fr) / auto minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 3;
+  top: 0.5rem;
+  left: 0.5rem;
+}
+
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+
+.top-bar {
+  display: flex;
+  grid-area: top;
+  gap: 0.75rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--sidebar);
+}
+
+.brand {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.brand .icon {
+  color: var(--accent);
+}
+
+.top-bar h1 {
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--border);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.search {
+  position: relative;
+  flex: 0 1 26rem;
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--text-secondary);
+}
+
+.search .icon {
+  position: absolute;
+  left: 0.6rem;
+  width: 1.125rem;
+}
+
+.search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.75rem 0.45rem 2.2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  color: inherit;
+  background: var(--panel);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: not-allowed;
+}
+
+.search input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.backend-status {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--state, var(--border));
+  border-radius: 1rem;
+  color: var(--status-text);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.backend-status::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--state, var(--text-secondary));
+  content: '';
+}
+
+.backend-status[data-state='connected'] {
+  --state: var(--success);
+}
+
+.backend-status[data-state='unavailable'] {
+  --state: var(--error);
+}
+
+.icon-button {
+  display: grid;
+  padding: 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: none;
+}
+
+.icon-button:hover {
+  background: var(--control);
+}
+
+.ceo-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--control);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+button[aria-disabled='true'] {
+  border-color: transparent;
+  color: var(--text-secondary);
+  background: none;
+  cursor: not-allowed;
+}
+
+/* Navigation */
+
+.sidebar {
+  display: flex;
+  grid-area: side;
   flex-direction: column;
   gap: 0.5rem;
-  min-height: 100vh;
+  min-height: 0;
+  padding: 0.5rem;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+}
+
+.sidebar[data-expanded='true'] {
+  width: 14.25rem;
+}
+
+.sidebar ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  gap: 0.25rem;
+  align-content: start;
+  /* Room for the focus outline, which scrolling would cut off. */
+  margin: -0.35rem;
+  padding: 0.35rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.nav-item {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  color: var(--text);
+  background: none;
+  font-size: 0.875rem;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-item:hover:not([aria-disabled='true']) {
+  background: var(--control);
+}
+
+.nav-item[aria-current='page'] {
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent-fill);
+}
+
+.planned {
+  margin-left: auto;
+  font-size: 0.6875rem;
+}
+
+.sidebar[data-expanded='false'] :is(.nav-label, .planned) {
+  display: none;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 2;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: var(--text);
+  background: var(--panel);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* Pages */
+
+main {
+  position: relative;
+  grid-area: main;
+  min-width: 0;
+}
+
+main:focus {
+  outline: none;
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+}
+
+/* Keeps its size, because the 3D view cannot measure a removed element. */
+.page[data-active='false'] {
+  visibility: hidden;
+}
+
+.page-content {
+  display: grid;
+  gap: 1rem;
+  max-width: 80rem;
   padding: 1rem;
 }
 
-h1,
-h2,
-p {
+.card {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.card h2,
+.card legend {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.card h3 {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+}
+
+.card ul {
+  margin-top: 0.4rem;
+  padding-left: 1.1rem;
+  font-size: 0.875rem;
+}
+
+.card .secondary,
+.job-title {
+  font-size: 0.875rem;
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
+fieldset.card {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
   margin: 0;
+}
+
+input[type='radio'] {
+  accent-color: var(--accent-fill);
+}
+
+.office-directory {
+  overflow-x: auto;
+}
+
+table {
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  padding: 0.35rem 1rem 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+/* Office page */
+
+.office-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+
+.indicators {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: 0.25rem 0;
+  padding: 0.35rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.indicators > div {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.indicators dt {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.indicators dd {
+  font-weight: 700;
 }
 
 .office {
@@ -35,7 +495,8 @@ p {
   flex: 1;
   min-height: 20rem;
   overflow: hidden;
-  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
 }
 
 .office-canvas > * {
@@ -43,15 +504,42 @@ p {
   inset: 0;
 }
 
-.office-canvas:focus-visible,
-button:focus-visible,
-select:focus-visible,
-summary:focus-visible {
-  outline: 3px solid #1f5fa8;
-  outline-offset: 2px;
+.office-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
-.room-labels {
+.office-fallback {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 1rem;
+  border: 1px solid var(--warning);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.selected-person {
+  align-self: center;
+  font-size: 0.875rem;
+}
+
+.view-help {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.view-help p {
+  margin-top: 0.35rem;
+}
+
+/* Labels over the 3D view look the same in every theme, like the office. */
+
+.room-labels,
+.name-tag,
+.walk-notice {
+  color: #2b2622;
   pointer-events: none;
 }
 
@@ -65,69 +553,8 @@ summary:focus-visible {
   background: #fffdf9e6;
   font-size: 0.75rem;
   font-weight: 600;
+  line-height: normal;
   white-space: nowrap;
-}
-
-.office-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-button,
-select {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #6b5d50;
-  border-radius: 0.375rem;
-  color: inherit;
-  background: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-
-select {
-  /* As tall as the buttons beside it. */
-  padding-block: calc(0.5rem - 1px);
-}
-
-label {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-button[aria-pressed='true'] {
-  color: #fff;
-  background: #2f4858;
-}
-
-.office-fallback {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
-  padding: 1rem;
-  border: 1px solid #6b5d50;
-  border-radius: 0.5rem;
-}
-
-summary {
-  cursor: pointer;
-}
-
-table {
-  margin-top: 0.5rem;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 0.25rem 0.75rem 0.25rem 0;
-  border-bottom: 1px solid #d5cabd;
-  text-align: left;
-}
-
-.name-tag {
-  pointer-events: none;
 }
 
 .name-tag > span {
@@ -139,15 +566,8 @@ td {
   border-radius: 0.5rem;
   background: #fffdf9;
   font-size: 0.8rem;
+  line-height: normal;
   white-space: nowrap;
-}
-
-.selected-person {
-  align-self: center;
-}
-
-.walk-notice {
-  pointer-events: none;
 }
 
 .walk-notice > span {
@@ -160,4 +580,27 @@ td {
   box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
   font-size: 0.875rem;
   transform: translateX(-50%);
+}
+
+/* Narrow windows, and large text */
+
+@media (max-width: 70rem) {
+  .search {
+    display: none;
+  }
+
+  .backend-status {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 45rem) {
+  .brand {
+    display: none;
+  }
+
+  .top-bar h1 {
+    padding: 0;
+    border: 0;
+  }
 }

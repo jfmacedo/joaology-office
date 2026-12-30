@@ -5,6 +5,8 @@ export default defineConfig({
   assetsInclude: ['**/*.glb'],
   test: {
     environment: 'node',
+    // Otherwise style sheets are empty in tests.
+    css: { include: [/styles\.css/] },
     include: ['{apps,packages}/*/src/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 });

@@ -1,6 +1,6 @@
 # Interface direction
 
-**Status:** the owner approved the visual direction on 30 December 2026. Nothing in this document is built yet. It does not bring any roadmap item forward.
+**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. Only P09 A1 is built. This document does not bring any roadmap item forward.
 **Source:** the owner's dark interface mockup and P09 brief. The picture is not in this repository.
 
 ## Aim
@@ -33,25 +33,26 @@ The navigation will hold Office View, CEO Dashboard, Team, Task Manager, Convers
 
 ## Colours
 
-Dark is the default. Light mode is also required, and its colours are still to be chosen.
+Dark is the default. The owner chose the dark colours. The light ones were chosen in P09 A1 to match them.
 
-| Use | Dark |
-|---|---|
-| Main background | `#10131B` |
-| Sidebar | `#151821` |
-| Panel | `#1D2230` |
-| Accent | `#8B5CF6` |
-| Main text | `#F1F5F9` |
-| Secondary text | `#94A3B8` |
-| Success | `#22C55E` |
-| Warning | `#F59E0B` |
-| Error | `#EF4444` |
+| Use | Dark | Light |
+|---|---|---|
+| Main background | `#10131B` | `#F3F4F9` |
+| Sidebar | `#151821` | `#FFFFFF` |
+| Panel | `#1D2230` | `#FFFFFF` |
+| Accent | `#8B5CF6` | `#7C3AED` |
+| Main text | `#F1F5F9` | `#1A2030` |
+| Secondary text | `#94A3B8` | `#4D5A72` |
+| Success | `#22C55E` | `#15803D` |
+| Warning | `#F59E0B` | `#B45309` |
+| Error | `#EF4444` | `#B91C1C` |
+| Space around the 3D office | `#161A26` | `#E9E2D8` |
 
 Normal text needs a contrast of at least 4.5 to 1. Calculated results that limit how the colours are used:
 
 - White on the accent reaches only 4.23. Use the accent for borders, icons and selection marks, and a darker purple such as `#7C3AED` (5.70) behind white text.
 - The error colour on a panel reaches 4.22. Use it for icons and borders, with the message in the main text colour.
-- Success, warning, error and secondary text are all below 4.5 on white, so light mode needs darker versions.
+- The dark versions of success, warning, error and secondary text are all below 4.5 on white, so light mode has darker ones.
 
 Shapes are rounded, with thin borders, outlined icons and restrained shadows. Avoid blur effects and decorative animation that load the graphics card.
 
@@ -66,12 +67,12 @@ Shapes are rounded, with thin borders, outlined icons and restrained shadows. Av
 
 ## Delivery
 
-Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md). The split of P09 is a proposal until the owner approves its implementation plan.
+Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 
 | Part | Checkpoint |
 |---|---|
-| Colours and themes, navigation, top bar, indicator row, Team page | P09 A (S03-01) |
-| Directory, profile, portraits, 3D toolbar, floating names, Focus Mode | P09 A (S03-02) |
+| Colours and themes, navigation, top bar, indicator row, Team page | P09 A1 (S03-01) |
+| Directory, profile, portraits, 3D toolbar, floating names, Focus Mode | P09 A2 (S03-02) |
 | Task board with demo data | P09 B (S03-03) |
 | Notifications and activity panel | P09 B (S03-04) |
 | Portuguese | P10 A |

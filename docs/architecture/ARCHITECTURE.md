@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton, a 3D preview of the furnished office with its characters, the team's profile data and an unauthenticated health check exist.
+**Status:** planned design. Only the workspace skeleton, the application frame with its navigation, a 3D preview of the furnished office with its characters, the team's profile data and an unauthenticated health check exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -43,6 +43,19 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
 | External connectors | Undecided | Opt-in and individually verified | P24 |
 
+## Application interface
+
+The approved look and the delivery of each part are in the [interface direction](../design/INTERFACE_DIRECTION.md). The frame is in `apps/frontend/src/app` and the pages in `apps/frontend/src/pages`.
+
+- **Pages:** Office View, Team and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
+- **Planned entries** in the navigation, the search field and the notification button are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
+- **Team page:** everyone's profile and all rooms as text. It works without WebGL, and the 3D fallback links to it.
+- **3D view on other pages:** it stays loaded but draws nothing, so João keeps his position. A walk to a clicked place waits and then goes on. Held movement keys are forgotten.
+- **Indicators:** only the team size is real. Everything else shows an em dash until the backend can report it.
+- **Backend status:** checked 10 seconds after each answer. No answer within 5 seconds counts as unavailable.
+- **Themes:** the colours are variables in `styles.css`, and tests check their contrast. The theme also sets the empty space around the 3D office, never the office itself. The choice is not saved until P10 B.
+- **Keyboard:** opening a page moves the focus to it. When the sidebar shows only icons, their names appear on hover and on focus, and Escape hides them.
+
 ## 3D view
 
 - The 3D code loads separately, and only if WebGL 2 is available. If it is missing, or the graphics context is lost, the page shows a fallback with a retry button and everything else keeps working.
@@ -73,7 +86,7 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - Wall footprints are available for collision checks. Research and Development each reserve four workstation areas.
 - The orange navigation guides are hidden until the "Navigation guides" button is pressed. The routes themselves stay in the layout data.
 - There is no separate garden. Greenery is inside the Collaboration lounge ([OD-11](../roadmap/OPEN_DECISIONS.md#od-11-no-space-for-the-planned-garden)).
-- The office directory lists the same rooms as text and works without WebGL.
+- The Team page lists the same rooms as text and works without WebGL.
 
 ## Team
 

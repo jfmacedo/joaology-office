@@ -57,6 +57,8 @@ function useStillShadows({ shadowSize, detail }: QualitySettings) {
 }
 
 interface OfficeSceneProps extends Omit<CharactersProps, 'detail'> {
+  /** Colour of the empty space around the office. */
+  backdrop: string;
   showGuides: boolean;
   settings: QualitySettings;
   routeRef: RefObject<readonly Point[]>;
@@ -65,6 +67,7 @@ interface OfficeSceneProps extends Omit<CharactersProps, 'detail'> {
 
 /** The building, its furniture and the team. Guides are optional. */
 export function OfficeScene({
+  backdrop,
   showGuides,
   settings,
   routeRef,
@@ -85,7 +88,7 @@ export function OfficeScene({
   }, [detail]);
   return (
     <>
-      <color attach="background" args={['#e9e2d8']} />
+      <color attach="background" args={[backdrop]} />
       <hemisphereLight args={['#fff8ee', '#c9b8a4', 1.95]} />
       <directionalLight
         key={shadowSize}

@@ -6,6 +6,7 @@ import {
   type ComponentProps,
   type KeyboardEvent,
 } from 'react';
+import { hrefOf } from '../app/navigation.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
@@ -67,7 +68,14 @@ const BUTTONS: readonly (readonly [CameraAction, string])[] = [
   ['reset', 'Reset view'],
 ];
 
-export function OfficeView() {
+interface OfficeViewProps {
+  /** False while another page is shown. The view then waits, unseen. */
+  active: boolean;
+  /** Colour of the empty space around the office. */
+  backdrop: string;
+}
+
+export function OfficeView({ active, backdrop }: OfficeViewProps) {
   const [available, setAvailable] = useState(() => isWebGLAvailable());
   const [showGuides, setShowGuides] = useState(false);
   const [quality, setQuality] = useState(() => loadQuality());
@@ -96,6 +104,9 @@ export function OfficeView() {
       window.removeEventListener('blur', stopMovement);
     };
   }, [stopMovement]);
+  useEffect(() => {
+    if (!active) stopMovement();
+  }, [active, stopMovement]);
   const handleDestination = useCallback((reachable: boolean) => {
     setUnreachable(!reachable);
   }, []);
@@ -113,7 +124,8 @@ export function OfficeView() {
         <h2>3D view unavailable</h2>
         <p>
           Your browser could not start or keep running WebGL 2. The rest of the
-          page still works.
+          page still works, and the <a href={hrefOf('team')}>Team page</a> lists
+          everyone and every room.
         </p>
         <button
           type="button"
@@ -153,6 +165,8 @@ export function OfficeView() {
       >
         <ErrorBoundary onError={handleFailure}>
           <OfficeCanvas
+            active={active}
+            backdrop={backdrop}
             actionRef={actionRef}
             moveRef={moveRef}
             showGuides={showGuides}
@@ -244,26 +258,29 @@ export function OfficeView() {
           The characters could not be loaded. Reload the page to try again.
         </p>
       )}
-      <div id="view-help" className="view-help">
-        <p>
-          <strong>Move João:</strong> click a free place on the floor. By
-          keyboard, click the 3D view or reach it with Tab, then hold W, A, S, D
-          or the arrow keys. Up is always away from you, whichever way the view
-          is turned. João walks around walls, furniture and people.
-        </p>
-        <p>
-          <strong>Camera, by keyboard:</strong> Shift + arrows to move, Q and E
-          to rotate, plus and minus to zoom, and Home to reset.
-        </p>
-        <p>
-          <strong>Mouse:</strong> drag to move the camera, right-drag to rotate,
-          scroll to zoom, and click a person to select them.
-        </p>
-        <p id="demo-help">
-          <strong>Animation demo:</strong> shows a movement on all seven
-          employees. It is only a preview: nobody is working or talking.
-        </p>
-      </div>
+      <details className="view-help">
+        <summary>Controls and help</summary>
+        <div id="view-help">
+          <p>
+            <strong>Move João:</strong> click a free place on the floor. By
+            keyboard, click the 3D view or reach it with Tab, then hold W, A, S,
+            D or the arrow keys. Up is always away from you, whichever way the
+            view is turned. João walks around walls, furniture and people.
+          </p>
+          <p>
+            <strong>Camera, by keyboard:</strong> Shift + arrows to move, Q and
+            E to rotate, plus and minus to zoom, and Home to reset.
+          </p>
+          <p>
+            <strong>Mouse:</strong> drag to move the camera, right-drag to
+            rotate, scroll to zoom, and click a person to select them.
+          </p>
+          <p id="demo-help">
+            <strong>Animation demo:</strong> shows a movement on all seven
+            employees. It is only a preview: nobody is working or talking.
+          </p>
+        </div>
+      </details>
     </section>
   );
 }

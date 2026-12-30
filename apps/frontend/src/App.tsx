@@ -1,40 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Indicators } from './app/Indicators.tsx';
+import { PAGE_TITLES } from './app/navigation.ts';
+import { Sidebar } from './app/Sidebar.tsx';
+import { TopBar } from './app/TopBar.tsx';
+import { usePage } from './app/usePage.ts';
 import { DISPLAY_NAME } from './config/brand.ts';
-import { OfficeDirectory } from './office/OfficeDirectory.tsx';
 import { OfficeView } from './office/OfficeView.tsx';
-import { checkBackend } from './services/health.ts';
-
-const STATUS_TEXT = {
-  checking: 'Checking backend…',
-  connected: 'Backend connected',
-  unavailable: 'Backend unavailable',
-} as const;
+import { SettingsPage } from './pages/SettingsPage.tsx';
+import { TeamPage } from './pages/TeamPage.tsx';
+import { BACKDROP, DEFAULT_THEME, type Theme } from './theme.ts';
 
 export function App() {
-  const [status, setStatus] = useState<keyof typeof STATUS_TEXT>('checking');
+  const page = usePage();
+  const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
+  const mainRef = useRef<HTMLElement>(null);
+  const shownRef = useRef(page);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void checkBackend(controller.signal).then((connected) => {
-      if (!controller.signal.aborted) {
-        setStatus(connected ? 'connected' : 'unavailable');
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, []);
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[page]} · ${DISPLAY_NAME}`;
+    // Keyboard and screen reader users continue in the page they opened.
+    if (shownRef.current !== page) mainRef.current?.focus();
+    shownRef.current = page;
+  }, [page]);
 
   return (
-    <main>
-      <h1>{DISPLAY_NAME}</h1>
-      <p>
-        Early 3D preview of the furnished office with employee and CEO avatars.
-        AI agent functionality is not implemented yet.
-      </p>
-      <p role="status">{STATUS_TEXT[status]}</p>
-      <OfficeView />
-      <OfficeDirectory />
-    </main>
+    <div className="app">
+      <button
+        type="button"
+        className="skip-link"
+        onClick={() => {
+          mainRef.current?.focus();
+        }}
+      >
+        Skip to content
+      </button>
+      <TopBar page={page} />
+      <Sidebar page={page} />
+      <main ref={mainRef} tabIndex={-1} aria-label={PAGE_TITLES[page]}>
+        {/* Stays in place while hidden, so João keeps his position and the 3D
+            view doesn't load again. */}
+        <div className="page office-page" data-active={page === 'office'}>
+          <Indicators />
+          <OfficeView active={page === 'office'} backdrop={BACKDROP[theme]} />
+        </div>
+        {page !== 'office' && (
+          <div className="page" data-active="true">
+            {page === 'team' ? (
+              <TeamPage />
+            ) : (
+              <SettingsPage theme={theme} onThemeChange={setTheme} />
+            )}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

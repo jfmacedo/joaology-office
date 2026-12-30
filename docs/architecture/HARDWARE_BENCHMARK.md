@@ -231,6 +231,23 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 - In Node.js, checking one frame of movement takes about 0.003 ms. A route takes 4 ms in the middle case, 20 ms or less in 95%, and 73 ms at most. Rejecting a closed-off place takes 0.3 ms, and preparing the grid once takes 20 ms.
 - Most of a click is still the check for anything in front of the floor. Nothing is searched while walking.
 
+## Application frame
+
+**Work item:** S03-01, measured on 30 December 2026. "Before" is commit `1548122`. Production builds in headless Chrome, whole office at Medium, 1368 × 769 points. One run per graphics chip, so compare only the columns with each other.
+
+| Measurement | Intel before | Intel after | Radeon before | Radeon after |
+|---|---|---|---|---|
+| FPS while rotating | 60 | 60 | 60 | 60 |
+| Frame time, median | 14.3 ms | 14.0 ms | 8.1 ms | 8.8 ms |
+| Key press to finished frame, median | 29 ms | 29 ms | 17 ms | 24 ms |
+| Office visible | 0.53 s | 0.52 s | 0.55 s | 0.59 s |
+| Usual draw calls | 35 | 35 | 35 | 35 |
+| Shape data and textures | 93 MB | 93 MB | 93 MB | 93 MB |
+
+- In five views, not one pixel of the office changed when the light theme is used. The dark theme changes only the empty space around it.
+- JavaScript memory after a cleanup is 9.4 MB in both versions.
+- While another page is open, the 3D view draws nothing, even with idle movement on.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.
