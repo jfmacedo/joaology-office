@@ -1,0 +1,141 @@
+import { AiError, type AiAnswer, type AiProvider } from './provider.ts';
+import { readLocalUrl } from './localUrl.ts';
+
+/** Room for the prompt and the answer. More needs more memory. */
+const CONTEXT_TOKENS = 4096;
+/** Far more than any answer within the token limit. */
+const LONGEST_RESPONSE = 4_000_000;
+
+type Json = Record<string, unknown>;
+
+function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parse(text: string): Json {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (isObject(value)) return value;
+  } catch {
+    // Reported below.
+  }
+  throw new AiError('failed');
+}
+
+async function* readLines(response: Response): AsyncGenerator<Json> {
+  const decoder = new TextDecoder();
+  let rest = '';
+  let size = 0;
+  for await (const bytes of response.body ?? []) {
+    const chunk = bytes as Uint8Array;
+    size += chunk.length;
+    if (size > LONGEST_RESPONSE) throw new AiError('failed');
+    const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n');
+    rest = lines.pop() ?? '';
+    for (const line of lines) if (line) yield parse(line);
+  }
+  if (rest) yield parse(rest);
+}
+
+async function readAll(response: Response): Promise<Json> {
+  for await (const value of readLines(response)) return value;
+  throw new AiError('failed');
+}
+
+const number = (value: unknown) => (typeof value === 'number' ? value : 0);
+const milliseconds = (nanoseconds: unknown) =>
+  Math.round(number(nanoseconds) / 1e6);
+
+/** Ollama can also pass a request on to its cloud. That is never accepted. */
+const isRemote = (value: Json) =>
+  Boolean(value.remote_host) || Boolean(value.remote_model);
+
+/** Runs models with Ollama on this computer. */
+export function createOllama(address: string): AiProvider {
+  const base = readLocalUrl(address);
+
+  async function call(path: string, signal: AbortSignal, body?: Json) {
+    try {
+      return await fetch(new URL(path, base), {
+        ...(body && { method: 'POST', body: JSON.stringify(body) }),
+        // A redirect could lead away from this computer.
+        redirect: 'error',
+        signal,
+      });
+    } catch {
+      throw new AiError('unavailable');
+    }
+  }
+
+  async function get(path: string, signal: AbortSignal) {
+    const response = await call(path, signal);
+    if (!response.ok) throw new AiError('unavailable');
+    return readAll(response);
+  }
+
+  async function findModel(model: string, signal: AbortSignal) {
+    const { models } = await get('/api/tags', signal);
+    if (!Array.isArray(models)) throw new AiError('failed');
+    const found = models.filter(isObject).find(({ name }) => name === model);
+    if (!found) throw new AiError('model_missing');
+    if (isRemote(found)) throw new AiError('cloud_model');
+    return found;
+  }
+
+  return {
+    simulated: false,
+
+    async check(model, signal) {
+      const { digest } = await findModel(model, signal);
+      const { version } = await get('/api/version', signal);
+      if (typeof version !== 'string' || typeof digest !== 'string') {
+        throw new AiError('failed');
+      }
+      return { version, digest };
+    },
+
+    async generate({ model, messages, maxTokens }, signal, onText) {
+      await findModel(model, signal);
+      const response = await call('/api/chat', signal, {
+        model,
+        messages,
+        think: false,
+        // Too long is an error. Otherwise the start would be lost silently.
+        truncate: false,
+        shift: false,
+        options: { num_ctx: CONTEXT_TOKENS, num_predict: maxTokens },
+      });
+      if (response.status === 404) throw new AiError('model_missing');
+      if (!response.ok) {
+        const { error } = await readAll(response);
+        const tooLong =
+          response.status === 400 && /context length/.test(String(error));
+        throw new AiError(tooLong ? 'too_long' : 'failed');
+      }
+
+      let text = '';
+      for await (const line of readLines(response)) {
+        if (isRemote(line)) throw new AiError('cloud_model');
+        if (line.error !== undefined) throw new AiError('failed');
+        const content = isObject(line.message) ? line.message.content : '';
+        if (typeof content === 'string' && content) {
+          text += content;
+          onText?.(content);
+        }
+        if (line.done === true) {
+          return {
+            text,
+            complete: line.done_reason === 'stop',
+            promptTokens: number(line.prompt_eval_count),
+            outputTokens: number(line.eval_count),
+            loadMs: milliseconds(line.load_duration),
+            promptMs: milliseconds(line.prompt_eval_duration),
+            outputMs: milliseconds(line.eval_duration),
+          } satisfies AiAnswer;
+        }
+      }
+      // Without the last line, the answer was cut off.
+      throw new AiError('failed');
+    },
+  };
+}

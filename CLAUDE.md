@@ -16,7 +16,7 @@ Use the approved project specification and roadmap in the repository or owner-de
 - TypeScript monorepo: apps/frontend, apps/backend, packages/shared; assets, docs, tests, scripts.
 - React/Vite; Three.js + React Three Fiber + Drei; original 3D human avatars in the approved Stylized 3D Character Animation style (adult cartoon proportions, expressive faces, smooth rounded geometry, matte materials) and modular room geometry; keyboard-accessible non-3D UI.
 - Node/Express modular monolith, validated REST and authenticated WebSocket, SQLite with versioned migrations and transactional state changes.
-- Local-model adapter; Ollama is a candidate subject to Intel macOS tests. Model configuration is separate from agents. One model generation at a time. No paid or cloud fallback.
+- Configurable AI providers; optional local AI through Ollama. Model configuration is separate from agents, with a model per agent and per task. One model generation at a time. No automatic paid or cloud fallback. No mandatory AI budgets, spending limits or cost dashboards. For future integrations, evaluate official sign-in methods and existing subscription benefits first; separately billed services need the owner's explicit approval (OD-16).
 - Deterministic typed orchestration, bounded task graph, tool registry and backend security gateway. Never depend on model compliance for authorisation.
 - Owner is CEO; seven initial agents: Sophie (Operations, including reminders, scheduling and itineraries), Will (Finance), Julia (Education), Alex (Cybersecurity), Paul (Research), Daniel (Development), Charlotte (Languages and Cultural Studies).
 - English / pt-BR UI; stable internal IDs independent of display names. Assets original or licensed for redistribution.

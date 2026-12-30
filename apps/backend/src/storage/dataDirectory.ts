@@ -16,23 +16,33 @@ function isInside(path: string, folder: string): boolean {
   return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
 }
 
-/**
- * The private folder for the database, readable only by the owner's account.
- * Refuses a place inside the source tree, where it could be published.
- */
-export function openDatabaseFolder(
-  configured = process.env.OFFICE_DATA_DIR,
-): string {
+/** Refuses a place inside the source tree, where it could be published. */
+function privatePath(name: string, configured: string | undefined): string {
   const base =
     configured ||
     join(homedir(), 'Library', 'Application Support', 'joaology-office');
   if (!isAbsolute(base)) {
     throw new Error('OFFICE_DATA_DIR must be an absolute path');
   }
-  const folder = join(base, 'database');
-  if (isInside(folder, SOURCE_TREE)) {
+  const path = join(base, name);
+  if (isInside(path, SOURCE_TREE)) {
     throw new Error('OFFICE_DATA_DIR must be outside the source tree');
   }
+  return path;
+}
+
+/** Where the owner can choose the AI models. The file is optional. */
+export function aiSettingsFile(
+  configured = process.env.OFFICE_DATA_DIR,
+): string {
+  return privatePath('ai-settings.json', configured);
+}
+
+/** The folder for the database, readable only by the owner's account. */
+export function openDatabaseFolder(
+  configured = process.env.OFFICE_DATA_DIR,
+): string {
+  const folder = privatePath('database', configured);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   // Also if the folder existed before, with wider access.
   chmodSync(folder, 0o700);

@@ -15,7 +15,6 @@ const UNAVAILABLE = [
   ['shield-check', 'approvals'],
   ['chart', 'aiUsage'],
   ['server', 'system'],
-  ['wallet', 'costs'],
 ] as const satisfies readonly (readonly [
   IconName,
   keyof Messages['indicators'],

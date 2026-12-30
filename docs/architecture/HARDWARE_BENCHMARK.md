@@ -274,13 +274,43 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 - JavaScript memory after a cleanup stays at 9.6 MB.
 - Changing the height of the activity feed on the Intel chip takes 16.7 ms per frame, and never more than 16.8 ms.
 
+## Local AI in the office
+
+**Work items:** S04-03 and S04-04, measured on 30 December 2026 with Ollama 0.40.26, on the CPU, with mains power.
+
+**Through the office's own code**, with `npm run test:ai`. One run of `qwen3:4b-instruct` (digest `0edcdef34593`), with the 3D view not measured. Prompts and answers were short.
+
+| Agent and task | Load | First text | Total | Speed | Memory |
+|---|---|---|---|---|---|
+| Sophie, three steps in English | 4.6 s | 5.4 s | 7.8 s | 11.3 tokens/s | 3.2 GB |
+| Will, a balance in Portuguese | none | 1.1 s | 2.0 s | 11.4 tokens/s | 3.2 GB |
+| Charlotte, a translation into French | none | 0.6 s | 1.2 s | 11.7 tokens/s | 3.2 GB |
+
+All three answers were as expected, and cancelling a running answer worked. macOS reported no CPU speed limit. Three short answers don't show how good the model is in general.
+
+**Beside the office**, before the code existed, with requests sent directly to Ollama:
+
+| Measurement | `qwen3:4b-instruct` | `qwen3:1.7b` |
+|---|---|---|
+| Load | 6.4 s | 2.3 s |
+| Memory | 3.1 to 3.3 GB | 1.9 to 2.0 GB |
+| Speed, office closed | 9.8 tokens/s | 18 to 21 tokens/s |
+| Speed, office open and still | 8.7 tokens/s | not measured |
+| Speed, office rotating | 8.9 tokens/s at 60 FPS, slowest frame 17 ms | not measured |
+| Simple balance | Correct | **Wrong** |
+
+- After several minutes of generating, macOS limited the CPU to 62% of its speed. It recovered afterwards.
+- Changing from one employee to another took up to 6.4 s for a prompt of 237 tokens, and 0.3 to 0.6 s when Ollama still remembered it.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.
 
+On 30 December 2026, with many apps open, 3.7 of 4.0 GB of swap were in use while the 4B model was loaded. macOS can add more, but closing other apps helps.
+
 ## Recommendations
 
-1. Use Ollama, with `qwen3:4b-instruct` as the provisional model. The final choice belongs to P11.
+1. Use Ollama, with `qwen3:4b-instruct` as the provisional model.
 2. Keep one generation at a time, stream answers and keep prompts short.
 3. Request the high-performance GPU, and default to Low or Medium quality on the Intel GPU.
 4. Don't rely on either model for language teaching until OD-08 is resolved.
@@ -298,8 +328,9 @@ The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 
 
 ## Repeat the inference test
 
-With an Ollama server running on `127.0.0.1:11434` and the model already installed:
+With an Ollama server running on `127.0.0.1:11434` and the model already installed, the first command tests the office's own connection and the second measures Ollama directly:
 
 ```bash
+npm run test:ai
 node scripts/benchmark-inference.ts qwen3:4b-instruct --answers
 ```

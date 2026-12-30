@@ -1,3 +1,4 @@
+export { AI_STATUS_PATH, type AiProblem, type AiStatus } from './ai.ts';
 export {
   HEALTH_PATH,
   isHealthResponse,

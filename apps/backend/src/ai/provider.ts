@@ -1,0 +1,57 @@
+import type { AiProblem } from '@office/shared';
+
+export class AiError extends Error {
+  readonly problem: AiProblem;
+
+  constructor(problem: AiProblem) {
+    super(`AI: ${problem}`);
+    this.name = 'AiError';
+    this.problem = problem;
+  }
+}
+
+export interface AiMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface AiRequest {
+  /** The provider's own name for the model. */
+  model: string;
+  messages: readonly AiMessage[];
+  maxTokens: number;
+}
+
+/** Untrusted text. Only the gateway may turn it into an action. */
+export interface AiAnswer {
+  text: string;
+  /** False if it stopped at the token limit. */
+  complete: boolean;
+  promptTokens: number;
+  outputTokens: number;
+  loadMs: number;
+  promptMs: number;
+  outputMs: number;
+}
+
+export interface AiModelInfo {
+  version: string;
+  /** Identifies the exact model file. */
+  digest: string;
+}
+
+/**
+ * Something that runs models. A new one, local or not, only has to implement
+ * this. Both functions reject with an AiError, or with any error once the
+ * signal is aborted.
+ */
+export interface AiProvider {
+  /** Its answers are invented. */
+  simulated: boolean;
+  check(model: string, signal: AbortSignal): Promise<AiModelInfo>;
+  generate(
+    request: AiRequest,
+    signal: AbortSignal,
+    onText?: (text: string) => void,
+  ): Promise<AiAnswer>;
+}
