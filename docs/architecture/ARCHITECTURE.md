@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton, the application frame with its navigation, a 3D preview of the furnished office with its characters, the team's profile data and an unauthenticated health check exist.
+**Status:** planned design. Only the workspace skeleton, the application frame with its navigation, a 3D preview of the furnished office with its characters, the team's profile data, the CEO's sign-in and the permission gateway exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -37,7 +37,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
 | Model provider | Local adapter; Ollama is a candidate | Local text generation with no cloud fallback | P11 |
 | Queue | Single worker | One model generation at a time | P12 |
-| Database | SQLite with versioned migrations | Transactional persistent state | P14 (see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)) |
+| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 |
 | Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
 | Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
@@ -70,6 +70,42 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Brand:** the office name, company, slogan, colours and logo are data (`src/config/brand.ts`), never identifiers. The office name is also on the reception wall, and the company on two screens in the 3D office. Those signs are drawn again when a new brand is saved. A logo is drawn again in the browser as a PNG of 128 pixels, which removes hidden details in the file. SVG and links are refused, and nothing is uploaded.
 - **Movement and sound:** the owner can reduce movement, or follow the system. Mute and volume are saved, but there is no sound yet.
 - **Keyboard:** opening a page moves the focus to it. When the sidebar shows only icons, their names appear on hover and on focus, and Escape hides them.
+
+- **Sign-in:** without a session, only the sign-in page is loaded and shown. Losing the backend doesn't close an open office. The session is checked again when the window gets the focus.
+
+## Backend
+
+The code is in `apps/backend/src`. `server.ts` puts the parts together, and `index.ts` starts them with the real database.
+
+- **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. Only `users` and `sessions` exist.
+- **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
+- **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
+- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It only says that it is connected. Real events and the interface's side follow in P13.
+- **Errors** are short codes, which the interface translates. Requests are never logged.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/health` | Whether the backend runs |
+| `GET /api/session` | Setup needed, signed out, or signed in with the CSRF token |
+| `POST /api/auth/setup` | Choose the password, with the code from the terminal |
+| `POST /api/auth/login`, `POST /api/auth/logout` | Sign in and out |
+| `/api/events` | WebSocket for live events |
+
+## Security gateway
+
+The code is in `apps/backend/src/security`. The gateway answers one question: may this agent do exactly this? It doesn't run anything.
+
+1. The backend says who is asking and for which task. The text of the model cannot.
+2. The text must be one JSON object with exactly `tool` and `parameters`. Text around it, or claims such as `approved`, make it invalid.
+3. The tool must be in `tools.ts`, and every parameter must pass its check. Hiring, changing permissions, deciding approvals, reading secrets and shell commands are always refused.
+4. `policy.ts` must grant the tool to this agent for this scope, such as `finance-documents`. Whatever is missing is denied.
+5. The tool must be enabled. None is yet, so nothing can run.
+6. Sensitive operations need the CEO's approval of the exact details, identified by a digest.
+
+The policy follows section 9.2 of the specification, with these differences:
+
+- Only Paul may use public research ([OD-03](../roadmap/OPEN_DECISIONS.md#od-03-which-agents-may-use-public-research)). Everyone may create tasks for Research as well as for their own department.
+- Alex only reviews ([OD-07](../roadmap/OPEN_DECISIONS.md#od-07-whether-alex-may-edit-code)), so Alex may neither edit nor publish code.
 
 ## 3D view
 

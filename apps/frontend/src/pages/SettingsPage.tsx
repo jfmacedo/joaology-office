@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { use, useState, type ReactNode } from 'react';
 import { usePanelOpen, type PanelName } from '../app/usePanelOpen.ts';
+import { SignOutContext } from '../auth/useSession.ts';
 import { MOTIONS, preferences, SETTINGS } from '../config/preferences.ts';
 import { usePreference } from '../config/usePreference.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
@@ -153,6 +154,7 @@ export function SettingsPage() {
         <BrandForm />
       </div>
       <RestoreSettings />
+      <Account />
     </div>
   );
 }
@@ -190,6 +192,31 @@ function PanelCheck({
     <Check checked={open} onChange={setOpen}>
       {children}
     </Check>
+  );
+}
+
+function Account() {
+  const { t } = useI18n();
+  const signOut = use(SignOutContext);
+  const [failed, setFailed] = useState(false);
+  return (
+    <section className="card restore" aria-label={t.settings.account}>
+      <h2>{t.settings.account}</h2>
+      <p className="secondary">{t.settings.accountHelp}</p>
+      <button
+        type="button"
+        onClick={() => {
+          void signOut().then((problem) => {
+            setFailed(problem !== undefined);
+          });
+        }}
+      >
+        {t.settings.signOut}
+      </button>
+      <p role="alert" className="problem">
+        {failed && t.signIn.errors.unreachable}
+      </p>
+    </section>
   );
 }
 

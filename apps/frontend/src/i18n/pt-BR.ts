@@ -37,6 +37,37 @@ export const ptBR: Messages = {
     unavailable: 'Backend indisponível',
   },
 
+  signIn: {
+    title: 'Entrar',
+    password: 'Senha',
+    show: 'Mostrar senha',
+    submit: 'Entrar',
+    busy: 'Verificando…',
+    unreachableHelp:
+      'Inicie o backend com npm run dev. Esta página continua sozinha.',
+    setupTitle: 'Escolha sua senha',
+    setupHelp:
+      'Só você, CEO, pode entrar. O terminal onde o backend está em execução mostra um código de configuração de uso único.',
+    setupCode: 'Código de configuração do terminal',
+    newPassword: 'Nova senha',
+    repeatPassword: 'Repita a senha',
+    passwordRule: (length) =>
+      `Pelo menos ${length} caracteres. Uma frase com várias palavras funciona bem.`,
+    different: 'As senhas não são iguais.',
+    setupSubmit: 'Salvar e entrar',
+    wait: (minutes, one) =>
+      `Muitas tentativas. Tente de novo em ${minutes} ${one ? 'minuto' : 'minutos'}.`,
+    errors: {
+      invalid_password: 'A senha não está correta.',
+      invalid_setup_code: 'O código de configuração não está correto.',
+      weak_password: 'Esta senha é curta ou simples demais.',
+      forbidden_origin:
+        'O backend recusou este endereço. Abra http://127.0.0.1:5173.',
+      unreachable: 'O backend não respondeu. Tente de novo.',
+      other: 'Algo deu errado. Tente de novo.',
+    },
+  },
+
   indicators: {
     label: 'Visão geral da empresa',
     team: 'Equipe',
@@ -120,6 +151,10 @@ export const ptBR: Messages = {
     appearance: 'Aparência',
     dark: 'Escuro',
     light: 'Claro',
+    account: 'Conta',
+    accountHelp:
+      'Seu acesso dura até 12 horas. Sair fecha o escritório neste navegador.',
+    signOut: 'Sair',
     saved: 'Todas as configurações ficam salvas somente neste navegador.',
     view: 'Visualização 3D',
     accessibility: 'Acessibilidade',

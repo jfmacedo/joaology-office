@@ -4,13 +4,13 @@ Discrepancies found in the approved planning documents, and findings that affect
 
 | ID | Topic | Decide before | Status |
 |---|---|---|---|
-| OD-01 | Storage is delivered after features that need it | P11 checkpoint A | Open |
+| OD-01 | Storage is delivered after features that need it | P11 checkpoint A | Resolved |
 | OD-02 | Encryption is delivered after document import and memory | P14 checkpoint C | Open |
-| OD-03 | Which agents may use public research | P11 checkpoint A | Open |
+| OD-03 | Which agents may use public research | P11 checkpoint A | Resolved |
 | OD-04 | Location of project documents | P01 checkpoint B | Resolved |
 | OD-05 | Secret scanning has no work item | P02 checkpoint C | Resolved |
 | OD-06 | Network target test runs before the feature exists | P20 checkpoint B | Open |
-| OD-07 | Whether Alex may edit code | P11 checkpoint A | Open |
+| OD-07 | Whether Alex may edit code | P11 checkpoint A | Resolved |
 | OD-08 | Tested models make language mistakes | P11 checkpoint B | Open |
 | OD-09 | Approved floor plan and team of seven | P04 checkpoint A | Resolved |
 | OD-10 | Who takes over Mia's work | P06 checkpoint A | Resolved |
@@ -24,7 +24,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 
 - **Conflict:** login and sessions (P11), the queue (P12) and basic approvals (P13) come before SQLite (P14, S05-01). The specification requires a persistent queue and defines stored users, sessions and approvals.
 - **Options:** move the minimal SQLite and migration setup (S05-01) to the start of P11, or use temporary storage in P11 to P13 and replace it in P14.
-- **Recommendation:** move S05-01 to the start of P11. This avoids writing security-sensitive storage twice.
+- **Decision:** on 30 December 2026 the owner moved the minimal SQLite and migration setup (S05-01) to P11 checkpoint A, with only the tables that sign-in needs. It uses the SQLite included in Node.js.
 
 ## OD-02: Encryption is delivered after document import and memory
 
@@ -36,7 +36,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 
 - **Conflict:** the permission matrix (section 9.2) allows restricted public research for all eight agents. The agent profiles (section 2.1) list web retrieval only for Paul.
 - **Options:** grant it to Paul only, or to all eight.
-- **Recommendation:** Paul only, with other agents requesting research through tasks. This follows least privilege. The feature itself arrives in P24 and stays disabled until then.
+- **Decision:** on 30 December 2026 the owner chose Paul only. The others request research through tasks. The feature itself arrives in P24 and stays disabled until then.
 
 ## OD-04: Location of project documents
 
@@ -60,7 +60,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 
 - **Conflict:** the permission matrix lets Alex edit authorised code with owner approval. Alex's profile and use case UC03 describe only reviewing and proposing mitigations.
 - **Options:** keep approval-gated editing, or make Alex review-only.
-- **Recommendation:** review-only at first, with Daniel making changes. This keeps the author and reviewer separate.
+- **Decision:** on 30 December 2026 the owner made Alex review-only, with Daniel making changes. This keeps the author and reviewer separate.
+- **Effect:** Alex may also not publish the repository, which the matrix allowed with approval. The owner can change this in `policy.ts`.
 
 ## OD-08: Tested models make language mistakes
 

@@ -1,0 +1,93 @@
+// Helpers for tests. Everything is synthetic and kept in memory.
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { CSRF_HEADER, SETUP_PATH, type SessionState } from '@office/shared';
+import { expect } from 'vitest';
+import { createAuth } from './auth/auth.ts';
+import { HOST } from './config.ts';
+import { createOfficeServer } from './server.ts';
+import { openDatabase } from './storage/database.ts';
+
+export const ORIGIN = 'http://127.0.0.1:5173';
+export const PASSWORD = 'synthetic test phrase';
+
+/** An office whose clock can be moved. */
+export async function startTestOffice({ checkInterval = 20 } = {}) {
+  const database = openDatabase();
+  const clock = { now: Date.UTC(2030, 0, 1) };
+  const codes: string[] = [];
+  const auth = createAuth({
+    database,
+    onSetupCode: (code) => codes.push(code),
+    now: () => clock.now,
+  });
+  const office = createOfficeServer({
+    auth,
+    trustedOrigins: [ORIGIN],
+    checkInterval,
+  });
+  office.server.listen(0, HOST);
+  await once(office.server, 'listening');
+  const { port } = office.server.address() as AddressInfo;
+  const baseUrl = `http://${HOST}:${port}`;
+
+  const post = (
+    path: string,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ) =>
+    fetch(baseUrl + path, {
+      method: 'POST',
+      headers: {
+        origin: ORIGIN,
+        'content-type': 'application/json',
+        ...headers,
+      },
+      body: JSON.stringify(body),
+    });
+
+  return {
+    auth,
+    database,
+    clock,
+    codes,
+    port,
+    baseUrl,
+    post,
+    /** Chooses the password, and returns what a browser would send. */
+    async setUp() {
+      auth.needsSetup();
+      const response = await post(SETUP_PATH, {
+        setupCode: codes.at(-1),
+        password: PASSWORD,
+      });
+      return credentials(response);
+    },
+    async stop() {
+      const closed = once(office.server, 'close');
+      office.close();
+      office.server.closeAllConnections();
+      await closed;
+      database.close();
+    },
+  };
+}
+
+/** The cookie and the CSRF token of a new session. */
+export async function credentials(response: Response) {
+  const state = (await response.json()) as SessionState;
+  const cookie = response.headers.get('set-cookie')?.split(';')[0];
+  if (state.status !== 'signed_in' || !cookie) {
+    throw new Error('Not signed in');
+  }
+  return { cookie, [CSRF_HEADER]: state.csrfToken };
+}
+
+export async function expectError(
+  response: Response,
+  status: number,
+  error: string,
+) {
+  expect(await response.json()).toMatchObject({ error });
+  expect(response.status).toBe(status);
+}

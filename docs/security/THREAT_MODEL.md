@@ -1,6 +1,6 @@
 # Threat model
 
-**Status:** planned controls. Only the repository ignore rules and the CI secret scan exist so far. This is not a claim that the software is secure or certified.
+**Status:** mostly planned controls. The repository ignore rules, the CI secret scan, sign-in with session protection (T09) and the permission gateway (part of T01 and T02) exist so far. This is not a claim that the software is secure or certified.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 9 and 10.
 
 ## Scope
@@ -43,11 +43,25 @@ SEC12 (restoring a backup) covers recoverability rather than a specific threat a
 
 Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 
+## Controls built in P11 A
+
+| Risk | Control |
+|---|---|
+| T09 | The password is hashed with scrypt (128 MB for each guess). After five wrong attempts, waits grow from 30 seconds to 15 minutes. |
+| T09 | Choosing the first password needs a one-time code from the terminal, so another page or program cannot claim the office first. |
+| T09 | Sessions last 12 hours at most and end on the server. The database holds only a hash of each session token. The cookie is `HttpOnly` and `SameSite=Strict`. |
+| T09 | Every request must name this computer as host, which stops DNS rebinding. Changes also need a trusted origin and the session's CSRF token. The WebSocket needs host, origin and session. |
+| T01, T02 | The [gateway](../architecture/ARCHITECTURE.md#security-gateway) decides about tools in code. No tool is enabled yet. |
+
+**Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. Approvals can be required but not given until P13. Gateway decisions are not recorded yet.
+
 ## Residual risks
 
 These remain even if every planned control works:
 
-- Malware or another user with access to the Mac.
+- Malware or another user with access to the Mac. Programs in the owner's account can read the database and reset the password.
+- Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
+- The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - Incorrect or invented model output.
 - Malicious or vulnerable dependencies.
 - Implementation errors and weaknesses in code isolation.
