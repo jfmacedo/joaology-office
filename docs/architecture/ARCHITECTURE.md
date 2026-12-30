@@ -93,9 +93,16 @@ The code is in `apps/frontend/src/office/people`. The models are made in Blender
 - **Own files:** each person has a standard binary glTF file with a detailed and a simple body, and two pictures, for colour and fine relief. The simple body is used at Low quality and whenever the view is zoomed out. The relief is loaded only when a detailed body is first needed.
 - **Fallback:** the earlier, simpler models of all eight are in one shared file, made by the scripts in `scripts/characters`. It is loaded only if someone's own file can't be, and only that person falls back.
 - **Joints:** everyone has the same 24 joints with the same names, so later animations can be shared. They include a jaw, fingers, thumbs and toes. The detailed faces can blink, smile and raise their eyebrows. Nothing uses these yet. The fallback models have only the 17 main joints. The current stance is only a set of joint rotations.
-- **CEO:** `controlledByOwner` is true only for the CEO, who is not in the list of employees. Movement comes in P07.
+- **CEO:** `controlledByOwner` is true only for the CEO, who is not in the list of employees. The owner moves the CEO by keyboard or by clicking the floor. Nobody else moves.
 - **Shadows:** each character has a soft shadow lying on the floor. All eight are drawn together and can move without redrawing the office's own shadows.
 - **Selection:** by clicking a person or with the buttons under the view, which also work by keyboard and tell screen readers who is selected. An invisible cylinder around each person receives the clicks. Selecting only shows the name, role and department.
+- **Keyboard movement:** WASD and the arrow keys, only while the 3D view has the keyboard focus, so typing elsewhere never moves anyone. Shift + arrows, Q, E, plus, minus and Home stay with the camera. `movementKeys.ts` tracks the held keys and `movement.ts` does the calculation.
+- **Speed and direction:** 3 m/s at any frame rate, also diagonally, relative to the current camera view. The CEO turns smoothly towards the direction of travel. A pause of over 0.25 seconds between frames counts as 0.25 seconds.
+- **Stopping:** all held keys are forgotten when the view or window loses focus, or when Command, Control or Option is used.
+- **Click-to-move:** a click that hits nobody is projected onto the floor in 3D (`floorPick.ts`). It is ignored if furniture or a wall is in front of that spot, but glass, rugs and hidden walls don't count. A press that moved more than 4 pixels is a camera drag, even if it ends where it began.
+- **Destinations:** `walkable.ts` accepts only places where the CEO can stand: 0.45 m inside the edges and 0.25 m from the floor areas of walls, furniture and employees. A ring marks the destination until arrival. A new valid click replaces it, an invalid one changes nothing, and movement keys cancel it. Losing focus does not.
+- **Ready for pathfinding:** `planRoute` returns the points to walk through, and `followRoute` already handles several. For now there is only one, so the way there is a straight line. P08 can replace `planRoute` without changing the rest.
+- **Limits:** the CEO stays 0.45 m inside the edges of the floor, but can pass through walls, furniture and people until P08. The position is kept only while the 3D view is open. The camera does not follow.
 - **Failure:** if neither someone's own file nor the fallback can be loaded, everyone else is still shown. If nobody can be loaded, the page says so and the office keeps working.
 
 ## Furniture
@@ -116,7 +123,7 @@ The code is in `apps/frontend/src/office/furniture`.
 
 The numbers are in the [hardware benchmark](HARDWARE_BENCHMARK.md#office-rendering).
 
-- **Draws only when needed:** a frame is drawn when the camera, a setting or a visible clock changes. An idle office draws nothing.
+- **Draws only when needed:** a frame is drawn when the camera, the CEO, a setting or a visible clock changes. An idle office draws nothing.
 - **Still shadows:** the office's shadows are drawn once, and again only when walls appear or disappear. Characters have simple shadows of their own.
 - **Only visible triangles:** undersides are left out because the camera is always above the floor. If the camera ever goes lower, `LOWEST_VIEW` in `furniture/geometry.ts` follows its tilt limit.
 - **Shared resources:** the office uses a few shared materials. All screens and signs are on two pictures instead of one each.

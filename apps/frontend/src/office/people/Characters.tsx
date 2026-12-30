@@ -1,15 +1,17 @@
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   CylinderGeometry,
   MathUtils,
   Matrix4,
   RingGeometry,
+  type Group,
   type InstancedMesh,
 } from 'three';
 import type { Detail } from '../furniture/geometry.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
-import { AVATARS, type Avatar } from './avatars.ts';
+import type { StandingPlace } from '../workstations.ts';
+import { AVATARS, currentPlace, type Avatar } from './avatars.ts';
 import {
   disposeCharacters,
   loadCharacters,
@@ -32,6 +34,8 @@ const SHADOW = createShadowGeometry();
 export interface CharactersProps {
   detail: Detail;
   selectedId: string | null;
+  /** Where the CEO is now. */
+  ceoRef: RefObject<StandingPlace>;
   onSelect: (personId: string) => void;
   onFailure: () => void;
 }
@@ -40,6 +44,7 @@ export interface CharactersProps {
 export function Characters({
   detail,
   selectedId,
+  ceoRef,
   onSelect,
   onFailure,
 }: CharactersProps) {
@@ -73,7 +78,7 @@ export function Characters({
   if (present.length === 0) return null;
   return (
     <>
-      <Shadows />
+      <Shadows ceoRef={ceoRef} />
       {present.map(({ avatar, model }) => (
         <Character
           key={model.root.uuid}
@@ -81,6 +86,7 @@ export function Characters({
           model={model}
           detail={detail}
           selected={avatar.personId === selectedId}
+          ceoRef={ceoRef}
           onSelect={onSelect}
         />
       ))}
@@ -93,6 +99,7 @@ interface CharacterProps {
   model: CharacterModel;
   detail: Detail;
   selected: boolean;
+  ceoRef: RefObject<StandingPlace>;
   onSelect: (personId: string) => void;
 }
 
@@ -101,12 +108,17 @@ function Character({
   model,
   detail,
   selected,
+  ceoRef,
   onSelect,
 }: CharacterProps) {
-  const { place, accent, personId } = avatar;
+  const { accent, personId } = avatar;
   const element = useThree((state) => state.gl.domElement);
   const modelRef = useRef(model);
+  const groupRef = useRef<Group>(null);
   useFrame(({ camera, viewport, invalidate }) => {
+    const { x, z, heading } = currentPlace(avatar, ceoRef.current);
+    groupRef.current?.position.set(x, 0, z);
+    modelRef.current.root.rotation.y = MathUtils.degToRad(heading);
     const { full, simple, detailReady, prepareDetail } = modelRef.current;
     const close = camera.zoom * viewport.dpr >= DETAIL_FROM;
     const wanted = detail === 'full' && close;
@@ -126,11 +138,8 @@ function Character({
     element.style.setProperty('cursor', cursor);
   };
   return (
-    <group position={[place.x, 0, place.z]}>
-      <primitive
-        object={model.root}
-        rotation-y={MathUtils.degToRad(place.heading)}
-      />
+    <group ref={groupRef}>
+      <primitive object={model.root} />
       {/* Never drawn: a simple form is much quicker to test than a body. */}
       <mesh
         geometry={TARGET}
@@ -160,20 +169,24 @@ function Character({
   );
 }
 
+const matrix = new Matrix4();
+
 /** One soft shadow each, drawn together. */
-function Shadows() {
+function Shadows({ ceoRef }: Pick<CharactersProps, 'ceoRef'>) {
   const ref = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
+  const drawnRef = useRef<StandingPlace>(null);
+  useFrame(() => {
     const mesh = ref.current;
-    if (!mesh) return;
-    const matrix = new Matrix4();
-    AVATARS.forEach(({ place }, index) => {
-      matrix.makeTranslation(place.x, SHADOW_HEIGHT, place.z);
-      mesh.setMatrixAt(index, matrix);
+    const ceo = ceoRef.current;
+    if (!mesh || drawnRef.current === ceo) return;
+    AVATARS.forEach((avatar, index) => {
+      const { x, z } = currentPlace(avatar, ceo);
+      mesh.setMatrixAt(index, matrix.makeTranslation(x, SHADOW_HEIGHT, z));
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, []);
+    drawnRef.current = ceo;
+  });
   return (
     <instancedMesh
       ref={ref}

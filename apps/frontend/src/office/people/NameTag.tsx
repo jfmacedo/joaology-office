@@ -2,7 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import type { RefObject } from 'react';
 import { Vector3 } from 'three';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
-import { AVATARS } from './avatars.ts';
+import type { StandingPlace } from '../workstations.ts';
+import { AVATARS, currentPlace } from './avatars.ts';
 
 /** Just above the tallest character. */
 const TAG_HEIGHT = 2;
@@ -29,13 +30,24 @@ export function NameTag({ tagRef, selectedId }: NameTagProps) {
 
 const point = new Vector3();
 
-/** Keeps the name over the character. Must come after the camera controls. */
-export function NameTagTracker({ tagRef, selectedId }: NameTagProps) {
+interface NameTagTrackerProps extends NameTagProps {
+  ceoRef: RefObject<StandingPlace>;
+}
+
+/**
+ * Keeps the name over the character. Must come after the camera controls and
+ * the CEO's movement.
+ */
+export function NameTagTracker({
+  tagRef,
+  selectedId,
+  ceoRef,
+}: NameTagTrackerProps) {
   useFrame(({ camera, size }) => {
     const tag = tagRef.current?.firstElementChild as HTMLElement | null;
     const selected = AVATARS.find(({ personId }) => personId === selectedId);
     if (!tag || !selected) return;
-    const { x, z } = selected.place;
+    const { x, z } = currentPlace(selected, ceoRef.current);
     camera.updateMatrixWorld();
     point.set(x - OFFICE_WIDTH / 2, TAG_HEIGHT, z - OFFICE_DEPTH / 2);
     point.project(camera);

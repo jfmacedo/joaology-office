@@ -1,6 +1,6 @@
 # Documentation
 
-Only the development workspace, a 3D preview of the furnished office with its characters, and the team's profile data have been implemented. Unless stated otherwise, these documents describe intended behaviour.
+Only the development workspace, a 3D preview of the furnished office with its characters and a CEO who can be moved by keyboard or mouse, and the team's profile data have been implemented. Unless stated otherwise, these documents describe intended behaviour.
 
 ## Approved baseline
 
