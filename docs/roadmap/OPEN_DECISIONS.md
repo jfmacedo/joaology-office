@@ -15,6 +15,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-09 | Approved floor plan and team of seven | P04 checkpoint A | Resolved |
 | OD-10 | Who takes over Mia's work | P06 checkpoint A | Resolved |
 | OD-11 | No space for the planned garden | S09-10 | Resolved |
+| OD-12 | Martin renamed to Will, and final job titles | P06 checkpoint A | Resolved |
+| OD-13 | Character style differs from low-poly | P06 checkpoint B | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -85,6 +87,19 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Options:** add an area outside the 39 × 31 m building, or drop the garden and keep only seasonal decorations.
 - **Decision:** on 29 December 2026 the owner chose not to create a separate garden room. Greenery goes into the existing Collaboration lounge, and the approved floor plan does not change.
 - **Effect:** plants must stay inside the lounge and keep its entrance and routes clear. They are added with the furniture and decoration work, not in P04. In S09-10, the garden check applies to this greenery; seasonal decorations are unaffected.
+
+## OD-12: Martin renamed to Will, and final job titles
+
+- **Conflict:** the baseline documents call the Financial Analyst Martin, and Alex a Cybersecurity Specialist.
+- **Decision:** on 29 December 2026 the owner renamed Martin to Will, and approved the title IT & Cybersecurity Specialist for Alex. The CEO is shown as João Macedo, CEO & Founder.
+- **Effect:** read "Martin" as "Will" throughout the baseline, including the permission matrix and UC02. The role, department and permissions stay the same.
+- **Unchanged:** Alex's responsibilities and permissions. The new title alone adds no IT administration tasks or access.
+
+## OD-13: Character style differs from low-poly
+
+- **Conflict:** the specification describes a low-poly environment with human characters, and `CLAUDE.md` asks for low-poly avatars.
+- **Decision:** on 29 December 2026 the owner approved stylised 3D animation characters, with adult cartoon proportions, expressive faces and smooth rounded geometry.
+- **Effect:** applies to the characters from P06 checkpoint B. They must still be original, human and light enough for the target Mac.
 
 ## Other pending choices
 

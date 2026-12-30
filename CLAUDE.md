@@ -18,7 +18,7 @@ Use the approved project specification and roadmap in the repository or owner-de
 - Node/Express modular monolith, validated REST and authenticated WebSocket, SQLite with versioned migrations and transactional state changes.
 - Local-model adapter; Ollama is a candidate subject to Intel macOS tests. Model configuration is separate from agents. One model generation at a time. No paid or cloud fallback.
 - Deterministic typed orchestration, bounded task graph, tool registry and backend security gateway. Never depend on model compliance for authorisation.
-- Owner is CEO; seven initial agents: Sophie (Operations, including reminders, scheduling and itineraries), Martin (Finance), Julia (Education), Alex (Cybersecurity), Paul (Research), Daniel (Development), Charlotte (Languages and Cultural Studies).
+- Owner is CEO; seven initial agents: Sophie (Operations, including reminders, scheduling and itineraries), Will (Finance), Julia (Education), Alex (Cybersecurity), Paul (Research), Daniel (Development), Charlotte (Languages and Cultural Studies).
 - English / pt-BR UI; stable internal IDs independent of display names. Assets original or licensed for redistribution.
 
 ## Security / privacy

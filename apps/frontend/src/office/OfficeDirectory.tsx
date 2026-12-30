@@ -1,4 +1,16 @@
-import { ROOMS } from './layout.ts';
+import { INITIAL_TEAM } from '@office/shared';
+import { ROOMS, type Room } from './layout.ts';
+
+function usedBy({ kind, departmentId }: Room): string {
+  const { ceo, employees } = INITIAL_TEAM;
+  if (kind === 'ceo') return `${ceo.displayName}, ${ceo.role} (you)`;
+  if (kind === 'system') return 'System';
+  if (kind === 'shared') return 'Everyone';
+  return employees
+    .filter((one) => one.active && one.departmentId === departmentId)
+    .map(({ displayName, role }) => `${displayName}, ${role}`)
+    .join('; ');
+}
 
 /** The office layout as text, available without the 3D view. */
 export function OfficeDirectory() {
@@ -18,10 +30,7 @@ export function OfficeDirectory() {
           {ROOMS.map((room) => (
             <tr key={room.id}>
               <th scope="row">{room.name}</th>
-              <td>
-                {room.occupant ??
-                  (room.kind === 'system' ? 'System' : 'Everyone')}
-              </td>
+              <td>{usedBy(room)}</td>
               <td>
                 {room.width} × {room.depth} m
               </td>

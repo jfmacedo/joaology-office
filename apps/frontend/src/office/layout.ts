@@ -42,8 +42,8 @@ export interface Room extends Rect {
   id: string;
   name: string;
   kind: 'department' | 'ceo' | 'shared' | 'system';
-  /** Who works here, if the room belongs to someone. */
-  occupant?: string;
+  /** The department that works here. The team data lists its employees. */
+  departmentId?: string;
   enclosed: boolean;
   entrances: readonly Entrance[];
   accent: string;
@@ -101,7 +101,6 @@ export const ROOMS: readonly Room[] = [
     id: 'ceo-office',
     name: 'CEO office',
     kind: 'ceo',
-    occupant: 'CEO (you)',
     ...{ x: 10, z: 0, width: 9, depth: 7 },
     enclosed: true,
     entrances: [door('south', 14.5)],
@@ -124,7 +123,7 @@ export const ROOMS: readonly Room[] = [
     id: 'finance',
     name: 'Finance',
     kind: 'department',
-    occupant: 'Martin',
+    departmentId: 'finance',
     ...{ x: 19, z: 0, width: 7, depth: 7 },
     enclosed: true,
     entrances: [door('south', 22.5)],
@@ -142,7 +141,7 @@ export const ROOMS: readonly Room[] = [
     id: 'cybersecurity',
     name: 'Cybersecurity',
     kind: 'department',
-    occupant: 'Alex',
+    departmentId: 'cybersecurity',
     ...{ x: 26, z: 0, width: 7, depth: 7 },
     enclosed: true,
     entrances: [door('south', 29.5)],
@@ -173,7 +172,7 @@ export const ROOMS: readonly Room[] = [
     id: 'languages',
     name: 'Languages & library',
     kind: 'department',
-    occupant: 'Charlotte',
+    departmentId: 'languages',
     ...{ x: 0, z: 9, width: 8, depth: 6.5 },
     enclosed: true,
     entrances: [door('north', 4)],
@@ -190,7 +189,7 @@ export const ROOMS: readonly Room[] = [
     id: 'operations',
     name: 'Operations',
     kind: 'department',
-    occupant: 'Sophie',
+    departmentId: 'operations',
     ...{ x: 8, z: 9, width: 6, depth: 6.5 },
     enclosed: true,
     entrances: [door('north', 11)],
@@ -206,7 +205,7 @@ export const ROOMS: readonly Room[] = [
     id: 'development',
     name: 'Development',
     kind: 'department',
-    occupant: 'Daniel',
+    departmentId: 'development',
     ...{ x: 18, z: 9, width: 10.5, depth: 6.5 },
     enclosed: true,
     entrances: [door('north', 23.25)],
@@ -224,7 +223,7 @@ export const ROOMS: readonly Room[] = [
     id: 'research',
     name: 'Research',
     kind: 'department',
-    occupant: 'Paul',
+    departmentId: 'research',
     ...{ x: 28.5, z: 9, width: 10.5, depth: 6.5 },
     enclosed: true,
     entrances: [door('north', 33.75)],
@@ -242,7 +241,7 @@ export const ROOMS: readonly Room[] = [
     id: 'education',
     name: 'Education',
     kind: 'department',
-    occupant: 'Julia',
+    departmentId: 'education',
     ...{ x: 0, z: 15.5, width: 14, depth: 6.5 },
     enclosed: true,
     entrances: [door('south', 7)],

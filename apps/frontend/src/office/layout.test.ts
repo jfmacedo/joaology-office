@@ -53,22 +53,19 @@ describe('approved floor plan', () => {
     expect(ROOMS).toHaveLength(15);
   });
 
-  it('gives seven agents one department each, plus the CEO office', () => {
-    const occupants = (kind: string) =>
-      ROOMS.filter((room) => room.kind === kind).map((room) => [
-        room.id,
-        room.occupant,
-      ]);
-    expect(Object.fromEntries(occupants('department'))).toEqual({
-      finance: 'Martin',
-      cybersecurity: 'Alex',
-      languages: 'Charlotte',
-      operations: 'Sophie',
-      development: 'Daniel',
-      research: 'Paul',
-      education: 'Julia',
-    });
-    expect(occupants('ceo')).toEqual([['ceo-office', 'CEO (you)']]);
+  it('has seven department rooms and one CEO office', () => {
+    const ids = (kind: string) =>
+      ROOMS.filter((room) => room.kind === kind).map(({ id }) => id);
+    expect(ids('department').toSorted()).toEqual([
+      'cybersecurity',
+      'development',
+      'education',
+      'finance',
+      'languages',
+      'operations',
+      'research',
+    ]);
+    expect(ids('ceo')).toEqual(['ceo-office']);
   });
 
   it('keeps rooms inside the office without overlaps', () => {

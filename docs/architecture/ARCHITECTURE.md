@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton, a 3D preview of the furnished office and an unauthenticated health check exist.
+**Status:** planned design. Only the workspace skeleton, a 3D preview of the furnished office, the team's profile data and an unauthenticated health check exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
@@ -74,6 +74,17 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - The orange navigation guides are hidden until the "Navigation guides" button is pressed. The routes themselves stay in the layout data.
 - There is no separate garden. Greenery is inside the Collaboration lounge ([OD-11](../roadmap/OPEN_DECISIONS.md#od-11-no-space-for-the-planned-garden)).
 - The office directory lists the same rooms as text and works without WebGL.
+
+## Team
+
+`packages/shared/src/initialTeam.ts` holds the approved team, so the frontend and backend can use the same data.
+
+- **CEO:** a separate type from employees. Code that hands out work takes employees, so the CEO cannot be included by mistake.
+- **IDs** never change and do not contain names. Employees use the specification's numbers, so A02 is `agent-02`, whatever the display name. `agent-06` belonged to Mia and stays unused.
+- **Links:** an employee refers to a department and a workstation. A room refers to its department, so the floor plan contains no names.
+- **Workstations** are in `apps/frontend/src/office/workstations.ts`, with a seat position and direction that match the furniture. There are 14: four each in Research and Development, and one in each of the other departments and the CEO office. Six are free, three in each of the two larger rooms.
+- **Growth:** IDs are plain text rather than a fixed list, so employees and departments can be added as data. `findTeamProblems` reports repeated IDs, shared workstations, unknown departments and incomplete profiles. Hiring itself comes in P22.
+- **No permissions:** profiles only describe people. Instructions, models, tools and access are added later (S04-05, S05-02) and enforced by the backend.
 
 ## Furniture
 
