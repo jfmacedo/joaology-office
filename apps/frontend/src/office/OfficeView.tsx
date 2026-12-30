@@ -195,9 +195,10 @@ export function OfficeView() {
       )}
       <div id="view-help" className="view-help">
         <p>
-          <strong>Move João:</strong> click the 3D view, or reach it with Tab.
-          Then hold W, A, S, D or the arrow keys. Up is always away from you,
-          whichever way the view is turned.
+          <strong>Move João:</strong> click a free place on the floor. By
+          keyboard, click the 3D view or reach it with Tab, then hold W, A, S, D
+          or the arrow keys. Up is always away from you, whichever way the view
+          is turned.
         </p>
         <p>
           <strong>Camera, by keyboard:</strong> Shift + arrows to move, Q and E

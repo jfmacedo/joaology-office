@@ -1,0 +1,43 @@
+import {
+  Mesh,
+  Plane,
+  Vector3,
+  type Object3D,
+  type Raycaster,
+  type SkinnedMesh,
+} from 'three';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
+import type { Point } from './movement.ts';
+
+const FLOOR = new Plane(new Vector3(0, 1, 0), 0);
+/** Rugs, floor markings and the selection ring are lower than this. */
+const FLOOR_LAYERS = 0.06;
+
+/** Where a line of sight meets the floor, in office coordinates. */
+export function floorPoint({ ray }: Raycaster): Point | null {
+  const hit = ray.intersectPlane(FLOOR, new Vector3());
+  // The scene has its origin in the middle of the office.
+  return hit && { x: hit.x + OFFICE_WIDTH / 2, z: hit.z + OFFICE_DEPTH / 2 };
+}
+
+function isSolid(object: Object3D): object is Mesh {
+  if (!(object instanceof Mesh) || (object as SkinnedMesh).isSkinnedMesh) {
+    return false;
+  }
+  const materials = [object.material].flat();
+  return materials.every(({ transparent }) => !transparent);
+}
+
+/**
+ * Whether furniture or a wall is in front of the floor. One can see and click
+ * through glass. People receive their own clicks.
+ */
+export function isFloorCovered(scene: Object3D, raycaster: Raycaster): boolean {
+  const solids: Object3D[] = [];
+  // Walls facing away from the camera are hidden, and cover nothing.
+  scene.traverseVisible((object) => {
+    if (isSolid(object)) solids.push(object);
+  });
+  const [nearest] = raycaster.intersectObjects(solids, false);
+  return nearest !== undefined && nearest.point.y > FLOOR_LAYERS;
+}

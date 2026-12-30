@@ -4,9 +4,11 @@ import { applyCameraAction, resetCamera } from './camera.ts';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
 import {
   EDGE_MARGIN,
+  followRoute,
   isActive,
   walk,
   WALK_SPEED,
+  type Point,
   type Walker,
 } from './movement.ts';
 import { NO_MOVEMENT, type MovementInput } from './movementKeys.ts';
@@ -155,5 +157,78 @@ describe('who moves', () => {
     const { place } = moved[0]!;
     const start = { ...place, facing: place.heading };
     expect(walk(start, NO_MOVEMENT, NORTH, 1)).toEqual(start);
+  });
+});
+
+describe('walking to a place', () => {
+  function follow(route: readonly Point[], fps: number, from = START) {
+    let walker = from;
+    let left = route;
+    let frames = 0;
+    while (left.length > 0 && frames < 100 * fps) {
+      ({ walker, route: left } = followRoute(walker, left, 1 / fps));
+      frames += 1;
+    }
+    return { walker, seconds: frames / fps };
+  }
+
+  it.each([10, 24, 60, 144])(
+    'arrives exactly, at walking speed, at %i FPS',
+    (fps) => {
+      const destination = { x: 23.7, z: 9.1 };
+      const { walker, seconds } = follow([destination], fps);
+      expect(walker).toMatchObject(destination);
+      const expected =
+        Math.hypot(destination.x - START.x, destination.z - START.z) /
+        WALK_SPEED;
+      expect(seconds).toBeGreaterThanOrEqual(expected - 1e-6);
+      expect(seconds).toBeLessThanOrEqual(expected + 1 / fps + 1e-6);
+    },
+  );
+
+  it('turns towards the destination, and finishes turning after arrival', () => {
+    const first = followRoute(START, [{ x: 19.1, z: 15 }], 1 / 60);
+    expect(first.walker.facing).toBeCloseTo(90);
+    expect(first.walker.heading).toBeGreaterThan(0);
+    expect(first.walker.heading).toBeLessThan(90);
+    let { walker } = follow([{ x: 19.1, z: 15 }], 60);
+    expect(isActive(walker, NO_MOVEMENT)).toBe(true);
+    for (let i = 0; i < 60; i++) {
+      walker = walk(walker, NO_MOVEMENT, NORTH, 1 / 60);
+    }
+    expect(walker).toMatchObject({ x: 19.1, z: 15 });
+    expect(walker.heading).toBeCloseTo(90);
+    expect(isActive(walker, NO_MOVEMENT)).toBe(false);
+  });
+
+  it('replaces the destination from wherever the CEO is', () => {
+    const { walker } = followRoute(START, [{ x: 30, z: 15 }], 0.2);
+    expect(walker.x).toBeCloseTo(START.x + WALK_SPEED * 0.2);
+    const end = follow([{ x: 16, z: 8 }], 60, walker);
+    expect(end.walker).toMatchObject({ x: 16, z: 8 });
+  });
+
+  it('passes through several points without losing speed at corners', () => {
+    const route = [
+      { x: 20, z: 15 },
+      { x: 20, z: 16 },
+      { x: 21, z: 16 },
+    ];
+    const corner = followRoute(START, route, 0.2);
+    expect(corner.route).toHaveLength(3);
+    let step = followRoute(corner.walker, corner.route, 0.2);
+    expect(step.walker.x).toBeCloseTo(20);
+    expect(step.walker.z).toBeCloseTo(15.2);
+    expect(step.route).toHaveLength(2);
+    step = followRoute(step.walker, step.route, 0.25);
+    const end = follow(step.route, 60, step.walker);
+    expect(end.walker).toMatchObject({ x: 21, z: 16 });
+  });
+
+  it('stays put when the destination is where the CEO already is', () => {
+    const { walker, route } = followRoute(START, [START], 1 / 60);
+    expect(walker).toEqual(START);
+    expect(route).toEqual([]);
+    expect(isActive(walker, NO_MOVEMENT, route)).toBe(false);
   });
 });

@@ -3,10 +3,14 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { WebGLRenderer, type WebGLRendererParameters } from 'three';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { CameraControls, type CameraActionHandler } from './CameraControls.tsx';
-import type { Walker } from './movement.ts';
+import type { Point, Walker } from './movement.ts';
 import { OfficeScene } from './OfficeScene.tsx';
 import { AVATARS } from './people/avatars.ts';
-import { CeoMovement, type MoveHandler } from './people/CeoMovement.tsx';
+import {
+  CeoMovement,
+  type ClickHandler,
+  type MoveHandler,
+} from './people/CeoMovement.tsx';
 import { NameTag, NameTagTracker } from './people/NameTag.tsx';
 import { QUALITY, type Quality } from './quality.ts';
 import { RoomLabels, RoomLabelTracker } from './RoomLabels.tsx';
@@ -53,6 +57,8 @@ export default function OfficeCanvas({
   const labelsRef = useRef<HTMLDivElement>(null);
   const tagRef = useRef<HTMLDivElement>(null);
   const ceoRef = useRef<Walker>({ ...CEO_START, facing: CEO_START.heading });
+  const routeRef = useRef<readonly Point[]>([]);
+  const clickRef = useRef<ClickHandler>(null);
   return (
     <>
       <Canvas
@@ -62,8 +68,9 @@ export default function OfficeCanvas({
         frameloop="demand"
         dpr={[1, settings.maxPixelRatio]}
         camera={{ near: 0.1, far: 200 }}
-        onPointerMissed={() => {
+        onPointerMissed={(event) => {
           onSelect(null);
+          clickRef.current?.(event);
         }}
         gl={(defaults) => {
           try {
@@ -81,7 +88,12 @@ export default function OfficeCanvas({
         <ContextLossMonitor onFailure={onFailure} />
         <CameraControls actionRef={actionRef} reducedMotion={reducedMotion} />
         <RoomLabelTracker labelsRef={labelsRef} />
-        <CeoMovement moveRef={moveRef} ceoRef={ceoRef} />
+        <CeoMovement
+          moveRef={moveRef}
+          clickRef={clickRef}
+          ceoRef={ceoRef}
+          routeRef={routeRef}
+        />
         <NameTagTracker
           tagRef={tagRef}
           selectedId={selectedId}
@@ -92,6 +104,7 @@ export default function OfficeCanvas({
           settings={settings}
           selectedId={selectedId}
           ceoRef={ceoRef}
+          routeRef={routeRef}
           onSelect={onSelect}
           onFailure={onCharactersFailure}
         />

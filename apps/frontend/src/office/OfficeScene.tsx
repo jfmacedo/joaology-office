@@ -1,5 +1,5 @@
 import { useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo, type RefObject } from 'react';
 import { Boxes } from './Boxes.tsx';
 import { Furniture } from './furniture/Furniture.tsx';
 import { createFurnitureBuilder } from './furniture/joined.ts';
@@ -13,6 +13,8 @@ import {
   wallBoxes,
 } from './officeBoxes.ts';
 import { DRAW_ORDER, PANE_MATERIAL } from './materials.ts';
+import type { Point } from './movement.ts';
+import { DestinationMarker } from './people/CeoMovement.tsx';
 import { Characters, type CharactersProps } from './people/Characters.tsx';
 import type { QualitySettings } from './quality.ts';
 import { ViewedFrom } from './ViewedFrom.tsx';
@@ -53,12 +55,14 @@ function useStillShadows({ shadowSize, detail }: QualitySettings) {
 interface OfficeSceneProps extends Omit<CharactersProps, 'detail'> {
   showGuides: boolean;
   settings: QualitySettings;
+  routeRef: RefObject<readonly Point[]>;
 }
 
 /** The building, its furniture and the team. Guides are optional. */
 export function OfficeScene({
   showGuides,
   settings,
+  routeRef,
   ...people
 }: OfficeSceneProps) {
   const { detail, shadowSize, signScale } = settings;
@@ -114,6 +118,7 @@ export function OfficeScene({
             <Boxes boxes={boxes} castShadow receiveShadow />
           </ViewedFrom>
         ))}
+        <DestinationMarker routeRef={routeRef} />
         <Characters detail={detail} {...people} />
         <Boxes boxes={FRONTS.frames} castShadow receiveShadow />
         <Boxes

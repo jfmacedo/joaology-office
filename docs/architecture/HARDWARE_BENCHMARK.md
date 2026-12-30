@@ -191,6 +191,18 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 
 - Walking is no slower than rotating the camera, and an idle office still draws nothing.
 
+**Work item:** S02-05, walking to a clicked place. Same method, one run of 1.2 seconds per row, and six clicks.
+
+| Measurement | Walking | Processing one click |
+|---|---|---|
+| Intel, Low, whole office | 60 FPS | 19 to 24 ms |
+| Intel, Medium, whole office | 60 FPS | 40 to 46 ms |
+| Intel, Medium, zoomed in | 49 FPS | 5 to 61 ms |
+| Intel, High, zoomed in | 28 FPS | 4 to 61 ms |
+| Radeon, Medium, zoomed in | 60 FPS | 2 to 43 ms |
+
+- A click checks the whole office once for anything in front of the floor. Moving the mouse does not.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

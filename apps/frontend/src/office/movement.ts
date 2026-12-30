@@ -13,6 +13,9 @@ const TURN_RATE = 12;
 /** Degrees from which a turn counts as finished. */
 const TURN_DONE = 0.5;
 
+/** A position on the floor, in office coordinates. */
+export type Point = Pick<StandingPlace, 'x' | 'z'>;
+
 export interface Walker extends StandingPlace {
   /** The heading being turned towards, in degrees. */
   facing: number;
@@ -34,10 +37,35 @@ function turnBetween(from: number, to: number): number {
   return turn < -180 ? turn + 360 : turn;
 }
 
+/** Puts the walker somewhere, turning a little further towards a heading. */
+function place(
+  walker: Walker,
+  { x, z }: Point,
+  facing: number,
+  seconds: number,
+): Walker {
+  const left =
+    turnBetween(walker.heading, facing) * Math.exp(-TURN_RATE * seconds);
+  const heading = Math.abs(left) < TURN_DONE ? facing : facing - left;
+  return { x, z, heading, facing };
+}
+
+const headingOf = (dx: number, dz: number) =>
+  (Math.atan2(dx, dz) * 180) / Math.PI;
+
+/** Whether keys ask for movement. */
+export function isMoving({ right, forward }: MovementInput): boolean {
+  return right !== 0 || forward !== 0;
+}
+
 /** Whether another frame is needed to move or to finish a turn. */
-export function isActive(walker: Walker, input: MovementInput): boolean {
+export function isActive(
+  walker: Walker,
+  input: MovementInput,
+  route: readonly Point[] = [],
+): boolean {
   return (
-    input.right !== 0 || input.forward !== 0 || walker.heading !== walker.facing
+    isMoving(input) || route.length > 0 || walker.heading !== walker.facing
   );
 }
 
@@ -49,19 +77,48 @@ export function walk(
   elapsed: number,
 ): Walker {
   const seconds = Math.min(elapsed, LONGEST_STEP);
-  let { x, z, facing } = walker;
   const dx = view.x * input.forward - view.z * input.right;
   const dz = view.z * input.forward + view.x * input.right;
   // Dividing by the length makes diagonals as fast as straight lines.
   const length = Math.hypot(dx, dz);
-  if (length > 0) {
-    const distance = WALK_SPEED * seconds;
-    x = clamp(x + (dx / length) * distance, OFFICE_WIDTH);
-    z = clamp(z + (dz / length) * distance, OFFICE_DEPTH);
-    facing = (Math.atan2(dx, dz) * 180) / Math.PI;
+  if (length === 0) return place(walker, walker, walker.facing, seconds);
+  const distance = WALK_SPEED * seconds;
+  const next = {
+    x: clamp(walker.x + (dx / length) * distance, OFFICE_WIDTH),
+    z: clamp(walker.z + (dz / length) * distance, OFFICE_DEPTH),
+  };
+  return place(walker, next, headingOf(dx, dz), seconds);
+}
+
+/**
+ * Moves along a route, at the same speed as with keys, and returns what is left
+ * of it. Ends exactly on the last point, however long the frame took.
+ */
+export function followRoute(
+  walker: Walker,
+  route: readonly Point[],
+  elapsed: number,
+): { walker: Walker; route: readonly Point[] } {
+  const seconds = Math.min(elapsed, LONGEST_STEP);
+  let { x, z, facing } = walker;
+  let distance = WALK_SPEED * seconds;
+  let passed = 0;
+  for (const point of route) {
+    const dx = point.x - x;
+    const dz = point.z - z;
+    const length = Math.hypot(dx, dz);
+    if (length > 0) facing = headingOf(dx, dz);
+    if (length > distance) {
+      x += (dx / length) * distance;
+      z += (dz / length) * distance;
+      break;
+    }
+    ({ x, z } = point);
+    distance -= length;
+    passed += 1;
   }
-  const left =
-    turnBetween(walker.heading, facing) * Math.exp(-TURN_RATE * seconds);
-  const heading = Math.abs(left) < TURN_DONE ? facing : facing - left;
-  return { x, z, heading, facing };
+  return {
+    walker: place(walker, { x, z }, facing, seconds),
+    route: route.slice(passed),
+  };
 }
