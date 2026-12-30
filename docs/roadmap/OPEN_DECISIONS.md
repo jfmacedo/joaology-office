@@ -18,6 +18,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-12 | Martin renamed to Will, and final job titles | P06 checkpoint A | Resolved |
 | OD-13 | Character style differs from low-poly | P06 checkpoint B | Resolved |
 | OD-14 | Collisions are built, not only validated | P08 checkpoint B | Resolved |
+| OD-15 | Interface parts without a work item | P14 checkpoint B | Open |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -107,6 +108,12 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Conflict:** the 25-prompt plan describes P08 checkpoint B (S02-07) as `test: validate collision and pathfinding`, but no earlier work item builds either of them.
 - **Decision:** on 30 December 2026 the owner asked for both to be implemented in P08 checkpoint B, with `feat: implement collision detection and pathfinding` as the commit.
 - **Effect:** the checks named in the plan are still covered: desk, wall, corner, door, unreachable destination and all rooms.
+
+## OD-15: Interface parts without a work item
+
+- **Conflict:** the approved [interface direction](../design/INTERFACE_DIRECTION.md) includes a CEO Dashboard, employee performance, operating costs and a camera that follows someone. The specification has an Analytics module (M10), but no roadmap item builds any of these.
+- **Options:** add them to existing checkpoints, add new work items, or leave them out of version 1.0.
+- **Recommendation:** start the CEO Dashboard after P14 checkpoint B, when real tasks and execution history exist, and decide the others at the same time. Until then it is shown as planned.
 
 ## Requests for later interface checkpoints
 
