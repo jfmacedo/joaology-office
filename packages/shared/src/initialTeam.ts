@@ -12,6 +12,7 @@ export const INITIAL_TEAM: Team = {
     displayName: 'João Macedo',
     role: 'CEO & Founder',
     workstationId: 'ceo-office-1',
+    avatarId: 'joao',
   },
   departments: [
     {
@@ -65,6 +66,7 @@ export const INITIAL_TEAM: Team = {
       role: 'Chief of Staff',
       departmentId: 'operations',
       workstationId: 'operations-1',
+      avatarId: 'sophie',
       responsibilities: [
         'Receive requests, plan the work and allocate tasks',
         'Combine results from other departments',
@@ -81,6 +83,7 @@ export const INITIAL_TEAM: Team = {
       role: 'Financial Analyst',
       departmentId: 'finance',
       workstationId: 'finance-1',
+      avatarId: 'will',
       responsibilities: [
         'Analyse provided CSV files and payslips',
         'Calculate with deterministic tools',
@@ -95,6 +98,7 @@ export const INITIAL_TEAM: Team = {
       role: 'Academic Advisor',
       departmentId: 'education',
       workstationId: 'education-1',
+      avatarId: 'julia',
       responsibilities: [
         'Plan studies and track deadlines',
         'Prepare revision materials and quizzes',
@@ -109,6 +113,7 @@ export const INITIAL_TEAM: Team = {
       role: 'IT & Cybersecurity Specialist',
       departmentId: 'cybersecurity',
       workstationId: 'cybersecurity-1',
+      avatarId: 'alex',
       responsibilities: [
         'Review authorised code, logs and configurations',
         'Assess dependency risks',
@@ -123,6 +128,7 @@ export const INITIAL_TEAM: Team = {
       role: 'Research Analyst',
       departmentId: 'research',
       workstationId: 'research-1',
+      avatarId: 'paul',
       responsibilities: [
         'Compare accessible sources',
         'Record where information comes from',
@@ -137,6 +143,7 @@ export const INITIAL_TEAM: Team = {
       role: 'Software & Game Developer',
       departmentId: 'development',
       workstationId: 'development-1',
+      avatarId: 'daniel',
       responsibilities: [
         'Implement and review approved projects',
         'Write tests',
@@ -151,6 +158,7 @@ export const INITIAL_TEAM: Team = {
       role: 'Language & Cultural Specialist',
       departmentId: 'languages',
       workstationId: 'languages-1',
+      avatarId: 'charlotte',
       responsibilities: [
         'Teach English, French, Czech and Spanish',
         'Correct texts and practise conversation',

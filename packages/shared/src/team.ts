@@ -18,6 +18,8 @@ export interface Employee {
   role: string;
   departmentId: string;
   workstationId: string;
+  /** The 3D character, by its name in the character file. */
+  avatarId: string;
   responsibilities: readonly string[];
   active: boolean;
 }
@@ -29,6 +31,8 @@ export interface Ceo {
   displayName: string;
   role: string;
   workstationId: string;
+  /** The 3D character, by its name in the character file. */
+  avatarId: string;
 }
 
 export interface Team {
@@ -58,8 +62,9 @@ export function findTeamProblems(team: Team): string[] {
       problems.push(`Department without ID or name: ${id || name}`);
     }
   }
-  for (const { id, displayName, role, workstationId } of people) {
-    if (![id, displayName, role, workstationId].every((text) => text.trim())) {
+  for (const { id, displayName, role, workstationId, avatarId } of people) {
+    const required = [id, displayName, role, workstationId, avatarId];
+    if (!required.every((text) => text.trim())) {
       problems.push(`Incomplete profile: ${id || displayName}`);
     }
   }

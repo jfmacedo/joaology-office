@@ -9,6 +9,7 @@ const recruit: Employee = {
   role: 'Junior Researcher',
   departmentId: 'research',
   workstationId: 'research-2',
+  avatarId: 'paul',
   responsibilities: ['Summarise synthetic examples'],
   active: true,
 };

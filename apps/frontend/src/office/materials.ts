@@ -34,6 +34,11 @@ export const FURNITURE_MATERIALS = {
   }),
 } satisfies Record<Finish, unknown>;
 
+/** Matte skin, hair and cloth. The colours are part of the characters. */
+export const CHARACTER_MATERIAL = new MeshLambertMaterial({
+  vertexColors: true,
+});
+
 export const BOX_MATERIAL = new MeshLambertMaterial({ shadowSide: FrontSide });
 export const PANE_MATERIAL = new MeshLambertMaterial({
   transparent: true,
