@@ -203,6 +203,19 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 
 - A click checks the whole office once for anything in front of the floor. Moving the mouse does not.
 
+**Work item:** S02-06, all eight characters animated. Same method, one run of 3.4 seconds per row.
+
+| Measurement | Walking | 95% of frames within |
+|---|---|---|
+| Intel, Low, whole office | 60 FPS | 17.5 ms |
+| Intel, Medium, whole office | 60 FPS | 17.4 ms |
+| Intel, Medium, zoomed in | 49 FPS | 33.6 ms |
+| Intel, High, zoomed in | 29 FPS | 49.3 ms |
+| Radeon, Medium, zoomed in | 60 FPS | 17.6 ms |
+
+- Walking is as fast as before the animations. The first step causes no visible pause.
+- Idle movement draws about 30 frames per second. The browser then uses 44 to 52% of one processor core, against 21 to 24% with idle movement off. Turning it off leaves more for local AI. The effect on answer speed was not measured.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

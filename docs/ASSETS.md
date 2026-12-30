@@ -16,6 +16,7 @@ Each person has three files in `apps/frontend/src/office/people/characters`: `<n
 
 - `joao`, `sophie`, `will`, `julia`, `alex`, `paul`, `daniel`, `charlotte`: original, made for this project in Blender 4.5 LTS, MIT licence. The fallback versions are original too, sculpted in code, MIT licence.
 - The Blender project and its scripts are kept outside this repository, because scripts that use Blender's Python interface fall under the GPL. The exported files do not. The files in `characters` therefore can't be rebuilt from this repository alone.
+- The animations are original too, and are described in code in `apps/frontend/src/office/people/animation`, MIT licence.
 - Everyone except the CEO is fictional. The CEO is a stylised figure based on the drawn reference, not on a photograph.
 
 Clothing shows personal style. It is not a uniform, so it does not have to match the department's colour. The owner chose these colours:

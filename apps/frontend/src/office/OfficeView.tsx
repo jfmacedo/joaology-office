@@ -6,6 +6,7 @@ import {
   type ComponentProps,
   type KeyboardEvent,
 } from 'react';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import {
@@ -14,6 +15,12 @@ import {
   releaseKey,
   type HeldKeys,
 } from './movementKeys.ts';
+import {
+  ANIMATION_LABELS,
+  ANIMATION_STATES,
+  isAnimationState,
+  type AnimationState,
+} from './people/animation/states.ts';
 import type { MoveHandler } from './people/CeoMovement.tsx';
 import { PeoplePicker } from './people/PeoplePicker.tsx';
 import { actionForKey, type CameraAction } from './cameraActions.ts';
@@ -65,6 +72,11 @@ export function OfficeView() {
   const [showGuides, setShowGuides] = useState(false);
   const [quality, setQuality] = useState(() => loadQuality());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  /** The owner's own choice, or undefined to follow the system setting. */
+  const [livelyChoice, setLivelyChoice] = useState<boolean>();
+  const lively = livelyChoice ?? !reducedMotion;
+  const [demo, setDemo] = useState<AnimationState>('idle');
   const [charactersFailed, setCharactersFailed] = useState(false);
   const actionRef = useRef<CameraActionHandler>(null);
   const moveRef = useRef<MoveHandler>(null);
@@ -142,6 +154,8 @@ export function OfficeView() {
             showGuides={showGuides}
             quality={quality}
             selectedId={selectedId}
+            demo={demo}
+            lively={lively}
             onSelect={setSelectedId}
             onCharactersFailure={handleCharactersFailure}
             onFailure={handleFailure}
@@ -169,6 +183,15 @@ export function OfficeView() {
         >
           Navigation guides
         </button>
+        <button
+          type="button"
+          aria-pressed={lively}
+          onClick={() => {
+            setLivelyChoice(!lively);
+          }}
+        >
+          Idle movement
+        </button>
         <label>
           Graphics quality
           <select
@@ -182,6 +205,22 @@ export function OfficeView() {
             {QUALITY_LEVELS.map((level) => (
               <option key={level} value={level}>
                 {QUALITY[level].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Animation demo
+          <select
+            value={demo}
+            aria-describedby="demo-help"
+            onChange={({ target }) => {
+              if (isAnimationState(target.value)) setDemo(target.value);
+            }}
+          >
+            {ANIMATION_STATES.map((state) => (
+              <option key={state} value={state}>
+                {ANIMATION_LABELS[state]}
               </option>
             ))}
           </select>
@@ -207,6 +246,10 @@ export function OfficeView() {
         <p>
           <strong>Mouse:</strong> drag to move the camera, right-drag to rotate,
           scroll to zoom, and click a person to select them.
+        </p>
+        <p id="demo-help">
+          <strong>Animation demo:</strong> shows a movement on all seven
+          employees. It is only a preview: nobody is working or talking.
         </p>
       </div>
     </section>

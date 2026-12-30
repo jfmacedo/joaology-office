@@ -5,6 +5,7 @@ import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { CameraControls, type CameraActionHandler } from './CameraControls.tsx';
 import type { Point, Walker } from './movement.ts';
 import { OfficeScene } from './OfficeScene.tsx';
+import type { AnimationState } from './people/animation/states.ts';
 import { AVATARS } from './people/avatars.ts';
 import {
   CeoMovement,
@@ -21,6 +22,8 @@ interface OfficeCanvasProps {
   showGuides: boolean;
   quality: Quality;
   selectedId: string | null;
+  demo: AnimationState;
+  lively: boolean;
   onSelect: (personId: string | null) => void;
   onCharactersFailure: () => void;
   onFailure: () => void;
@@ -48,6 +51,8 @@ export default function OfficeCanvas({
   showGuides,
   quality,
   selectedId,
+  demo,
+  lively,
   onSelect,
   onCharactersFailure,
   onFailure,
@@ -98,6 +103,7 @@ export default function OfficeCanvas({
           tagRef={tagRef}
           selectedId={selectedId}
           ceoRef={ceoRef}
+          demo={demo}
         />
         <OfficeScene
           showGuides={showGuides}
@@ -105,6 +111,8 @@ export default function OfficeCanvas({
           selectedId={selectedId}
           ceoRef={ceoRef}
           routeRef={routeRef}
+          demo={demo}
+          lively={lively}
           onSelect={onSelect}
           onFailure={onCharactersFailure}
         />

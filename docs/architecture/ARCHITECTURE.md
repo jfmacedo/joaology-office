@@ -46,7 +46,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 ## 3D view
 
 - The 3D code loads separately, and only if WebGL 2 is available. If it is missing, or the graphics context is lost, the page shows a fallback with a retry button and everything else keeps working.
-- Frames are drawn only when something changes, which leaves the processor free for local AI. Continuous animation will need this to be reviewed in P08.
+- Frames are drawn only when something changes, which leaves the processor free for local AI. Idle movement is drawn at about 30 frames per second, and can be turned off.
 - Pan, tilt and zoom are limited. Reduced-motion settings turn off eased camera movement.
 - Camera keys are Shift + arrows, Q, E, plus, minus and Home. Plain arrows and WASD are reserved for the CEO avatar (P07).
 - Drei is part of the approved stack but is not installed yet, because the camera controls included with Three.js are enough so far.
@@ -92,7 +92,12 @@ The code is in `apps/frontend/src/office/people`. The models are made in Blender
 
 - **Own files:** each person has a standard binary glTF file with a detailed and a simple body, and two pictures, for colour and fine relief. The simple body is used at Low quality and whenever the view is zoomed out. The relief is loaded only when a detailed body is first needed.
 - **Fallback:** the earlier, simpler models of all eight are in one shared file, made by the scripts in `scripts/characters`. It is loaded only if someone's own file can't be, and only that person falls back.
-- **Joints:** everyone has the same 24 joints with the same names, so later animations can be shared. They include a jaw, fingers, thumbs and toes. The detailed faces can blink, smile and raise their eyebrows. Nothing uses these yet. The fallback models have only the 17 main joints. The current stance is only a set of joint rotations.
+- **Joints:** everyone has the same 24 joints with the same names, so later animations can be shared. They include a jaw, fingers, thumbs and toes. The detailed faces can blink, smile and raise their eyebrows. The animations use the joints, but not yet the faces. The fallback models have only the 17 main joints and use the same animations. The approved stance is only a set of joint rotations.
+- **Animation states:** `idle`, `walking`, `sitting`, `typing` and `talking`, in `people/animation/states.ts`. They describe a body, not work. They are separate from the agent presence below, and nothing connects the two yet. Whoever moves is `walking`.
+- **Movements:** `clips.ts` describes each movement in code, and `rig.ts` turns it into joint rotations using each person's own measurements, so feet reach the floor and hands the keyboard. Each loop is calculated once, when it is first needed.
+- **Playback:** `animator.ts` changes between states in 0.22 seconds. The walk follows the distance covered, not the time, so planted feet stay in place at any speed.
+- **Idle movement:** everyone breathes, shifts a little and looks around, out of step with each other. The "Idle movement" button turns it off. It starts off if the system asks for reduced motion. Walking is always animated.
+- **Animation demo:** a labelled preview that shows one state on all seven employees, on their own chairs if seated. It never affects the CEO, and doesn't mean that anyone is working.
 - **CEO:** `controlledByOwner` is true only for the CEO, who is not in the list of employees. The owner moves the CEO by keyboard or by clicking the floor. Nobody else moves.
 - **Shadows:** each character has a soft shadow lying on the floor. All eight are drawn together and can move without redrawing the office's own shadows.
 - **Selection:** by clicking a person or with the buttons under the view, which also work by keyboard and tell screen readers who is selected. An invisible cylinder around each person receives the clicks. Selecting only shows the name, role and department.
@@ -101,8 +106,8 @@ The code is in `apps/frontend/src/office/people`. The models are made in Blender
 - **Stopping:** all held keys are forgotten when the view or window loses focus, or when Command, Control or Option is used.
 - **Click-to-move:** a click that hits nobody is projected onto the floor in 3D (`floorPick.ts`). It is ignored if furniture or a wall is in front of that spot, but glass, rugs and hidden walls don't count. A press that moved more than 4 pixels is a camera drag, even if it ends where it began.
 - **Destinations:** `walkable.ts` accepts only places where the CEO can stand: 0.45 m inside the edges and 0.25 m from the floor areas of walls, furniture and employees. A ring marks the destination until arrival. A new valid click replaces it, an invalid one changes nothing, and movement keys cancel it. Losing focus does not.
-- **Ready for pathfinding:** `planRoute` returns the points to walk through, and `followRoute` already handles several. For now there is only one, so the way there is a straight line. P08 can replace `planRoute` without changing the rest.
-- **Limits:** the CEO stays 0.45 m inside the edges of the floor, but can pass through walls, furniture and people until P08. The position is kept only while the 3D view is open. The camera does not follow.
+- **Ready for pathfinding:** `planRoute` returns the points to walk through, and `followRoute` already handles several. For now there is only one, so the way there is a straight line. P08 Checkpoint B can replace `planRoute` without changing the rest.
+- **Limits:** the CEO stays 0.45 m inside the edges of the floor, but can pass through walls, furniture and people until P08 Checkpoint B. The position is kept only while the 3D view is open. The camera does not follow.
 - **Failure:** if neither someone's own file nor the fallback can be loaded, everyone else is still shown. If nobody can be loaded, the page says so and the office keeps working.
 
 ## Furniture
@@ -123,7 +128,7 @@ The code is in `apps/frontend/src/office/furniture`.
 
 The numbers are in the [hardware benchmark](HARDWARE_BENCHMARK.md#office-rendering).
 
-- **Draws only when needed:** a frame is drawn when the camera, the CEO, a setting or a visible clock changes. An idle office draws nothing.
+- **Draws only when needed:** a frame is drawn when the camera, the CEO, a setting or a visible clock changes, and about 30 times per second for idle movement. With idle movement off, an idle office draws nothing.
 - **Still shadows:** the office's shadows are drawn once, and again only when walls appear or disappear. Characters have simple shadows of their own.
 - **Only visible triangles:** undersides are left out because the camera is always above the floor. If the camera ever goes lower, `LOWEST_VIEW` in `furniture/geometry.ts` follows its tilt limit.
 - **Shared resources:** the office uses a few shared materials. All screens and signs are on two pictures instead of one each.

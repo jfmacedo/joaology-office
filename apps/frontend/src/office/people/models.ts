@@ -9,6 +9,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CHARACTER_MATERIAL } from '../materials.ts';
 import charactersUrl from './characters.glb?url';
+import { readRig, type Rig } from './animation/rig.ts';
 import { loadTexturedMaterials } from './textured.ts';
 
 /** Everyone's own files: a body, and pictures for its colours and relief. */
@@ -21,6 +22,8 @@ const FILES = import.meta.glob<string>('./characters/*', {
 export interface CharacterModel {
   /** The joints and both versions of the body. */
   root: Object3D;
+  /** Joint positions and the approved stance, read before any movement. */
+  rig: Rig;
   full: SkinnedMesh;
   simple: SkinnedMesh;
   /** Whether everything the detailed body needs has been loaded. */
@@ -55,6 +58,7 @@ export function readCharacters(scene: Group): Map<string, CharacterModel> {
     }
     models.set(root.name, {
       root,
+      rig: readRig(root),
       full,
       simple,
       detailReady: true,
