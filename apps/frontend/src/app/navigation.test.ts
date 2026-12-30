@@ -3,7 +3,7 @@ import { hrefOf, NAVIGATION, PAGE_TITLES, pageFromHash } from './navigation.ts';
 
 describe('navigation', () => {
   it('opens each existing page by its address', () => {
-    for (const page of ['office', 'team', 'settings'] as const) {
+    for (const page of ['office', 'tasks', 'team', 'settings'] as const) {
       expect(pageFromHash(hrefOf(page))).toBe(page);
     }
   });
@@ -12,7 +12,7 @@ describe('navigation', () => {
     '',
     '#',
     '#/',
-    '#/tasks',
+    '#/calendar',
     '#/toString',
     '#/team/extra',
     '#/__proto__',

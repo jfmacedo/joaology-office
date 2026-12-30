@@ -48,11 +48,14 @@ The last column is where each component is first delivered in the [25-prompt pla
 The approved look and the delivery of each part are in the [interface direction](../design/INTERFACE_DIRECTION.md). The frame is in `apps/frontend/src/app` and the pages in `apps/frontend/src/pages`.
 
 - **Pages:** Office View, Team and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
-- **Planned entries** in the navigation, the search field and the notification button are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
+- **Planned entries** in the navigation, and the search field are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
 - **Team page:** everyone's profile and all rooms as text. It works without WebGL, and the 3D fallback links to it.
 - **3D view on other pages:** it stays loaded but draws nothing, so João keeps his position. A walk to a clicked place waits and then goes on. Held movement keys are forgotten.
 - **Employee directory:** `src/people` groups everyone by the departments of the team data. The search covers names, titles and departments, and ignores accents.
 - **One selection:** the Office page holds who is selected, for the directory, the 3D view and the profile. A click on the floor or on empty space clears it.
+- **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. Today it receives backend changes and 3D failures. It can be replaced by backend events in P13. Demo content never enters the activity feed.
+- **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples.
+- **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14.
 - **Profile:** shows only the approved team data. Activity, availability, tasks and the AI model show an em dash, and all actions are marked as planned.
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed. Nothing is saved until P10 B.
 - **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.

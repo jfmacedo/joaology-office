@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { hrefOf } from '../app/navigation.ts';
+import { eventStore } from '../events/eventStore.ts';
 import { useFullscreen } from '../hooks/useFullscreen.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
@@ -73,6 +74,9 @@ export const OfficeView = memo(function OfficeView({
   onFocusModeChange,
 }: OfficeViewProps) {
   const [available, setAvailable] = useState(() => isWebGLAvailable());
+  useEffect(() => {
+    if (!available) eventStore.reportViewFailure();
+  }, [available]);
   const [showGuides, setShowGuides] = useState(false);
   const [quality, setQuality] = useState(() => loadQuality());
   const [showNames, setShowNames] = useState(false);
@@ -130,6 +134,7 @@ export const OfficeView = memo(function OfficeView({
   }, [onFocusModeChange]);
   const handleCharactersFailure = useCallback(() => {
     setCharactersFailed(true);
+    eventStore.reportCharactersFailure();
   }, []);
 
   if (!available) {

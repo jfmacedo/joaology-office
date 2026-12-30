@@ -1,6 +1,6 @@
 # Interface direction
 
-**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. P09 A1 and A2 are built. This document does not bring any roadmap item forward.
+**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. P09 A1, A2 and B are built. This document does not bring any roadmap item forward.
 **Source:** the owner's dark interface mockup and P09 brief. The picture is not in this repository.
 
 ## Aim
@@ -64,6 +64,16 @@ Shapes are rounded, with thin borders, outlined icons and restrained shadows. Av
 - **Keyboard and focus.** Everything is reachable by keyboard with a visible focus mark. Keys pressed in panels never move the CEO.
 - **Portraits** are rendered from the approved character models, never drawn or generated anew.
 - **Performance.** The office must stay as smooth on the target Mac as in the [hardware benchmark](../architecture/HARDWARE_BENCHMARK.md).
+
+## Optional refinements
+
+The owner recorded these on 30 December 2026 for a later visual review. None of them is built or scheduled.
+
+- Slightly narrower main navigation sidebar.
+- Improved portrait lighting.
+- João selected by default when the application starts.
+- Compact icons for the company performance indicators.
+- More discreet department labels in the 3D office.
 
 ## Delivery
 

@@ -470,8 +470,9 @@ td {
   display: grid;
   grid-template-areas:
     'directory indicators indicators'
-    'directory viewport profile';
-  grid-template-rows: auto minmax(20rem, 1fr);
+    'directory viewport profile'
+    'directory activity activity';
+  grid-template-rows: auto minmax(20rem, 1fr) auto;
   grid-template-columns: auto minmax(12rem, 1fr) auto;
   gap: 0.5rem;
   padding: 0.5rem;
@@ -683,7 +684,8 @@ td {
   background: var(--panel);
 }
 
-.app[data-focus-mode='true'] :is(.top-bar, .sidebar, .side-panel, .indicators) {
+.app[data-focus-mode='true']
+  :is(.top-bar, .sidebar, .side-panel, .indicators, .activity-panel) {
   display: none;
 }
 
@@ -754,17 +756,352 @@ td {
   touch-action: none;
 }
 
-.side-panel[data-side='left'] .resize-handle {
+.resize-handle[data-side='left'] {
   right: -0.5rem;
 }
 
-.side-panel[data-side='right'] .resize-handle {
+.resize-handle[data-side='right'] {
   left: -0.5rem;
+}
+
+.resize-handle[data-side='bottom'] {
+  top: -0.5rem;
+  right: 0.75rem;
+  bottom: auto;
+  left: 0.75rem;
+  width: auto;
+  height: 0.5rem;
+  cursor: row-resize;
 }
 
 .resize-handle:hover,
 .resize-handle:active {
   background: var(--accent);
+}
+
+/* Activity and notifications */
+
+.activity-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  grid-area: activity;
+  min-width: 0;
+  max-height: 45vh;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.activity-header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.3rem 0.4rem 0.3rem 0.85rem;
+}
+
+.activity-header h2 {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.activity-header h2 .icon {
+  color: var(--accent);
+}
+
+.activity-header > .icon-button {
+  margin-left: auto;
+}
+
+.filters {
+  display: flex;
+  gap: 0.3rem;
+  min-width: 0;
+  /* Room for the focus outline, which scrolling would cut off. */
+  padding: 0.3rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.filters button {
+  flex: none;
+  padding: 0.15rem 0.55rem;
+  border-radius: 1rem;
+  font-size: 0.8125rem;
+}
+
+.activity-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 0.85rem 0.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.activity-body:focus-visible {
+  outline-offset: -3px;
+}
+
+:is(.activity-body, .notification-list, .column) :is(ol, ul) {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-body li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--control);
+  font-size: 0.8125rem;
+}
+
+.kind {
+  text-transform: capitalize;
+}
+
+time {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  padding: 0.6rem;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.level {
+  display: flex;
+  color: var(--accent);
+}
+
+.level[data-level='success'] {
+  color: var(--success);
+}
+
+.level[data-level='warning'] {
+  color: var(--warning);
+}
+
+.level[data-level='error'] {
+  color: var(--error);
+}
+
+.level .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.count {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.demo-tag {
+  padding: 0 0.4rem;
+  border: 1px dashed var(--warning);
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.notifications {
+  position: relative;
+}
+
+.unread-count {
+  position: absolute;
+  top: -0.1rem;
+  right: -0.1rem;
+  min-width: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 0.6rem;
+  color: var(--on-accent);
+  background: var(--accent-fill);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+  text-align: center;
+}
+
+.notification-list {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 0.5rem);
+  right: -5.5rem;
+  width: min(25rem, 100vw - 1rem);
+  max-height: min(32rem, 80vh);
+  padding: 0.75rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+  font-size: 0.875rem;
+}
+
+.notification-header,
+.notification-footer {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.notification-header h2 {
+  margin-right: auto;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.notification-list button {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8125rem;
+}
+
+.notification-list ul {
+  margin-block: 0.6rem;
+}
+
+.notification-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.5rem;
+}
+
+.notification-list li[data-read='false'] {
+  background: var(--control);
+  font-weight: 600;
+}
+
+.notification-list li[data-read='true'] {
+  border-left-color: var(--border);
+}
+
+.notification-list .secondary {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+/* Task board */
+
+.tasks-page {
+  max-width: none;
+}
+
+.demo-notice {
+  padding: 0.6rem 0.85rem;
+  border: 1px dashed var(--warning);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  font-size: 0.875rem;
+}
+
+.task-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+}
+
+.task-controls button {
+  border-color: var(--border);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.column {
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--sidebar);
+}
+
+.column h2 {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.1rem 0.25rem 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.column ul {
+  gap: 0.5rem;
+}
+
+.task {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--state, var(--border));
+  border-radius: 0.6rem;
+  background: var(--panel);
+  font-size: 0.8125rem;
+}
+
+.task[data-state='running'] {
+  --state: var(--accent);
+}
+
+.task:is(
+  [data-state='waiting_dependency'],
+  [data-state='waiting_input'],
+  [data-state='awaiting_approval']
+) {
+  --state: var(--warning);
+}
+
+.task[data-state='completed'] {
+  --state: var(--success);
+}
+
+.task[data-state='failed'] {
+  --state: var(--error);
+}
+
+.task h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.task-tags,
+.task-footer,
+.assignee {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.task-footer {
+  justify-content: space-between;
+}
+
+.task .portrait {
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 /* People */

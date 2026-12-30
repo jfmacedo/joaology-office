@@ -3,6 +3,7 @@ import type { IconName } from './Icon.tsx';
 /** Pages that exist. Everything else in the navigation is only planned. */
 export const PAGE_TITLES = {
   office: 'Office View',
+  tasks: 'Task Manager',
   team: 'Team',
   settings: 'Settings',
 } as const;
@@ -17,7 +18,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { label: PAGE_TITLES.office, icon: 'office', page: 'office' },
   { label: 'CEO Dashboard', icon: 'chart', planned: true },
   { label: PAGE_TITLES.team, icon: 'people', page: 'team' },
-  { label: 'Task Manager', icon: 'check-box', planned: true },
+  { label: PAGE_TITLES.tasks, icon: 'check-box', page: 'tasks' },
   { label: 'Conversations', icon: 'chat', planned: true },
   { label: 'Meetings', icon: 'camera', planned: true },
   { label: 'Calendar', icon: 'calendar', planned: true },

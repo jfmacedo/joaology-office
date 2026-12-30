@@ -1,5 +1,6 @@
 import { INITIAL_TEAM } from '@office/shared';
 import { DISPLAY_NAME } from '../config/brand.ts';
+import { NotificationCenter } from '../events/NotificationCenter.tsx';
 import { Portrait } from '../people/Portrait.tsx';
 import { BackendStatus } from './BackendStatus.tsx';
 import { Icon } from './Icon.tsx';
@@ -25,15 +26,7 @@ export function TopBar({ page }: { page: PageId }) {
         />
       </label>
       <BackendStatus />
-      <button
-        type="button"
-        className="icon-button"
-        aria-disabled="true"
-        aria-label="Notifications, planned"
-        title="Notifications (planned)"
-      >
-        <Icon name="bell" />
-      </button>
+      <NotificationCenter />
       <a
         className="icon-button"
         href={hrefOf('settings')}

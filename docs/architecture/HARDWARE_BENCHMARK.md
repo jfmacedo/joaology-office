@@ -261,6 +261,19 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 - JavaScript memory after a cleanup is 9.6 MB instead of 9.3 MB. The 16 portrait files take 0.23 MB.
 - Dragging the edge of a panel on the Intel chip takes 16.8 ms per frame, and 18.2 ms or less in 95% of frames.
 
+**Work items:** S03-03 and S03-04, same method. "After" adds the task board, notifications and activity feed.
+
+| Measurement | Intel before | Intel after | Radeon before | Radeon after |
+|---|---|---|---|---|
+| FPS while rotating | 60 | 60 | 60 | 60 |
+| Frame time, median | 14.2 ms | 14.1 ms | 7.3 ms | 7.8 ms |
+| Key press to finished frame, median | 29 ms | 28 ms | 26 ms | 28 ms |
+| Office visible | 0.55 s | 0.53 s | 0.61 s | 0.59 s |
+
+- With nobody selected, the office is again identical in every pixel in five views.
+- JavaScript memory after a cleanup stays at 9.6 MB.
+- Changing the height of the activity feed on the Intel chip takes 16.7 ms per frame, and never more than 16.8 ms.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Indicators } from '../app/Indicators.tsx';
 import { SidePanel } from '../app/SidePanel.tsx';
+import { ActivityPanel } from '../events/ActivityPanel.tsx';
 import { OfficeView } from '../office/OfficeView.tsx';
 import { EmployeeDirectory } from '../people/EmployeeDirectory.tsx';
 import { EmployeeProfile } from '../people/EmployeeProfile.tsx';
@@ -11,6 +12,8 @@ const PROFILE = { min: 230, max: 440, start: 272 };
 /** Narrower windows start without these panels, to leave room for the 3D view. */
 const DIRECTORY_FROM = 900;
 const PROFILE_FROM = 1200;
+/** Lower windows start with the activity collapsed, for the same reason. */
+const ACTIVITY_FROM = 760;
 
 interface OfficePageProps {
   active: boolean;
@@ -58,6 +61,7 @@ export function OfficePage({
       >
         <EmployeeProfile selectedId={selectedId} />
       </SidePanel>
+      <ActivityPanel startOpen={window.innerHeight >= ACTIVITY_FROM} />
       <p className="visually-hidden" role="status">
         {selected && `Selected: ${selected.name}, ${selected.role}`}
       </p>

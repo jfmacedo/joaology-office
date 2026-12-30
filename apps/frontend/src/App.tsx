@@ -6,6 +6,7 @@ import { usePage } from './app/usePage.ts';
 import { DISPLAY_NAME } from './config/brand.ts';
 import { OfficePage } from './pages/OfficePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
+import { TasksPage } from './pages/TasksPage.tsx';
 import { TeamPage } from './pages/TeamPage.tsx';
 import { BACKDROP, DEFAULT_THEME, type Theme } from './theme.ts';
 
@@ -53,9 +54,9 @@ export function App() {
         />
         {page !== 'office' && (
           <div className="page" data-active="true">
-            {page === 'team' ? (
-              <TeamPage />
-            ) : (
+            {page === 'tasks' && <TasksPage />}
+            {page === 'team' && <TeamPage />}
+            {page === 'settings' && (
               <SettingsPage theme={theme} onThemeChange={setTheme} />
             )}
           </div>
