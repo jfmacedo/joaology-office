@@ -9,13 +9,7 @@ import { CONTENT, localiseTeam, roomName, teamIn } from './content.ts';
 import { enGB } from './en-GB.ts';
 import { createFormat } from './format.ts';
 import { I18N, I18nContext } from './I18n.ts';
-import {
-  DEFAULT_LOCALE,
-  isLocale,
-  loadLocale,
-  LOCALES,
-  saveLocale,
-} from './locales.ts';
+import { DEFAULT_LOCALE, LOCALES } from './locales.ts';
 import { ptBR } from './pt-BR.ts';
 
 /** Every text by its place, such as "tasks.states.draft". */
@@ -38,7 +32,7 @@ function textsOf(messages: object, path = ''): Map<string, string> {
 const english = textsOf(enGB);
 const TRANSLATED = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 /** Rightly the same in Portuguese. */
-const SAME = ['demo', 'help.mouse'];
+const SAME = ['demo', 'help.mouse', 'settings.volume'];
 
 describe.each(TRANSLATED)('interface texts in %s', (locale) => {
   const texts = textsOf(I18N[locale].t);
@@ -120,38 +114,9 @@ describe('missing translations', () => {
 });
 
 describe('language choice', () => {
-  function memoryStorage(): Storage {
-    const values = new Map<string, string>();
-    return {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-    } as unknown as Storage;
-  }
-
   it('starts in English, also in the page itself', () => {
     expect(DEFAULT_LOCALE).toBe('en-GB');
     expect(page).toContain(`lang="${DEFAULT_LOCALE}"`);
-    expect(loadLocale(memoryStorage)).toBe('en-GB');
-  });
-
-  it.each(LOCALES)('remembers %s', (locale) => {
-    const storage = memoryStorage();
-    saveLocale(locale, () => storage);
-    expect(loadLocale(() => storage)).toBe(locale);
-  });
-
-  it('ignores unknown saved values and blocked storage', () => {
-    const storage = memoryStorage();
-    storage.setItem('office.language', '__proto__');
-    expect(loadLocale(() => storage)).toBe('en-GB');
-    expect(isLocale('pt')).toBe(false);
-    const blocked = (): Storage => {
-      throw new Error('blocked');
-    };
-    expect(loadLocale(blocked)).toBe('en-GB');
-    expect(() => {
-      saveLocale('pt-BR', blocked);
-    }).not.toThrow();
   });
 });
 
@@ -163,6 +128,7 @@ describe('formats', () => {
     const brazilian = createFormat('pt-BR', 'UTC');
     expect(british.number(1234.5)).toBe('1,234.5');
     expect(brazilian.number(1234.5)).toBe('1.234,5');
+    expect(brazilian.percent(50)).toBe('50%');
     expect(british.time(date)).toBe('21:05:09');
     expect(brazilian.time(date)).toBe('21:05:09');
     expect(british.dateTime(date)).toContain('30 December 2026');

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import { hrefOf } from '../app/navigation.ts';
+import { usePreference } from '../config/usePreference.ts';
 import { eventStore } from '../events/eventStore.ts';
 import { useFullscreen } from '../hooks/useFullscreen.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
@@ -24,7 +25,6 @@ import {
 import type { AnimationState } from './people/animation/states.ts';
 import type { MoveHandler } from './people/CeoMovement.tsx';
 import { actionForKey } from './cameraActions.ts';
-import { loadQuality, saveQuality } from './quality.ts';
 import { ViewportToolbar } from './ViewportToolbar.tsx';
 import { isWebGLAvailable } from './webgl.ts';
 
@@ -80,12 +80,11 @@ export const OfficeView = memo(function OfficeView({
   useEffect(() => {
     if (!available) eventStore.reportViewFailure();
   }, [available]);
-  const [showGuides, setShowGuides] = useState(false);
-  const [quality, setQuality] = useState(() => loadQuality());
-  const [showNames, setShowNames] = useState(false);
+  const [showGuides, setShowGuides] = usePreference('guides');
+  const [quality, setQuality] = usePreference('quality');
+  const [showNames, setShowNames] = usePreference('names');
   const reducedMotion = usePrefersReducedMotion();
-  /** The owner's own choice, or undefined to follow the system setting. */
-  const [livelyChoice, setLivelyChoice] = useState<boolean>();
+  const [livelyChoice, setLivelyChoice] = usePreference('idleMovement');
   const lively = livelyChoice ?? !reducedMotion;
   const [demo, setDemo] = useState<AnimationState>('idle');
   const [charactersFailed, setCharactersFailed] = useState(false);
@@ -228,10 +227,7 @@ export const OfficeView = memo(function OfficeView({
           actionRef.current?.(action);
         }}
         quality={quality}
-        onQualityChange={(level) => {
-          setQuality(level);
-          saveQuality(level);
-        }}
+        onQualityChange={setQuality}
         demo={demo}
         onDemoChange={setDemo}
         names={[showNames, setShowNames]}

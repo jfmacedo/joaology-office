@@ -1,15 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import page from '../index.html?raw';
 import styles from './styles.css?raw';
+import { DEFAULT_BRAND, PALETTES } from './config/brand.ts';
 import { DEFAULT_THEME, THEMES, type Theme } from './theme.ts';
 
 function coloursOf(theme: Theme): Record<string, string> {
   const block = styles.split(`[data-theme='${theme}'] {`)[1]?.split('}')[0];
   return Object.fromEntries(
     [...(block ?? '').matchAll(/--([\w-]+): (#[\da-f]{6,8});/g)].map(
-      ([, name = '', colour = '']) => [name, colour],
+      ([, name = '', colour = '']) => [name, colour] as const,
     ),
   );
+}
+
+/** The colours of a theme with those of the brand instead. */
+function brandedColours(theme: Theme, palette: string) {
+  const block = styles
+    .split(`[data-theme='${theme}'][data-palette='${palette}'] {`)[1]
+    ?.split('}')[0];
+  const own = [...(block ?? '').matchAll(/--([\w-]+): (#[\da-f]{6});/g)].map(
+    ([, name = '', colour = '']) => [name, colour] as const,
+  );
+  const all: Record<string, string | undefined> = {
+    ...coloursOf(theme),
+    ...Object.fromEntries(own),
+  };
+  return { own, all };
 }
 
 function luminance(colour: string): number {
@@ -75,5 +91,23 @@ describe('themes', () => {
       );
       expect(contrast(text, `#${mixed.join('')}`)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it.each(
+    THEMES.flatMap((theme) => PALETTES.map((name) => [theme, name] as const)),
+  )('has readable brand colours in %s %s', (theme, palette) => {
+    const { own, all } = brandedColours(theme, palette);
+    expect(own).toHaveLength(palette === DEFAULT_BRAND.palette ? 0 : 3);
+    for (const surface of ['background', 'sidebar', 'panel', 'control']) {
+      for (const mark of ['accent', 'focus']) {
+        expect(
+          contrast(all[mark], all[surface]),
+          `${mark} on ${surface}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(
+      contrast(all['on-accent'], all['accent-fill']),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });

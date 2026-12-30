@@ -9,14 +9,6 @@ import { EmployeeDirectory } from '../people/EmployeeDirectory.tsx';
 import { EmployeeProfile } from '../people/EmployeeProfile.tsx';
 import { findPerson } from '../people/roster.ts';
 
-const DIRECTORY = { min: 200, max: 380, start: 240 };
-const PROFILE = { min: 230, max: 440, start: 272 };
-/** Narrower windows start without these panels, to leave room for the 3D view. */
-const DIRECTORY_FROM = 900;
-const PROFILE_FROM = 1200;
-/** Lower windows start with the activity collapsed, for the same reason. */
-const ACTIVITY_FROM = 760;
-
 interface OfficePageProps {
   active: boolean;
   backdrop: string;
@@ -42,13 +34,7 @@ export function OfficePage({
   const selected = findPerson(selectedId, locale);
   return (
     <div className="page office-page" data-active={active}>
-      <SidePanel
-        id="directory"
-        labels={t.panels.directory}
-        side="left"
-        limits={DIRECTORY}
-        startOpen={window.innerWidth >= DIRECTORY_FROM}
-      >
+      <SidePanel id="directory" side="left">
         <EmployeeDirectory selectedId={selectedId} onSelect={setSelectedId} />
       </SidePanel>
       <Indicators />
@@ -60,16 +46,10 @@ export function OfficePage({
         focusMode={focusMode}
         onFocusModeChange={onFocusModeChange}
       />
-      <SidePanel
-        id="profile"
-        labels={t.panels.profile}
-        side="right"
-        limits={PROFILE}
-        startOpen={window.innerWidth >= PROFILE_FROM}
-      >
+      <SidePanel id="profile" side="right">
         <EmployeeProfile selectedId={selectedId} />
       </SidePanel>
-      <ActivityPanel startOpen={window.innerHeight >= ACTIVITY_FROM} />
+      <ActivityPanel />
       <p className="visually-hidden" role="status">
         {selected && t.people.selected(selected.name, selected.role)}
       </p>

@@ -116,14 +116,62 @@ export const enGB = {
 
   settings: {
     language: 'Language',
-    languageHelp: 'Your choice is saved in this browser.',
     appearance: 'Appearance',
     dark: 'Dark',
     light: 'Light',
-    themeHelp:
-      'The theme returns to Dark when the page is reloaded. Saved preferences are planned.',
-    viewHelp:
-      'Graphics quality and movement settings are in the 3D view, under View options.',
+    saved: 'All settings are saved in this browser only.',
+    view: '3D view',
+    accessibility: 'Accessibility',
+    motion: 'Movement',
+    motions: {
+      system: 'As set in the system',
+      reduced: 'Reduced',
+      full: 'Full',
+    },
+    motionHelp:
+      'Reduced movement stops idle movement and gliding camera moves. João still walks when you move him.',
+    sound: 'Sound',
+    muted: 'Mute all sound',
+    volume: 'Volume',
+    soundHelp:
+      'The office has no sound yet. Your choice is saved for when it does.',
+    layout: 'Sidebar and panels',
+    wideSidebar: 'Sidebar with names',
+    layoutHelp:
+      'Panel sizes are saved when you drag an edge. Double-click an edge to reset it.',
+    notifications: 'Notifications',
+    unreadCount: 'Show the number of unread notifications on the bell',
+    brand: 'Company branding',
+    brandName: 'Office name',
+    company: 'Company name',
+    companyHelp: 'Shown on two screens inside the 3D office.',
+    slogan: 'Slogan (optional)',
+    palette: 'Colours',
+    palettes: {
+      violet: 'Violet',
+      blue: 'Blue',
+      teal: 'Teal',
+      pink: 'Pink',
+      graphite: 'Graphite',
+    },
+    logo: 'Logo',
+    chooseLogo: 'Choose a picture',
+    removeLogo: 'Use the original symbol',
+    logoHelp: 'PNG, JPEG or WebP, up to 5 MB. It stays in this browser.',
+    logoFailed: 'This picture could not be used. Choose another one.',
+    saveBrand: 'Save branding',
+    restoreBrand: 'Restore original branding',
+    brandSaved: 'Branding saved.',
+    brandNotSaved:
+      'The branding is used now, but the browser could not save it. It lasts until you close the page.',
+    brandRestored: 'Original branding restored.',
+    brandHelp: 'Employees and their work are not affected.',
+    restore: 'Restore default settings',
+    restoreHelp:
+      'Resets everything on this page except the branding. The language returns to English.',
+    confirmRestore: 'Yes, restore',
+    cancel: 'Cancel',
+    restored: 'Default settings restored.',
   },
 
   view: {

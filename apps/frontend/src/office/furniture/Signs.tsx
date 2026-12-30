@@ -8,7 +8,7 @@ import {
   type Group,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DISPLAY_NAME } from '../../config/brand.ts';
+import { usePreference } from '../../config/usePreference.ts';
 import type { Side } from '../layout.ts';
 import { ViewedFrom } from '../ViewedFrom.tsx';
 import { OPPOSITE } from '../walls.ts';
@@ -33,12 +33,26 @@ interface Sign {
   /** Redrawn every minute. */
   changes?: true;
   /** Draws in metres, from the top left corner. */
-  draw: (context: CanvasRenderingContext2D, index: number) => void;
+  draw: (
+    context: CanvasRenderingContext2D,
+    index: number,
+    names: BrandNames,
+  ) => void;
+}
+
+/** Names of the owner's brand that are written on signs. */
+interface BrandNames {
+  office: string;
+  company: string;
 }
 
 const LANGUAGES = ['English', 'Français', 'Čeština', 'Español'];
 
-function drawFeatureWall(context: CanvasRenderingContext2D) {
+function drawFeatureWall(
+  context: CanvasRenderingContext2D,
+  _index: number,
+  { office }: BrandNames,
+) {
   context.fillStyle = '#18223a';
   context.fillRect(0, 0, 5, 2.5);
   const shine = context.createRadialGradient(2.5, 0.35, 0.1, 2.5, 0.35, 2.2);
@@ -66,7 +80,7 @@ function drawFeatureWall(context: CanvasRenderingContext2D) {
   context.fillStyle = '#fff6e6';
   for (const blur of [60, 26, 0]) {
     context.shadowBlur = blur;
-    context.fillText(DISPLAY_NAME, 2.5, 0.31, 4.6);
+    context.fillText(office, 2.5, 0.31, 4.6);
   }
   context.shadowBlur = 0;
   context.font = `600 0.1px ${FONT}`;
@@ -164,8 +178,8 @@ const SIGNS: readonly Sign[] = [
         ? [0, MOBILE_FACE.y + size[1] / 2, MOBILE_FACE.z]
         : [0, size[1] / 2, DISPLAY_FACE],
       lit: true,
-      draw: (context) => {
-        DISPLAY_DRAWINGS[id](context, size);
+      draw: (context, _index, { company }) => {
+        DISPLAY_DRAWINGS[id](context, size, company);
       },
     };
   }),
@@ -187,7 +201,11 @@ const LIT = PLACED.filter(({ sign }) => sign.lit);
 const PRINTED = PLACED.filter(({ sign }) => !sign.lit);
 
 /** Draws signs on one shared picture, so that they can be drawn together. */
-function createSheet(signs: readonly PlacedSign[], scale: number) {
+function createSheet(
+  signs: readonly PlacedSign[],
+  scale: number,
+  names: BrandNames,
+) {
   const { areas, width, height } = arrangeSheet(
     signs.map(({ sign }) => ({
       width: Math.round(sign.size[0] * sign.pixels * scale),
@@ -213,7 +231,7 @@ function createSheet(signs: readonly PlacedSign[], scale: number) {
       const pen = single.getContext('2d');
       if (!context || !pen) return;
       pen.scale(width / sign.size[0], height / sign.size[1]);
-      sign.draw(pen, index);
+      sign.draw(pen, index, names);
       const m = SHEET_MARGIN;
       if (sign.lit) {
         // A slightly larger copy below keeps the border clean from far away.
@@ -271,8 +289,10 @@ const WALLS_WITH_SIGNS = [
 function SignSheet({
   signs,
   scale,
+  office,
+  company,
   children,
-}: {
+}: BrandNames & {
   signs: readonly PlacedSign[];
   scale: number;
   /** The material for a picture. */
@@ -281,13 +301,13 @@ function SignSheet({
   const invalidate = useThree((state) => state.invalidate);
   const groupRef = useRef<Group>(null);
   const { sheet, groups } = useMemo(() => {
-    const sheet = createSheet(signs, scale);
+    const sheet = createSheet(signs, scale, { office, company });
     const groups = WALLS_WITH_SIGNS.flatMap((wall) => {
       const geometry = signFaces(signs, sheet, wall);
       return geometry ? [{ wall, geometry }] : [];
     });
     return { sheet, groups };
-  }, [signs, scale]);
+  }, [signs, scale, office, company]);
 
   useEffect(
     () => () => {
@@ -342,12 +362,20 @@ function SignSheet({
 
 /** Lettering, clock faces, screens and boards, drawn in the browser. */
 export function Signs({ scale }: { scale: number }) {
+  const [{ name, company }] = usePreference('brand');
+  const names = { office: name, company };
+  const key = `${scale}-${name}-${company}`;
   return (
     <>
-      <SignSheet key={`lit-${scale}`} signs={LIT} scale={scale}>
+      <SignSheet key={`lit-${key}`} signs={LIT} scale={scale} {...names}>
         {(texture) => <meshBasicMaterial map={texture} />}
       </SignSheet>
-      <SignSheet key={`printed-${scale}`} signs={PRINTED} scale={scale}>
+      <SignSheet
+        key={`printed-${scale}`}
+        signs={PRINTED}
+        scale={scale}
+        {...names}
+      >
         {(texture) => <meshLambertMaterial map={texture} transparent />}
       </SignSheet>
     </>

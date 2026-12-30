@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Sidebar } from './app/Sidebar.tsx';
 import { TopBar } from './app/TopBar.tsx';
 import { usePage } from './app/usePage.ts';
-import { DISPLAY_NAME } from './config/brand.ts';
+import { usePreference } from './config/usePreference.ts';
 import { I18N, I18nContext } from './i18n/I18n.ts';
-import { loadLocale, saveLocale, type Locale } from './i18n/locales.ts';
 import { OfficePage } from './pages/OfficePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 import { TeamPage } from './pages/TeamPage.tsx';
-import { BACKDROP, DEFAULT_THEME, type Theme } from './theme.ts';
+import { BACKDROP } from './theme.ts';
 
 export function App() {
   const page = usePage();
-  const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
-  const [locale, setLocale] = useState(() => loadLocale());
+  const [theme] = usePreference('theme');
+  const [locale] = usePreference('language');
+  const [brand] = usePreference('brand');
   const { t } = I18N[locale];
   const [focusMode, setFocusMode] = useState(false);
   // Other pages need the navigation, and leaving ends Focus Mode.
@@ -22,25 +22,25 @@ export function App() {
   const mainRef = useRef<HTMLElement>(null);
   const shownRef = useRef(page);
 
-  useEffect(() => {
+  // Before anything is painted, so a saved theme doesn't flash.
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    document.documentElement.dataset.palette = brand.palette;
+  }, [theme, brand.palette]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
 
   useEffect(() => {
-    document.title = `${t.navigation[page]} · ${DISPLAY_NAME}`;
+    document.title = `${t.navigation[page]} · ${brand.name}`;
+  }, [page, t, brand.name]);
+
+  useEffect(() => {
     // Keyboard and screen reader users continue in the page they opened.
     if (shownRef.current !== page) mainRef.current?.focus();
     shownRef.current = page;
-  }, [page, t]);
-
-  const changeLocale = (next: Locale) => {
-    setLocale(next);
-    saveLocale(next);
-  };
+  }, [page]);
 
   return (
     <I18nContext value={I18N[locale]}>
@@ -69,13 +69,7 @@ export function App() {
             <div className="page" data-active="true">
               {page === 'tasks' && <TasksPage />}
               {page === 'team' && <TeamPage />}
-              {page === 'settings' && (
-                <SettingsPage
-                  theme={theme}
-                  onThemeChange={setTheme}
-                  onLocaleChange={changeLocale}
-                />
-              )}
+              {page === 'settings' && <SettingsPage />}
             </div>
           )}
         </main>

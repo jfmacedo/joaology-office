@@ -117,14 +117,62 @@ export const ptBR: Messages = {
 
   settings: {
     language: 'Idioma',
-    languageHelp: 'Sua escolha fica salva neste navegador.',
     appearance: 'Aparência',
     dark: 'Escuro',
     light: 'Claro',
-    themeHelp:
-      'O tema volta para Escuro quando a página é recarregada. Salvar as preferências está planejado.',
-    viewHelp:
-      'A qualidade gráfica e as opções de movimento estão na visualização 3D, em Opções de visualização.',
+    saved: 'Todas as configurações ficam salvas somente neste navegador.',
+    view: 'Visualização 3D',
+    accessibility: 'Acessibilidade',
+    motion: 'Movimento',
+    motions: {
+      system: 'Conforme o sistema',
+      reduced: 'Reduzido',
+      full: 'Completo',
+    },
+    motionHelp:
+      'O movimento reduzido desliga o movimento em repouso e o deslizamento da câmera. João ainda caminha quando você o move.',
+    sound: 'Som',
+    muted: 'Silenciar todos os sons',
+    volume: 'Volume',
+    soundHelp:
+      'O escritório ainda não tem som. Sua escolha fica salva para quando tiver.',
+    layout: 'Barra lateral e painéis',
+    wideSidebar: 'Barra lateral com nomes',
+    layoutHelp:
+      'O tamanho dos painéis é salvo quando você arrasta uma borda. Clique duas vezes na borda para restaurar.',
+    notifications: 'Notificações',
+    unreadCount: 'Mostrar o número de notificações não lidas no sino',
+    brand: 'Marca da empresa',
+    brandName: 'Nome do escritório',
+    company: 'Nome da empresa',
+    companyHelp: 'Aparece em duas telas dentro do escritório 3D.',
+    slogan: 'Slogan (opcional)',
+    palette: 'Cores',
+    palettes: {
+      violet: 'Violeta',
+      blue: 'Azul',
+      teal: 'Verde-azulado',
+      pink: 'Rosa',
+      graphite: 'Grafite',
+    },
+    logo: 'Logotipo',
+    chooseLogo: 'Escolher uma imagem',
+    removeLogo: 'Usar o símbolo original',
+    logoHelp: 'PNG, JPEG ou WebP, até 5 MB. Ela fica neste navegador.',
+    logoFailed: 'Não foi possível usar esta imagem. Escolha outra.',
+    saveBrand: 'Salvar marca',
+    restoreBrand: 'Restaurar marca original',
+    brandSaved: 'Marca salva.',
+    brandNotSaved:
+      'A marca já está em uso, mas o navegador não conseguiu salvá-la. Ela vale até você fechar a página.',
+    brandRestored: 'Marca original restaurada.',
+    brandHelp: 'Os funcionários e o trabalho deles não são afetados.',
+    restore: 'Restaurar configurações padrão',
+    restoreHelp:
+      'Redefine tudo nesta página, exceto a marca. O idioma volta para inglês.',
+    confirmRestore: 'Sim, restaurar',
+    cancel: 'Cancelar',
+    restored: 'Configurações padrão restauradas.',
   },
 
   view: {

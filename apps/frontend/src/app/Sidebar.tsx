@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useI18n } from '../i18n/I18n.ts';
 import { Icon } from './Icon.tsx';
 import {
@@ -8,21 +7,11 @@ import {
   type PageId,
 } from './navigation.ts';
 import { useTooltip } from './Tooltip.tsx';
+import { usePanelOpen } from './usePanelOpen.ts';
 
-/** Narrower windows start with icons only, to leave room for the office. */
-const EXPANDED_FROM = 1600;
-
-interface SidebarProps {
-  page: PageId;
-  startExpanded?: boolean;
-}
-
-export function Sidebar({
-  page,
-  startExpanded = window.innerWidth >= EXPANDED_FROM,
-}: SidebarProps) {
+export function Sidebar({ page }: { page: PageId }) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState(startExpanded);
+  const [expanded, setExpanded] = usePanelOpen('sidebar');
   const { tooltip, propsFor, hide } = useTooltip('right');
   /** Labels are hidden when collapsed, so they appear beside the icon. */
   const tooltipFor = (text: string) => (expanded ? {} : propsFor(text));

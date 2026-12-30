@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
+import { usePreference } from '../config/usePreference.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { Count, EventTime, LevelIcon } from './EventParts.tsx';
 import { eventStore, type Notice } from './eventStore.ts';
@@ -9,6 +10,7 @@ import { useEvents } from './useEvents.ts';
 export function NotificationCenter() {
   const { t, format } = useI18n();
   const notices = useEvents('notices');
+  const [showCount] = usePreference('unreadCount');
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
@@ -53,7 +55,7 @@ export function NotificationCenter() {
         }}
       >
         <Icon name="bell" />
-        {unread > 0 && (
+        {showCount && unread > 0 && (
           <span className="unread-count" aria-hidden="true">
             {unread > 9 ? '9+' : unread}
           </span>

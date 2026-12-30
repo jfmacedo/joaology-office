@@ -1,4 +1,4 @@
-import { DISPLAY_NAME } from '../config/brand.ts';
+import { usePreference } from '../config/usePreference.ts';
 import { NotificationCenter } from '../events/NotificationCenter.tsx';
 import { teamIn } from '../i18n/content.ts';
 import { useI18n } from '../i18n/I18n.ts';
@@ -9,12 +9,20 @@ import { hrefOf, type PageId } from './navigation.ts';
 
 export function TopBar({ page }: { page: PageId }) {
   const { t, locale } = useI18n();
+  const [brand] = usePreference('brand');
   const { avatarId, displayName, role } = teamIn(locale).ceo;
   return (
     <header className="top-bar">
       <span className="brand">
-        <Icon name="office" />
-        {DISPLAY_NAME}
+        {brand.logo ? (
+          <img src={brand.logo} alt="" className="brand-logo" />
+        ) : (
+          <Icon name="office" />
+        )}
+        <span>
+          {brand.name}
+          {brand.slogan && <span className="slogan">{brand.slogan}</span>}
+        </span>
       </span>
       <h1>{t.navigation[page]}</h1>
       <label className="search">
