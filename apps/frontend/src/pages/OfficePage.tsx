@@ -1,3 +1,4 @@
+import { INITIAL_TEAM } from '@office/shared';
 import { useState } from 'react';
 import { Indicators } from '../app/Indicators.tsx';
 import { SidePanel } from '../app/SidePanel.tsx';
@@ -23,14 +24,19 @@ interface OfficePageProps {
   onFocusModeChange: (focusMode: boolean) => void;
 }
 
-/** One selection for the directory, the 3D view and the profile. */
+/**
+ * One selection for the directory, the 3D view and the profile. It starts with
+ * the CEO and is then changed only by the owner.
+ */
 export function OfficePage({
   active,
   backdrop,
   focusMode,
   onFocusModeChange,
 }: OfficePageProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    INITIAL_TEAM.ceo.id,
+  );
   const selected = findPerson(selectedId);
   return (
     <div className="page office-page" data-active={active}>
