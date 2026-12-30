@@ -248,6 +248,19 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 - JavaScript memory after a cleanup is 9.4 MB in both versions.
 - While another page is open, the 3D view draws nothing, even with idle movement on.
 
+**Work item:** S03-02, same method. "Before" is the frame above and "after" adds the directory, profile, toolbar and portraits.
+
+| Measurement | Intel before | Intel after | Radeon before | Radeon after |
+|---|---|---|---|---|
+| FPS while rotating | 60 | 60 | 60 | 60 |
+| Frame time, median | 14.3 ms | 14.6 ms | 7.9 ms | 8.0 ms |
+| Key press to finished frame, median | 29 ms | 28 ms | 25 ms | 27 ms |
+| Office visible | 0.53 s | 0.52 s | 0.57 s | 0.58 s |
+
+- With nobody selected, the office is again identical in every pixel in five views.
+- JavaScript memory after a cleanup is 9.6 MB instead of 9.3 MB. The 16 portrait files take 0.23 MB.
+- Dragging the edge of a panel on the Intel chip takes 16.8 ms per frame, and 18.2 ms or less in 95% of frames.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.

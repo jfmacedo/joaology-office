@@ -13,7 +13,7 @@ import {
   type MoveHandler,
   type Rejection,
 } from './people/CeoMovement.tsx';
-import { NameTag, NameTagTracker } from './people/NameTag.tsx';
+import { NameTags, NameTagTracker } from './people/NameTag.tsx';
 import { QUALITY, type Quality } from './quality.ts';
 import { RoomLabels, RoomLabelTracker } from './RoomLabels.tsx';
 
@@ -25,6 +25,7 @@ interface OfficeCanvasProps {
   actionRef: RefObject<CameraActionHandler | null>;
   moveRef: RefObject<MoveHandler | null>;
   showGuides: boolean;
+  showNames: boolean;
   quality: Quality;
   selectedId: string | null;
   demo: AnimationState;
@@ -68,6 +69,7 @@ export default function OfficeCanvas({
   actionRef,
   moveRef,
   showGuides,
+  showNames,
   quality,
   selectedId,
   demo,
@@ -80,7 +82,7 @@ export default function OfficeCanvas({
   const settings = QUALITY[quality];
   const reducedMotion = usePrefersReducedMotion();
   const labelsRef = useRef<HTMLDivElement>(null);
-  const tagRef = useRef<HTMLDivElement>(null);
+  const tagsRef = useRef<HTMLDivElement>(null);
   const ceoRef = useRef<Walker>({ ...CEO_START, facing: CEO_START.heading });
   const routeRef = useRef<readonly Point[]>([]);
   const rejectionRef = useRef<Rejection>(null);
@@ -124,8 +126,9 @@ export default function OfficeCanvas({
           onDestination={onDestination}
         />
         <NameTagTracker
-          tagRef={tagRef}
+          tagsRef={tagsRef}
           selectedId={selectedId}
+          showNames={showNames}
           ceoRef={ceoRef}
           demo={demo}
         />
@@ -144,7 +147,11 @@ export default function OfficeCanvas({
         />
       </Canvas>
       <RoomLabels labelsRef={labelsRef} />
-      <NameTag tagRef={tagRef} selectedId={selectedId} />
+      <NameTags
+        tagsRef={tagsRef}
+        selectedId={selectedId}
+        showNames={showNames}
+      />
     </>
   );
 }

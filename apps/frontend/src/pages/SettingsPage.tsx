@@ -30,7 +30,8 @@ export function SettingsPage({ theme, onThemeChange }: SettingsPageProps) {
         </p>
       </fieldset>
       <p className="secondary">
-        Graphics quality and movement settings are under the 3D view.
+        Graphics quality and movement settings are in the 3D view, under View
+        options.
       </p>
     </div>
   );

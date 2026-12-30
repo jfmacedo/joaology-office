@@ -1,14 +1,11 @@
 import { INITIAL_TEAM } from '@office/shared';
 import { DISPLAY_NAME } from '../config/brand.ts';
+import { Portrait } from '../people/Portrait.tsx';
 import { BackendStatus } from './BackendStatus.tsx';
 import { Icon } from './Icon.tsx';
 import { hrefOf, PAGE_TITLES, type PageId } from './navigation.ts';
 
-const { displayName, role } = INITIAL_TEAM.ceo;
-const INITIALS = displayName
-  .split(' ')
-  .map((word) => word.charAt(0))
-  .join('');
+const { avatarId, displayName, role } = INITIAL_TEAM.ceo;
 
 export function TopBar({ page }: { page: PageId }) {
   return (
@@ -51,7 +48,7 @@ export function TopBar({ page }: { page: PageId }) {
         aria-label={`${displayName}, ${role} (you)`}
         title={`${displayName}, ${role}`}
       >
-        {INITIALS}
+        <Portrait avatarId={avatarId} size="small" />
       </span>
     </header>
   );

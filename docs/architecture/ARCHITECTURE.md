@@ -51,6 +51,12 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Planned entries** in the navigation, the search field and the notification button are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
 - **Team page:** everyone's profile and all rooms as text. It works without WebGL, and the 3D fallback links to it.
 - **3D view on other pages:** it stays loaded but draws nothing, so João keeps his position. A walk to a clicked place waits and then goes on. Held movement keys are forgotten.
+- **Employee directory:** `src/people` groups everyone by the departments of the team data. The search covers names, titles and departments, and ignores accents.
+- **One selection:** the Office page holds who is selected, for the directory, the 3D view and the profile. A click on the floor or on empty space clears it.
+- **Profile:** shows only the approved team data. Activity, availability, tasks and the AI model show an em dash, and all actions are marked as planned.
+- **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed. Nothing is saved until P10 B.
+- **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.
+- **Focus Mode:** hides everything except the 3D view and its toolbar. A button or Escape ends it, and so does opening another page or losing the 3D view.
 - **Indicators:** only the team size is real. Everything else shows an em dash until the backend can report it.
 - **Backend status:** checked 10 seconds after each answer. No answer within 5 seconds counts as unavailable.
 - **Themes:** the colours are variables in `styles.css`, and tests check their contrast. The theme also sets the empty space around the 3D office, never the office itself. The choice is not saved until P10 B.
@@ -84,7 +90,7 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - **Camera-aware walls:** a solid wall drops to 0.5 m when a room lies behind it from the current angle, and stays at 2.5 m otherwise. Outer walls drop when seen from outside. Pictures, screens and tall furniture on a wall appear only when the camera sees the room side of that wall. This changes only what is drawn. Footprints and routes stay the same.
 - Every part of the building is a coloured box, apart from the street picture. Boxes with the same material are drawn together.
 - Wall footprints are available for collision checks. Research and Development each reserve four workstation areas.
-- The orange navigation guides are hidden until the "Navigation guides" button is pressed. The routes themselves stay in the layout data.
+- The orange navigation guides are hidden until "Navigation guides" is chosen in the 3D toolbar. The routes themselves stay in the layout data.
 - There is no separate garden. Greenery is inside the Collaboration lounge ([OD-11](../roadmap/OPEN_DECISIONS.md#od-11-no-space-for-the-planned-garden)).
 - The Team page lists the same rooms as text and works without WebGL.
 
@@ -109,11 +115,12 @@ The code is in `apps/frontend/src/office/people`. The models are made in Blender
 - **Animation states:** `idle`, `walking`, `sitting`, `typing` and `talking`, in `people/animation/states.ts`. They describe a body, not work. They are separate from the agent presence below, and nothing connects the two yet. Whoever moves is `walking`.
 - **Movements:** `clips.ts` describes each movement in code, and `rig.ts` turns it into joint rotations using each person's own measurements, so feet reach the floor and hands the keyboard. Each loop is calculated once, when it is first needed.
 - **Playback:** `animator.ts` changes between states in 0.22 seconds. The walk follows the distance covered, not the time, so planted feet stay in place at any speed.
-- **Idle movement:** everyone breathes, shifts a little and looks around, out of step with each other. The "Idle movement" button turns it off. It starts off if the system asks for reduced motion. Walking is always animated.
+- **Idle movement:** everyone breathes, shifts a little and looks around, out of step with each other. "Idle movement" under View options turns it off. It starts off if the system asks for reduced motion. Walking is always animated.
 - **Animation demo:** a labelled preview that shows one state on all seven employees, on their own chairs if seated. It never affects the CEO, and doesn't mean that anyone is working.
 - **CEO:** `controlledByOwner` is true only for the CEO, who is not in the list of employees. The owner moves the CEO by keyboard or by clicking the floor. Nobody else moves.
 - **Shadows:** each character has a soft shadow lying on the floor. All eight are drawn together and can move without redrawing the office's own shadows.
-- **Selection:** by clicking a person or with the buttons under the view, which also work by keyboard and tell screen readers who is selected. An invisible cylinder around each person receives the clicks. Selecting only shows the name, role and department.
+- **Selection:** by clicking a person or in the employee directory, which also works by keyboard. Screen readers are told who is selected. A thin purple ring with a light edge marks the place. An invisible cylinder around each person receives the clicks. Selecting only shows information.
+- **Names:** the selected person's name and title float above them. The toolbar can show everyone's name.
 - **Keyboard movement:** WASD and the arrow keys, only while the 3D view has the keyboard focus, so typing elsewhere never moves anyone. Shift + arrows, Q, E, plus, minus and Home stay with the camera. `movementKeys.ts` tracks the held keys and `movement.ts` does the calculation.
 - **Speed and direction:** 3 m/s at any frame rate, also diagonally, relative to the current camera view. The CEO turns smoothly towards the direction of travel. A pause of over 0.25 seconds between frames counts as 0.25 seconds.
 - **Stopping:** all held keys are forgotten when the view or window loses focus, or when Command, Control or Option is used.

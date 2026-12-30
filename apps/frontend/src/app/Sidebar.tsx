@@ -1,4 +1,4 @@
-import { useState, type FocusEvent, type MouseEvent } from 'react';
+import { useState } from 'react';
 import { Icon } from './Icon.tsx';
 import {
   hrefOf,
@@ -6,19 +6,14 @@ import {
   type NavigationItem,
   type PageId,
 } from './navigation.ts';
+import { useTooltip } from './Tooltip.tsx';
 
 /** Narrower windows start with icons only, to leave room for the office. */
-const EXPANDED_FROM = 1100;
+const EXPANDED_FROM = 1600;
 
 interface SidebarProps {
   page: PageId;
   startExpanded?: boolean;
-}
-
-interface Tooltip {
-  text: string;
-  top: number;
-  left: number;
 }
 
 export function Sidebar({
@@ -26,24 +21,9 @@ export function Sidebar({
   startExpanded = window.innerWidth >= EXPANDED_FROM,
 }: SidebarProps) {
   const [expanded, setExpanded] = useState(startExpanded);
-  const [tooltip, setTooltip] = useState<Tooltip | null>(null);
-  const hide = () => {
-    setTooltip(null);
-  };
+  const { tooltip, propsFor, hide } = useTooltip('right');
   /** Labels are hidden when collapsed, so they appear beside the icon. */
-  const tooltipFor = (text: string) => {
-    const show = ({ currentTarget }: MouseEvent | FocusEvent) => {
-      if (expanded) return;
-      const { top, height, right } = currentTarget.getBoundingClientRect();
-      setTooltip({ text, top: top + height / 2, left: right + 10 });
-    };
-    return {
-      onMouseEnter: show,
-      onFocus: show,
-      onMouseLeave: hide,
-      onBlur: hide,
-    };
-  };
+  const tooltipFor = (text: string) => (expanded ? {} : propsFor(text));
   const toggleLabel = expanded ? 'Collapse sidebar' : 'Expand sidebar';
   return (
     <nav
@@ -81,15 +61,7 @@ export function Sidebar({
         <Icon name={expanded ? 'chevrons-left' : 'chevrons-right'} />
         <span className="nav-label">Collapse</span>
       </button>
-      {tooltip && (
-        <span
-          className="tooltip"
-          aria-hidden="true"
-          style={{ top: tooltip.top, left: tooltip.left }}
-        >
-          {tooltip.text}
-        </span>
-      )}
+      {tooltip}
     </nav>
   );
 }

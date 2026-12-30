@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Indicators } from './app/Indicators.tsx';
 import { PAGE_TITLES } from './app/navigation.ts';
 import { Sidebar } from './app/Sidebar.tsx';
 import { TopBar } from './app/TopBar.tsx';
 import { usePage } from './app/usePage.ts';
 import { DISPLAY_NAME } from './config/brand.ts';
-import { OfficeView } from './office/OfficeView.tsx';
+import { OfficePage } from './pages/OfficePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { TeamPage } from './pages/TeamPage.tsx';
 import { BACKDROP, DEFAULT_THEME, type Theme } from './theme.ts';
@@ -13,6 +12,9 @@ import { BACKDROP, DEFAULT_THEME, type Theme } from './theme.ts';
 export function App() {
   const page = usePage();
   const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
+  const [focusMode, setFocusMode] = useState(false);
+  // Other pages need the navigation, and leaving ends Focus Mode.
+  if (focusMode && page !== 'office') setFocusMode(false);
   const mainRef = useRef<HTMLElement>(null);
   const shownRef = useRef(page);
 
@@ -28,7 +30,7 @@ export function App() {
   }, [page]);
 
   return (
-    <div className="app">
+    <div className="app" data-focus-mode={focusMode}>
       <button
         type="button"
         className="skip-link"
@@ -43,10 +45,12 @@ export function App() {
       <main ref={mainRef} tabIndex={-1} aria-label={PAGE_TITLES[page]}>
         {/* Stays in place while hidden, so João keeps his position and the 3D
             view doesn't load again. */}
-        <div className="page office-page" data-active={page === 'office'}>
-          <Indicators />
-          <OfficeView active={page === 'office'} backdrop={BACKDROP[theme]} />
-        </div>
+        <OfficePage
+          active={page === 'office'}
+          backdrop={BACKDROP[theme]}
+          focusMode={focusMode}
+          onFocusModeChange={setFocusMode}
+        />
         {page !== 'office' && (
           <div className="page" data-active="true">
             {page === 'team' ? (

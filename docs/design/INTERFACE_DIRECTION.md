@@ -1,6 +1,6 @@
 # Interface direction
 
-**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. Only P09 A1 is built. This document does not bring any roadmap item forward.
+**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. P09 A1 and A2 are built. This document does not bring any roadmap item forward.
 **Source:** the owner's dark interface mockup and P09 brief. The picture is not in this repository.
 
 ## Aim

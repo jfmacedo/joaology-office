@@ -121,8 +121,8 @@ The owner asked for these on 29 December 2026. They are not discrepancies. The s
 
 | Request | Suggested place | Today |
 |---|---|---|
-| Optional floating employee names | P09 (S03-02), with the setting in P10 (S03-06) | Only the selected person's name is shown |
-| Subtle selection indicator below the selected character | P09 (S03-02) | A basic ring on the floor exists since P06 checkpoint B; its final look is open |
+| Optional floating employee names | P09 (S03-02), with the setting in P10 (S03-06) | Done in P09 A2. The choice is not saved until P10 |
+| Subtle selection indicator below the selected character | P09 (S03-02) | Done in P09 A2 |
 | Employee activity and status indicators | P13 (live agent states) | Not started. They must show real backend states, or be labelled as demo |
 
 ## Other pending choices

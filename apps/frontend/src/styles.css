@@ -18,6 +18,8 @@
   --warning: #f59e0b;
   --error: #ef4444;
   --focus: #c4b5fd;
+  --portrait-top: #6d62a8;
+  --portrait-bottom: #3a4160;
 }
 
 [data-theme='light'] {
@@ -37,6 +39,8 @@
   --warning: #b45309;
   --error: #b91c1c;
   --focus: #5b21b6;
+  --portrait-top: #ddd6fe;
+  --portrait-bottom: #eef0f8;
 }
 
 /* Basics */
@@ -71,6 +75,10 @@ dd {
 
 a {
   color: inherit;
+}
+
+[hidden] {
+  display: none;
 }
 
 button,
@@ -264,8 +272,12 @@ summary {
   border: 2px solid var(--accent);
   border-radius: 50%;
   background: var(--control);
-  font-size: 0.75rem;
-  font-weight: 700;
+  overflow: hidden;
+}
+
+.ceo-badge .portrait {
+  width: 100%;
+  height: 100%;
 }
 
 button[aria-disabled='true'] {
@@ -354,6 +366,10 @@ button[aria-disabled='true'] {
   transform: translateY(-50%);
 }
 
+.tooltip[data-side='above'] {
+  transform: translate(-50%, -100%);
+}
+
 /* Pages */
 
 main {
@@ -426,7 +442,7 @@ fieldset.card {
   margin: 0;
 }
 
-input[type='radio'] {
+input:is([type='radio'], [type='checkbox']) {
   accent-color: var(--accent-fill);
 }
 
@@ -449,15 +465,21 @@ td {
 
 /* Office page */
 
+/* The 3D view keeps some width, because its camera cannot work with none. */
 .office-page {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-areas:
+    'directory indicators indicators'
+    'directory viewport profile';
+  grid-template-rows: auto minmax(20rem, 1fr);
+  grid-template-columns: auto minmax(12rem, 1fr) auto;
   gap: 0.5rem;
   padding: 0.5rem;
 }
 
 .indicators {
   display: grid;
+  grid-area: indicators;
   grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
   gap: 0.25rem 0;
   padding: 0.35rem 0.25rem;
@@ -483,20 +505,31 @@ td {
   font-weight: 700;
 }
 
-.office {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.office-canvas {
+.viewport {
   position: relative;
-  flex: 1;
-  min-height: 20rem;
+  grid-area: viewport;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
+  background: var(--background);
+  container-type: inline-size;
+}
+
+.viewport:fullscreen {
+  border: 0;
+  border-radius: 0;
+}
+
+.office-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.office-canvas:focus-visible {
+  outline-offset: -3px;
 }
 
 .office-canvas > * {
@@ -504,14 +537,12 @@ td {
   inset: 0;
 }
 
-.office-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
 .office-fallback {
   display: grid;
+  grid-area: viewport;
+  align-content: start;
+  min-width: 0;
+  overflow: auto;
   gap: 0.5rem;
   justify-items: start;
   padding: 1rem;
@@ -520,24 +551,410 @@ td {
   background: var(--panel);
 }
 
-.selected-person {
-  align-self: center;
-  font-size: 0.875rem;
+.viewport-toolbar {
+  position: absolute;
+  inset: auto 0.5rem 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
 
-.view-help {
+.tool {
+  display: grid;
+  padding: 0.45rem;
+  border-color: transparent;
+  background: none;
+}
+
+.tool-label {
+  display: none;
+}
+
+/* With enough room, the main tools also show their names. */
+@container (min-width: 72rem) {
+  .tool:has(.tool-label) {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .tool-label {
+    display: inline;
+  }
+}
+
+.tool:hover:not([aria-disabled='true'], [aria-pressed='true']),
+.tool[aria-expanded='true'] {
+  background: var(--control);
+}
+
+.divider {
+  width: 1px;
+  height: 1.5rem;
+  margin-inline: 0.25rem;
+  background: var(--border);
+}
+
+.popover-anchor {
+  position: relative;
+}
+
+.popover:not([hidden]) {
+  position: absolute;
+  bottom: calc(100% + 0.75rem);
+  left: 50%;
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  font-size: 0.875rem;
+  transform: translateX(-50%);
+}
+
+.popover[data-kind='pan'] {
+  grid-template: '. up .' 'left . right' '. down .' / auto auto auto;
+  gap: 0;
+  padding: 0.3rem;
+}
+
+[data-direction='pan-up'] {
+  grid-area: up;
+}
+
+[data-direction='pan-left'] {
+  grid-area: left;
+}
+
+[data-direction='pan-right'] {
+  grid-area: right;
+}
+
+[data-direction='pan-down'] {
+  grid-area: down;
+}
+
+/* Centred over the whole bar, so that they fit into a narrow view. */
+.popover-anchor:has([data-kind='options'], [data-kind='help']) {
+  position: static;
+}
+
+.popover:is([data-kind='options'], [data-kind='help']) {
+  width: min(20rem, 100cqi - 1.5rem);
+}
+
+.popover label {
+  justify-content: space-between;
+}
+
+.popover p + p {
+  margin-top: 0.5rem;
+}
+
+.exit-focus-mode {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  background: var(--panel);
+}
+
+.viewport-alert {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--error);
+  border-radius: 0.5rem;
+  background: var(--panel);
+}
+
+.app[data-focus-mode='true'] :is(.top-bar, .sidebar, .side-panel, .indicators) {
+  display: none;
+}
+
+.app[data-focus-mode='true'] .office-page {
+  gap: 0;
+  padding: 0;
+}
+
+.app[data-focus-mode='true'] .viewport {
+  border: 0;
+  border-radius: 0;
+}
+
+/* Side panels */
+
+.side-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-width: 40vw;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.side-panel[data-side='left'] {
+  grid-area: directory;
+}
+
+.side-panel[data-side='right'] {
+  grid-area: profile;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.4rem 0.4rem 0.85rem;
+}
+
+.side-panel[data-open='false'] .panel-header {
+  padding: 0.4rem;
+}
+
+.panel-header h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.panel-body:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+.resize-handle {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  width: 0.5rem;
+  border-radius: 0.25rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.side-panel[data-side='left'] .resize-handle {
+  right: -0.5rem;
+}
+
+.side-panel[data-side='right'] .resize-handle {
+  left: -0.5rem;
+}
+
+.resize-handle:hover,
+.resize-handle:active {
+  background: var(--accent);
+}
+
+/* People */
+
+.portrait {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  background: linear-gradient(var(--portrait-top), var(--portrait-bottom));
+}
+
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.portrait[data-size='small'] {
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 50%;
+}
+
+.portrait[data-size='large'] {
+  width: 100%;
+  max-width: 20rem;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.directory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+}
+
+.directory .search {
+  margin: 0.2rem 0 0.35rem;
+}
+
+.directory .search input {
+  cursor: text;
+}
+
+.directory h3 {
+  font-size: 0.8125rem;
+}
+
+.directory ul {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0;
+  list-style: none;
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.3rem 0.1rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.group-toggle .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.person {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.25rem 0.4rem;
+  border-color: transparent;
+  background: none;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.person:hover:not([aria-pressed='true']) {
+  background: var(--control);
+}
+
+.person .job-title {
+  display: block;
   color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.person[aria-pressed='true'] .job-title {
+  color: inherit;
+}
+
+.profile {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.profile h3 {
+  font-size: 1.25rem;
+}
+
+.profile h4 {
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
   font-size: 0.875rem;
 }
 
-.view-help p {
+.profile ul {
+  padding-left: 1.1rem;
+}
+
+.profile :is(ul, .secondary),
+.panel-body > .secondary {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.badge {
+  display: inline-block;
   margin-top: 0.35rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  color: var(--on-accent);
+  background: var(--accent-fill);
+  font-size: 0.8125rem;
+}
+
+.facts {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+  font-size: 0.8125rem;
+}
+
+.facts > div,
+.facts dt {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.facts > div {
+  justify-content: space-between;
+}
+
+.facts .icon,
+.planned-actions .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.planned-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.planned-actions button {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.planned-actions .planned {
+  display: block;
 }
 
 /* Labels over the 3D view look the same in every theme, like the office. */
 
 .room-labels,
-.name-tag,
+.name-tags,
 .walk-notice {
   color: #2b2622;
   pointer-events: none;
@@ -557,7 +974,7 @@ td {
   white-space: nowrap;
 }
 
-.name-tag > span {
+.name-tags > span {
   position: absolute;
   top: 0;
   left: 0;
@@ -570,9 +987,13 @@ td {
   white-space: nowrap;
 }
 
+.name-tags > [data-selected='true'] {
+  z-index: 1;
+}
+
 .walk-notice > span {
   position: absolute;
-  bottom: 0.75rem;
+  bottom: 4.5rem;
   left: 50%;
   padding: 0.3rem 0.75rem;
   border-radius: 1rem;
@@ -585,7 +1006,7 @@ td {
 /* Narrow windows, and large text */
 
 @media (max-width: 70rem) {
-  .search {
+  .top-bar .search {
     display: none;
   }
 
