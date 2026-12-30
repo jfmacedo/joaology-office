@@ -47,7 +47,7 @@ export function Characters({
   useEffect(() => {
     let active = true;
     let loaded: Map<string, CharacterModel> | undefined;
-    loadCharacters().then(
+    loadCharacters(AVATARS.map(({ model }) => model)).then(
       (result) => {
         loaded = result;
         if (active) setModels(result);
@@ -106,10 +106,20 @@ function Character({
   const { place, accent, personId } = avatar;
   const element = useThree((state) => state.gl.domElement);
   const modelRef = useRef(model);
-  useFrame(({ camera, viewport }) => {
-    const { full, simple } = modelRef.current;
+  useFrame(({ camera, viewport, invalidate }) => {
+    const { full, simple, detailReady, prepareDetail } = modelRef.current;
     const close = camera.zoom * viewport.dpr >= DETAIL_FROM;
-    full.visible = detail === 'full' && close;
+    const wanted = detail === 'full' && close;
+    if (wanted && !detailReady) {
+      // The simple body stays until then, or for good if this fails.
+      prepareDetail?.().then(
+        () => {
+          invalidate();
+        },
+        () => undefined,
+      );
+    }
+    full.visible = wanted && detailReady;
     simple.visible = !full.visible;
   });
   const setCursor = (cursor: string) => {

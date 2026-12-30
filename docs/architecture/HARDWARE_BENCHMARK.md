@@ -149,6 +149,34 @@ Three.js 0.188.0 in Chrome, in a 1792 x 944 window. The scene had 12 rooms, basi
 - The Intel chip slows down when zoomed in because more of the picture is filled. This was already so without the characters.
 - Memory was measured once per version.
 
+## The eight Blender characters
+
+"Before" uses the earlier shared models and "after" everyone's own Blender model. "Zoomed in" is four zoom steps. The method is the same as above.
+
+| Measurement | Before | After |
+|---|---|---|
+| Intel, Low, whole office | 60 FPS, 11.7 ms | 60 FPS, 11.7 ms |
+| Intel, Medium, whole office | 60 FPS, 21.0 ms | 59 FPS, 20.9 ms |
+| Intel, Medium, zoomed in | 36 FPS, 32.7 ms | 36 FPS, 32.2 ms |
+| Intel, High, zoomed in | 24 FPS, 49.0 ms | 23 FPS, 50.3 ms |
+| Radeon, Medium, zoomed in | 60 FPS, 12.0 ms | 60 FPS, 12.5 ms |
+| Radeon, High, zoomed in | 60 FPS, 14.9 ms | 60 FPS, 15.5 ms |
+| Usual draw calls, Medium, whole office | 35 | 35 |
+| Usual triangles, Medium, zoomed in | 380,000 | 461,000 |
+| Textures, Low | 21 MB | 52 MB |
+| Textures, Medium, whole office | 53 MB | 83 MB |
+| Textures, Medium, zoomed in | 53 MB | 114 MB |
+| Textures, High, zoomed in | 120 MB | 181 MB |
+| Everything visible, Intel, Medium | 0.82 s | 0.96 s |
+| Slowest single frame just after zooming in, Intel, Medium | 53 ms | 80 ms |
+| Browser memory for the page | 121 MB | 122 MB |
+| Character files | 2.9 MB | 7.0 MB |
+
+- Speed hardly depends on the characters. Texture memory does. João's pictures are 2048 × 1024 and everyone else's 1024 × 512, which halves the total compared with giving everyone João's size.
+- Results vary between runs. In another run the slowest frame after zooming in at High was 179 ms on the Intel GPU.
+- Texture sizes are calculated from what the page sends to the graphics card. A small texture for the face movements, under 1 MB per person, is not included.
+- Loading times are from a local server.
+
 ## Memory
 
 The 4B model used about 3.1 GB during the 3D test. Swap use grew from about 1.0 GB to 1.9 GB over the session, so 16 GB is workable but not generous. macOS reported no CPU speed limit.
