@@ -88,15 +88,15 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 
 ## Characters
 
-The code is in `apps/frontend/src/office/people`, and the scripts that make the characters are in `scripts/characters`.
+The code is in `apps/frontend/src/office/people`. The models are made in Blender, outside this repository.
 
-- **Sculpting:** each character is described as smooth shapes that blend into each other, such as skull, cheeks, sleeves and locks of hair. The scripts turn them into triangles, remove the ones that matter least, and shade the creases. Body parts, clothes and hairstyles are shared and adjusted per person. This needs no modelling software and gives the same file every time.
-- **One file:** the result is a standard binary glTF file with a detailed and a simple body per character. The simple body is used at Low quality and whenever the view is zoomed out.
-- **Joints:** everyone has the same 17 joints, so later animations can be shared. The arms are sculpted away from the body, and the current stance is only a set of joint rotations.
+- **Own files:** each person has a standard binary glTF file with a detailed and a simple body, and two pictures, for colour and fine relief. The simple body is used at Low quality and whenever the view is zoomed out. The relief is loaded only when a detailed body is first needed.
+- **Fallback:** the earlier, simpler models of all eight are in one shared file, made by the scripts in `scripts/characters`. It is loaded only if someone's own file can't be, and only that person falls back.
+- **Joints:** everyone has the same 24 joints with the same names, so later animations can be shared. They include a jaw, fingers, thumbs and toes. The detailed faces can blink, smile and raise their eyebrows. Nothing uses these yet. The fallback models have only the 17 main joints. The current stance is only a set of joint rotations.
 - **CEO:** `controlledByOwner` is true only for the CEO, who is not in the list of employees. Movement comes in P07.
 - **Shadows:** each character has a soft shadow lying on the floor. All eight are drawn together and can move without redrawing the office's own shadows.
 - **Selection:** by clicking a person or with the buttons under the view, which also work by keyboard and tell screen readers who is selected. An invisible cylinder around each person receives the clicks. Selecting only shows the name, role and department.
-- **Failure:** if the file cannot be loaded, the page says so and the office keeps working.
+- **Failure:** if neither someone's own file nor the fallback can be loaded, everyone else is still shown. If nobody can be loaded, the page says so and the office keeps working.
 
 ## Furniture
 
