@@ -97,8 +97,10 @@ function Entry({ item, current, tooltip }: EntryProps) {
       {...tooltip}
     >
       <Icon name={item.icon} />
-      <span className="nav-label">{item.label}</span>
-      <span className="planned">Planned</span>
+      <span className="nav-label">
+        {item.label}
+        <span className="planned">Planned</span>
+      </span>
     </button>
   );
 }

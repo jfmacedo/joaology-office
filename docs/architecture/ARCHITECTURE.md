@@ -52,7 +52,7 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Team page:** everyone's profile and all rooms as text. It works without WebGL, and the 3D fallback links to it.
 - **3D view on other pages:** it stays loaded but draws nothing, so João keeps his position. A walk to a clicked place waits and then goes on. Held movement keys are forgotten.
 - **Employee directory:** `src/people` groups everyone by the departments of the team data. The search covers names, titles and departments, and ignores accents.
-- **One selection:** the Office page holds who is selected, for the directory, the 3D view and the profile. A click on the floor or on empty space clears it.
+- **One selection:** the Office page holds who is selected, for the directory, the 3D view and the profile. It starts with the CEO, and only the owner changes it afterwards. A click on the floor or on empty space clears it.
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. Today it receives backend changes and 3D failures. It can be replaced by backend events in P13. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14.
@@ -87,6 +87,7 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 | South | 7 m | Café (10), Reception (15), Collaboration (14) |
 
 - Sizes are measured between wall centres. Room doors are 2 m wide and the main entrance is 2.8 m.
+- **Room labels** follow the theme and mark each room with its own colour. They keep the same size at every zoom level, and disappear when the office is too small for them.
 - Walls, posts, floors, entrances and labels are generated from the data, so changing a room needs no new geometry. Rooms that touch share one wall.
 - Only the front wall with the entrance is glass, with sliding glass doors that leave a 1.6 m gap. Side and rear walls are solid, in each room's own colours and finish.
 - **Windows** exist only in the outer walls, never between rooms. Behind them is a flat street picture that the browser draws once. Operations, Development and Lounge Games do not touch the outer wall, so they have none. Cybersecurity and AI Core have none on purpose.

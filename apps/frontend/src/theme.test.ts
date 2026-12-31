@@ -6,7 +6,7 @@ import { DEFAULT_THEME, THEMES, type Theme } from './theme.ts';
 function coloursOf(theme: Theme): Record<string, string> {
   const block = styles.split(`[data-theme='${theme}'] {`)[1]?.split('}')[0];
   return Object.fromEntries(
-    [...(block ?? '').matchAll(/--([\w-]+): (#[\da-f]{6});/g)].map(
+    [...(block ?? '').matchAll(/--([\w-]+): (#[\da-f]{6,8});/g)].map(
       ([, name = '', colour = '']) => [name, colour],
     ),
   );
@@ -59,5 +59,21 @@ describe('themes', () => {
     expect(
       contrast(colours['on-accent'], colours['accent-fill']),
     ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(THEMES)('has readable room labels over anything in %s', (theme) => {
+    const { label = '', text } = coloursOf(theme);
+    const parts = [1, 3, 5, 7].map((at) =>
+      parseInt(label.slice(at, at + 2), 16),
+    );
+    const [r = 0, g = 0, b = 0, alpha = 0] = parts;
+    for (const behind of [0, 255]) {
+      const mixed = [r, g, b].map((value) =>
+        Math.round(value + (behind - value) * (1 - alpha / 255))
+          .toString(16)
+          .padStart(2, '0'),
+      );
+      expect(contrast(text, `#${mixed.join('')}`)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

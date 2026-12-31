@@ -26,7 +26,8 @@ export function RoomLabels({ labelsRef }: LabelsProps) {
   return (
     <div ref={labelsRef} className="room-labels" aria-hidden="true">
       {ROOMS.map((room) => (
-        <span key={room.id} style={{ borderColor: room.accent }}>
+        <span key={room.id}>
+          <i style={{ background: room.accent }} />
           {room.name}
         </span>
       ))}

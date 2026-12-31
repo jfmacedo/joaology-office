@@ -20,6 +20,7 @@
   --focus: #c4b5fd;
   --portrait-top: #6d62a8;
   --portrait-bottom: #3a4160;
+  --label: #151821e0;
 }
 
 [data-theme='light'] {
@@ -41,6 +42,7 @@
   --focus: #5b21b6;
   --portrait-top: #ddd6fe;
   --portrait-bottom: #eef0f8;
+  --label: #ffffffe6;
 }
 
 /* Basics */
@@ -267,8 +269,8 @@ summary {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.125rem;
-  height: 2.125rem;
+  width: 2.375rem;
+  height: 2.375rem;
   border: 2px solid var(--accent);
   border-radius: 50%;
   background: var(--control);
@@ -301,7 +303,7 @@ button[aria-disabled='true'] {
 }
 
 .sidebar[data-expanded='true'] {
-  width: 14.25rem;
+  width: 11.875rem;
 }
 
 .sidebar ul {
@@ -319,10 +321,11 @@ button[aria-disabled='true'] {
 
 .nav-item {
   display: flex;
-  gap: 0.7rem;
+  gap: 0.6rem;
   align-items: center;
   width: 100%;
-  padding: 0.55rem 0.65rem;
+  min-height: 2.6rem;
+  padding: 0.2rem 0.65rem;
   border: 1px solid transparent;
   border-radius: 0.625rem;
   color: var(--text);
@@ -344,11 +347,13 @@ button[aria-disabled='true'] {
 }
 
 .planned {
-  margin-left: auto;
+  display: block;
+  color: var(--text-secondary);
   font-size: 0.6875rem;
+  line-height: 1.1;
 }
 
-.sidebar[data-expanded='false'] :is(.nav-label, .planned) {
+.sidebar[data-expanded='false'] .nav-label {
   display: none;
 }
 
@@ -483,27 +488,42 @@ td {
   grid-area: indicators;
   grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
   gap: 0.25rem 0;
-  padding: 0.35rem 0.25rem;
+  padding: 0.3rem 0.25rem;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   background: var(--panel);
 }
 
 .indicators > div {
-  display: flex;
-  gap: 0.4rem;
-  align-items: baseline;
-  justify-content: center;
+  position: relative;
+  justify-self: center;
+  padding-left: 1.5rem;
+  line-height: 1.2;
   white-space: nowrap;
+}
+
+.indicators .icon {
+  position: absolute;
+  top: calc(50% - 0.5625rem);
+  left: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--accent);
 }
 
 .indicators dt {
   color: var(--text-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.6875rem;
 }
 
 .indicators dd {
+  font-size: 0.9375rem;
   font-weight: 700;
+}
+
+/* Quieter, so that known values stand out. */
+.indicators [data-unavailable] :is(.icon, dd) {
+  color: var(--text-secondary);
 }
 
 .viewport {
@@ -1121,8 +1141,8 @@ time {
 }
 
 .portrait[data-size='small'] {
-  width: 2.375rem;
-  height: 2.375rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
 }
 
@@ -1288,9 +1308,13 @@ time {
   display: block;
 }
 
-/* Labels over the 3D view look the same in every theme, like the office. */
+/* Room labels follow the theme. Names look the same in every theme. */
 
-.room-labels,
+.room-labels {
+  color: var(--text);
+  pointer-events: none;
+}
+
 .name-tags,
 .walk-notice {
   color: #2b2622;
@@ -1301,14 +1325,25 @@ time {
   position: absolute;
   top: 0;
   left: 0;
-  padding: 0.1rem 0.5rem;
-  border: 2px solid;
-  border-radius: 1rem;
-  background: #fffdf9e6;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: normal;
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--label);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.3;
   white-space: nowrap;
+}
+
+/* The room's own colour. The outline keeps dark ones visible on dark labels. */
+.room-labels i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--text-secondary);
 }
 
 .name-tags > span {

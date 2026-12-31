@@ -1,6 +1,6 @@
 # Interface direction
 
-**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. P09 A1, A2 and B are built. This document does not bring any roadmap item forward.
+**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. P09 A1, A2 and B are built, followed by a visual polish. This document does not bring any roadmap item forward.
 **Source:** the owner's dark interface mockup and P09 brief. The picture is not in this repository.
 
 ## Aim
@@ -67,13 +67,13 @@ Shapes are rounded, with thin borders, outlined icons and restrained shadows. Av
 
 ## Optional refinements
 
-The owner recorded these on 30 December 2026 for a later visual review. None of them is built or scheduled.
+The owner recorded these on 30 December 2026 and requested them as a final polish after P09 was merged. All are built.
 
-- Slightly narrower main navigation sidebar.
-- Improved portrait lighting.
+- Slightly narrower main navigation sidebar: 190 pixels when expanded.
+- Improved portrait lighting, with closer framing and higher resolution.
 - João selected by default when the application starts.
 - Compact icons for the company performance indicators.
-- More discreet department labels in the 3D office.
+- More discreet department labels in the 3D office, which follow the theme.
 
 ## Delivery
 
