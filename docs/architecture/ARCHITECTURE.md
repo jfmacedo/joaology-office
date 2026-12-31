@@ -47,7 +47,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 
 The approved look and the delivery of each part are in the [interface direction](../design/INTERFACE_DIRECTION.md). The frame is in `apps/frontend/src/app` and the pages in `apps/frontend/src/pages`.
 
-- **Pages:** Office View, Team and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
+- **Pages:** Office View, Task Manager, Team and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
 - **Planned entries** in the navigation, and the search field are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
 - **Team page:** everyone's profile and all rooms as text. It works without WebGL, and the 3D fallback links to it.
 - **3D view on other pages:** it stays loaded but draws nothing, so João keeps his position. A walk to a clicked place waits and then goes on. Held movement keys are forgotten.
@@ -63,6 +63,9 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Indicators:** only the team size is real. Everything else shows an em dash until the backend can report it.
 - **Backend status:** checked 10 seconds after each answer. No answer within 5 seconds counts as unavailable.
 - **Themes:** the colours are variables in `styles.css`, and tests check their contrast. The theme also sets the empty space around the 3D office, never the office itself. The choice is not saved until P10 B.
+- **Languages:** English (`en-GB`, the default) and Brazilian Portuguese (`pt-BR`), without a library. Interface texts are in `src/i18n/en-GB.ts` and `pt-BR.ts`. A missing key fails the type check, and tests find empty or untranslated texts. Components read them with `useI18n`, which also formats numbers, dates and times.
+- **Translated team and rooms:** the English originals stay in the team data and the floor plan. `src/i18n/pt-BR.content.ts` translates them by their stable IDs, and anything without a translation keeps its original text. Names and the brand are never translated.
+- **Changing the language** needs no reload and keeps the 3D view. Events are stored as codes, so older entries change too. Screens and boards painted inside the 3D office stay in English, as the owner decided on 30 December 2026.
 - **Keyboard:** opening a page moves the focus to it. When the sidebar shows only icons, their names appear on hover and on focus, and Escape hides them.
 
 ## 3D view
@@ -177,7 +180,7 @@ The numbers are in the [hardware benchmark](HARDWARE_BENCHMARK.md#office-renderi
 | Medium (default) | Up to 1.5 | 2048 px | Approved look |
 | High | Up to 2 | 4096 px | Approved look, sharper signs |
 
-The chosen level is saved in the browser's local storage. It is the only thing stored there, and it contains no personal data.
+The chosen level is saved in the browser's local storage. Only this and the language are stored there, through `config/storage.ts`, and neither contains personal data.
 
 ## Trust boundaries
 

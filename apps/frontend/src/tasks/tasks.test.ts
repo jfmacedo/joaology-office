@@ -2,14 +2,17 @@ import { INITIAL_TEAM } from '@office/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { enGB } from '../i18n/en-GB.ts';
 import { arrangeTasks, COLUMNS, TASK_STATES } from './board.ts';
-import { DEMO_TASKS } from './demoTasks.ts';
+import { demoTasks } from './demoTasks.ts';
 import { TaskBoard } from './TaskBoard.tsx';
+
+const DEMO_TASKS = demoTasks(enGB);
 
 describe('board', () => {
   it('has exactly one column for every task state', () => {
     const states = COLUMNS.flatMap(({ states }) => states);
-    expect(states.toSorted()).toEqual(Object.keys(TASK_STATES).toSorted());
+    expect(states.toSorted()).toEqual(TASK_STATES.toSorted());
   });
 
   it('shows only completed tasks as completed', () => {
@@ -40,7 +43,8 @@ describe('board', () => {
     const markup = renderToStaticMarkup(
       createElement(TaskBoard, { tasks: [], demo: false }),
     );
-    for (const { title, empty } of COLUMNS) {
+    for (const { id } of COLUMNS) {
+      const { title, empty } = enGB.tasks.columns[id];
       expect(markup).toContain(title);
       expect(markup).toContain(empty);
     }
@@ -59,7 +63,7 @@ describe('demo tasks', () => {
 
   it('cover every state and belong to real employees, never to the CEO', () => {
     expect(new Set(DEMO_TASKS.map(({ state }) => state)).size).toBe(
-      Object.keys(TASK_STATES).length,
+      TASK_STATES.length,
     );
     const employees = INITIAL_TEAM.employees.map(({ id }) => id);
     for (const { assigneeId } of DEMO_TASKS) {

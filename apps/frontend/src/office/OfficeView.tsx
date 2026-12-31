@@ -12,6 +12,7 @@ import { hrefOf } from '../app/navigation.ts';
 import { eventStore } from '../events/eventStore.ts';
 import { useFullscreen } from '../hooks/useFullscreen.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
+import { useI18n } from '../i18n/I18n.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import {
@@ -34,6 +35,7 @@ type Canvas3D = (typeof import('./OfficeCanvas.tsx'))['default'];
  * React's own Suspense would show the loading text for at least 300 ms.
  */
 function OfficeCanvas(props: ComponentProps<Canvas3D>) {
+  const { t } = useI18n();
   const { onFailure } = props;
   const [Loaded, setLoaded] = useState<Canvas3D | null>(null);
   useEffect(() => {
@@ -50,7 +52,7 @@ function OfficeCanvas(props: ComponentProps<Canvas3D>) {
       active = false;
     };
   }, [onFailure]);
-  return Loaded ? <Loaded {...props} /> : <p>Loading 3D view…</p>;
+  return Loaded ? <Loaded {...props} /> : <p>{t.view.loading}</p>;
 }
 
 interface OfficeViewProps {
@@ -73,6 +75,7 @@ export const OfficeView = memo(function OfficeView({
   focusMode,
   onFocusModeChange,
 }: OfficeViewProps) {
+  const { t } = useI18n();
   const [available, setAvailable] = useState(() => isWebGLAvailable());
   useEffect(() => {
     if (!available) eventStore.reportViewFailure();
@@ -140,11 +143,10 @@ export const OfficeView = memo(function OfficeView({
   if (!available) {
     return (
       <section className="office-fallback" role="alert">
-        <h2>3D view unavailable</h2>
+        <h2>{t.view.unavailable}</h2>
         <p>
-          Your browser could not start or keep running WebGL 2. The rest of the
-          page still works, and the <a href={hrefOf('team')}>Team page</a> lists
-          everyone and every room.
+          {t.view.unavailableHelp}{' '}
+          <a href={hrefOf('team')}>{t.view.teamLink}</a> {t.view.teamLinkHelp}
         </p>
         <button
           type="button"
@@ -152,7 +154,7 @@ export const OfficeView = memo(function OfficeView({
             setAvailable(isWebGLAvailable());
           }}
         >
-          Try again
+          {t.view.tryAgain}
         </button>
       </section>
     );
@@ -168,15 +170,11 @@ export const OfficeView = memo(function OfficeView({
   };
 
   return (
-    <section
-      ref={viewportRef}
-      className="viewport"
-      aria-label="3D office preview"
-    >
+    <section ref={viewportRef} className="viewport" aria-label={t.view.label}>
       <div
         className="office-canvas"
         role="application"
-        aria-label="3D view"
+        aria-label={t.view.canvas}
         aria-describedby="view-help"
         tabIndex={0}
         onKeyDown={handleKeyDown}
@@ -205,16 +203,12 @@ export const OfficeView = memo(function OfficeView({
           />
         </ErrorBoundary>
         <div className="walk-notice" role="status">
-          {unreachable && (
-            <span>
-              João can&apos;t walk there. Click a free place on the floor.
-            </span>
-          )}
+          {unreachable && <span>{t.view.unreachable}</span>}
         </div>
       </div>
       {charactersFailed && (
         <p className="viewport-alert" role="alert">
-          The characters could not be loaded. Reload the page to try again.
+          {t.view.charactersFailed}
         </p>
       )}
       {focusMode && (
@@ -226,7 +220,7 @@ export const OfficeView = memo(function OfficeView({
           }}
         >
           <Icon name="close" />
-          Exit Focus Mode (Esc)
+          {t.view.exitFocusMode}
         </button>
       )}
       <ViewportToolbar

@@ -15,8 +15,8 @@ function newStore() {
   return createEventStore(() => ++time);
 }
 
-const texts = (list: readonly { text: string }[]) =>
-  list.map(({ text }) => text);
+const eventsOf = (list: readonly { event: string }[]) =>
+  list.map(({ event }) => event);
 
 describe('activity', () => {
   it('records only changes of the backend, newest first', () => {
@@ -30,10 +30,10 @@ describe('activity', () => {
     ] as const) {
       store.reportBackend(state);
     }
-    expect(texts(store.getState().activity)).toEqual([
-      'Backend connection restored',
-      'Backend connection lost',
-      'Backend connected',
+    expect(eventsOf(store.getState().activity)).toEqual([
+      'backend-restored',
+      'backend-lost',
+      'backend-connected',
     ]);
   });
 
@@ -51,11 +51,13 @@ describe('activity', () => {
   it('drops the oldest entries', () => {
     const store = newStore();
     for (let index = 0; index < MAX_ACTIVITY + 5; index++) {
-      store.record({ kind: 'system', level: 'info', text: String(index) });
+      // Two kinds in turn, because the same event in a row is joined.
+      const kind = index % 2 ? 'task' : 'system';
+      store.record({ kind, level: 'info', event: 'backend-connected' });
     }
     const { activity } = store.getState();
     expect(activity).toHaveLength(MAX_ACTIVITY);
-    expect(activity[0]?.text).toBe(String(MAX_ACTIVITY + 4));
+    expect(activity[0]?.id).toBe(MAX_ACTIVITY + 5);
   });
 
   it('filters by kind, and errors of every kind', () => {
@@ -64,7 +66,7 @@ describe('activity', () => {
       at: id,
       kind: 'system' as const,
       level: 'info' as const,
-      text: '',
+      event: 'backend-connected' as const,
       count: 1,
       ...change,
     });
@@ -134,7 +136,7 @@ describe('notifications', () => {
   it('limits how many are kept', () => {
     const store = newStore();
     for (let index = 0; index < MAX_NOTICES + 5; index++) {
-      store.notify({ key: String(index), level: 'info', text: '' });
+      store.notify({ key: String(index), level: 'info', event: 'demo-failed' });
     }
     expect(store.getState().notices).toHaveLength(MAX_NOTICES);
   });

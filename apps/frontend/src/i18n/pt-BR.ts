@@ -1,0 +1,340 @@
+import type { Messages } from './en-GB.ts';
+
+export const ptBR: Messages = {
+  you: 'você',
+  planned: 'Planejado',
+  notAvailable: 'Ainda não disponível',
+  demo: 'Demo',
+  skipToContent: 'Ir para o conteúdo',
+
+  navigation: {
+    label: 'Principal',
+    office: 'Escritório',
+    dashboard: 'Painel do CEO',
+    team: 'Equipe',
+    tasks: 'Tarefas',
+    conversations: 'Conversas',
+    meetings: 'Reuniões',
+    calendar: 'Calendário',
+    recruitment: 'Recrutamento',
+    files: 'Arquivos',
+    reports: 'Relatórios',
+    build: 'Construção',
+    settings: 'Configurações',
+    collapse: 'Recolher',
+    collapseSidebar: 'Recolher barra lateral',
+    expandSidebar: 'Expandir barra lateral',
+  },
+
+  topBar: {
+    search: 'Pesquisa, planejada',
+    searchHint: 'Pesquisar pessoas, tarefas e arquivos (planejado)',
+  },
+
+  backend: {
+    checking: 'Verificando backend…',
+    connected: 'Backend conectado',
+    unavailable: 'Backend indisponível',
+  },
+
+  indicators: {
+    label: 'Visão geral da empresa',
+    team: 'Equipe',
+    teamSize: (employees) => `${employees} funcionários e o CEO`,
+    activeAgents: 'Agentes ativos',
+    working: 'Trabalhando',
+    available: 'Disponíveis',
+    inProgress: 'Em andamento',
+    completed: 'Concluídas',
+    approvals: 'Aprovações',
+    aiUsage: 'Uso de IA',
+    system: 'Sistema',
+    costs: 'Custos',
+  },
+
+  panels: {
+    resize: 'Arraste para redimensionar. Clique duas vezes para restaurar.',
+    directory: {
+      title: 'Funcionários',
+      collapse: 'Recolher funcionários',
+      expand: 'Expandir funcionários',
+      size: 'Largura de funcionários',
+    },
+    profile: {
+      title: 'Perfil do funcionário',
+      collapse: 'Recolher perfil do funcionário',
+      expand: 'Expandir perfil do funcionário',
+      size: 'Largura do perfil do funcionário',
+    },
+    activity: {
+      title: 'Atividade',
+      collapse: 'Recolher atividade',
+      expand: 'Expandir atividade',
+      size: 'Altura da atividade',
+    },
+  },
+
+  people: {
+    leadership: 'Liderança',
+    search: 'Pesquisar funcionários',
+    searchHint: 'Pesquisar pessoas…',
+    found: (count) => `Resultados: ${count}`,
+    nobodyFound: 'Nenhum resultado para esta pesquisa.',
+    selected: (name, role) => `Seleção: ${name}, ${role}`,
+  },
+
+  profile: {
+    empty: 'Selecione alguém na lista ou no escritório para ver o perfil.',
+    ceoHelp:
+      'Você controla este personagem: clique no chão ou use W, A, S, D ou as setas do teclado na visualização 3D.',
+    responsibilities: 'Responsabilidades',
+    aiActivity: 'Atividade de IA',
+    aiNotConnected: 'A IA ainda não está conectada.',
+    availability: 'Disponibilidade',
+    currentActivity: 'Atividade atual',
+    currentTasks: 'Tarefas atuais',
+    recentActivity: 'Atividade recente',
+    aiModel: 'Modelo de IA',
+    actions: 'Ações',
+    startConversation: 'Iniciar conversa',
+    assignTask: 'Atribuir tarefa',
+    taskHistory: 'Histórico de tarefas',
+    scheduleMeeting: 'Agendar reunião',
+    locate: 'Localizar funcionário',
+    performance: 'Desempenho',
+  },
+
+  team: {
+    note: 'Somente perfis. Os recursos de IA e a disponibilidade em tempo real ainda não foram implementados.',
+    rooms: 'Salas',
+    room: 'Sala',
+    usedBy: 'Usada por',
+    size: 'Tamanho',
+    workstations: 'Estações de trabalho planejadas',
+    system: 'Sistema',
+    everyone: 'Todos',
+  },
+
+  settings: {
+    language: 'Idioma',
+    languageHelp: 'Sua escolha fica salva neste navegador.',
+    appearance: 'Aparência',
+    dark: 'Escuro',
+    light: 'Claro',
+    themeHelp:
+      'O tema volta para Escuro quando a página é recarregada. Salvar as preferências está planejado.',
+    viewHelp:
+      'A qualidade gráfica e as opções de movimento estão na visualização 3D, em Opções de visualização.',
+  },
+
+  view: {
+    label: 'Prévia do escritório em 3D',
+    canvas: 'Visualização 3D',
+    loading: 'Carregando a visualização 3D…',
+    unreachable:
+      'João não consegue chegar até lá. Clique em um lugar livre no chão.',
+    charactersFailed:
+      'Não foi possível carregar os personagens. Recarregue a página para tentar novamente.',
+    exitFocusMode: 'Sair do modo foco (Esc)',
+    unavailable: 'Visualização 3D indisponível',
+    unavailableHelp:
+      'Seu navegador não conseguiu iniciar ou manter o WebGL 2. O restante da página continua funcionando, e a',
+    teamLink: 'página da equipe',
+    teamLinkHelp: 'lista todas as pessoas e salas.',
+    tryAgain: 'Tentar novamente',
+  },
+
+  toolbar: {
+    label: 'Controles de visualização',
+    rotateLeft: 'Girar à esquerda',
+    rotateRight: 'Girar à direita',
+    pan: 'Mover',
+    panUp: 'Mover para cima',
+    panLeft: 'Mover para a esquerda',
+    panRight: 'Mover para a direita',
+    panDown: 'Mover para baixo',
+    zoomOut: 'Afastar',
+    zoomIn: 'Aproximar',
+    reset: 'Restaurar visualização',
+    names: 'Nomes dos funcionários',
+    guides: 'Guias de navegação',
+    options: 'Opções de visualização',
+    quality: 'Qualidade gráfica',
+    idleMovement: 'Movimento em repouso',
+    demo: 'Demonstração de animação',
+    demoHelp: (employees) =>
+      `A demonstração mostra um movimento em todos os ${employees} funcionários. É só uma prévia: ninguém está trabalhando nem conversando.`,
+    help: 'Controles e ajuda',
+    fullscreen: 'Tela cheia',
+    noFullscreen: 'Tela cheia (não disponível neste navegador)',
+    focusMode: 'Modo foco',
+  },
+
+  quality: { low: 'Baixa', medium: 'Média', high: 'Alta' },
+
+  animations: {
+    idle: 'Desligada (em pé)',
+    walking: 'Caminhando no lugar',
+    sitting: 'Sentar',
+    typing: 'Digitar',
+    talking: 'Conversa',
+  },
+
+  help: {
+    move: 'Mover João:',
+    moveText:
+      'clique em um lugar livre no chão. Pelo teclado, clique na visualização 3D ou chegue a ela com Tab e mantenha pressionadas as teclas W, A, S, D ou as setas. Para cima é sempre para longe de você, seja qual for a rotação da visualização. João desvia de paredes, móveis e pessoas.',
+    camera: 'Câmera, pelo teclado:',
+    cameraText:
+      'Shift + setas para mover, Q e E para girar, mais e menos para o zoom e Home para restaurar.',
+    mouse: 'Mouse:',
+    mouseText:
+      'arraste para mover a câmera, arraste com o botão direito para girar, use a roda para o zoom e clique em uma pessoa para selecioná-la.',
+  },
+
+  activity: {
+    filter: 'Filtrar atividade',
+    list: 'Lista de atividades',
+    noAgents: 'Ainda não há atividade de agentes. A IA não está conectada.',
+    filters: {
+      all: 'Tudo',
+      tasks: 'Tarefas',
+      conversations: 'Conversas',
+      meetings: 'Reuniões',
+      approvals: 'Aprovações',
+      system: 'Sistema',
+      errors: 'Erros',
+    },
+    empty: {
+      all: 'Nada aconteceu ainda',
+      tasks: 'Ainda não há atividade de tarefas',
+      conversations: 'Ainda não há conversas',
+      meetings: 'Ainda não há reuniões',
+      approvals: 'Ainda não há pedidos de aprovação',
+      system: 'Ainda não há eventos do sistema',
+      errors: 'Nenhum erro',
+    },
+    kinds: {
+      task: 'Tarefa',
+      conversation: 'Conversa',
+      meeting: 'Reunião',
+      approval: 'Aprovação',
+      system: 'Sistema',
+    },
+    levels: {
+      info: 'Informação',
+      success: 'Sucesso',
+      warning: 'Aviso',
+      error: 'Erro',
+    },
+    times: (count) => `${count} vezes`,
+  },
+
+  events: {
+    'backend-connected': 'Backend conectado',
+    'backend-unavailable': 'Backend indisponível',
+    'backend-lost': 'Conexão com o backend perdida',
+    'backend-restored': 'Conexão com o backend restabelecida',
+    'view-unavailable': 'Visualização 3D indisponível',
+    'characters-unavailable': 'Não foi possível carregar os personagens',
+    'demo-approval': 'Um funcionário pede sua aprovação.',
+    'demo-completed': 'Uma tarefa foi concluída.',
+    'demo-failed': 'Uma tarefa falhou.',
+  },
+
+  notifications: {
+    title: 'Notificações',
+    unread: (count) => `Notificações, não lidas: ${count}`,
+    markAllRead: 'Marcar todas como lidas',
+    markRead: 'Marcar como lida',
+    read: 'Lida',
+    clear: 'Limpar',
+    empty:
+      'Nenhuma notificação. Problemas com o backend ou com a visualização 3D aparecerão aqui.',
+    showExamples: 'Mostrar exemplos',
+    examplesHelp: 'Três avisos de demonstração.',
+  },
+
+  tasks: {
+    demoTitle: 'Dados de demonstração.',
+    demoText:
+      'Estas tarefas são inventadas. Ninguém está trabalhando nelas, e elas não são contadas em nenhum outro lugar.',
+    noneTitle: 'Ainda não há tarefas.',
+    noneText: 'Criar e executar tarefas reais está planejado.',
+    showDemo: 'Mostrar tarefas de demonstração',
+    employee: 'Funcionário',
+    everyone: 'Todos',
+    create: 'Nova tarefa (planejado)',
+    count: 'tarefas',
+    demoCount: 'tarefas de demonstração',
+    columns: {
+      planned: { title: 'A fazer', empty: 'Nada a fazer' },
+      running: { title: 'Em andamento', empty: 'Nada em andamento' },
+      waiting: { title: 'Aguardando', empty: 'Nada aguardando' },
+      completed: { title: 'Concluídas', empty: 'Nada concluído' },
+      stopped: {
+        title: 'Com falha ou canceladas',
+        empty: 'Nada com falha ou cancelado',
+      },
+    },
+    states: {
+      draft: 'Rascunho',
+      queued: 'Na fila',
+      running: 'Em execução',
+      waiting_dependency: 'Aguardando outra tarefa',
+      waiting_input: 'Aguardando informações',
+      awaiting_approval: 'Aguardando sua aprovação',
+      completed: 'Concluída',
+      failed: 'Com falha',
+      cancelled: 'Cancelada',
+    },
+    priorities: {
+      high: 'Prioridade alta',
+      medium: 'Prioridade média',
+      low: 'Prioridade baixa',
+    },
+  },
+
+  demoTasks: {
+    'demo-1': {
+      title: 'Planejar a semana',
+      description: 'Reunir os assuntos em aberto e sugerir uma ordem.',
+    },
+    'demo-2': {
+      title: 'Organizar despesas de exemplo',
+      description: 'Agrupar as linhas de um arquivo CSV inventado.',
+    },
+    'demo-3': {
+      title: 'Praticar saudações em tcheco',
+      description: 'Preparar uma lista curta de vocabulário.',
+    },
+    'demo-4': {
+      title: 'Comparar métodos de anotação',
+      description: 'Examinar três métodos e seus limites.',
+    },
+    'demo-5': {
+      title: 'Criar um quiz de revisão',
+      description: 'Precisa primeiro da comparação dos métodos de anotação.',
+    },
+    'demo-6': {
+      title: 'Revisar uma configuração de exemplo',
+      description: 'Precisa saber qual arquivo de exemplo usar.',
+    },
+    'demo-7': {
+      title: 'Renomear um projeto de exemplo',
+      description: 'Alteraria arquivos, por isso precisa da sua aprovação.',
+    },
+    'demo-8': {
+      title: 'Esboçar uma lista de bagagem',
+      description: 'Mostra uma tarefa concluída. Não há resultado real.',
+    },
+    'demo-9': {
+      title: 'Executar testes de exemplo',
+      description: 'Mostra uma tarefa com falha. Nada foi executado.',
+    },
+    'demo-10': {
+      title: 'Traduzir um cardápio de exemplo',
+      description: 'Mostra uma tarefa cancelada por você.',
+    },
+  },
+};

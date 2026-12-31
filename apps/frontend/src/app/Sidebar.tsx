@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../i18n/I18n.ts';
 import { Icon } from './Icon.tsx';
 import {
   hrefOf,
@@ -20,15 +21,18 @@ export function Sidebar({
   page,
   startExpanded = window.innerWidth >= EXPANDED_FROM,
 }: SidebarProps) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(startExpanded);
   const { tooltip, propsFor, hide } = useTooltip('right');
   /** Labels are hidden when collapsed, so they appear beside the icon. */
   const tooltipFor = (text: string) => (expanded ? {} : propsFor(text));
-  const toggleLabel = expanded ? 'Collapse sidebar' : 'Expand sidebar';
+  const toggleLabel = expanded
+    ? t.navigation.collapseSidebar
+    : t.navigation.expandSidebar;
   return (
     <nav
       className="sidebar"
-      aria-label="Main"
+      aria-label={t.navigation.label}
       data-expanded={expanded}
       onKeyDown={({ key }) => {
         if (key === 'Escape') hide();
@@ -36,12 +40,14 @@ export function Sidebar({
     >
       <ul onScroll={hide}>
         {NAVIGATION.map((item) => (
-          <li key={item.label}>
+          <li key={item.id}>
             <Entry
               item={item}
-              current={'page' in item && item.page === page}
+              current={item.id === page}
               tooltip={tooltipFor(
-                'planned' in item ? `${item.label} (planned)` : item.label,
+                item.planned
+                  ? `${t.navigation[item.id]} (${t.planned.toLowerCase()})`
+                  : t.navigation[item.id],
               )}
             />
           </li>
@@ -59,7 +65,7 @@ export function Sidebar({
         }}
       >
         <Icon name={expanded ? 'chevrons-left' : 'chevrons-right'} />
-        <span className="nav-label">Collapse</span>
+        <span className="nav-label">{t.navigation.collapse}</span>
       </button>
       {tooltip}
     </nav>
@@ -73,17 +79,19 @@ interface EntryProps {
 }
 
 function Entry({ item, current, tooltip }: EntryProps) {
-  if ('page' in item) {
+  const { t } = useI18n();
+  const label = t.navigation[item.id];
+  if (!item.planned) {
     return (
       <a
         className="nav-item"
-        href={hrefOf(item.page)}
-        aria-label={item.label}
+        href={hrefOf(item.id)}
+        aria-label={label}
         aria-current={current ? 'page' : undefined}
         {...tooltip}
       >
         <Icon name={item.icon} />
-        <span className="nav-label">{item.label}</span>
+        <span className="nav-label">{label}</span>
       </a>
     );
   }
@@ -93,13 +101,13 @@ function Entry({ item, current, tooltip }: EntryProps) {
       type="button"
       className="nav-item"
       aria-disabled="true"
-      aria-label={`${item.label}, planned`}
+      aria-label={`${label}, ${t.planned.toLowerCase()}`}
       {...tooltip}
     >
       <Icon name={item.icon} />
       <span className="nav-label">
-        {item.label}
-        <span className="planned">Planned</span>
+        {label}
+        <span className="planned">{t.planned}</span>
       </span>
     </button>
   );

@@ -10,13 +10,15 @@ import { findPerson, groupTeam, GROUPS, searchGroups } from './roster.ts';
 
 const escaped = (text: string) => text.replaceAll('&', '&amp;');
 const names = (query: string) =>
-  searchGroups(GROUPS, query).flatMap(({ people }) =>
+  searchGroups(GROUPS['en-GB'], query).flatMap(({ people }) =>
     people.map(({ name }) => name),
   );
 
 describe('roster', () => {
   it('has the same people as the 3D office', () => {
-    const ids = GROUPS.flatMap(({ people }) => people.map(({ id }) => id));
+    const ids = GROUPS['en-GB'].flatMap(({ people }) =>
+      people.map(({ id }) => id),
+    );
     expect(ids).toHaveLength(8);
     expect(ids.toSorted()).toEqual(
       AVATARS.map(({ personId }) => personId).toSorted(),
@@ -25,7 +27,7 @@ describe('roster', () => {
 
   it('groups by the departments of the team data', () => {
     for (const { id, displayName, departmentId } of INITIAL_TEAM.employees) {
-      const group = GROUPS.find(({ people }) =>
+      const group = GROUPS['en-GB'].find(({ people }) =>
         people.some((person) => person.id === id),
       );
       expect(group?.id, displayName).toBe(departmentId);
@@ -34,10 +36,8 @@ describe('roster', () => {
 
   it('leaves out inactive people and empty departments', () => {
     const [first, ...others] = INITIAL_TEAM.employees;
-    const groups = groupTeam({
-      ...INITIAL_TEAM,
-      employees: [{ ...first!, active: false }, ...others],
-    });
+    const employees = [{ ...first!, active: false }, ...others];
+    const groups = groupTeam({ ...INITIAL_TEAM, employees }, 'Leadership');
     expect(groups.map(({ id }) => id)).not.toContain(first!.departmentId);
   });
 
@@ -64,6 +64,16 @@ describe('search', () => {
     expect(names('ANALYST')).toEqual(['Will', 'Paul']);
     expect(names('cultural')).toEqual(['Charlotte']);
     expect(names('research paul')).toEqual(['Paul']);
+  });
+
+  it('searches the titles and departments of the shown language', () => {
+    const found = (query: string) =>
+      searchGroups(GROUPS['pt-BR'], query).flatMap(({ people }) =>
+        people.map(({ name }) => name),
+      );
+    expect(found('financas')).toEqual(['Will']);
+    expect(found('finance')).toEqual([]);
+    expect(found('joao')).toEqual(['João Macedo']);
   });
 });
 
@@ -93,7 +103,7 @@ describe('profile', () => {
     'shows the approved profile of $displayName and nothing invented',
     ({ id, displayName, role, departmentId, responsibilities }) => {
       const markup = render(id);
-      expect(findPerson(id)?.name).toBe(displayName);
+      expect(findPerson(id, 'en-GB')?.name).toBe(displayName);
       const department = INITIAL_TEAM.departments.find(
         (one) => one.id === departmentId,
       )!.name;

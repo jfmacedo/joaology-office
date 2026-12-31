@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { hrefOf, NAVIGATION, PAGE_TITLES, pageFromHash } from './navigation.ts';
+import { hrefOf, NAVIGATION, pageFromHash, PAGES } from './navigation.ts';
 
 describe('navigation', () => {
   it('opens each existing page by its address', () => {
-    for (const page of ['office', 'tasks', 'team', 'settings'] as const) {
+    for (const page of PAGES) {
       expect(pageFromHash(hrefOf(page))).toBe(page);
     }
   });
@@ -22,8 +22,8 @@ describe('navigation', () => {
 
   it('links every existing page once', () => {
     const linked = NAVIGATION.flatMap((item) =>
-      'page' in item ? [item.page] : [],
+      item.planned ? [] : [item.id],
     );
-    expect(linked.toSorted()).toEqual(Object.keys(PAGE_TITLES).toSorted());
+    expect(linked.toSorted()).toEqual(PAGES.toSorted());
   });
 });

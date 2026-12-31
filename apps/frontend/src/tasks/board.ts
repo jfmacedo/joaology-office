@@ -1,17 +1,17 @@
-/** The states of the specification, section 8. */
-export const TASK_STATES = {
-  draft: 'Draft',
-  queued: 'Queued',
-  running: 'Running',
-  waiting_dependency: 'Waiting for another task',
-  waiting_input: 'Waiting for information',
-  awaiting_approval: 'Awaiting your approval',
-  completed: 'Completed',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-} as const;
+/** The states of the specification, section 8. Their names are translated. */
+export const TASK_STATES = [
+  'draft',
+  'queued',
+  'running',
+  'waiting_dependency',
+  'waiting_input',
+  'awaiting_approval',
+  'completed',
+  'failed',
+  'cancelled',
+] as const;
 
-export type TaskState = keyof typeof TASK_STATES;
+export type TaskState = (typeof TASK_STATES)[number];
 
 export const PRIORITIES = ['high', 'medium', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];
@@ -26,44 +26,31 @@ export interface Task {
 }
 
 export interface Column {
-  id: string;
-  title: string;
+  id: 'planned' | 'running' | 'waiting' | 'completed' | 'stopped';
   states: readonly TaskState[];
-  /** Shown when the column has no tasks. */
-  empty: string;
 }
 
 /** Failed work has its own column, so it never looks completed. */
 export const COLUMNS: readonly Column[] = [
   {
     id: 'planned',
-    title: 'To do',
     states: ['draft', 'queued'],
-    empty: 'Nothing to do',
   },
   {
     id: 'running',
-    title: 'In progress',
     states: ['running'],
-    empty: 'Nothing in progress',
   },
   {
     id: 'waiting',
-    title: 'Waiting',
     states: ['waiting_dependency', 'waiting_input', 'awaiting_approval'],
-    empty: 'Nothing is waiting',
   },
   {
     id: 'completed',
-    title: 'Completed',
     states: ['completed'],
-    empty: 'Nothing completed',
   },
   {
     id: 'stopped',
-    title: 'Failed or cancelled',
     states: ['failed', 'cancelled'],
-    empty: 'Nothing failed or cancelled',
   },
 ];
 

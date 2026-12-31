@@ -1,14 +1,15 @@
 import { useState } from 'react';
+import { useI18n } from '../i18n/I18n.ts';
 import { GROUPS } from '../people/roster.ts';
-import { DEMO_TASKS } from '../tasks/demoTasks.ts';
+import { demoTasks } from '../tasks/demoTasks.ts';
 import { TaskBoard } from '../tasks/TaskBoard.tsx';
-
-const EMPLOYEES = GROUPS.flatMap(({ people }) => people).filter(
-  ({ isCeo }) => !isCeo,
-);
 
 /** The board with examples, until real tasks exist (P14). */
 export function TasksPage() {
+  const { t, locale } = useI18n();
+  const employees = GROUPS[locale]
+    .flatMap(({ people }) => people)
+    .filter(({ isCeo }) => !isCeo);
   const [demo, setDemo] = useState(true);
   const [assigneeId, setAssigneeId] = useState('');
   return (
@@ -16,13 +17,11 @@ export function TasksPage() {
       <div className="demo-notice" role="note">
         {demo ? (
           <p>
-            <strong>Demo data.</strong> These tasks are invented. Nobody is
-            working on them, and they are not counted anywhere else.
+            <strong>{t.tasks.demoTitle}</strong> {t.tasks.demoText}
           </p>
         ) : (
           <p>
-            <strong>No tasks yet.</strong> Creating and running real tasks is
-            planned.
+            <strong>{t.tasks.noneTitle}</strong> {t.tasks.noneText}
           </p>
         )}
       </div>
@@ -35,18 +34,18 @@ export function TasksPage() {
               setDemo(target.checked);
             }}
           />
-          Show demo tasks
+          {t.tasks.showDemo}
         </label>
         <label>
-          Employee
+          {t.tasks.employee}
           <select
             value={assigneeId}
             onChange={({ target }) => {
               setAssigneeId(target.value);
             }}
           >
-            <option value="">Everyone</option>
-            {EMPLOYEES.map(({ id, name }) => (
+            <option value="">{t.tasks.everyone}</option>
+            {employees.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
               </option>
@@ -54,11 +53,11 @@ export function TasksPage() {
           </select>
         </label>
         <button type="button" aria-disabled="true">
-          New task (planned)
+          {t.tasks.create}
         </button>
       </div>
       <TaskBoard
-        tasks={demo ? DEMO_TASKS : []}
+        tasks={demo ? demoTasks(t) : []}
         demo={demo}
         assigneeId={assigneeId || undefined}
       />

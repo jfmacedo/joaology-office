@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
+import { useI18n } from '../i18n/I18n.ts';
 import { Portrait } from './Portrait.tsx';
 import { GROUPS, searchGroups } from './roster.ts';
 
@@ -10,10 +11,11 @@ export interface SelectionProps {
 
 /** Everyone by department. Also selects people without a mouse or 3D. */
 export function EmployeeDirectory({ selectedId, onSelect }: SelectionProps) {
+  const { t, locale, format } = useI18n();
   const [query, setQuery] = useState('');
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const searching = query.trim() !== '';
-  const groups = searchGroups(GROUPS, query);
+  const groups = searchGroups(GROUPS[locale], query);
   const found = groups.reduce((sum, { people }) => sum + people.length, 0);
   const toggle = (id: string) => {
     const next = new Set(closed);
@@ -24,11 +26,11 @@ export function EmployeeDirectory({ selectedId, onSelect }: SelectionProps) {
     <div className="directory">
       <label className="search">
         <Icon name="search" />
-        <span className="visually-hidden">Search employees</span>
+        <span className="visually-hidden">{t.people.search}</span>
         <input
           type="search"
           value={query}
-          placeholder="Search employees…"
+          placeholder={t.people.searchHint}
           onChange={({ target }) => {
             setQuery(target.value);
           }}
@@ -41,9 +43,9 @@ export function EmployeeDirectory({ selectedId, onSelect }: SelectionProps) {
         />
       </label>
       <p className="visually-hidden" role="status">
-        {searching && `${String(found)} found`}
+        {searching && t.people.found(format.number(found))}
       </p>
-      {found === 0 && <p className="secondary">Nobody matches this search.</p>}
+      {found === 0 && <p className="secondary">{t.people.nobodyFound}</p>}
       {groups.map(({ id, name, people }) => {
         // A search always shows what it found.
         const open = searching || !closed.has(id);

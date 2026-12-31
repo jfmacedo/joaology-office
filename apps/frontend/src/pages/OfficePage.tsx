@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Indicators } from '../app/Indicators.tsx';
 import { SidePanel } from '../app/SidePanel.tsx';
 import { ActivityPanel } from '../events/ActivityPanel.tsx';
+import { useI18n } from '../i18n/I18n.ts';
 import { OfficeView } from '../office/OfficeView.tsx';
 import { EmployeeDirectory } from '../people/EmployeeDirectory.tsx';
 import { EmployeeProfile } from '../people/EmployeeProfile.tsx';
@@ -34,15 +35,16 @@ export function OfficePage({
   focusMode,
   onFocusModeChange,
 }: OfficePageProps) {
+  const { t, locale } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(
     INITIAL_TEAM.ceo.id,
   );
-  const selected = findPerson(selectedId);
+  const selected = findPerson(selectedId, locale);
   return (
     <div className="page office-page" data-active={active}>
       <SidePanel
         id="directory"
-        title="Employees"
+        labels={t.panels.directory}
         side="left"
         limits={DIRECTORY}
         startOpen={window.innerWidth >= DIRECTORY_FROM}
@@ -60,7 +62,7 @@ export function OfficePage({
       />
       <SidePanel
         id="profile"
-        title="Employee profile"
+        labels={t.panels.profile}
         side="right"
         limits={PROFILE}
         startOpen={window.innerWidth >= PROFILE_FROM}
@@ -69,7 +71,7 @@ export function OfficePage({
       </SidePanel>
       <ActivityPanel startOpen={window.innerHeight >= ACTIVITY_FROM} />
       <p className="visually-hidden" role="status">
-        {selected && `Selected: ${selected.name}, ${selected.role}`}
+        {selected && t.people.selected(selected.name, selected.role)}
       </p>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useI18n } from '../i18n/I18n.ts';
 import {
   draggedSize,
   sizeForKey,
@@ -25,6 +26,7 @@ export function ResizeHandle({
   limits,
   onChange,
 }: ResizeHandleProps) {
+  const { t } = useI18n();
   const dragRef = useRef<{ at: number; size: number }>(null);
   const endDrag = () => {
     dragRef.current = null;
@@ -43,7 +45,7 @@ export function ResizeHandle({
       aria-valuenow={size}
       aria-valuemin={limits.min}
       aria-valuemax={limits.max}
-      title="Drag to resize. Double-click to reset."
+      title={t.panels.resize}
       onKeyDown={(event) => {
         const next = sizeForKey(side, size, event.key, limits);
         if (next === undefined) return;

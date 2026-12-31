@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
+import type { Messages } from '../i18n/en-GB.ts';
 import { Icon } from './Icon.tsx';
 import type { PanelLimits } from './panelSize.ts';
 import { ResizeHandle } from './ResizeHandle.tsx';
 
 interface SidePanelProps {
   id: string;
-  title: string;
+  labels: Messages['panels']['directory'];
   side: 'left' | 'right';
   limits: PanelLimits;
   startOpen: boolean;
@@ -18,7 +19,7 @@ interface SidePanelProps {
  */
 export function SidePanel({
   id,
-  title,
+  labels,
   side,
   limits,
   startOpen,
@@ -26,7 +27,7 @@ export function SidePanel({
 }: SidePanelProps) {
   const [open, setOpen] = useState(startOpen);
   const [width, setWidth] = useState(limits.start);
-  const label = `${open ? 'Collapse' : 'Expand'} ${title.toLowerCase()}`;
+  const label = open ? labels.collapse : labels.expand;
   const pointsLeft = open === (side === 'left');
   return (
     <aside
@@ -38,7 +39,7 @@ export function SidePanel({
     >
       <div className="panel-header">
         <h2 id={`${id}-title`} className={open ? undefined : 'visually-hidden'}>
-          {title}
+          {labels.title}
         </h2>
         <button
           type="button"
@@ -60,7 +61,7 @@ export function SidePanel({
       {open && (
         <ResizeHandle
           side={side}
-          label={`Width of ${title.toLowerCase()}`}
+          label={labels.size}
           controls={id}
           size={width}
           limits={limits}

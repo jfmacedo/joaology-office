@@ -1,17 +1,7 @@
+import { useI18n } from '../i18n/I18n.ts';
 import { Portrait } from '../people/Portrait.tsx';
 import { findPerson } from '../people/roster.ts';
-import {
-  arrangeTasks,
-  TASK_STATES,
-  type Priority,
-  type Task,
-} from './board.ts';
-
-const PRIORITY_LABELS: Record<Priority, string> = {
-  high: 'High priority',
-  medium: 'Medium priority',
-  low: 'Low priority',
-};
+import { arrangeTasks, type Task } from './board.ts';
 
 interface TaskBoardProps {
   tasks: readonly Task[];
@@ -21,21 +11,23 @@ interface TaskBoardProps {
 }
 
 export function TaskBoard({ tasks, demo, assigneeId }: TaskBoardProps) {
+  const { t, format } = useI18n();
   return (
     <div className="board">
-      {arrangeTasks(tasks, assigneeId).map(({ id, title, empty, tasks }) => (
+      {arrangeTasks(tasks, assigneeId).map(({ id, tasks }) => (
         <section key={id} className="column" aria-labelledby={`column-${id}`}>
           <h2 id={`column-${id}`}>
-            {title}
+            {t.tasks.columns[id].title}
             <span className="count">
-              {tasks.length}
+              {format.number(tasks.length)}
               <span className="visually-hidden">
-                {demo ? ' demo tasks' : ' tasks'}
+                {' '}
+                {demo ? t.tasks.demoCount : t.tasks.count}
               </span>
             </span>
           </h2>
           {tasks.length === 0 ? (
-            <p className="empty">{empty}</p>
+            <p className="empty">{t.tasks.columns[id].empty}</p>
           ) : (
             <ul>
               {tasks.map((task) => (
@@ -52,13 +44,14 @@ export function TaskBoard({ tasks, demo, assigneeId }: TaskBoardProps) {
 }
 
 function TaskCard({ task, demo }: { task: Task; demo: boolean }) {
+  const { t, locale } = useI18n();
   const { title, description, assigneeId, priority, state } = task;
-  const assignee = findPerson(assigneeId);
+  const assignee = findPerson(assigneeId, locale);
   return (
     <article className="task" data-state={state}>
       <p className="task-tags">
-        {demo && <span className="demo-tag">Demo</span>}
-        <span className="task-state">{TASK_STATES[state]}</span>
+        {demo && <span className="demo-tag">{t.demo}</span>}
+        <span className="task-state">{t.tasks.states[state]}</span>
       </p>
       <h3>{title}</h3>
       <p className="secondary">{description}</p>
@@ -69,7 +62,7 @@ function TaskCard({ task, demo }: { task: Task; demo: boolean }) {
             {assignee.name}
           </span>
         )}
-        <span className="secondary">{PRIORITY_LABELS[priority]}</span>
+        <span className="secondary">{t.tasks.priorities[priority]}</span>
       </div>
     </article>
   );

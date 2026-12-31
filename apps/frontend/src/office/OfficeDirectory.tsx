@@ -1,11 +1,17 @@
-import { INITIAL_TEAM } from '@office/shared';
+import type { Team } from '@office/shared';
+import { roomName, teamIn } from '../i18n/content.ts';
+import type { Messages } from '../i18n/en-GB.ts';
+import { useI18n } from '../i18n/I18n.ts';
 import { ROOMS, type Room } from './layout.ts';
 
-function usedBy({ kind, departmentId }: Room): string {
-  const { ceo, employees } = INITIAL_TEAM;
-  if (kind === 'ceo') return `${ceo.displayName}, ${ceo.role} (you)`;
-  if (kind === 'system') return 'System';
-  if (kind === 'shared') return 'Everyone';
+function usedBy(
+  { kind, departmentId }: Room,
+  { ceo, employees }: Team,
+  t: Messages,
+): string {
+  if (kind === 'ceo') return `${ceo.displayName}, ${ceo.role} (${t.you})`;
+  if (kind === 'system') return t.team.system;
+  if (kind === 'shared') return t.team.everyone;
   return employees
     .filter((one) => one.active && one.departmentId === departmentId)
     .map(({ displayName, role }) => `${displayName}, ${role}`)
@@ -14,25 +20,27 @@ function usedBy({ kind, departmentId }: Room): string {
 
 /** The office layout as text, available without the 3D view. */
 export function OfficeDirectory() {
+  const { t, locale, format } = useI18n();
+  const team = teamIn(locale);
   return (
     <section className="card office-directory" aria-labelledby="rooms">
-      <h2 id="rooms">Rooms</h2>
+      <h2 id="rooms">{t.team.rooms}</h2>
       <table>
         <thead>
           <tr>
-            <th scope="col">Room</th>
-            <th scope="col">Used by</th>
-            <th scope="col">Size</th>
-            <th scope="col">Workstations planned</th>
+            <th scope="col">{t.team.room}</th>
+            <th scope="col">{t.team.usedBy}</th>
+            <th scope="col">{t.team.size}</th>
+            <th scope="col">{t.team.workstations}</th>
           </tr>
         </thead>
         <tbody>
           {ROOMS.map((room) => (
             <tr key={room.id}>
-              <th scope="row">{room.name}</th>
-              <td>{usedBy(room)}</td>
+              <th scope="row">{roomName(room, locale)}</th>
+              <td>{usedBy(room, team, t)}</td>
               <td>
-                {room.width} × {room.depth} m
+                {format.number(room.width)} × {format.number(room.depth)} m
               </td>
               <td>{room.workstations?.length ?? '–'}</td>
             </tr>
