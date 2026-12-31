@@ -28,6 +28,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-22 | Where backups are and how they are restored | P15 checkpoint B | Resolved |
 | OD-23 | How conversations are saved and searched | P15 checkpoint C | Resolved |
 | OD-24 | How employees plan and delegate | P16 checkpoint A | Resolved |
+| OD-25 | How meetings and mission results work | P17 checkpoint A | Resolved. Open: a later review of which tasks a meeting can be about |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -274,12 +275,107 @@ Decided by the owner on 31 December 2026, for P24. They apply to Claude, OpenAI 
 - **Built in P16 A:** see [Missions](../architecture/ARCHITECTURE.md#missions). `task.create` is the first tool that is on. The database has version 11.
 - **Built in P16 B:** see [Dependencies](../architecture/ARCHITECTURE.md#dependencies) and [What employees give each other](../architecture/ARCHITECTURE.md#what-employees-give-each-other). The database has version 12. The owner approved these choices on 31 December 2026, after the review:
   - A part can need at most 3 others, and is given at most 5,000 characters from them. Both numbers stay adjustable for later AI providers, like the other limits.
-  - **Temporary:** a part that needs others, or is needed, can't be divided again. This narrows the approved choice above. It is reviewed in P17 B, together with the combined results.
+  - **Reviewed in P17 B:** the restriction that a linked part can't be divided again was lifted for parts that need nothing themselves, see [OD-25](#od-25-how-meetings-and-mission-results-work). A part that needs others still can't be divided.
   - A part never runs without what it needs. The way out is to start the needed part again, or to cancel.
   - If a memory behind a result was deleted or taken away from the receiver, the result isn't given.
 - **Clearly shown, as the owner asked:** a result that was cut or had lines left out has a mark at that place with the reason. A part that can't go on names its own reason: a needed part has stopped, a permission is missing, a memory was deleted or taken away, a result looks like a secret, or a result is damaged.
 - **Prepared, not built:** how independent an employee may be. Every plan records its level, and `review` is the only one that exists. A level without review needs a decision by the owner first.
 - **Open:** whether finished missions can be deleted belongs to privacy (P20).
+
+## OD-25: How meetings and mission results work
+
+- **Finding:** the plan asks for meetings, minutes and combined results, but not who may call a meeting, who decides about action items, or what happens in the 3D office. UC04 of the specification mentions scheduling led by employees.
+- **Decision:** on 31 December 2026 the owner approved these points:
+  1. An employee proposes a meeting only when the CEO asks for it in a task. This costs one request to the AI.
+  2. An employee can propose only colleagues whom they may already give work to. With the permissions of today that is everyone for Sophie, mostly Paul for the others, and nobody for Paul.
+  3. The CEO can invite every active employee.
+  4. Action items are only for participants and are checked with the permission of the person who gets the work. The CEO chooses each one. They become drafts of tasks, so nothing starts by itself.
+  5. The limits are 2 to 6 participants, 6 contributions in equal rounds and one request for the minutes, 5 points on the agenda, 1,000 characters passed on from a contribution, 6 action items and one running meeting.
+  6. *Schedule meeting* in the profile becomes *New meeting*. Planned times belong to P23.
+  7. For P17 B: results are combined by themselves if all parts are completed. Otherwise the CEO decides whether to combine what is there or to start a part again. The backend marks a partial result, and the parts of a completed mission can't be started again.
+  8. For P17 B: the temporary restriction of [OD-24](#od-24-how-employees-plan-and-delegate) is lifted for parts that need nothing themselves. A part that needs others still can't be divided, because the text of a colleague must not lead to a new plan.
+  9. Meetings get their own encrypted tables. The conversation tables of [OD-23](#od-23-how-conversations-are-saved-and-searched) stay for conversations with the CEO.
+- **Changed by the owner:** two recommendations were not accepted. They were that the CEO only prepares and ends a meeting, and that everyone stays at their desk. Instead, the CEO should be able to take part, ask and intervene, and meetings should use the existing conference room. This is the new, separate [checkpoint C](#checkpoint-c-the-conference-room). Checkpoints A and B stay as planned.
+- **Also required by the owner:** all limits stay configurable for later AI providers. Encryption, permission checks, separate memories, protection against duplicates and the CEO's supervision stay.
+- **Built in P17 A:** see [Meetings](../architecture/ARCHITECTURE.md#meetings). All limits are in `meetings/rules.ts`, and the page takes them from the backend. The database has version 13.
+- **Approved for now, open for a later review:** a meeting can be about a task only if the CEO wrote the task. The owner approved this restriction on 31 December 2026, after the review of P17 A. Parts of a plan and tasks from a meeting are refused, because their words come from a model, can repeat a memory that not every participant may know, and could make meetings and tasks follow each other without end.
+- **Built in P17 B:** see [Final reports](../architecture/ARCHITECTURE.md#final-reports). The database has version 14.
+- **Approved after the review of P17 B:** the owner approved these four choices on 31 December 2026:
+  - When a report with gaps is completed, parts that were still open are cancelled. Their state before that stays on record.
+  - A divided part whose own report has gaps counts as a gap for the report above it, which then needs an approval too.
+  - A finished text that may not be used, for example after a permission was taken away, can be left out if the CEO agrees. It is then named as missing. Otherwise the mission could never end.
+  - Missions that already waited with all parts completed before the upgrade don't start a report by themselves. The CEO starts it with *Write final report*.
+- **Required with this approval, and built in P17 B:**
+  - Unfinished parts are cancelled only after a confirmation of its own. The page lists every one of them, on all levels, and the backend refuses a request that doesn't name exactly these parts.
+  - Leaving out a result never opens another way to it. A text also stays out if it was made from the text of an author who may no longer be reached. The title of a finished part that is left out isn't given to the model either.
+- **Wrong totals are a known limitation:** the small local model can add up numbers of several texts wrongly, although it is asked not to. See the [measurements](../architecture/HARDWARE_BENCHMARK.md#final-reports-of-missions). The page asks the CEO to compare important figures with the parts.
+- **Recommended for later reports with numbers:** the parts should give their numbers as checked fields, with unit and currency. Code of the backend then calculates the totals, and the model only writes the text around them. The [specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md) already asks for such calculations in Finance. This is not built and has no checkpoint yet. It needs a decision by the owner before it starts.
+- **Open:** whether finished meetings can be deleted belongs to privacy (P20), as for missions.
+
+### Checkpoint C: the conference room
+
+The owner asked for a review of whether this is possible without a redesign and without new dependencies. **Result: yes.** The review read the code and calculated ways with the real pathfinder on 31 December 2026.
+
+| Wish | What exists | What is missing |
+|---|---|---|
+| Walk to the conference room | Employees already walk to one fixed place, their own chair. From every standing place there is a way to all 12 chairs in the room | Several destinations for one person, and starting from a chair |
+| A seat for everyone without collisions | 12 chairs, for at most 6 employees and the CEO | A fixed order of seats for each meeting. Employees must also give way to each other: today they only wait for the CEO |
+| The CEO attends and takes part | The CEO already walks by click and keys | Sitting down, and a question or remark that is saved with the meeting, given to the next speakers and limited in number. This needs a small addition to the database (version 15) |
+| Who speaks now | The backend already reports the meeting and the speaker in the queue | A sign above the speaker, and the same in words for the page without 3D |
+| Movements that match real activity | Sitting, typing and standing conversation | A speaking movement while sitting, made in code like the others |
+| Going back to the desks | The way back is the same way in reverse | When it happens: after the minutes, a pause, a cancellation or a problem |
+| Cancelling and emergency pause | The backend stops the meeting at once | The 3D office must follow, also in the middle of a walk |
+
+- **The meeting never waits for the walk.** The longest way to a chair is about 45 m, half a minute at today's pace. The backend starts at once, and the 3D office only shows what is true. Otherwise a closed page could stop a meeting.
+- **Risks:** employees who meet in a door need a clear rule, or they block each other. Ways to a chair took up to 36 ms to calculate in the test, so they must be calculated one after another. Seven moving people at once must be measured on the Intel Mac before it is accepted.
+- **Not changed by it:** the office, its furniture and the characters. No new asset and no new library.
+
+**Requirements approved by the owner on 31 December 2026.** They replace the open questions of the review. They were built in P17 C.
+
+| Topic | Requirement |
+|---|---|
+| Attendance | The CEO can attend a meeting or only observe it, and can take a free seat in the conference room |
+| Speaking | The CEO can address all participants or one employee |
+| Remarks | At most 10 remarks of the CEO in a meeting, configurable. They don't use up the contributions of the employees |
+| Answers | At most 6 additional AI answers to the CEO in a meeting, configurable |
+| Control | The CEO can pause, resume and end a meeting, and ask for the minutes |
+| Walking | All participants walk to the existing conference room and take free seats. Afterwards the employees go back to their usual places |
+| States | Speaking, thinking, listening, waiting and walking are clearly different, and show what really happens |
+| Appearance | The layout and the design of the office stay as they are |
+| Performance | Light enough for the owner's Intel Mac, and measured there |
+
+**Approved with the plan of P17 C on 31 December 2026:**
+
+1. If the CEO attends, the meeting waits after the last contribution until the CEO asks for the minutes. If the CEO observes, they follow by themselves.
+2. In an ordinary pause the employees stay seated. They go back after the emergency pause, a restart, a failure, a cancellation or the minutes. If one of them gets other work in the pause, this is done at the own desk.
+3. The CEO observes unless something else is chosen.
+4. *Ask for an answer* is on by default. Without it a remark uses none of the 6 answers.
+5. The database gets version 15. The two tables with the texts and memory links of meetings are copied into new ones, because SQLite can't change their rules. An encrypted copy of version 14 is made and checked first.
+
+**Changed while building:** the first limit for one request was too high. With every limit reached, dense Portuguese left only 356 tokens for the minutes. The limit is now 8,000 characters, and older texts can become shorter. The worst case then leaves 1,109 tokens, and the minutes can have 1,024.
+
+- **Built in P17 C:** see [The CEO in a meeting](../architecture/ARCHITECTURE.md#the-ceo-in-a-meeting) and [The conference room](../architecture/ARCHITECTURE.md#the-conference-room).
+| Protection | All security, encryption and permission controls stay |
+
+- **What follows for the AI:** a meeting can need up to 13 requests in place of 7: 6 contributions, 6 answers and the minutes. They still run one after another.
+- **Details, also approved by the owner on 31 December 2026:**
+  - Each answer of an employee counts as one of the 6. If the CEO addresses everyone, one employee answers for all, unless the CEO asks for more.
+  - After the 6 answers, further remarks are still saved and given to the next speakers, but get no answer of their own.
+  - An observing CEO needs no seat and makes no remarks, but can still pause and end the meeting.
+  - The backend doesn't wait until everyone sits, as described above. With reduced motion people change places without walking, as today.
+- **Separate limits:** the 10 remarks and the 6 answers become two values of their own in `meetings/rules.ts`, next to the 6 contributions. Changing one never changes another, and each is counted and enforced in the backend.
+- **The 3D office never blocks a meeting:** the backend receives nothing from the 3D office about walks, seats or movements, and waits for nothing there. A meeting starts, goes on and gets its minutes also with a closed browser, without WebGL or with a lost connection. A page that is opened later shows the current state at once, without playing back what it missed.
+- **What each state means:** the first four come only from the backend. Walking is the only one that the 3D office knows by itself.
+
+| State | When | Where it comes from |
+|---|---|---|
+| Thinking | It is this employee's turn, but the first word isn't there yet | The queue reports `reading` |
+| Speaking | The text of this employee is being written now | The queue reports `writing` |
+| Listening | Another participant is speaking | The running meeting and its speaker |
+| Waiting | Nobody is speaking: somebody is thinking, or the meeting is paused | The running meeting |
+| Walking | The character is on the way to a seat or back | The 3D office only, never sent to the backend |
+
+- **Walking hides nothing:** an employee can already think or speak for the meeting while the character still walks. The sign and the page then keep the state of the backend, and walking is shown only as a movement. The movement for speaking begins when the character sits. The states are also shown in words, never only by colour or movement.
 
 ## Requests for later interface checkpoints
 

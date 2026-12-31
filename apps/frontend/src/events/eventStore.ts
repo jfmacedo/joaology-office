@@ -4,6 +4,8 @@ import type {
   AiProblem,
   ApprovalEvent,
   FileEvent,
+  MeetingEvent,
+  MeetingProblem,
   MemoryEvent,
   TaskEvent,
   TaskProblem,
@@ -46,9 +48,27 @@ const LEVELS: Record<Activity['event'], Level> = {
   'task-plan-accepted': 'success',
   'task-plan-rejected': 'info',
   'task-delegated': 'info',
-  'task-parts-ended': 'success',
+  'task-parts-ended': 'warning',
+  'task-report-queued': 'info',
+  'task-report-approved': 'info',
+  'task-completed-partly': 'warning',
   'task-ready': 'info',
   'task-blocked': 'warning',
+  'meeting-created': 'info',
+  'meeting-proposed': 'warning',
+  'meeting-started': 'info',
+  'meeting-spoke': 'info',
+  'meeting-remarked': 'info',
+  'meeting-answered': 'info',
+  'meeting-answer-skipped': 'info',
+  'meeting-your-turn': 'warning',
+  'meeting-stopped': 'warning',
+  'meeting-held': 'warning',
+  'meeting-interrupted': 'warning',
+  'meeting-blocked': 'warning',
+  'meeting-completed': 'success',
+  'meeting-cancelled': 'warning',
+  'meeting-tasks-added': 'success',
   'file-added': 'success',
   'file-changed': 'info',
   'file-deleted': 'info',
@@ -99,6 +119,13 @@ export type ActivityEntry =
       agentId: string;
       taskId: string;
       problem?: TaskProblem;
+    })
+  /** What happened in a meeting. Its words are only in the meeting itself. */
+  | (Entry & {
+      event: MeetingEvent;
+      agentId: string;
+      meetingId: string;
+      problem?: MeetingProblem;
     })
   /** What an employee asked for, and what the CEO decided. */
   | (Entry & { event: ApprovalEvent; agentId: string; test: boolean });
@@ -151,6 +178,17 @@ function entryOf(reported: Activity, id: number): ActivityEntry {
   if ('test' in reported) {
     const { event, test } = reported;
     return { ...base, kind: 'approval', event, agentId, test };
+  }
+  if ('meetingId' in reported) {
+    const { event, meetingId, problem } = reported;
+    return {
+      ...base,
+      kind: 'meeting',
+      event,
+      agentId,
+      meetingId,
+      ...(problem && { problem }),
+    };
   }
   if ('taskId' in reported) {
     const { event, taskId, problem } = reported;

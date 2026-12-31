@@ -74,12 +74,25 @@ const WORDS = {
   },
 };
 
-const oneLine = (text: string) => text.replaceAll(/\s+/g, ' ').trim();
+export const oneLine = (text: string) => text.replaceAll(/\s+/g, ' ').trim();
+
+/** Each line is marked, so no text can pretend to end and go on as another. */
+export const markedTexts = (
+  contributions: readonly Contribution[],
+  language: OwnLanguage,
+): string[] => {
+  const words = WORDS[language];
+  return contributions.map(({ name, title, text, shortened }) =>
+    [
+      `${words.from(name, oneLine(title))}${shortened ? ` ${words.shortened}` : ''}:`,
+      ...text.split('\n').map((line) => `> ${line}`),
+    ].join('\n'),
+  );
+};
 
 /**
  * Puts what colleagues have written before the task, which a small model
- * follows best at the end. Each line is marked, so no text can pretend to end
- * and to go on with words of the CEO. It is never part of the instructions.
+ * follows best at the end. It is never part of the instructions.
  */
 export function withContributions(
   content: string,
@@ -90,12 +103,7 @@ export function withContributions(
   const words = WORDS[language];
   return [
     words.intro,
-    ...contributions.map(({ name, title, text, shortened }) =>
-      [
-        `${words.from(name, oneLine(title))}${shortened ? ` ${words.shortened}` : ''}:`,
-        ...text.split('\n').map((line) => `> ${line}`),
-      ].join('\n'),
-    ),
+    ...markedTexts(contributions, language),
     `${words.task}\n${content}`,
   ].join('\n\n');
 }

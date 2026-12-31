@@ -12,6 +12,8 @@ export const FIGURE_KEYS = [
   'chatRequests',
   /** For suggestions of memories. */
   'memoryRequests',
+  /** For what is said in meetings, their minutes, and proposals for them. */
+  'meetingRequests',
   /** Those of them that ended without a complete answer. */
   'unanswered',
   /** Milliseconds during which the AI worked, for requests that have ended. */

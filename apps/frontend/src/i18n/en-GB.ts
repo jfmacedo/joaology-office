@@ -185,7 +185,6 @@ export const enGB = {
     startConversation: 'Start conversation',
     assignTask: 'Assign task',
     taskHistory: 'Task history',
-    scheduleMeeting: 'Schedule meeting',
     locate: 'Locate employee',
     stopFollowing: 'Stop following',
     performance: 'Performance',
@@ -227,6 +226,8 @@ export const enGB = {
     cutOff: 'The answer reached its length limit. Ask to continue.',
     unavailable: (service: string) =>
       `${service} does not answer. Check that it is running.`,
+    inMeeting: (name: string) =>
+      `${name} takes part in a meeting. You can write after their contribution.`,
     onTask: (name: string) =>
       `${name} is working on a task. You can write when it is finished.`,
     problems: {
@@ -255,6 +256,7 @@ export const enGB = {
     cancelAll: 'Cancel all',
     task: 'Task',
     cancelTask: (name: string) => `Cancel the task of ${name}`,
+    stopMeeting: (name: string) => `Pause the meeting (${name})`,
     tasksLater: (count: string) => `Tasks waiting: ${count}`,
     failed: 'The backend did not answer. Try again.',
     unavailable: 'The AI service does not answer.',
@@ -328,6 +330,14 @@ export const enGB = {
     paused: 'Paused',
     cancelled: 'Cancelled',
     error: 'Error',
+  },
+
+  /** What somebody does in the conference room. */
+  meetingRoles: {
+    speaking: 'Speaking',
+    listening: 'Listening',
+    waiting: 'In the meeting',
+    minutes: 'Writing the minutes',
   },
 
   team: {
@@ -594,6 +604,7 @@ export const enGB = {
     sitting: 'Sitting',
     typing: 'Typing',
     talking: 'Conversation',
+    speaking: 'Speaking in a meeting',
   },
 
   help: {
@@ -714,10 +725,50 @@ export const enGB = {
       `${name} got a part of a plan: ${task}`,
     'task-parts-ended': (name: string, task: string) =>
       `All parts of ${task} have ended (${name})`,
+    'task-report-queued': (name: string, task: string) =>
+      `${name} combines the results of ${task}`,
+    'task-report-approved': (name: string, task: string) =>
+      `You let ${name} combine what there is for ${task}`,
+    'task-completed-partly': (name: string, task: string) =>
+      `${name} completed ${task}, but parts are missing`,
     'task-ready': (name: string, task: string) =>
       `${name} can go on with ${task}`,
     'task-blocked': (name: string, task: string) =>
       `${name} can’t go on with ${task}. It waits for you`,
+  },
+
+  /** What happened in a meeting. */
+  meetingEvents: {
+    'meeting-created': (_name: string, meeting: string) =>
+      `You prepared ${meeting}`,
+    'meeting-proposed': (name: string, meeting: string) =>
+      `${name} proposes ${meeting}`,
+    'meeting-started': (name: string, meeting: string) =>
+      `You started ${meeting}, led by ${name}`,
+    'meeting-spoke': (name: string, meeting: string) =>
+      `${name} spoke in ${meeting}`,
+    'meeting-remarked': (_name: string, meeting: string) =>
+      `You said something in ${meeting}`,
+    'meeting-answered': (name: string, meeting: string) =>
+      `${name} answered you in ${meeting}`,
+    'meeting-answer-skipped': (_name: string, meeting: string) =>
+      `You let ${meeting} go on without an answer`,
+    'meeting-your-turn': (_name: string, meeting: string) =>
+      `Everyone has spoken in ${meeting}. It is your turn`,
+    'meeting-stopped': (_name: string, meeting: string) =>
+      `You paused ${meeting}`,
+    'meeting-held': (_name: string, meeting: string) =>
+      `The pause stopped ${meeting}`,
+    'meeting-interrupted': (_name: string, meeting: string) =>
+      `The backend was restarted. ${meeting} waits for you`,
+    'meeting-blocked': (_name: string, meeting: string) =>
+      `${meeting} can’t go on and waits for you.`,
+    'meeting-completed': (name: string, meeting: string) =>
+      `${name} wrote the minutes of ${meeting}`,
+    'meeting-cancelled': (_name: string, meeting: string) =>
+      `You cancelled ${meeting}`,
+    'meeting-tasks-added': (_name: string, meeting: string) =>
+      `You made tasks of action items from ${meeting}`,
   },
 
   /** What the CEO did with a file. */
@@ -810,7 +861,48 @@ export const enGB = {
       waits: 'A plan waits for your decision.',
       unclear: 'There are questions before this can be planned.',
       ended:
-        'No part goes on by itself. Open the parts to read the results or to start one again.',
+        'Not every part is completed. Start a part again, or have what there is combined.',
+    },
+    /** Combining the results of a divided task. */
+    report: {
+      title: 'Final report',
+      titlePartial: 'Final report, not complete',
+      ready: (name: string) =>
+        `All parts are completed. ${name} can combine them into one text.`,
+      gaps: 'Not everything is there. You can start a part again, or have the finished parts combined without these:',
+      gapsHelp:
+        'The report then says what is missing. Afterwards no part can be started again.',
+      cancels: 'These parts are not finished and would be cancelled:',
+      confirmCancel: 'Cancel these parts when the report is finished',
+      write: 'Write final report',
+      writeAnyway: 'Combine what there is',
+      partial: 'not complete itself',
+      basis: 'What the report is based on',
+      basisAll: 'All parts went into it. The office has recorded this.',
+      basisPartial:
+        'You agreed to a report with gaps. The office has recorded how each part stood then.',
+      used: 'Used',
+      check:
+        'The AI can combine correct texts wrongly. Compare important figures and dates with the parts.',
+      usedPartial: 'Used, but not complete itself',
+      missing: 'Missing',
+      isPartial: 'The final report is not complete: parts are missing.',
+      isWritten: 'The results of the parts are combined into the final report.',
+      /** Also why a finished text is not in it. */
+      problems: {
+        cut_off:
+          'The final report reached the length limit. You can have it written again.',
+        too_long:
+          'The task and the results together are too long for the model.',
+        dependency:
+          'Not every part is completed. Start a part again, or have what there is combined.',
+        not_allowed:
+          'The permissions no longer allow this employee to work with a colleague whose text is needed.',
+        memory_revoked:
+          'A finished text is based on a memory that was deleted or taken away from the employee who writes the report.',
+        not_shared: 'A finished text looks like a secret, so it is not used.',
+        unreadable: 'A finished text is damaged and can’t be read.',
+      },
     },
     /** Why it has stopped or waits. */
     problems: {
@@ -845,7 +937,11 @@ export const enGB = {
       not_allowed:
         'The permissions or the limits don’t allow this for this employee.',
       blocked: 'A part that this one needs has stopped. Start that one first.',
+      incomplete: 'Something is missing for the report. Close this and check.',
+      closed:
+        'The final report is being written or finished, so this part stays as it is.',
     },
+    attemptKinds: { text: 'text', plan: 'plan', report: 'final report' },
     attemptStates: {
       running: 'running',
       completed: 'completed',
@@ -880,6 +976,140 @@ export const enGB = {
       high: 'High priority',
       medium: 'Medium priority',
       low: 'Low priority',
+    },
+  },
+
+  /** Discussions of several employees, which only the CEO starts. */
+  meetings: {
+    noneTitle: 'No meetings yet.',
+    noneText:
+      'Prepare the first one with “New meeting”, or ask an employee in a task whether one would help.',
+    create: 'New meeting',
+    edit: 'Edit meeting',
+    prepare: 'Save',
+    topic: 'Topic',
+    purposeOptional: 'What should come of it? (optional)',
+    agenda: 'Agenda',
+    agendaHelp: (points: string, characters: string) =>
+      `One point on each line, at most ${points}, each up to ${characters} characters.`,
+    participants: 'Participants',
+    participantsHelp: (fewest: string, most: string) =>
+      `Choose ${fewest} to ${most} employees.`,
+    length: (turns: string) =>
+      `${turns} contributions in equal rounds, then the minutes`,
+    progress: (spoken: string, turns: string) =>
+      `${spoken} of ${turns} contributions`,
+    leader: 'Leads and writes the minutes',
+    leads: 'leads',
+    taskOptional: 'About a task (optional)',
+    taskHelp:
+      'The participants get the title and description of this task, but not its result or files.',
+    onlyText:
+      'The employees only discuss in writing. Nothing is sent, booked or decided without you.',
+    about: 'About the task:',
+    aboutThis: 'Meeting about this:',
+    fromMeeting: 'Made in the meeting:',
+    start: 'Start meeting',
+    goOn: 'Go on',
+    stop: 'Pause meeting',
+    finish: 'End with minutes',
+    finishHelp:
+      'Nobody else speaks. The minutes are written about what was said until now.',
+    minutesAgain: 'Write the minutes',
+    cancel: 'Cancel meeting',
+    decline: 'Decline',
+    kept: 'What was said is kept. You decide whether it goes on.',
+    pausedHelp:
+      'The office is paused. Meetings can be prepared, and started after you resume.',
+    speaks: (name: string) => `${name} is speaking…`,
+    writesMinutes: (name: string) => `${name} is writing the minutes…`,
+    waitsForAi: 'Waiting for the AI…',
+    thinks: (name: string) => `${name} is thinking…`,
+    answersYou: (name: string) => `${name} is answering you…`,
+    open: 'Open meeting',
+    sit: 'Take a seat',
+    standUp: 'Stand up',
+    attend: 'I take part',
+    attendHelp:
+      'You can say something and ask questions. After the last contribution the meeting waits for you.',
+    observeHelp: 'You only observe. The minutes are written by themselves.',
+    say: 'Say something',
+    remark: 'Your remark or question',
+    remarkTo: 'To',
+    everyone: 'Everyone',
+    toEveryone: 'everyone',
+    youTo: (name: string) => `You to ${name}`,
+    wantAnswer: 'Ask for an answer',
+    sendRemark: 'Say it',
+    remarksLeft: (remarks: string, answers: string) =>
+      `Left in this meeting: remarks ${remarks}, answers ${answers}. A question to everyone is answered by the leader.`,
+    noRemarksLeft: 'You have used all your remarks in this meeting.',
+    answersTo: (number: string) => `Answers ${number}`,
+    answerOpen: (name: string) => `${name} has not answered yet.`,
+    answerSkipped: (name: string) => `Without an answer from ${name}.`,
+    askAnother: 'Ask somebody else as well',
+    skipAnswer: 'Go on without the answer',
+    condensed:
+      'Older contributions were shortened for the model here. Your remarks were not.',
+    inOne: 'Takes part in a meeting',
+    discussion: 'Discussion',
+    minutes: 'Minutes',
+    decisions: 'Suggested decisions',
+    questions: 'Open questions',
+    actions: 'Action items',
+    actionsHelp:
+      'These are suggestions. Choose the ones you want. Each becomes a draft of a task, and starts only when you start it.',
+    noActions: 'There are none.',
+    from: (numbers: string) => `(based on ${numbers})`,
+    addTasks: 'Make tasks of the chosen ones',
+    openTask: 'Open the task',
+    proposal: 'Proposal',
+    proposedBy: (name: string) => `${name} proposes this meeting.`,
+    ask: 'Would a meeting help?',
+    askHelp:
+      'The employee answers, and may prepare a meeting. Nothing starts without you.',
+    thinking: (name: string) => `${name} is thinking about it…`,
+    proposed: 'There is a proposal for you.',
+    notNeeded: 'No meeting is needed.',
+    invalidProposal: 'The proposal could not be used, so nothing was created.',
+    named: (title: string) => `“${title}”`,
+    unnamed: 'a meeting',
+    states: {
+      draft: 'Not started',
+      running: 'Running',
+      waiting: 'Waiting for you',
+      completed: 'Completed',
+      cancelled: 'Cancelled',
+    },
+    /** Why it waits. */
+    problems: {
+      cut_off: 'The minutes reached the length limit.',
+      interrupted: 'The backend stopped during this meeting.',
+      invalid_minutes:
+        'The minutes did not fit what was said, so they were not used.',
+      not_allowed: 'Somebody can no longer take part.',
+      memory_revoked:
+        'A memory that was used was deleted or taken away from a participant.',
+      not_shared: 'A text looks like a secret, so nobody else was given it.',
+      unreadable: 'Something that was said is damaged and can’t be read.',
+      your_turn:
+        'Everyone has spoken. Ask something else, or have the minutes written.',
+      too_long: 'The meeting has become too long for the model.',
+    },
+    /** Why the backend didn't do it. */
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable: 'The backend did not confirm this. Try again.',
+      outdated:
+        'The meeting has changed meanwhile. Close this and check it again.',
+      paused: 'The office is paused.',
+      too_many: 'There are too many open meetings. End or cancel some first.',
+      too_many_tasks:
+        'There are too many open tasks. Finish or cancel some first.',
+      running: 'Another meeting is still running. End or pause it first.',
+      not_allowed: 'The permissions or the limits don’t allow this.',
+      secret:
+        'This looks like it holds a password, a key or a card number. Remove it first.',
     },
   },
 
@@ -1077,6 +1307,7 @@ export const enGB = {
       'A task counts on the day it ended, and a request on the day it began. Working time is the time the AI needed. Movement in the 3D office never counts.',
     memoryRequests: (count: string) =>
       `AI requests for memory suggestions: ${count}.`,
+    meetingRequests: (count: string) => `AI requests in meetings: ${count}.`,
     unanswered: (count: string) =>
       `AI requests without a complete answer: ${count}.`,
     unknown: (count: string) =>

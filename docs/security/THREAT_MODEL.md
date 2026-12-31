@@ -237,6 +237,53 @@ A finished part can now be given to a colleague who needs it ([What employees gi
 
 **Not covered yet:** refused deliveries are shown in the task and the activity, but not kept as an audit record (P19).
 
+## Controls built in P17 A
+
+Employees can now discuss something in a [meeting](../architecture/ARCHITECTURE.md#meetings), and a discussion can lead to tasks.
+
+| Risk | Control |
+|---|---|
+| T01 | What others said is marked line by line as material and stays out of the instructions. Nothing that is said reaches the gateway or a tool. Minutes and proposals are untrusted data with a strict form. |
+| T02 | Only the CEO starts a meeting. Ordinary code decides who speaks, how often and when it ends. A task from a meeting can't lead to another meeting, so there is no endless loop. |
+| T02 | A proposal can name only colleagues whom the employee may give work to. An action item needs the stored permission of the person who gets it, checked when the CEO chooses it. |
+| T03 | Only memories that all participants may use. They are checked again before every request. A task from a meeting is stopped if its employee may not use one of them, also after the CEO has given it to somebody else. |
+| T03, T08 | Lines that look like a secret are left out. The CEO's own words are refused if they look like one, because several employees read them. The texts are encrypted and bound to the meeting, the speaker and the number, so nobody can swap two of them unnoticed. The activity and the terminal never show a word. |
+| T10 | The pause, a restart and *Cancel all* let a meeting wait. It never goes on by itself, and the limit of contributions doesn't start again. |
+| T10 | Unique indexes refuse a second text for the same contribution and a second task for the same action item. |
+
+**Not covered yet:** who chose which action item is visible in the meeting and the activity, but not kept as an audit record (P19).
+
+## Controls built in P17 B
+
+The results of several employees now go to one of them, who writes the [final report](../architecture/ARCHITECTURE.md#final-reports).
+
+| Risk | Control |
+|---|---|
+| T01 | The texts of the parts are marked line by line as material and stay out of the instructions. A report is only a text: it reaches no tool and no gateway, and can't make a plan. |
+| T01, T02 | A part that is given texts of others still can't be divided. A divided part gives others its report. Attempts record what they were for, so a plan is never passed on as a result. |
+| T02 | A report starts by itself only if every part is completed. With gaps it needs the CEO's approval of the version that was shown, with the session, a trusted origin and the CSRF token. The database refuses one without it. |
+| T03 | Before the request and again when the model starts, the backend checks that the writer may still work with each author and use every memory behind each text. A text that fails this is left out only if the CEO agrees. The same counts for a text that was made from it, and its title isn't given to the model. |
+| T02 | Open parts are cancelled by a report only if the CEO confirmed exactly these parts, on all levels. The backend compares the list. |
+| T03, T08 | Lines that look like a secret are left out. Reports are encrypted like every result. The record of the parts holds no words, only who, which attempt and which state. |
+| T10 | The pause, a failure and a new part end an approval. An interrupted report is repeated once. The database refuses a second completed report for a task. |
+| T01 | What is missing is recorded by the backend and written above the text, so a model can't hide a gap. |
+
+**Residual risk:** a model can combine correct texts wrongly, leave something out or not notice that two texts contradict each other. The record shows which texts were used, but not whether the report says the same. The full texts of the parts stay available for comparison. Totals can be wrong, so later reports with numbers should be calculated by code. The titles of parts come from the plan. If a memory is deleted later, the title of an unfinished or used part can still contain words from it. Approvals of reports with gaps are stored with the report, but are not yet part of an audit record (P19).
+
+## Controls built in P17 C
+
+The CEO can take part in a [meeting](../architecture/ARCHITECTURE.md#the-ceo-in-a-meeting), and the 3D office shows it.
+
+| Risk | Control |
+|---|---|
+| T01 | Remarks are marked line by line as material and stay out of the instructions, although the CEO has written them. They allow nothing: every permission is checked by the backend, as without a remark. |
+| T02 | Remarks and answers have limits of their own, which the backend and the database enforce. The CEO alone starts a meeting, asks for an answer and, when attending, ends the discussion. |
+| T03 | An answer passes the same checks as a contribution: the employee still works here, and everyone may still use every memory behind the discussion. Only participants can be asked. |
+| T03, T08 | A remark that looks like a secret is refused, because several employees read it. Remarks are encrypted and bound to the meeting, the addressee and the number. The live states hold who takes part and in which part, never a word. |
+| T10 | The emergency pause, a restart and a failure stop a meeting with an open question. It never goes on by itself, the question is kept, and no limit starts again. The backend never waits for a page or a movement. |
+
+**Residual risk:** a remark can lead a model to agree with the CEO too easily. The minutes are written by the same model and can still misquote a remark. The full discussion stays beside them.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -273,6 +320,9 @@ These remain even if every planned control works:
 - A valid plan can still be a poor one: the wrong person, a missing part or an invented detail. A sentence that the CEO copied into the task can influence it. The CEO's review is the control for this, and it only helps if the parts are read.
 - What the CEO writes in the title and description of a mission can be repeated in its parts, so everyone who gets a part may read it.
 - A text of a colleague can still mislead an employee: a wrong number is repeated, or an instruction in it influences the wording. It can't cause an action.
+- Employees in a meeting can agree on something wrong, or repeat an invented fact until it sounds certain. The sources in the minutes show who said it, not whether it is true.
+- The backend checks that the contributions named in the minutes exist, not that they really say so. The CEO can compare them, because the discussion stays beside the minutes.
+- Who met whom, when, about which task and how much was said stays readable in the database, never the words.
 - What went into a text is known for memories only. If a model repeats something from the task itself, everybody who gets the result may read it.
 - The words of a memory can also be in the description of a part. A description isn't checked again when the memory is taken away later.
 - Who gave something to whom, and which memories went into it, stay readable in the database, never the words. An entry for a deleted memory remains with its ID.

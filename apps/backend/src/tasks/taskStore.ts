@@ -3,16 +3,21 @@ import {
   canBecome,
   canEdit,
   canStart,
+  combinationOf,
+  goesOn,
+  isClosed,
   INITIAL_TEAM,
   isFinished,
   isTask,
   isTaskDetails,
   type ChatLanguage,
+  type ExecutionKind,
   type ExecutionState,
   type NewTask,
   type PlanAcceptance,
   type AgentMessage,
   type PlanPart,
+  type ReportRequest,
   type Task,
   type TaskChange,
   type TaskDetails,
@@ -27,24 +32,31 @@ import type { Autonomy } from '../missions/rules.ts';
 import { inTransaction, type Storage } from '../storage/database.ts';
 import { messagePlace, resultPlace, taskPlace } from '../storage/migrations.ts';
 import { createPlans } from './plans.ts';
+import { createReports, type ReportBasis } from './reports.ts';
 
 /** Few enough to read. Finished ones don't count. */
 const MOST_OPEN = 200;
 /** Finished tasks that are listed. Older ones stay stored. */
 const MOST_FINISHED = 500;
 const FINISHED = "('completed', 'failed', 'cancelled')";
+/** Its final report is based on less than all parts. */
+const IS_PARTIAL = `EXISTS (SELECT 1 FROM task_executions
+  JOIN task_reports ON execution_id = task_executions.id
+  WHERE task_id = tasks.id AND partial = 1
+    AND task_executions.status = 'completed')`;
 /** With what became of the latest plan, and what it needs. */
 const TASKS = `SELECT tasks.*, (SELECT status FROM task_plans
     WHERE task_id = tasks.id AND status <> 'replaced'
     ORDER BY rowid DESC LIMIT 1) AS plan,
   (SELECT json_group_array(depends_on_id) FROM task_dependencies
-    WHERE task_id = tasks.id) AS needs FROM tasks`;
+    WHERE task_id = tasks.id) AS needs,
+  (SELECT meeting_id FROM meeting_tasks
+    WHERE task_id = tasks.id) AS meeting,
+  ${IS_PARTIAL} AS partial FROM tasks`;
 /** Something that this task needs is not completed. */
 const NEEDS_MORE = `EXISTS (SELECT 1 FROM task_dependencies
   JOIN tasks AS needed ON needed.id = depends_on_id
   WHERE task_id = tasks.id AND needed.status <> 'completed')`;
-/** These go on without the CEO. */
-const GOES_ON: readonly unknown[] = ['queued', 'running', 'waiting_dependency'];
 
 type Row = Record<string, unknown>;
 
@@ -64,6 +76,7 @@ export interface Recovered {
 
 export interface Attempt {
   executionId: string;
+  kind: ExecutionKind;
   task: Task;
 }
 
@@ -85,15 +98,30 @@ export interface Contribution {
   executionId: string;
   /** Who wrote it, also if the part belongs to somebody else now. */
   agentId: string;
+  /** With everyone whose text has gone into it, also through others. */
+  authors: readonly string[];
   result: string;
   memories: readonly UsedMemory[];
 }
 
+/** A part of a divided task, with its finished text if there is one. */
+export interface PartOutcome {
+  task: Task;
+  finished?: Omit<Contribution, 'task' | 'result'> & {
+    /** Missing if it is damaged. */
+    result?: string;
+  };
+}
+
 /** What an attempt is given. It is saved together with its start. */
 export interface Given {
+  kind: ExecutionKind;
   memories: readonly UsedMemory[];
+  /** Only for a final report. */
+  report?: ReportBasis;
   messages: readonly {
     executionId: string;
+    authors: readonly string[];
     text: string;
     shortened: boolean;
   }[];
@@ -114,13 +142,22 @@ export function createTaskStore(
   { now, onProblem }: TaskStoreOptions,
 ) {
   const plans = createPlans({ database, cipher });
+  const reports = createReports({ database });
   const select = {
     one: database.prepare(`${TASKS} WHERE id = ?`),
     parts: database.prepare(
       `${TASKS} WHERE parent_id = ? ORDER BY plan_position`,
     ),
     partStates: database.prepare(
-      'SELECT status FROM tasks WHERE parent_id = ?',
+      `SELECT status, ${IS_PARTIAL} AS partial FROM tasks WHERE parent_id = ?`,
+    ),
+    approvedAt: database.prepare(
+      `SELECT partial_approved_at AS at, partial_without AS without
+       FROM tasks WHERE id = ?`,
+    ),
+    completed: database.prepare(
+      `SELECT id, agent_id, result FROM task_executions
+       WHERE task_id = ? AND status = 'completed' AND kind <> 'plan'`,
     ),
     mission: database.prepare(
       `${TASKS} WHERE id = :id OR mission_id = :id ORDER BY depth, rowid`,
@@ -176,11 +213,10 @@ export function createTaskStore(
       `SELECT id FROM tasks
        WHERE status = 'waiting_input' AND problem = 'dependency'`,
     ),
-    isLinked: database.prepare(
-      `SELECT 1 FROM task_dependencies
-       WHERE task_id = :id OR depends_on_id = :id LIMIT 1`,
+    needsOthers: database.prepare(
+      'SELECT 1 FROM task_dependencies WHERE task_id = ? LIMIT 1',
     ),
-    /** The completed attempts that a task builds on. */
+    /** The completed texts that a task builds on, and never a plan. */
     contributions: database.prepare(
       `SELECT task_executions.id, task_executions.task_id, agent_id, result
        FROM task_dependencies
@@ -188,11 +224,28 @@ export function createTaskStore(
          JOIN task_executions ON task_executions.task_id = tasks.id
        WHERE task_dependencies.task_id = ?
          AND task_executions.status = 'completed'
+         AND task_executions.kind <> 'plan'
        ORDER BY plan_position`,
+    ),
+    /** Whoever wrote something that has gone into an attempt, or wrote it. */
+    authors: database.prepare(
+      `WITH RECURSIVE sources (id) AS (
+         SELECT ?
+         UNION
+         SELECT from_execution_id
+         FROM agent_messages JOIN sources ON to_execution_id = sources.id)
+       SELECT DISTINCT agent_id FROM task_executions JOIN sources USING (id)`,
     ),
     usedMemories: database.prepare(
       `SELECT memory_id AS id, version FROM execution_memories
        WHERE execution_id = ?`,
+    ),
+    meetingMemories: database.prepare(
+      `SELECT memory_id AS id, max(version) AS version FROM meeting_tasks
+         JOIN meeting_executions USING (meeting_id)
+         JOIN meeting_memories ON execution_id = meeting_executions.id
+       WHERE meeting_tasks.task_id = ? AND status = 'completed'
+       GROUP BY memory_id`,
     ),
     messages: database.prepare(
       `SELECT agent_messages.*, sender.task_id, sender.agent_id, sender.model,
@@ -236,16 +289,22 @@ export function createTaskStore(
   const updateState = database.prepare(
     `UPDATE tasks SET status = ?, problem = ?,
        queued_at = coalesce(?, queued_at), version = version + 1,
-       updated_at = ?, ended_at = ?
+       updated_at = ?, ended_at = ?,
+       partial_approved_at = iif(?, partial_approved_at, NULL),
+       partial_without = iif(?, partial_without, NULL)
      WHERE id = ? AND status = ?`,
+  );
+  const approvePartial = database.prepare(
+    `UPDATE tasks SET partial_approved_at = ?, partial_without = ?
+     WHERE id = ? AND status = 'queued'`,
   );
   const addExecution = database.prepare(
     `INSERT INTO task_executions (id, task_id, agent_id, attempt, status,
-       repeatable, started_at)
+       repeatable, kind, started_at)
      SELECT ?, id, assigned_agent_id,
        (SELECT coalesce(max(attempt), 0) + 1 FROM task_executions
         WHERE task_id = tasks.id),
-       'running', ?, ?
+       'running', ?, ?, ?
      FROM tasks WHERE id = ?`,
   );
   const endExecution = database.prepare(
@@ -272,6 +331,7 @@ export function createTaskStore(
       ...(row.problem !== null && { problem: row.problem }),
       ...(row.coordinate === 1 && { coordinate: true }),
       ...(row.plan !== null && { plan: row.plan }),
+      ...(row.partial === 1 && row.status === 'completed' && { partial: true }),
       ...(row.parent_id !== null && {
         part: {
           parentId: row.parent_id,
@@ -280,6 +340,7 @@ export function createTaskStore(
           ...(needs.length > 0 && { needs }),
         },
       }),
+      ...(row.meeting !== null && { meetingId: row.meeting }),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -316,25 +377,61 @@ export function createTaskStore(
   /** During the emergency pause, nothing waits for anything else. */
   let following = true;
 
+  /** The state stays, but not the reason, and pages must notice it. */
+  function mark(id: string, state: TaskState, problem?: TaskProblem): void {
+    updateState.run(state, problem ?? null, null, now(), null, 1, 1, id, state);
+  }
+
+  const partsOf = (id: string) =>
+    select.partStates.all(id).map(({ status, partial }) => ({
+      state: status as TaskState,
+      partial: partial === 1,
+    }));
+
   /**
-   * A divided task waits for its parts while one of them goes on, and
-   * otherwise for the CEO. Part of the same transaction as the part.
+   * A divided task waits for its parts while one of them goes on. When all of
+   * them are completed, its final report is next, and otherwise the CEO
+   * decides. Part of the same transaction as the part.
    */
   function follow(id: string): void {
     const status = select.one.get(id)?.status;
-    if (status !== 'waiting_dependency' && status !== 'waiting_input') return;
-    const states = select.partStates.all(id).map((row) => row.status);
-    const ended = states.every((state) => isFinished(state as TaskState));
-    if (states.some((state) => GOES_ON.includes(state))) {
+    // After a failed report, a part can be started again. A cancelled task
+    // stays cancelled, because the CEO has ended all of it.
+    if (
+      status !== 'waiting_dependency' &&
+      status !== 'waiting_input' &&
+      status !== 'failed'
+    ) {
+      return;
+    }
+    const parts = partsOf(id);
+    const ended = parts.every(({ state }) => isFinished(state));
+    if (parts.some(({ state }) => goesOn(state))) {
       if (status === 'waiting_dependency') return;
       move(id, status, 'waiting_dependency');
+      touched.set(id, undefined);
     } else if (status === 'waiting_dependency') {
-      move(id, status, 'waiting_input');
-    } else if (ended) {
+      // A report ends whatever is open below it, so it starts by itself only
+      // if there is nothing to end.
+      const isComplete =
+        parts.every(
+          ({ state, partial }) => state === 'completed' && !partial,
+        ) && unfinishedBelow(id).length === 0;
+      if (isComplete) move(id, status, 'queued', undefined, now());
+      else move(id, status, 'waiting_input');
+      touched.set(
+        id,
+        isComplete
+          ? 'task-report-queued'
+          : ended
+            ? 'task-parts-ended'
+            : undefined,
+      );
+    } else if (status === 'waiting_input' && ended) {
       // It waited already, but now for another reason.
-      updateState.run(status, null, null, now(), null, id, status);
-    } else return;
-    touched.set(id, ended ? 'task-parts-ended' : undefined);
+      mark(id, status);
+      touched.set(id, 'task-parts-ended');
+    }
   }
 
   /** Where a task stands because of what it needs. */
@@ -342,7 +439,7 @@ export function createTaskStore(
     const states = select.needStates.all(id).map((row) => row.status);
     const open = states.filter((state) => state !== 'completed');
     if (open.length === 0) return 'queued';
-    return open.every((state) => GOES_ON.includes(state))
+    return open.every((state) => goesOn(state as TaskState))
       ? 'waiting_dependency'
       : undefined;
   }
@@ -400,6 +497,8 @@ export function createTaskStore(
       queuedAt ?? null,
       at,
       isFinished(to) ? at : null,
+      // An approval counts for this one report, also if it is repeated.
+      ...Array<number>(2).fill(Number(to === 'queued' || to === 'running')),
       id,
       from,
     );
@@ -461,9 +560,7 @@ export function createTaskStore(
       }
       // Otherwise they would go on when what they need is started again.
       for (const { id } of select.blocked.all()) {
-        const at = now();
-        const state = 'waiting_input';
-        updateState.run(state, 'paused', null, at, null, String(id), state);
+        mark(String(id), 'waiting_input', 'paused');
         held.push(String(id));
       }
     });
@@ -527,7 +624,7 @@ export function createTaskStore(
 
   /** The state stays, but pages must notice the change. */
   function touch({ id, state, problem }: Task): void {
-    updateState.run(state, problem ?? null, null, now(), null, id, state);
+    mark(id, state, problem);
   }
 
   /** A damaged text can't be shown or used. The task stays usable. */
@@ -540,6 +637,42 @@ export function createTaskStore(
     }
   }
 
+  /** The report above it is being written or finished. */
+  const isClosedPart = (task: Task) =>
+    isClosed(task, (id) => {
+      const row = select.one.get(id);
+      return row && read(row);
+    });
+
+  const memoriesOf = (executionId: string): UsedMemory[] =>
+    select.usedMemories.all(executionId).map((one) => ({
+      id: String(one.id),
+      version: Number(one.version),
+    }));
+
+  const authorsOf = (executionId: string): string[] =>
+    select.authors.all(executionId).map((row) => String(row.agent_id));
+
+  const unfinishedBelow = (id: string): string[] =>
+    select.below
+      .all(id)
+      .filter(({ status }) => !isFinished(status as TaskState))
+      .map((row) => String(row.id));
+
+  /**
+   * Ends everything below a finished report that was still open. The CEO has
+   * agreed to exactly these parts, and nothing below can start meanwhile.
+   */
+  function closeBelow(id: string): void {
+    for (const row of select.below.all(id)) {
+      const part = { id: String(row.id), state: row.status as TaskState };
+      if (isFinished(part.state)) continue;
+      endRunning(part.id, 'cancelled', 'cancelled');
+      setState(part.id, part.state, 'cancelled', 'cancelled');
+      touched.set(part.id, 'task-cancelled');
+    }
+  }
+
   const missionOf = ({ id, part }: Pick<Task, 'id' | 'part'>) =>
     part?.missionId ?? id;
 
@@ -549,6 +682,16 @@ export function createTaskStore(
     /** The task with which it began, and every part on every level. */
     mission: (task: Task): Task[] =>
       readAll(select.mission.all({ id: missionOf(task) })),
+
+    /**
+     * Memories behind the words of a task that was made in a meeting, or of a
+     * part of it.
+     */
+    meetingMemories: (task: Task): UsedMemory[] =>
+      select.meetingMemories.all(missionOf(task)).map((row) => ({
+        id: String(row.id),
+        version: Number(row.version),
+      })),
 
     /** Tasks that have followed another one since the last call. */
     takeTouched(): Touched[] {
@@ -579,6 +722,14 @@ export function createTaskStore(
         }),
         ...(row.model !== null && { model: row.model }),
         ...(row.simulated !== null && { simulated: row.simulated === 1 }),
+        ...(row.kind !== 'text' && { kind: row.kind }),
+        ...(row.kind === 'report' && {
+          report: planOf(
+            () =>
+              reports.find(String(row.id), (part) => find(part)?.title ?? ''),
+            'report',
+          ),
+        }),
       }));
       const plan = planOf(() => plans.latest(id));
       const parts = readAll(select.parts.all(id));
@@ -639,13 +790,33 @@ export function createTaskStore(
       });
     },
 
+    /**
+     * Tasks that the CEO has chosen from the words of an employee, all or none.
+     * `record` belongs to the same transaction and says where they come from.
+     */
+    addAll(
+      tasks: readonly NewTask[],
+      createdBy: string,
+      record: () => void,
+    ): Task[] | 'too_many_tasks' {
+      const ids = inTransaction(database, () => {
+        const open = Number(select.openCount.get()?.count);
+        if (open + tasks.length > MOST_OPEN) return 'too_many_tasks';
+        for (const task of tasks) insert({ ...task, createdBy });
+        record();
+        return tasks.map(({ id }) => id);
+      });
+      return typeof ids === 'string' ? ids : readIds(ids);
+    },
+
     change(
       id: string,
       { version, ...changes }: TaskChange,
-    ): Task | 'not_found' | 'outdated' {
+    ): Task | 'not_found' | 'outdated' | 'mission_closed' {
       return inTransaction(database, () => {
         const before = find(id);
         if (!before) return 'not_found';
+        if (isClosedPart(before)) return 'mission_closed';
         if (before.version !== version || !canEdit(before)) {
           return 'outdated';
         }
@@ -684,10 +855,11 @@ export function createTaskStore(
     enqueue(
       id: string,
       version: number,
-    ): Task | 'not_found' | 'outdated' | 'dependency_open' {
+    ): Task | 'not_found' | 'outdated' | 'dependency_open' | 'mission_closed' {
       return inTransaction(database, () => {
         const task = find(id);
         if (!task) return 'not_found';
+        if (isClosedPart(task)) return 'mission_closed';
         if (task.version !== version || !canStart(task)) {
           return 'outdated';
         }
@@ -698,6 +870,56 @@ export function createTaskStore(
         return find(id) ?? 'not_found';
       });
     },
+
+    /**
+     * Puts a divided task in the queue for its final report. The approval of
+     * the CEO counts for exactly what the page has shown, and only for this
+     * report: after a pause, a failure or a new part, a new one is needed.
+     */
+    combine(
+      id: string,
+      { version, partial, without, cancels }: ReportRequest,
+    ):
+      | { task: Task; partial: boolean }
+      | 'not_found'
+      | 'outdated'
+      | 'needs_approval'
+      | 'mission_closed' {
+      return inTransaction(database, () => {
+        const task = find(id);
+        if (!task) return 'not_found';
+        if (isClosedPart(task)) return 'mission_closed';
+        const kind = combinationOf(task, partsOf(id));
+        if (task.version !== version || !kind) return 'outdated';
+        const open = unfinishedBelow(id);
+        if (open.length > 0 && cancels.length === 0) return 'needs_approval';
+        if (
+          open.length !== cancels.length ||
+          !open.every((one) => cancels.includes(one))
+        ) {
+          return 'outdated';
+        }
+        const hasGaps = kind === 'partial' || without.length > 0;
+        if (hasGaps && !partial) return 'needs_approval';
+        move(id, task.state, 'queued', undefined, now());
+        if (hasGaps) approvePartial.run(now(), JSON.stringify(without), id);
+        return { task: find(id) ?? task, partial: hasGaps };
+      });
+    },
+
+    /**
+     * Which finished parts the CEO agreed to do without, if there is an
+     * approval of a report with something missing.
+     */
+    approvedWithout(id: string): readonly string[] | undefined {
+      const row = select.approvedAt.get(id);
+      return typeof row?.at === 'number'
+        ? (JSON.parse(String(row.without)) as string[])
+        : undefined;
+    },
+
+    /** Parts on all levels that would end with a final report. */
+    unfinished: (id: string): Task[] => readIds(unfinishedBelow(id)),
 
     /** With everything below it. The task itself comes first. */
     cancel(id: string): Task[] | 'not_found' | 'outdated' {
@@ -746,13 +968,26 @@ export function createTaskStore(
     begin(
       id: string,
       repeatable: boolean,
-      { memories, messages }: Given = { memories: [], messages: [] },
+      { kind, memories, messages, report }: Given = {
+        kind: 'text',
+        memories: [],
+        messages: [],
+      },
     ): Attempt | undefined {
       return inTransaction(database, () => {
         if (find(id)?.state !== 'queued') return undefined;
         if (readiness(id) !== 'queued') return undefined;
         const executionId = randomUUID();
-        addExecution.run(executionId, Number(repeatable), now(), id);
+        addExecution.run(executionId, Number(repeatable), kind, now(), id);
+        if (report) {
+          const at = select.approvedAt.get(id)?.at;
+          const by = INITIAL_TEAM.ceo.id;
+          reports.add(
+            executionId,
+            report,
+            typeof at === 'number' ? { by, at } : undefined,
+          );
+        }
         for (const memory of memories) {
           addUsedMemory.run(executionId, memory.id, memory.version);
         }
@@ -764,12 +999,38 @@ export function createTaskStore(
         }
         move(id, 'queued', 'running');
         const task = find(id);
-        return task && { executionId, task };
+        return task && { executionId, kind, task };
       });
     },
 
-    /** Whether other parts need this one, or it needs them. */
-    isLinked: (id: string) => select.isLinked.get({ id }) !== undefined,
+    /** Whether it is given texts of other parts. */
+    needsOthers: (id: string) => select.needsOthers.get(id) !== undefined,
+
+    /** Every part of a divided task, with what it has brought. */
+    outcomesOf: (id: string): PartOutcome[] =>
+      select.parts.all(id).map((row) => {
+        const task = read(row);
+        const last =
+          task.state === 'completed'
+            ? select.completed.get(task.id)
+            : undefined;
+        if (!last) return { task };
+        const executionId = String(last.id);
+        const result = planOf(
+          () => cipher.open(resultPlace(executionId), last.result),
+          'result',
+        );
+        return {
+          task,
+          finished: {
+            executionId,
+            agentId: String(last.agent_id),
+            authors: authorsOf(executionId),
+            memories: memoriesOf(executionId),
+            ...(result !== undefined && { result }),
+          },
+        };
+      }),
 
     /** The results that this task needs. Throws if one can't be read. */
     contributionsTo: (id: string): Contribution[] =>
@@ -781,11 +1042,9 @@ export function createTaskStore(
           task,
           executionId,
           agentId: String(row.agent_id),
+          authors: authorsOf(executionId),
           result: cipher.open(resultPlace(executionId), row.result),
-          memories: select.usedMemories.all(executionId).map((one) => ({
-            id: String(one.id),
-            version: Number(one.version),
-          })),
+          memories: memoriesOf(executionId),
         };
       }),
 
@@ -798,14 +1057,18 @@ export function createTaskStore(
       });
     },
 
-    /** Undefined if this attempt had already ended, which then counts. */
+    /**
+     * Undefined if this attempt had already ended, which then counts. With a
+     * complete final report, nothing below it goes on any more.
+     */
     finish(
-      { executionId, task: { id } }: Attempt,
+      { executionId, kind, task: { id } }: Attempt,
       state: 'completed' | 'failed',
       outcome: Outcome,
     ): Task | undefined {
       return inTransaction(database, () => {
         if (!end(executionId, state, outcome)) return undefined;
+        if (kind === 'report' && state === 'completed') closeBelow(id);
         move(id, 'running', state, outcome.problem);
         return find(id);
       });
@@ -843,11 +1106,13 @@ export function createTaskStore(
       | 'not_found'
       | 'outdated'
       | 'not_available'
+      | 'mission_closed'
       | 'too_many_tasks' {
       return inTransaction(database, () => {
         const task = find(id);
         const plan = task && planOf(() => plans.find(planId, id));
         if (!task || !plan) return 'not_found';
+        if (isClosedPart(task)) return 'mission_closed';
         const chosen = plan.parts.filter(({ position }) =>
           positions.includes(position),
         );

@@ -5,6 +5,7 @@ import {
   PRIORITIES,
   type NewTask,
   type PlanAcceptance,
+  type ReportRequest,
   type TaskChange,
   type TaskContent,
 } from '@office/shared';
@@ -107,6 +108,30 @@ export function readTaskChange(value: unknown): TaskChange | undefined {
 export function readPlanId(value: unknown): string | undefined {
   const { planId, ...others } = asObject(value);
   return isId(planId) && Object.keys(others).length === 0 ? planId : undefined;
+}
+
+/** Different IDs, or undefined. */
+function readIds(value: unknown): string[] | undefined {
+  return Array.isArray(value) &&
+    value.length <= 100 &&
+    value.every(isId) &&
+    new Set(value).size === value.length
+    ? value
+    : undefined;
+}
+
+export function readReportRequest(value: unknown): ReportRequest | undefined {
+  const { partial, ...lists } = asObject(value);
+  const { without: left, cancels: open, ...others } = lists;
+  const version = readVersion(others);
+  const without = readIds(left);
+  const cancels = readIds(open);
+  return version !== undefined &&
+    typeof partial === 'boolean' &&
+    without &&
+    cancels
+    ? { version, partial, without, cancels }
+    : undefined;
 }
 
 export function readAcceptance(value: unknown): PlanAcceptance | undefined {

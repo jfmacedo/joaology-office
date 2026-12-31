@@ -16,6 +16,7 @@ import {
   isRestorePending,
   STAGING,
 } from '../storage/restoreJournal.ts';
+import { createMeetingStore } from '../meetings/meetingStore.ts';
 import { createTaskStore } from '../tasks/taskStore.ts';
 import { CONFIG_FILES } from './create.ts';
 import {
@@ -113,10 +114,9 @@ function settle(folder: string, store: KeyStore, now: number): Set<string> {
     // Whoever was signed in then signs in again.
     database.exec('DELETE FROM sessions');
     // Waiting work starts only when the CEO starts it.
-    createTaskStore(storage, {
-      now: () => now,
-      onProblem: () => undefined,
-    }).recover(true);
+    const options = { now: () => now, onProblem: () => undefined };
+    createTaskStore(storage, options).recover(true);
+    createMeetingStore(storage, options).holdAll('paused');
     database.exec('UPDATE interface_settings SET restored = 1');
     return new Set(
       database

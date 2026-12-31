@@ -8,6 +8,7 @@ import { createFiles } from './files/files.ts';
 import type { Vault } from './files/vault.ts';
 import { createConversations } from './conversations/conversations.ts';
 import { createLive } from './live/live.ts';
+import { createMeetings } from './meetings/meetings.ts';
 import { createMemories } from './memories/memories.ts';
 import { createPresence } from './live/presence.ts';
 import { createGateway } from './security/gateway.ts';
@@ -32,6 +33,7 @@ export interface OfficeOptions
   vault: Vault;
   /** Something stored is not used or not saved, and why. */
   onTaskProblem?: (problem: string) => void;
+  onMeetingProblem?: (problem: string) => void;
   onFileProblem?: (problem: string) => void;
   onFigureProblem?: (problem: string) => void;
   onMemoryProblem?: (problem: string) => void;
@@ -87,6 +89,7 @@ export function createOfficeServer(options: OfficeOptions) {
       live.add({ event: state.paused ? 'office-paused' : 'office-resumed' });
       if (state.paused) {
         tasks.hold();
+        meetings.hold();
         approvals.cancelAll();
       }
     },
@@ -112,6 +115,17 @@ export function createOfficeServer(options: OfficeOptions) {
     isPaused: () => control.state().paused,
     onProblem: options.onTaskProblem,
   });
+  const meetings = createMeetings({
+    storage,
+    ai,
+    roster,
+    gateway,
+    live,
+    memories,
+    tasks,
+    isPaused: () => control.state().paused,
+    onProblem: options.onMeetingProblem,
+  });
   const files = createFiles({
     storage,
     vault: options.vault,
@@ -130,6 +144,7 @@ export function createOfficeServer(options: OfficeOptions) {
     });
   const presence = createPresence({
     hasQueuedTask: tasks.hasQueued,
+    room: () => meetings.inRoom(),
     queue: ai.queue,
     isPaused: () => control.state().paused,
     onChange: (states) => {
@@ -159,6 +174,7 @@ export function createOfficeServer(options: OfficeOptions) {
     // They are saved. Only the answers end.
     conversations.stopAll();
     memories.forgetSuggestions();
+    meetings.stopProposals();
     approvals.cancelAll();
     presence.clear();
   });
@@ -169,6 +185,7 @@ export function createOfficeServer(options: OfficeOptions) {
       tasks,
       files,
       memories,
+      meetings,
       search,
       backups,
       figures,
@@ -179,10 +196,11 @@ export function createOfficeServer(options: OfficeOptions) {
   const events = attachEvents(server, {
     ...options,
     live,
-    // Tasks go on, because their results are saved.
+    // Tasks and meetings go on, because their results are saved.
     onAbandoned: () => {
       conversations.stopAll();
       memories.stopAll();
+      meetings.stopProposals();
     },
   });
   // Not before: listening proves that no other backend is running.
@@ -191,6 +209,7 @@ export function createOfficeServer(options: OfficeOptions) {
     figures.start();
     conversations.start();
     tasks.start();
+    meetings.start();
     backups?.start();
   });
   return {
@@ -205,6 +224,7 @@ export function createOfficeServer(options: OfficeOptions) {
       conversations.close();
       memories.stopAll();
       tasks.stop();
+      meetings.stop();
       figures.stop();
       events.close();
       server.close();

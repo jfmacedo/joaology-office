@@ -13,12 +13,14 @@ import { useLive } from './live/useLive.ts';
 import { I18N, I18nContext, useI18n } from './i18n/I18n.ts';
 import { ConversationsPage } from './pages/ConversationsPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
+import { MeetingsPage } from './pages/MeetingsPage.tsx';
 import { OfficePage } from './pages/OfficePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { FilesPage } from './pages/FilesPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 import { TeamPage } from './pages/TeamPage.tsx';
 import { fileStore } from './files/fileStore.ts';
+import { meetingStore } from './meetings/meetingStore.ts';
 import { memoryStore } from './memories/memoryStore.ts';
 import { figureStore } from './figures/figureStore.ts';
 import { taskStore } from './tasks/taskStore.ts';
@@ -84,11 +86,12 @@ function Office() {
   useLive();
   useSettingsCopy();
 
-  // Conversations, tasks, files and figures must not stay in the page after signing out.
+  // Nothing of the CEO's may stay in the page after signing out.
   useEffect(
     () => () => {
       chatStore.reset();
       taskStore.reset();
+      meetingStore.reset();
       fileStore.reset();
       memoryStore.reset();
       figureStore.reset();
@@ -136,6 +139,7 @@ function Office() {
             {page === 'dashboard' && <DashboardPage />}
             {page === 'tasks' && <TasksPage />}
             {page === 'conversations' && <ConversationsPage />}
+            {page === 'meetings' && <MeetingsPage />}
             {page === 'files' && <FilesPage />}
             {page === 'team' && <TeamPage />}
             {page === 'settings' && <SettingsPage />}

@@ -5,9 +5,39 @@ import {
   type AgentStates,
   type AgentStatus,
   type LiveEvent,
+  type MeetingRole,
   type Queue,
   type QueueState,
 } from '@office/shared';
+
+/** The meeting in the conference room. */
+interface Room {
+  id: string;
+  running: boolean;
+  /** Only the minutes are missing. */
+  closing: boolean;
+  participants: readonly string[];
+}
+
+/** What a participant does in it, only from the queue and the meeting. */
+export function roleIn(
+  { id, running, closing }: Omit<Room, 'participants'>,
+  queue: Queue,
+  agentId: string,
+): MeetingRole {
+  const active = queue.filter(({ state }) => state !== 'waiting');
+  const own = active.find((one) => one.agentId === agentId);
+  if (own && own.meetingId !== id) return 'busy';
+  if (!running) return 'waiting';
+  if (own && closing) return 'minutes';
+  if (own) return own.state === 'writing' ? 'speaking' : 'thinking';
+  return !closing &&
+    active.some(
+      ({ meetingId, state }) => meetingId === id && state === 'writing',
+    )
+    ? 'listening'
+    : 'waiting';
+}
 
 /** Milliseconds for which the end of a request is shown. */
 const SHOW_OUTCOME = 5_000;
@@ -32,12 +62,17 @@ function outcomeOf(event: LiveEvent): (Outcome & { agentId: string }) | void {
     case 'task-completed':
     case 'task-planned':
     case 'task-unclear':
+    case 'meeting-proposed':
+    case 'meeting-spoke':
+    case 'meeting-answered':
+    case 'meeting-completed':
       return { agentId, state: 'completed' };
     case 'request-cancelled':
     case 'task-cancelled':
       return { agentId, state: 'cancelled' };
     case 'request-failed':
     case 'task-failed':
+    case 'meeting-blocked':
       return {
         agentId,
         state: 'error',
@@ -52,6 +87,8 @@ interface PresenceOptions {
   onChange: (states: AgentStates) => void;
   /** Whether a saved task waits for this employee. */
   hasQueuedTask?: (agentId: string) => boolean;
+  /** Undefined while nobody meets. */
+  room?: () => Room | undefined;
   showOutcome?: number;
   showError?: number;
 }
@@ -65,6 +102,7 @@ export function createPresence({
   isPaused,
   onChange,
   hasQueuedTask = () => false,
+  room = () => undefined,
   showOutcome = SHOW_OUTCOME,
   showError = SHOW_ERROR,
 }: PresenceOptions) {
@@ -84,9 +122,18 @@ export function createPresence({
   };
   const everyone = (): readonly AgentStatus[] => {
     const now = queue();
+    const meeting = room();
+    const present = (agentId: string): Pick<AgentStatus, 'meeting'> => {
+      const position = meeting?.participants.indexOf(agentId) ?? -1;
+      if (!meeting || position < 0) return {};
+      const role = roleIn(meeting, now, agentId);
+      // While it is paused, other work is done at the own desk.
+      if (role === 'busy' && !meeting.running) return {};
+      return { meeting: { id: meeting.id, role, position } };
+    };
     return INITIAL_TEAM.employees
       .filter(({ active }) => active)
-      .map(({ id }) => ({ agentId: id, ...stateOf(id, now) }));
+      .map(({ id }) => ({ agentId: id, ...stateOf(id, now), ...present(id) }));
   };
 
   let states: AgentStates = { revision: 1, agents: everyone() };
@@ -150,7 +197,12 @@ export function createPresence({
         // conversation and the activity, but nobody waits at a desk for it.
         if (!isPaused()) forgetAll();
         update();
-      } else if (ended || event.type === 'queue' || event.type === 'task') {
+      } else if (
+        ended ||
+        event.type === 'queue' ||
+        event.type === 'task' ||
+        event.type === 'meeting'
+      ) {
         plan();
       }
     },

@@ -137,6 +137,7 @@ describe('profile', () => {
         'Memories',
         'Performance',
         'Locate employee',
+        'New meeting',
       ]);
     },
   );

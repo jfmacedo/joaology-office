@@ -2,11 +2,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, type RefObject } from 'react';
 import { Vector3 } from 'three';
 import { useAgentStates } from '../../live/liveStore.ts';
-import { StateSign } from '../../live/WorkStatus.tsx';
+import { signOf, signText, StateSign } from '../../live/WorkStatus.tsx';
 import { teamIn } from '../../i18n/content.ts';
 import { useI18n } from '../../i18n/I18n.ts';
 import { OFFICE_DEPTH, OFFICE_WIDTH } from '../layout.ts';
-import type { StandingPlace } from '../workstations.ts';
+import type { Walker } from '../movement.ts';
 import { AVATARS } from './avatars.ts';
 import type { Staff } from './staff.ts';
 
@@ -30,9 +30,8 @@ export function NameTags({ tagsRef, selectedId, showNames }: NameTagsProps) {
     <div ref={tagsRef} className="name-tags" aria-hidden="true">
       {AVATARS.map(({ personId, displayName, accent }) => {
         const selected = personId === selectedId;
-        const state = states?.find(
-          ({ agentId }) => agentId === personId,
-        )?.state;
+        const status = states?.find(({ agentId }) => agentId === personId);
+        const state = status && signOf(status);
         const named = selected || showNames;
         const role = [ceo, ...employees].find(
           ({ id }) => id === personId,
@@ -49,7 +48,7 @@ export function NameTags({ tagsRef, selectedId, showNames }: NameTagsProps) {
             {state && <StateSign state={state} />}
             {named && <strong>{displayName}</strong>}
             {selected && role && ` ${role}`}
-            {selected && state && ` · ${t.agentStates[state]}`}
+            {selected && state && ` · ${signText(t, state)}`}
           </span>
         );
       })}
@@ -60,7 +59,7 @@ export function NameTags({ tagsRef, selectedId, showNames }: NameTagsProps) {
 const point = new Vector3();
 
 interface NameTagTrackerProps extends NameTagsProps {
-  ceoRef: RefObject<StandingPlace>;
+  ceoRef: RefObject<Walker>;
   staff: Staff;
 }
 
@@ -90,7 +89,9 @@ export function NameTagTracker({
       const view = staff.viewOf(avatar.personId);
       const { x, z } = view?.place ?? ceoRef.current;
       const height =
-        TAG_HEIGHT + (SEATED_TAG_HEIGHT - TAG_HEIGHT) * (view?.seated ?? 0);
+        TAG_HEIGHT +
+        (SEATED_TAG_HEIGHT - TAG_HEIGHT) *
+          (view ? view.seated : (ceoRef.current.seated ?? 0));
       point.set(x - OFFICE_WIDTH / 2, height, z - OFFICE_DEPTH / 2);
       point.project(camera);
       const left = ((point.x + 1) / 2) * size.width;

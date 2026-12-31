@@ -103,7 +103,9 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Backups in Settings | P15 B (S05-09), built |
 | CEO Dashboard, employee performance, "AI usage", locate and follow an employee | P14 E (S05-11 to S05-13), built |
 | Conversations page with saved conversations, several for each employee, search in the top bar | P15 C (S05-14, S05-15), built |
-| Meetings | P17 |
+| Meetings page with agenda, discussion, minutes and action items; *New meeting* in the profile; the question in a task whether a meeting would help | P17 A (S06-05, S06-06), built |
+| Final report of a divided task, the question whether to combine a result with gaps, and what the report is based on | P17 B (S06-07), built |
+| Meetings in the conference room, and the CEO taking part | P17 C (S06-09, S06-10), built |
 | Employee editor, AI models per employee and task | P18 C |
 | Files that employees read | P18 D |
 | Security Center, in Settings | P19 B |

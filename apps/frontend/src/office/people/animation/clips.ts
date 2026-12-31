@@ -395,12 +395,75 @@ const talking: Motion = {
   },
 };
 
+/** Sitting at a table: talking with the hands and to everyone. */
+const speaking: Motion = {
+  duration: 10,
+  samples: 180,
+  pose: (rig, phase, seed) => {
+    const breath = wave(phase, 3);
+    const way = seed < 0.5 ? 1 : -1;
+    // Only a short breath between two sentences.
+    const speech = 1 - 0.8 * pulse(phase, 0.46, 0.58, 0.05);
+    const { down, left } = look(
+      phase,
+      [
+        [0.04, 0.4, 0, 14 * way],
+        [0.56, 0.9, 1, -14 * way],
+      ],
+      0.06,
+    );
+    const { hips, feet } = seated(rig, 0.0, 0.05);
+    const [upper, lower] = armLengths(rig);
+    const reach = upper + lower;
+    const arm = (raised: number, beat: number): ArmPose => {
+      const low: Triple = [-0.045, -reach * 0.735, reach * 0.52];
+      const high: Triple = [0.04 + 0.03 * beat, -reach * 0.42, reach * 0.62];
+      return {
+        wrist: mix(low, high, raised + 0.08 * beat * raised),
+        elbow: [0.65, -0.5, -0.8],
+        palm: mix([0, -1, 0], [-0.55, 0.75, 0.2], raised),
+        fingers: mix([-0.25, -0.25, 1], [-0.15, 0.25, 1], raised),
+        curl: lerp(16, 10, raised),
+      };
+    };
+    const main = arm(
+      speech * (0.7 + 0.2 * wave(phase, 2, 0.1)),
+      wave(phase, 5),
+    );
+    const other = arm(
+      0.65 * pulse(phase, 0.62, 0.92, 0.1),
+      wave(phase, 5, 0.2),
+    );
+    const mainLeft = seed >= 0.5;
+    return {
+      hips,
+      hipsTurn: [-3, 0, 0],
+      spine: [4 - 0.3 * breath, left * 0.06, 0.6 * wave(phase, 1)],
+      chest: [4 - 0.6 * breath, left * 0.1, 0],
+      breath: 0.0035 * breath,
+      head: [
+        down + 2 * speech * wave(phase, 5),
+        left,
+        2 * wave(phase, 2, seed),
+      ],
+      jaw:
+        4 *
+        speech *
+        Math.max(0, wave(phase, 21)) *
+        (0.6 + 0.4 * wave(phase, 7)),
+      feet,
+      arms: { L: mainLeft ? main : other, R: mainLeft ? other : main },
+    };
+  },
+};
+
 export const MOTIONS: Record<AnimationState, Motion> = {
   idle,
   walking,
   sitting,
   typing,
   talking,
+  speaking,
 };
 
 /** Prepares one looping movement for one person. */

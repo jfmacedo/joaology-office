@@ -72,6 +72,8 @@ export interface Work {
   taskId?: string | undefined;
   /** If it is a message in a conversation. */
   conversationId?: string | undefined;
+  /** Speaks in it, writes its minutes, or thinks of proposing it. */
+  meetingId?: string | undefined;
   /** Looks for something to remember. */
   memory?: boolean;
 }
@@ -83,10 +85,11 @@ export function workOf(
 ): Work | undefined {
   const entry = queue?.find((one) => one.agentId === agentId);
   if (!entry || !queue) return undefined;
-  const { state, taskId, conversationId, memory } = entry;
+  const { state, taskId, conversationId, meetingId, memory } = entry;
   const about = {
     ...(taskId && { taskId }),
     ...(conversationId && { conversationId }),
+    ...(meetingId && { meetingId }),
     ...(memory && { memory }),
   };
   if (state !== 'waiting') return { state, ...about };

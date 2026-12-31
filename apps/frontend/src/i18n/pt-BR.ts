@@ -187,7 +187,6 @@ export const ptBR: Messages = {
     startConversation: 'Iniciar conversa',
     assignTask: 'Atribuir tarefa',
     taskHistory: 'Histórico de tarefas',
-    scheduleMeeting: 'Agendar reunião',
     locate: 'Localizar funcionário',
     stopFollowing: 'Parar de seguir',
     performance: 'Desempenho',
@@ -228,6 +227,8 @@ export const ptBR: Messages = {
     cutOff: 'A resposta atingiu o limite de tamanho. Peça para continuar.',
     unavailable: (service) =>
       `${service} não responde. Verifique se está em execução.`,
+    inMeeting: (name) =>
+      `${name} participa de uma reunião. Você pode escrever depois da contribuição.`,
     onTask: (name) =>
       `${name} está trabalhando em uma tarefa. Você pode escrever quando ela terminar.`,
     problems: {
@@ -255,6 +256,7 @@ export const ptBR: Messages = {
     cancelAll: 'Cancelar todos',
     task: 'Tarefa',
     cancelTask: (name) => `Cancelar a tarefa de ${name}`,
+    stopMeeting: (name) => `Pausar a reunião (${name})`,
     tasksLater: (count) => `Tarefas aguardando: ${count}`,
     failed: 'O backend não respondeu. Tente novamente.',
     unavailable: 'O serviço de IA não responde.',
@@ -327,6 +329,13 @@ export const ptBR: Messages = {
     paused: 'Pausado',
     cancelled: 'Cancelado',
     error: 'Erro',
+  },
+
+  meetingRoles: {
+    speaking: 'Falando',
+    listening: 'Ouvindo',
+    waiting: 'Na reunião',
+    minutes: 'Escrevendo a ata',
   },
 
   team: {
@@ -594,6 +603,7 @@ export const ptBR: Messages = {
     sitting: 'Sentar',
     typing: 'Digitar',
     talking: 'Conversa',
+    speaking: 'Falar em uma reunião',
   },
 
   help: {
@@ -703,9 +713,41 @@ export const ptBR: Messages = {
       `${name} recebeu uma parte de um plano: ${task}`,
     'task-parts-ended': (name, task) =>
       `Todas as partes terminaram: ${task} (${name})`,
+    'task-report-queued': (name, task) =>
+      `${name} reúne os resultados. Tarefa: ${task}`,
+    'task-report-approved': (name, task) =>
+      `Você deixou ${name} reunir o que há para ${task}`,
+    'task-completed-partly': (name, task) =>
+      `${name} concluiu ${task}, mas faltam partes`,
     'task-ready': (name, task) => `${name} pode continuar com ${task}`,
     'task-blocked': (name, task) =>
       `${name} não pode continuar com ${task}. Espera por você`,
+  },
+
+  meetingEvents: {
+    'meeting-created': (_name, meeting) => `Você preparou ${meeting}`,
+    'meeting-proposed': (name, meeting) => `${name} propõe ${meeting}`,
+    'meeting-started': (name, meeting) =>
+      `Você iniciou ${meeting}, conduzida por ${name}`,
+    'meeting-spoke': (name, meeting) => `${name} falou. Onde: ${meeting}`,
+    'meeting-remarked': (_name, meeting) => `Você disse algo. Onde: ${meeting}`,
+    'meeting-answered': (name, meeting) =>
+      `${name} respondeu a você. Onde: ${meeting}`,
+    'meeting-answer-skipped': (_name, meeting) =>
+      `Você continuou sem uma resposta: ${meeting}`,
+    'meeting-your-turn': (_name, meeting) =>
+      `Todos já falaram e é a sua vez: ${meeting}`,
+    'meeting-stopped': (_name, meeting) => `Você pausou ${meeting}`,
+    'meeting-held': (_name, meeting) => `A pausa interrompeu ${meeting}`,
+    'meeting-interrupted': (_name, meeting) =>
+      `O backend foi reiniciado. Espera por você: ${meeting}`,
+    'meeting-blocked': (_name, meeting) =>
+      `Não pode continuar e espera por você: ${meeting}.`,
+    'meeting-completed': (name, meeting) =>
+      `${name} escreveu a ata: ${meeting}`,
+    'meeting-cancelled': (_name, meeting) => `Você cancelou ${meeting}`,
+    'meeting-tasks-added': (_name, meeting) =>
+      `Você criou tarefas das ações: ${meeting}`,
   },
 
   fileEvents: {
@@ -797,7 +839,48 @@ export const ptBR: Messages = {
       waits: 'Um plano espera pela sua decisão.',
       unclear: 'Há perguntas antes de poder planejar isto.',
       ended:
-        'Nenhuma parte continua sozinha. Abra as partes para ler os resultados ou iniciar uma de novo.',
+        'Nem todas as partes estão concluídas. Inicie uma parte de novo ou mande reunir o que há.',
+    },
+    report: {
+      title: 'Relatório final',
+      titlePartial: 'Relatório final, incompleto',
+      ready: (name) =>
+        `Todas as partes estão concluídas. ${name} pode reuni-las em um só texto.`,
+      gaps: 'Nem tudo está pronto. Você pode iniciar uma parte de novo ou mandar reunir as partes prontas sem estas:',
+      gapsHelp:
+        'O relatório então diz o que falta. Depois disso, nenhuma parte pode ser iniciada de novo.',
+      cancels: 'Estas partes não estão concluídas e seriam canceladas:',
+      confirmCancel: 'Cancelar estas partes quando o relatório estiver pronto',
+      write: 'Escrever relatório final',
+      writeAnyway: 'Reunir o que há',
+      partial: 'ela mesma incompleta',
+      basis: 'Em que o relatório se baseia',
+      basisAll: 'Todas as partes foram usadas. O escritório registrou isto.',
+      basisPartial:
+        'Você aceitou um relatório com lacunas. O escritório registrou como cada parte estava naquele momento.',
+      used: 'Usada',
+      check:
+        'A IA pode juntar textos corretos de forma errada. Compare os números e datas importantes com as partes.',
+      usedPartial: 'Usada, mas ela mesma incompleta',
+      missing: 'Falta',
+      isPartial: 'O relatório final está incompleto: faltam partes.',
+      isWritten:
+        'Os resultados das partes estão sendo reunidos no relatório final.',
+      problems: {
+        cut_off:
+          'O relatório final atingiu o limite de tamanho. Você pode pedir que ele seja escrito de novo.',
+        too_long:
+          'A tarefa e os resultados juntos são longos demais para o modelo.',
+        dependency:
+          'Nem todas as partes estão concluídas. Inicie uma parte de novo ou mande reunir o que há.',
+        not_allowed:
+          'As permissões não deixam mais este funcionário trabalhar com um colega cujo texto é necessário.',
+        memory_revoked:
+          'Um texto pronto se baseia em uma memória que foi apagada ou que quem escreve o relatório não pode mais usar.',
+        not_shared:
+          'Um texto pronto parece conter um segredo, então não é usado.',
+        unreadable: 'Um texto pronto está danificado e não pode ser lido.',
+      },
     },
     problems: {
       paused: 'Interrompida pela pausa de emergência. Inicie quando quiser.',
@@ -832,7 +915,11 @@ export const ptBR: Messages = {
       not_allowed:
         'As permissões ou os limites não permitem isto para este funcionário.',
       blocked: 'Uma parte de que esta precisa parou. Inicie aquela primeiro.',
+      incomplete: 'Falta algo para o relatório. Feche isto e verifique.',
+      closed:
+        'O relatório final está sendo escrito ou está pronto, então esta parte fica como está.',
     },
+    attemptKinds: { text: 'texto', plan: 'plano', report: 'relatório final' },
     attemptStates: {
       running: 'em execução',
       completed: 'concluída',
@@ -867,6 +954,137 @@ export const ptBR: Messages = {
       high: 'Prioridade alta',
       medium: 'Prioridade média',
       low: 'Prioridade baixa',
+    },
+  },
+
+  meetings: {
+    noneTitle: 'Ainda não há reuniões.',
+    noneText:
+      'Prepare a primeira com “Nova reunião” ou pergunte a um funcionário, em uma tarefa, se uma reunião ajudaria.',
+    create: 'Nova reunião',
+    edit: 'Editar reunião',
+    prepare: 'Salvar',
+    topic: 'Tema',
+    purposeOptional: 'O que deve resultar dela? (opcional)',
+    agenda: 'Pauta',
+    agendaHelp: (points, characters) =>
+      `Um ponto por linha, no máximo ${points}, cada um com até ${characters} caracteres.`,
+    participants: 'Participantes',
+    participantsHelp: (fewest, most) =>
+      `Escolha de ${fewest} a ${most} funcionários.`,
+    length: (turns) => `${turns} contribuições em rodadas iguais, depois a ata`,
+    progress: (spoken, turns) => `${spoken} de ${turns} contribuições`,
+    leader: 'Conduz e escreve a ata',
+    leads: 'conduz',
+    taskOptional: 'Sobre uma tarefa (opcional)',
+    taskHelp:
+      'Os participantes recebem o título e a descrição desta tarefa, mas não o resultado nem os arquivos.',
+    onlyText:
+      'Os funcionários só discutem por escrito. Nada é enviado, reservado ou decidido sem você.',
+    about: 'Sobre a tarefa:',
+    aboutThis: 'Reunião sobre isto:',
+    fromMeeting: 'Criada na reunião:',
+    start: 'Iniciar reunião',
+    goOn: 'Continuar',
+    stop: 'Pausar reunião',
+    finish: 'Encerrar com ata',
+    finishHelp:
+      'Ninguém mais fala. A ata é escrita sobre o que foi dito até agora.',
+    minutesAgain: 'Escrever a ata',
+    cancel: 'Cancelar reunião',
+    decline: 'Recusar',
+    kept: 'O que foi dito fica guardado. Você decide se ela continua.',
+    pausedHelp:
+      'O escritório está pausado. Você pode preparar reuniões e iniciá-las depois de retomar.',
+    speaks: (name) => `${name} está falando…`,
+    writesMinutes: (name) => `${name} está escrevendo a ata…`,
+    waitsForAi: 'Aguardando a IA…',
+    thinks: (name) => `${name} está pensando…`,
+    answersYou: (name) => `${name} está respondendo a você…`,
+    open: 'Abrir reunião',
+    sit: 'Sentar-se',
+    standUp: 'Levantar-se',
+    attend: 'Eu participo',
+    attendHelp:
+      'Você pode dizer algo e fazer perguntas. Depois da última contribuição, a reunião espera por você.',
+    observeHelp: 'Você só observa. A ata é escrita sem esperar por você.',
+    say: 'Dizer algo',
+    remark: 'Seu comentário ou pergunta',
+    remarkTo: 'Para',
+    everyone: 'Todos',
+    toEveryone: 'todos',
+    youTo: (name) => `Você para ${name}`,
+    wantAnswer: 'Pedir uma resposta',
+    sendRemark: 'Dizer',
+    remarksLeft: (remarks, answers) =>
+      `Restam nesta reunião: comentários ${remarks}, respostas ${answers}. Quem conduz responde às perguntas para todos.`,
+    noRemarksLeft: 'Você já usou todos os seus comentários nesta reunião.',
+    answersTo: (number) => `Responde a ${number}`,
+    answerOpen: (name) => `${name} ainda não respondeu.`,
+    answerSkipped: (name) => `Sem resposta de ${name}.`,
+    askAnother: 'Perguntar também a outra pessoa',
+    skipAnswer: 'Continuar sem a resposta',
+    condensed:
+      'Contribuições mais antigas foram encurtadas aqui para o modelo. Seus comentários, não.',
+    inOne: 'Participa de uma reunião',
+    discussion: 'Discussão',
+    minutes: 'Ata',
+    decisions: 'Decisões sugeridas',
+    questions: 'Perguntas em aberto',
+    actions: 'Próximas ações',
+    actionsHelp:
+      'São sugestões. Escolha as que você quer. Cada uma vira o rascunho de uma tarefa e só começa quando você iniciar.',
+    noActions: 'Não há nenhuma.',
+    from: (numbers) => `(com base em ${numbers})`,
+    addTasks: 'Criar tarefas das escolhidas',
+    openTask: 'Abrir a tarefa',
+    proposal: 'Proposta',
+    proposedBy: (name) => `${name} propõe esta reunião.`,
+    ask: 'Uma reunião ajudaria?',
+    askHelp:
+      'O funcionário responde e pode preparar uma reunião. Nada começa sem você.',
+    thinking: (name) => `${name} está pensando nisso…`,
+    proposed: 'Há uma proposta para você.',
+    notNeeded: 'Não é preciso uma reunião.',
+    invalidProposal: 'A proposta não pôde ser usada, então nada foi criado.',
+    named: (title) => `a reunião “${title}”`,
+    unnamed: 'uma reunião',
+    states: {
+      draft: 'Não iniciada',
+      running: 'Em andamento',
+      waiting: 'Aguardando você',
+      completed: 'Concluída',
+      cancelled: 'Cancelada',
+    },
+    problems: {
+      cut_off: 'A ata atingiu o limite de tamanho.',
+      interrupted: 'O backend parou durante esta reunião.',
+      invalid_minutes:
+        'A ata não correspondia ao que foi dito, então não foi usada.',
+      not_allowed: 'Alguém não pode mais participar.',
+      memory_revoked:
+        'Uma memória usada foi apagada ou não é mais permitida para um participante.',
+      not_shared:
+        'Um texto parece um segredo, então não foi dado a mais ninguém.',
+      unreadable: 'Algo que foi dito está danificado e não pode ser lido.',
+      your_turn: 'Todos já falaram. Pergunte mais alguma coisa ou peça a ata.',
+      too_long: 'A reunião ficou longa demais para o modelo.',
+    },
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'O backend não confirmou isto. Tente novamente.',
+      outdated:
+        'A reunião mudou nesse meio-tempo. Feche isto e verifique de novo.',
+      paused: 'O escritório está pausado.',
+      too_many:
+        'Há reuniões abertas demais. Encerre ou cancele algumas primeiro.',
+      too_many_tasks:
+        'Há tarefas abertas demais. Conclua ou cancele algumas primeiro.',
+      running:
+        'Outra reunião ainda está em andamento. Encerre ou pause aquela primeiro.',
+      not_allowed: 'As permissões ou os limites não permitem isto.',
+      secret:
+        'Isto parece conter uma senha, uma chave ou um número de cartão. Remova primeiro.',
     },
   },
 
@@ -1058,6 +1276,7 @@ export const ptBR: Messages = {
     meaning:
       'Uma tarefa conta no dia em que terminou, e um pedido no dia em que começou. O tempo de trabalho é o tempo de que a IA precisou. O movimento no escritório 3D nunca conta.',
     memoryRequests: (count) => `Pedidos à IA para sugerir memórias: ${count}.`,
+    meetingRequests: (count) => `Pedidos à IA em reuniões: ${count}.`,
     unanswered: (count) => `Pedidos à IA sem resposta completa: ${count}.`,
     unknown: (count) =>
       `Pedidos à IA com tempo ou texto desconhecido, que faltam nas somas: ${count}.`,

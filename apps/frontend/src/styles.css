@@ -1697,13 +1697,15 @@ time {
   white-space: pre-wrap;
 }
 
-.task-form .task-choice {
+.task-form .task-choice,
+.plan .task-choice {
   display: flex;
   gap: 0.5rem;
   align-items: center;
 }
 
-.task-form .task-choice input {
+.task-form .task-choice input,
+.plan .task-choice input {
   width: auto;
 }
 
@@ -2270,7 +2272,7 @@ time {
   color: var(--error);
 }
 
-.state-sign[data-state='working'] {
+.state-sign:is([data-state='working'], [data-state='speaking']) {
   color: var(--accent);
 }
 
@@ -2458,6 +2460,64 @@ time {
   transform: translateX(-50%);
 }
 
+/* What happens in the conference room */
+
+.meeting-notice {
+  position: absolute;
+  top: 0.75rem;
+  /* The conference room is on the left of it in the usual view. */
+  right: 0.75rem;
+  display: grid;
+  gap: 0.4rem;
+  width: min(18rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 6rem);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow-y: auto;
+  background: var(--panel);
+  font-size: 0.875rem;
+}
+
+.meeting-notice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Stays in the page, so that screen readers notice the change. */
+.meeting-notice[data-empty='true'] {
+  visibility: hidden;
+}
+
+.app[data-focus-mode='true'] .meeting-notice {
+  top: 3.75rem;
+}
+
+.meeting-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.meeting-remark {
+  gap: 0.5rem;
+}
+
+:is(.meeting-remark, .task-detail) label.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+:is(.meeting-remark, .task-detail) label.check input {
+  flex: none;
+  width: auto;
+}
+
+.plan-parts li[data-by='ceo'] {
+  border-color: var(--accent);
+}
+
 /* Conversations */
 
 .view-switch {
@@ -2523,6 +2583,27 @@ time {
 .chat-confirm {
   display: flex;
   gap: 0.3rem;
+}
+
+.meeting-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.plan h4 {
+  margin: 0.35rem 0 0;
+}
+
+.meeting-entry {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Which of the conversations with an employee is open */

@@ -1,11 +1,15 @@
-import type {
-  Delegates,
-  NewTask,
-  PlanAcceptance,
-  Task,
-  TaskChange,
-  TaskDetails,
-  TaskEvent,
+import {
+  combinationOf,
+  type AgentProfile,
+  type Delegates,
+  type LeftOut,
+  type NewTask,
+  type PlanAcceptance,
+  type ReportRequest,
+  type Task,
+  type TaskChange,
+  type TaskDetails,
+  type TaskEvent,
 } from '@office/shared';
 import {
   instructionsFor,
@@ -20,6 +24,7 @@ import type { Memories } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
 import { createDelegation } from '../missions/delegation.ts';
 import { shareable, withContributions } from '../missions/messages.ts';
+import { noteFor, reportRequest, shareRoom } from '../missions/report.ts';
 import {
   planMessages,
   planSchema,
@@ -33,6 +38,7 @@ import {
   createTaskStore,
   type Attempt,
   type Given,
+  type PartOutcome,
   type TaskStore,
 } from './taskStore.ts';
 
@@ -43,12 +49,16 @@ const RESULT_TOKENS = 1024;
  * act outside must use false, so that a restart never repeats what they did.
  */
 const ONLY_WRITES = true;
-const NOTHING: Given = { memories: [], messages: [] };
+const NOTHING: Given = { kind: 'text', memories: [], messages: [] };
 
 /** It must not start now. The CEO decides what happens with it. */
 class Blocked extends Error {
   readonly problem:
-    'not_allowed' | 'memory_revoked' | 'not_shared' | 'unreadable';
+    | 'not_allowed'
+    | 'memory_revoked'
+    | 'not_shared'
+    | 'unreadable'
+    | 'dependency';
   constructor(problem: Blocked['problem']) {
     super(problem);
     this.problem = problem;
@@ -91,13 +101,18 @@ export type TaskRefusal =
   /** This employee can't divide this task, or not in this way. */
   | 'not_available'
   /** Something that it needs has stopped. */
-  | 'dependency_open';
+  | 'dependency_open'
+  /** Its final report would have gaps, and the CEO has not agreed to that. */
+  | 'needs_approval'
+  /** The final report above it is being written or finished. */
+  | 'mission_closed';
 
 /**
  * The CEO's tasks. They are saved, and given to the AI one after the other,
  * so that a conversation can come in between. The result is only a text. A plan
  * for the team is checked by the gateway, and becomes tasks only when the CEO
- * accepts it.
+ * accepts it. When its parts are completed, their employee writes one final
+ * report of them.
  */
 export function createTasks({
   storage,
@@ -138,7 +153,7 @@ export function createTasks({
     try {
       // It may have waited for the model, and the permissions have changed.
       const task = store.find(own.taskId);
-      if (task?.part) check(task, own.given);
+      if (task) check(task, own.given);
       const attempt = store.begin(own.taskId, ONLY_WRITES, own.given);
       if (attempt) {
         own.attempt = attempt;
@@ -182,6 +197,10 @@ export function createTasks({
     return line;
   }
 
+  /** Whether everyone above may work with everyone behind a text. */
+  const canReach = (line: readonly Task[], authors: readonly string[]) =>
+    authors.every((agentId) => delegation.canGive(line, agentId));
+
   const roomIn = (mission: readonly Task[]) =>
     rules.mostParts - mission.filter(({ part }) => part).length;
 
@@ -191,7 +210,7 @@ export function createTasks({
     return (
       roomIn(mission) > 0 &&
       // The words of a colleague must never lead to a plan.
-      !store.isLinked(task.id) &&
+      !store.needsOthers(task.id) &&
       delegation.canCoordinate(lineOf(task, mission), task.part?.depth ?? 0)
     );
   }
@@ -216,12 +235,23 @@ export function createTasks({
   }
 
   /**
-   * A part starts only if everyone above it may still give this work, and if
-   * the employee may still see every memory that has gone into it.
+   * A part starts only if everyone above it may still give this work. The
+   * employee must still be allowed to see every memory that has gone into it,
+   * also through the meeting that a task comes from. Whoever writes a final
+   * report must still be allowed to work with everyone whose text is in it.
    */
-  function check(task: Task, { memories: used }: Given): void {
-    if (!delegation.canGive(lineOf(task).slice(1), task.assigneeId)) {
+  function check(task: Task, { kind, memories: used, messages }: Given): void {
+    if (
+      task.part &&
+      !delegation.canGive(lineOf(task).slice(1), task.assigneeId)
+    ) {
       throw new Blocked('not_allowed');
+    }
+    if (kind === 'report') {
+      const line = lineOf(task);
+      if (!messages.every(({ authors }) => canReach(line, authors))) {
+        throw new Blocked('not_allowed');
+      }
     }
     const ids = used.map(({ id }) => id);
     if (ids.length > 0 && !memories?.mayUseAll(task.assigneeId, ids)) {
@@ -245,7 +275,7 @@ export function createTasks({
     const longest = Math.floor(rules.longestInput / Math.max(1, found.length));
     return found.map(({ task: source, result, ...others }) => {
       // Those above must still be able to reach the other side as well.
-      if (!delegation.canGive(line, others.agentId)) {
+      if (!canReach(line, others.authors)) {
         throw new Blocked('not_allowed');
       }
       const shared = shareable(result, longest, language);
@@ -277,8 +307,15 @@ export function createTasks({
     const planning = planningFor(task);
     const others = planning.candidates.map(({ id }) => id);
     const recalled = recall(task, others);
-    const given = { memories: task.part ? recalled : [], messages: [] };
-    if (task.part) check(task, given);
+    const given: Given = {
+      kind: 'plan',
+      memories: [
+        ...store.meetingMemories(task),
+        ...(task.part ? recalled : []),
+      ],
+      messages: [],
+    };
+    check(task, given);
     return {
       given,
       schema: planSchema(planning),
@@ -313,34 +350,158 @@ export function createTasks({
     report(planned, plan.parts.length > 0 ? 'task-planned' : 'task-unclear');
   }
 
-  function jobFor(task: Task): Asked {
-    if (task.coordinate) return plannedJob(task);
-    const employee = roster.find(task.assigneeId);
-    if (!employee) throw new AiError('failed');
+  /** The words of a task with reminders, and the language for the answer. */
+  function wordsFor(task: Task, employee: AgentProfile) {
     const { preferredLanguage } = employee;
     const language =
       preferredLanguage === 'auto'
         ? store.languageOf(task.id)
         : preferredLanguage;
-    const text = textOf(task);
-    const { content, usual } = withReminders(
-      text,
+    return withReminders(
+      textOf(task),
       employee,
       language === 'pt-BR' ? 'pt' : 'en',
     );
+  }
+
+  /** Why a finished text can't go into the final report of this task. */
+  function problemWith(
+    task: Task,
+    line: readonly Task[],
+    { authors, result, memories: used }: NonNullable<PartOutcome['finished']>,
+  ): Blocked['problem'] | undefined {
+    if (!canReach(line, authors)) return 'not_allowed';
+    if (result === undefined) return 'unreadable';
+    const ids = used.map(({ id }) => id);
+    if (ids.length > 0 && !memories?.mayUseAll(task.assigneeId, ids)) {
+      return 'memory_revoked';
+    }
+    return shareable(result, result.length, 'en') ? undefined : 'not_shared';
+  }
+
+  /** Finished parts whose texts can't be used now, for the CEO to see. */
+  const leftOutOf = (task: Task): LeftOut[] => {
+    const line = lineOf(task);
+    return store.outcomesOf(task.id).flatMap(({ task: part, finished }) => {
+      const problem = finished && problemWith(task, line, finished);
+      return problem ? [{ taskId: part.id, problem }] : [];
+    });
+  };
+
+  /**
+   * Asks for one final report of the finished parts. If anything is missing or
+   * can't be used, only the approval of the CEO lets it start, and the backend
+   * writes the gaps down itself.
+   */
+  function reportJob(task: Task): Asked & { note: string } {
+    const employee = roster.find(task.assigneeId);
+    if (!employee) throw new AiError('failed');
+    const { usual } = wordsFor(task, employee);
+    const line = lineOf(task);
+    const nameOf = (id: string) => roster.find(id)?.displayName ?? id;
+    const parts = store.outcomesOf(task.id).map(({ task: part, finished }) => {
+      const problem = finished
+        ? problemWith(task, line, finished)
+        : part.problem;
+      const agentId = finished?.agentId ?? part.assigneeId;
+      return {
+        // The words of a title can come from the same source as a text that
+        // may not be used, so they stay out as well.
+        title: finished && problem ? undefined : part.title,
+        name: nameOf(agentId),
+        state: part.state,
+        source: finished && !problem ? finished : undefined,
+        record: {
+          taskId: part.id,
+          agentId,
+          state: part.state,
+          ...(part.partial && { partial: true }),
+          ...(problem && { problem }),
+          ...(finished && !problem && { sourceId: finished.executionId }),
+        },
+      };
+    });
+    const missing = parts.filter(({ source }) => !source);
+    const incomplete = parts.filter(
+      ({ source, record }) => source && record.partial,
+    );
+    const isPartial = missing.length + incomplete.length > 0;
+    const used = parts.flatMap(({ source, name, title }) =>
+      source
+        ? [{ ...source, name, title: title ?? '', result: source.result ?? '' }]
+        : [],
+    );
+    const without = store.approvedWithout(task.id);
+    // Something that the CEO has not seen, such as a permission that is gone.
+    const unseen = missing.find(
+      ({ state, record }) =>
+        state === 'completed' &&
+        (used.length === 0 || !without?.includes(record.taskId)),
+    );
+    if (unseen || used.length === 0 || (isPartial && !without)) {
+      const why = unseen?.record.problem as Blocked['problem'] | undefined;
+      throw new Blocked(why ?? 'dependency');
+    }
+
+    const recalled = recall(task);
+    const asked = withMemories(textOf(task), recalled, usual);
+    const room = rules.longestReportInput - asked.length;
+    const shares = shareRoom(
+      used.map(({ result }) => result.length),
+      room,
+    );
+    const contributions = used.map(({ result, ...others }, index) => {
+      const shared = shareable(result, shares[index] ?? 0, usual);
+      if (!shared) throw new Blocked('not_shared');
+      return { ...others, ...shared };
+    });
+    const given: Given = {
+      kind: 'report',
+      memories: [
+        ...store.meetingMemories(task),
+        ...recalled,
+        ...used.flatMap((one) => one.memories),
+      ],
+      messages: contributions,
+      report: { partial: isPartial, parts: parts.map(({ record }) => record) },
+    };
+    check(task, given);
+    return {
+      given,
+      note: noteFor(missing, incomplete, usual),
+      messages: [
+        { role: 'system', content: instructionsFor(employee) },
+        {
+          role: 'user',
+          content: reportRequest(asked, contributions, missing, usual),
+        },
+      ],
+    };
+  }
+
+  function jobFor(task: Task): Asked & { note?: string } {
+    // Its work is divided, so what is left to do is the final report.
+    if (task.plan === 'accepted') return reportJob(task);
+    if (task.coordinate) return plannedJob(task);
+    const employee = roster.find(task.assigneeId);
+    if (!employee) throw new AiError('failed');
+    const { content, usual } = wordsFor(task, employee);
     const recalled = recall(task);
     const contributions = task.part ? contributionsFor(task, usual) : [];
-    const given = task.part
+    const source = store.meetingMemories(task);
+    const given: Given = task.part
       ? {
+          kind: 'text',
           // Also what the others were given, for whoever needs this result.
           memories: [
+            ...source,
             ...recalled,
             ...contributions.flatMap((one) => one.memories),
           ],
           messages: contributions,
         }
-      : NOTHING;
-    if (task.part) check(task, given);
+      : { ...NOTHING, memories: source };
+    check(task, given);
     const asked = withMemories(content, recalled, usual);
     return {
       given,
@@ -356,7 +517,7 @@ export function createTasks({
 
   async function work(task: Task, own: Active): Promise<void> {
     try {
-      const { given, ...asked } = jobFor(task);
+      const { given, note, ...asked } = jobFor(task);
       own.given = given;
       const answer = await ai.generate({
         agentId: task.assigneeId,
@@ -371,14 +532,20 @@ export function createTasks({
       const { text, complete, model, simulated } = answer;
       const { attempt } = own;
       if (!open || !attempt) return;
-      const result = text.trim();
+      const written = text.trim();
+      const result = written && note ? `${note}\n\n${written}` : written;
       const outcome = { result, model, simulated };
       if (!result) fail(attempt, { problem: 'failed', model, simulated });
       else if (!complete) fail(attempt, { ...outcome, problem: 'cut_off' });
-      else if (task.coordinate) finishPlan(attempt, answer);
+      else if (attempt.kind === 'plan') finishPlan(attempt, answer);
       else {
         const done = store.finish(attempt, 'completed', outcome);
-        if (done) report(done, 'task-completed');
+        if (done) {
+          report(
+            done,
+            done.partial ? 'task-completed-partly' : 'task-completed',
+          );
+        }
       }
     } catch (error) {
       // Cancelled by the CEO, or changed while it waited. That is saved.
@@ -473,15 +640,44 @@ export function createTasks({
 
   return {
     list: () => store.list(),
-    details: (id: string): TaskDetails | undefined => store.details(id),
+    details(id: string): TaskDetails | undefined {
+      const details = store.details(id);
+      if (!details || !combinationOf(details.task, details.parts ?? [])) {
+        return details;
+      }
+      const leftOut = leftOutOf(details.task);
+      const unfinished = store.unfinished(id);
+      return {
+        ...details,
+        ...(leftOut.length > 0 && { leftOut }),
+        ...(unfinished.length > 0 && { unfinished }),
+      };
+    },
 
     /** What the CEO has written for a task of this employee. */
     wordsOf(id: string, agentId: string): readonly string[] | undefined {
       const task = store.details(id)?.task;
-      // The words of a part come from a model.
-      return task?.assigneeId === agentId && !task.part
+      // The words of a part or an action item come from a model.
+      return task?.assigneeId === agentId && !task.part && !task.meetingId
         ? [task.title, task.description].filter(Boolean)
         : undefined;
+    },
+
+    find: (id: string): Task | undefined => store.find(id),
+
+    /** Only for action items that the CEO has chosen. */
+    addAll(
+      tasks: readonly NewTask[],
+      createdBy: string,
+      record: () => void,
+    ): readonly Task[] | TaskRefusal {
+      const added = store.addAll(tasks, createdBy, record);
+      if (typeof added === 'string') return added;
+      for (const task of added) {
+        report(task, task.state === 'queued' ? 'task-queued' : 'task-created');
+      }
+      plan();
+      return added;
     },
 
     hasQueued: (agentId: string) => open && store.hasQueued(agentId),
@@ -543,6 +739,30 @@ export function createTasks({
       if (typeof task === 'string') return task;
       // It may have to wait for another part first.
       report(task, task.state === 'queued' ? 'task-queued' : undefined);
+      plan();
+      return task;
+    },
+
+    /**
+     * Only for the CEO. Combines the results of a divided task, also when
+     * something is missing, if the CEO has agreed to exactly that.
+     */
+    combine(id: string, request: ReportRequest): Task | TaskRefusal {
+      if (isPaused()) return 'office_paused';
+      const known = store.find(id);
+      if (!known) return 'not_found';
+      // The approval is for exactly what was shown.
+      const left = leftOutOf(known).map(({ taskId }) => taskId);
+      if (
+        left.length !== request.without.length ||
+        !left.every((one) => request.without.includes(one))
+      ) {
+        return 'outdated';
+      }
+      const result = store.combine(id, request);
+      if (typeof result === 'string') return result;
+      const { task, partial } = result;
+      report(task, partial ? 'task-report-approved' : 'task-report-queued');
       plan();
       return task;
     },

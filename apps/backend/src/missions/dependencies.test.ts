@@ -99,9 +99,9 @@ describe('parts that need others', () => {
       },
     ]);
     expect(states(office.of(id).parts)).toEqual(Array(3).fill('completed'));
-    expect(office.of(id).task.state).toBe('waiting_input');
-    // The plan and three parts, each once.
-    expect(office.requests).toHaveLength(4);
+    // The plan, three parts and the final report, each once.
+    expect(office.of(id).task.state).toBe('running');
+    expect(office.requests).toHaveLength(5);
     expect(
       office.happened().filter((event) => event === 'task-ready'),
     ).toHaveLength(2);
@@ -147,20 +147,24 @@ describe('parts that need others', () => {
     expect(count(office, 'task_dependencies')).toBe(1);
   });
 
-  it('are not divided again, on either side', async () => {
+  it('are divided again only if they need nothing themselves', async () => {
     const office = openOffice();
     const { id } = await office.divided(CHAIN);
-    for (const { id: part, version } of partsOf(office, id).slice(0, 2)) {
-      const change = { version, coordinate: true };
-      await settle();
-      office.tasks.cancel(part);
-      expect(
-        office.tasks.change(part, {
-          ...change,
-          version: office.of(part).task.version,
-        }),
-      ).toBe('not_available');
-    }
+    await settle();
+    const [first, second, third] = partsOf(office, id);
+    office.tasks.cancel(first.id);
+    const divide = (part: string) =>
+      office.tasks.change(part, {
+        version: office.of(part).task.version,
+        // Paul may give work to nobody, so somebody who can.
+        assigneeId: SOPHIE,
+        coordinate: true,
+      });
+    // The words of a colleague must never lead to a plan.
+    expect(divide(second.id)).toBe('not_available');
+    expect(divide(third.id)).toBe('not_available');
+    // Others wait for this one, but it is given nothing from them.
+    expect(divide(first.id)).toMatchObject({ coordinate: true });
   });
 
   it('never start early, whatever the database says', async () => {
@@ -208,7 +212,8 @@ describe('when a needed part stops', () => {
     expect(office.of(id).task.state).toBe('waiting_dependency');
     for (const text of ['One', 'Two', 'Three']) await office.answer(text);
     expect(states(office.of(id).parts)).toEqual(Array(3).fill('completed'));
-    expect(office.requests).toHaveLength(5);
+    // Two attempts, two more parts, the plan and the final report.
+    expect(office.requests).toHaveLength(6);
   });
 
   it('by a cut-off text, that text is not passed on', async () => {
@@ -323,7 +328,8 @@ describe('after a restart, a chain', () => {
     await after.answer('Two');
     await after.answer('Three');
     expect(states(after.of(id).parts)).toEqual(Array(3).fill('completed'));
-    expect(after.requests).toHaveLength(2);
+    // With the final report, which comes next.
+    expect(after.requests).toHaveLength(3);
     const [first, second] = partsOf(after, id);
     expect(after.of(first.id).executions).toHaveLength(1);
     const details = after.of(second.id);
@@ -333,7 +339,8 @@ describe('after a restart, a chain', () => {
     ]);
     // The new attempt was given the text again, and both are on record.
     expect(details.messages).toHaveLength(1);
-    expect(count(after, 'agent_messages')).toBe(3);
+    // Three for the report.
+    expect(count(after, 'agent_messages')).toBe(3 + 3);
   });
 
   it('waits for the CEO after a second interruption', async () => {
@@ -412,6 +419,16 @@ describe('when permissions change after the plan was accepted', () => {
     await office.answer('Costs are 850 euros');
     expect(partsOf(office, id)[1].problem).toBe('not_allowed');
     expect(office.requests).toHaveLength(2);
+  });
+
+  it('also counts for a text that was made from such a result', async () => {
+    const office = openOffice();
+    const { id } = await office.divided(CHAIN);
+    await office.answer('Costs are 850 euros');
+    forbid(office, SOPHIE, 'finance');
+    await office.answer('A lesson about 850 euros');
+    expect(partsOf(office, id)[2].problem).toBe('not_allowed');
+    expect(office.requests).toHaveLength(3);
   });
 
   it('also counts for a part that already waits for the model', async () => {

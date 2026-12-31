@@ -55,7 +55,7 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
       left = true;
     };
   }, []);
-  // A part that builds on another one can't be divided.
+  // A part that is given texts of others can't be divided.
   const canPlan =
     delegates &&
     !task?.part?.needs &&

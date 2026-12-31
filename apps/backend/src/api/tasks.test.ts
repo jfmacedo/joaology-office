@@ -324,4 +324,119 @@ describe('task API', () => {
     expect(stored).toEqual([{ id }]);
     storage.database.close = close;
   });
+
+  /** A backend whose employees answer with invented texts. */
+  const withTeam = async (fails: (agentId: string) => boolean) => {
+    await office.stop();
+    const ai = createAi(MOCK_SETTINGS);
+    const asked: { agentId: string; text: string }[] = [];
+    office = await startTestOffice({
+      ai: {
+        ...ai,
+        generate: ({ agentId, schema, messages, onStart }) => {
+          onStart?.();
+          asked.push({ agentId, text: messages.at(-1)?.content ?? '' });
+          const text = schema
+            ? JSON.stringify({
+                questions: [],
+                parts: ['Will', 'Julia'].map((employee, index) => ({
+                  number: index + 1,
+                  employee,
+                  title: `Part of ${employee}`,
+                  description: 'Write it.',
+                  uses_results_of: [],
+                })),
+              })
+            : fails(agentId)
+              ? ''
+              : `Text of ${agentId}`;
+          return Promise.resolve({
+            text,
+            complete: true,
+            provider: 'test',
+            model: 'test:1',
+            simulated: true,
+          } as never);
+        },
+      },
+    });
+    session = await office.setUp();
+    const { id } = await add({ start: true, coordinate: true });
+    const { plan } = await until(id, 'waiting_input');
+    const acceptance = { planId: plan?.id, parts: [0, 1] };
+    await request('POST', `/${id}/plan/accept`, acceptance);
+    return { id, asked };
+  };
+
+  it('carries a mission from the plan to the final report', async () => {
+    const { id, asked } = await withTeam(() => false);
+    const { task, executions, parts } = await until(id, 'completed');
+    expect(task.partial).toBeUndefined();
+    expect(executions.map(({ kind }) => kind)).toEqual(['report', 'plan']);
+    expect(executions[0]?.report?.parts.map(({ taskId }) => taskId)).toEqual(
+      parts?.map((part) => part.id),
+    );
+    expect(asked.map(({ agentId }) => agentId)).toEqual([
+      SOPHIE,
+      'agent-02',
+      'agent-03',
+      SOPHIE,
+    ]);
+    expect(asked[3]?.text).toContain('> Text of agent-02');
+  });
+
+  it('combines a partial result only with the approval of the CEO', async () => {
+    const { id, asked } = await withTeam((agentId) => agentId === 'agent-03');
+    const { task, parts } = await until(id, 'waiting_input');
+    const { version } = task;
+    const send = (body: unknown) => request('POST', `/${id}/report`, body);
+    for (const body of [
+      {},
+      { version },
+      { version, partial: true, without: [] },
+      { version, partial: true, cancels: [] },
+      { version, partial: 'yes', without: [], cancels: [] },
+      { version, partial: true, without: ['x'], cancels: [] },
+      { version, partial: true, without: [], cancels: [], approvedAt: 1 },
+    ]) {
+      await expectError(await send(body), 400, 'invalid_request');
+    }
+    await expectError(
+      await send({ version, partial: false, without: [], cancels: [] }),
+      409,
+      'needs_approval',
+    );
+    await expectError(
+      await send({
+        version: version - 1,
+        partial: true,
+        without: [],
+        cancels: [],
+      }),
+      409,
+      'outdated',
+    );
+    // Without the CSRF token, and without a session.
+    const others: Record<string, string>[] = [{ cookie: session.cookie }, {}];
+    for (const headers of others) {
+      const answer = await office.post(
+        `${TASKS_PATH}/${id}/report`,
+        { version, partial: true, without: [], cancels: [] },
+        headers,
+      );
+      expect([401, 403]).toContain(answer.status);
+    }
+    expect(asked).toHaveLength(3);
+    expect(
+      (await send({ version, partial: true, without: [], cancels: [] })).status,
+    ).toBe(200);
+    const done = await until(id, 'completed');
+    expect(done.task.partial).toBe(true);
+    const failed = parts!.find(({ state }) => state === 'failed')!;
+    await expectError(
+      await request('POST', `/${failed.id}/start`, { version: failed.version }),
+      409,
+      'mission_closed',
+    );
+  });
 });

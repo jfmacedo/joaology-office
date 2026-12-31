@@ -674,6 +674,56 @@ describe.concurrent('a forced stop in the middle of the work', () => {
     await mac.stop();
   });
 
+  it('keeps the approval of a final report, and writes it once', async () => {
+    const model = await createModel();
+    const mac = await createMac(model);
+    await mac.start();
+    await mac.setUp();
+    const { done } = createThings();
+    const id = randomUUID();
+    await mac.send('POST', '/api/tasks', { ...done, id, coordinate: true });
+    const details = () => mac.json<TaskDetails>(`/api/tasks/${id}`);
+    const until = (state: string) =>
+      vi.waitFor(async () => {
+        const found = await details();
+        expect(found.task.state).toBe(state);
+        return found;
+      }, 10_000);
+    const { plan } = await until('waiting_input');
+    model.hold();
+    await mac.send('POST', `/api/tasks/${id}/plan/accept`, {
+      planId: plan!.id,
+      parts: [0, 1],
+    });
+    const { parts = [] } = await until('waiting_dependency');
+    // One part stays without a result.
+    await mac.send('POST', `/api/tasks/${parts[1]!.id}/cancel`, {});
+    model.release();
+    const { task } = await until('waiting_input');
+    model.hold();
+    await mac.send('POST', `/api/tasks/${id}/report`, {
+      version: task.version,
+      partial: true,
+      without: [],
+      cancels: [],
+    });
+    await until('running');
+    await mac.kill();
+    model.release();
+    await mac.start();
+    const { task: whole, executions } = await until('completed');
+    expect(whole.partial).toBe(true);
+    expect(executions).toMatchObject([
+      { kind: 'report', state: 'completed', report: { partial: true } },
+      { kind: 'report', state: 'interrupted', report: { partial: true } },
+      { kind: 'plan' },
+    ]);
+    expect(executions[0]?.report?.approvedAt).toBe(
+      executions[1]?.report?.approvedAt,
+    );
+    await mac.stop();
+  });
+
   it('keeps a plan, its acceptance and every part once', async () => {
     const model = await createModel();
     const mac = await createMac(model);
@@ -717,12 +767,14 @@ describe.concurrent('a forced stop in the middle of the work', () => {
         'completed',
         'completed',
       ]);
-      expect(whole.state).toBe('waiting_input');
+      // With the final report of both.
+      expect(whole.state).toBe('completed');
     }, 10_000);
     const { tasks } = await mac.json<{ tasks: Task[] }>('/api/tasks');
     expect(tasks).toHaveLength(3);
     // The second one had to wait, and was given the text of the first one.
-    const { parts: [first, second] = [] } = await details();
+    const { parts: [first, second] = [], executions } = await details();
+    expect(executions.map(({ kind }) => kind)).toEqual(['report', 'plan']);
     const [one, other] = await Promise.all(
       [first!, second!].map((part) =>
         mac.json<TaskDetails>(`/api/tasks/${part.id}`),

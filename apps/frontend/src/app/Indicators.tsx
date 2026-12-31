@@ -38,7 +38,10 @@ export function Indicators() {
   const requests =
     usage &&
     format.number(
-      usage.taskRequests + usage.chatRequests + usage.memoryRequests,
+      usage.taskRequests +
+        usage.chatRequests +
+        usage.memoryRequests +
+        usage.meetingRequests,
     );
   // Not from the task list, which holds only the latest finished ones.
   const everything = useCurrentFigures('all');

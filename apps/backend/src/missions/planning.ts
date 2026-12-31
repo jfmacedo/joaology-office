@@ -138,15 +138,18 @@ export function planMessages(
   ];
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const hasOnly = (value: Record<string, unknown>, names: readonly string[]) =>
+export const hasOnly = (
+  value: Record<string, unknown>,
+  names: readonly string[],
+) =>
   Object.keys(value).length === names.length &&
   names.every((name) => Object.hasOwn(value, name));
 
 /** The text without needless space, or undefined if it can't be used. */
-function readText(value: unknown, longest: number): string | undefined {
+export function readText(value: unknown, longest: number): string | undefined {
   if (typeof value !== 'string') return undefined;
   const text = value.normalize('NFC').replaceAll('\r\n', '\n').trim();
   // Invisible characters could hide something from the CEO.
@@ -166,7 +169,7 @@ function readNeeds(value: unknown, most: number): number[] | undefined {
 }
 
 /** For noticing the same work again. */
-const workOf = ({
+export const workOf = ({
   assigneeId,
   title,
 }: Pick<PlanPart, 'assigneeId' | 'title'>) =>

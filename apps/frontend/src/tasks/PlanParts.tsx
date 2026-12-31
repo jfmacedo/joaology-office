@@ -5,7 +5,7 @@ import { findPerson } from '../people/roster.ts';
 import { taskStore, useTaskState } from './taskStore.ts';
 import { taskProblemText } from './TaskParts.tsx';
 
-const open = (id: string) => {
+export const openTask = (id: string) => {
   taskStore.show({ dialog: { kind: 'task', id } });
 };
 
@@ -163,7 +163,7 @@ export function PartList({
                 type="button"
                 className="task-title"
                 onClick={() => {
-                  open(part.id);
+                  openTask(part.id);
                 }}
               >
                 {findPerson(part.assigneeId, locale)?.name ?? part.assigneeId}:{' '}
@@ -197,7 +197,7 @@ export function PartOf({ parentId }: { parentId: string }) {
         type="button"
         className="task-title secondary"
         onClick={() => {
-          open(parentId);
+          openTask(parentId);
         }}
       >
         {t.tasks.plan.partOf(parent.title)}
@@ -239,7 +239,7 @@ export function Contributions({
               type="button"
               className="task-title"
               onClick={() => {
-                open(fromTaskId);
+                openTask(fromTaskId);
               }}
             >
               {t.tasks.plan.from(

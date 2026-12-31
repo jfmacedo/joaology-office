@@ -6,7 +6,7 @@ import {
   type QueueState,
 } from '@office/shared';
 import { describe, expect, it } from 'vitest';
-import { createPresence } from './presence.ts';
+import { createPresence, roleIn } from './presence.ts';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const wait = (time: number) =>
@@ -209,5 +209,72 @@ describe('presence', () => {
     queued.clear();
     await settle();
     expect(state()?.state).toBe('available');
+  });
+});
+
+describe('the role in a meeting', () => {
+  const room = { id: 'one', running: true, closing: false };
+  const entry = (
+    agentId: string,
+    state: QueueState,
+    meetingId?: string,
+  ): Queue[number] => ({ agentId, state, ...(meetingId && { meetingId }) });
+  const roles = (queue: Queue, change = {}) =>
+    ['a', 'b'].map((id) => roleIn({ ...room, ...change }, queue, id));
+
+  it('comes only from the queue and the meeting', () => {
+    expect(roles([])).toEqual(['waiting', 'waiting']);
+    expect(roles([entry('a', 'waiting', 'one')])).toEqual([
+      'waiting',
+      'waiting',
+    ]);
+    expect(roles([entry('a', 'reading', 'one')])).toEqual([
+      'thinking',
+      'waiting',
+    ]);
+    expect(roles([entry('a', 'writing', 'one')])).toEqual([
+      'speaking',
+      'listening',
+    ]);
+    // Nobody speaks while the minutes are written.
+    expect(roles([entry('a', 'writing', 'one')], { closing: true })).toEqual([
+      'minutes',
+      'waiting',
+    ]);
+    expect(roles([entry('a', 'writing', 'one')], { running: false })).toEqual([
+      'waiting',
+      'waiting',
+    ]);
+  });
+
+  it('is never mixed up with other work', () => {
+    expect(
+      roles([entry('a', 'writing'), entry('b', 'writing', 'two')]),
+    ).toEqual(['busy', 'busy']);
+  });
+
+  it('is reported with the seat, and people work at their desk in a pause', async () => {
+    const now = { queue: [] as Queue, running: true };
+    const presence = createPresence({
+      queue: () => now.queue,
+      isPaused: () => false,
+      onChange: () => {},
+      room: () => ({
+        ...room,
+        running: now.running,
+        participants: ['agent-02', 'agent-01'],
+      }),
+    });
+    const of = (id: string) =>
+      presence.current().agents.find(({ agentId }) => agentId === id)?.meeting;
+    expect(of('agent-01')).toEqual({ id: 'one', role: 'waiting', position: 1 });
+    expect(of('agent-03')).toBeUndefined();
+    expect(isAgentStates(presence.current())).toBe(true);
+    now.queue = [entry('agent-01', 'writing')];
+    expect(of('agent-01')?.role).toBe('busy');
+    now.running = false;
+    expect(of('agent-01')).toBeUndefined();
+    expect(of('agent-02')?.role).toBe('waiting');
+    await settle();
   });
 });

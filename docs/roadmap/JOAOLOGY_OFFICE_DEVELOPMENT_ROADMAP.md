@@ -13,19 +13,20 @@ The owner approved these on 30 December 2026. The reasons are in OPEN_DECISIONS.
 - **Interface parts without a work item (OD-15):** S05-11 to S05-15, S07-11 and S07-12 are new.
 - **Employees read files (OD-20):** S07-13 is new, after the improved permissions of S07-01 and S07-02.
 - **Recruitment (OD-19):** S08-09 and S08-10 are new. S08-05 and S08-06 cover more.
+- **Meetings in the conference room (OD-25):** S06-09 and S06-10 are new.
 - **AI providers (OD-16):** S09-16 to S09-18 are new and required for version 1.0. Ollama stays as an optional local provider.
 
 No work item was removed.
 
 ## Compact workflow note (v2.1)
 
-The 97 original IDs below are retained for traceability, and 13 were added. Use JOAOLOGY_OFFICE_25_PROMPTS.md for the active 25-prompt / 65 planned-checkpoint workflow. The compact grouping changes delivery granularity only; all requirements, dependencies, security gates and milestones still apply. The owner performs manual commits after each checkpoint. The following original workflow remains historical reference wherever it says one prompt per work item.
+The 97 original IDs below are retained for traceability, and 15 were added. Use JOAOLOGY_OFFICE_25_PROMPTS.md for the active 25-prompt / 66 planned-checkpoint workflow. The compact grouping changes delivery granularity only; all requirements, dependencies, security gates and milestones still apply. The owner performs manual commits after each checkpoint. The following original workflow remains historical reference wherever it says one prompt per work item.
 
 ## 1. Workflow
 
 The owner develops the application with Claude Code, one small coherent work item per prompt. Before implementation, create or select a GitHub Issue, identify dependencies and acceptance tests, and branch from the latest main. Ask Claude to modify only the required files, run relevant checks and describe changes, risks, and proposed commit message. Review all diffs and tests manually. Commit and push yourself, then open a PR and merge after review. Do not invent dates, squash away necessary history for the sole purpose of aesthetics, or create artificial empty commits.
 
-The roadmap below includes 110 suggested atomic work items. They are a planning inventory, not a required commit quota. Split or combine only when technically justified. A failing test or incomplete dependency blocks the next dependent work item.
+The roadmap below includes 112 suggested atomic work items. They are a planning inventory, not a required commit quota. Split or combine only when technically justified. A failing test or incomplete dependency blocks the next dependent work item.
 
 ## 2. Branch and commit policy
 
@@ -171,6 +172,8 @@ This security foundation starts before real tools or private data. Advanced Secu
 | S06-06 | feat: generate meeting minutes and action items |
 | S06-07 | feat: consolidate results and handle partial failures |
 | S06-08 | test: validate multi-agent workflows and limits |
+| S06-09 | feat: show meetings in the conference room |
+| S06-10 | feat: let the CEO take part in meetings |
 
 **Gate:** one real mission uses two or more agents, persistent child tasks and a consolidated result. No cycles or nested-generation deadlock; failure handling and permissions verified. Agent-generated demos must be differentiated from scripted mocks.
 

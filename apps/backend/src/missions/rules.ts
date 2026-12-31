@@ -22,6 +22,11 @@ export interface DelegationRules {
   mostNeeds: number;
   /** Characters of all results together that one part is given. */
   longestInput: number;
+  /**
+   * Characters that a final report is made of: the task, what is remembered and
+   * the results of the parts. Short results leave their room to longer ones.
+   */
+  longestReportInput: number;
   autonomyOf: (agentId: string) => Autonomy;
 }
 
@@ -34,5 +39,6 @@ export const DELEGATION_RULES: DelegationRules = {
   mostNeeds: 3,
   // Leaves the local model room for the task and its own text.
   longestInput: 5_000,
+  longestReportInput: 5_500,
   autonomyOf: () => 'review',
 };

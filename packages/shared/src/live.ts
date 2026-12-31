@@ -2,6 +2,12 @@ import { isAgentStates, type AgentStates } from './agentStates.ts';
 import { isAiProblem, type AiProblem } from './ai.ts';
 import { isChatEvent, type ChatEvent } from './chat.ts';
 import {
+  isMeeting,
+  isMeetingProblem,
+  type Meeting,
+  type MeetingProblem,
+} from './meetings.ts';
+import {
   isApprovalRequest,
   isControl,
   type ApprovalRequest,
@@ -25,6 +31,8 @@ export interface QueueEntry {
   conversationId?: string;
   /** The employee looks for something to remember. */
   memory?: true;
+  /** The employee speaks in it, writes its minutes, or thinks of proposing it. */
+  meetingId?: string;
 }
 
 /** In the order in which they run. Every employee is in it once at most. */
@@ -65,6 +73,12 @@ export const TASK_EVENTS = [
   'task-delegated',
   /** Nothing of a divided task is left to do. */
   'task-parts-ended',
+  /** Its results are combined into the final report. */
+  'task-report-queued',
+  /** The same, although something is missing. The CEO agreed. */
+  'task-report-approved',
+  /** With a final report that is based on less than all parts. */
+  'task-completed-partly',
   /** Everything it needs is there, so it is in the queue. */
   'task-ready',
   /** It can't go on, and the CEO has to look at it. */
@@ -87,6 +101,37 @@ export const MEMORY_EVENTS = [
   'memory-refused',
 ] as const;
 export type MemoryEvent = (typeof MEMORY_EVENTS)[number];
+
+export const MEETING_EVENTS = [
+  'meeting-created',
+  /** An employee has suggested one, and the CEO decides. */
+  'meeting-proposed',
+  /** It begins or goes on, because the CEO wants it. */
+  'meeting-started',
+  /** Somebody has said something. */
+  'meeting-spoke',
+  /** The CEO has said something. */
+  'meeting-remarked',
+  /** Somebody has answered the CEO. */
+  'meeting-answered',
+  /** The CEO goes on without an answer. */
+  'meeting-answer-skipped',
+  /** Everyone has spoken, and the CEO can ask or end it. */
+  'meeting-your-turn',
+  /** Stopped by the CEO. */
+  'meeting-stopped',
+  /** Stopped by the emergency pause. */
+  'meeting-held',
+  /** Stopped by a restart. */
+  'meeting-interrupted',
+  /** It can't go on, and the CEO has to look at it. */
+  'meeting-blocked',
+  'meeting-completed',
+  'meeting-cancelled',
+  /** The CEO has made tasks of action items. */
+  'meeting-tasks-added',
+] as const;
+export type MeetingEvent = (typeof MEETING_EVENTS)[number];
 
 export const APPROVAL_EVENTS = [
   'approval-requested',
@@ -147,6 +192,16 @@ export interface MemoryActivity extends Happened {
   event: MemoryEvent;
 }
 
+/** Without a word of it. */
+export interface MeetingActivity extends Happened {
+  /** Who spoke. Otherwise who leads it or has proposed it. */
+  agentId: string;
+  meetingId: string;
+  event: MeetingEvent;
+  /** Only for `meeting-blocked`. */
+  problem?: MeetingProblem;
+}
+
 /** Without the details of the operation. */
 export interface ApprovalActivity extends Happened {
   agentId: string;
@@ -169,6 +224,7 @@ export type Activity =
   | TaskActivity
   | FileActivity
   | MemoryActivity
+  | MeetingActivity
   | ApprovalActivity
   | ControlActivity
   | BackupActivity;
@@ -191,6 +247,8 @@ export type LiveEvent =
   | { type: 'activity'; activity: Activity }
   /** A new task, or one that has changed. */
   | { type: 'task'; task: Task }
+  /** A new meeting, or one that has changed. */
+  | { type: 'meeting'; meeting: Meeting }
   /** The list of files has to be loaded again. */
   | { type: 'files' }
   /** The list of memories has to be loaded again. */
@@ -220,7 +278,8 @@ function isQueue(value: unknown): value is Queue {
         (entry.taskId === undefined || typeof entry.taskId === 'string') &&
         (entry.conversationId === undefined ||
           typeof entry.conversationId === 'string') &&
-        (entry.memory === undefined || entry.memory === true),
+        (entry.memory === undefined || entry.memory === true) &&
+        (entry.meetingId === undefined || typeof entry.meetingId === 'string'),
     )
   );
 }
@@ -250,6 +309,12 @@ function isActivity(value: unknown): value is Activity {
     return (
       typeof value.taskId === 'string' &&
       (value.problem === undefined || isTaskProblem(value.problem))
+    );
+  }
+  if (MEETING_EVENTS.some((one) => one === event)) {
+    return (
+      typeof value.meetingId === 'string' &&
+      (value.problem === undefined || isMeetingProblem(value.problem))
     );
   }
   return (
@@ -286,6 +351,8 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
       return isActivity(value.activity);
     case 'task':
       return isTask(value.task);
+    case 'meeting':
+      return isMeeting(value.meeting);
     case 'files':
     case 'memories':
     case 'backups':

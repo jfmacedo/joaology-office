@@ -75,6 +75,9 @@ export function runOffice({ port, trustedOrigins, store: given }: RunOptions) {
       onTaskProblem: (problem) => {
         console.error(`Tasks: ${problem}`);
       },
+      onMeetingProblem: (problem) => {
+        console.error(`Meetings: ${problem}`);
+      },
       onFileProblem: (problem) => {
         console.error(`Files: ${problem}`);
       },

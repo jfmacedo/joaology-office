@@ -190,6 +190,7 @@ export function ChatPanel({
   const paused = useControl()?.paused === true;
   /** The queue takes one request for each employee. */
   const onTask = work?.taskId !== undefined;
+  const inMeeting = work?.meetingId !== undefined;
   const onMemory = work?.memory === true;
   const elsewhere =
     work?.conversationId !== undefined && work.conversationId !== chatId;
@@ -201,6 +202,7 @@ export function ChatPanel({
     !paused &&
     !onTask &&
     !onMemory &&
+    !inMeeting &&
     !elsewhere &&
     !archived;
   const waiting =
@@ -367,17 +369,19 @@ export function ChatPanel({
           ? t.supervision.chatPaused
           : onTask
             ? t.chat.onTask(name)
-            : elsewhere
-              ? t.chat.elsewhere(name)
-              : // Refused because of a pause that is over now.
-                failure && failure !== 'paused'
-                ? failure === 'outdated'
-                  ? t.chat.outdated
-                  : t.conversations.failures[failure]
-                : conversation?.ai.status === 'problem' &&
-                  // Otherwise the last answer already says it.
-                  (!last || last.state === 'complete') &&
-                  problemText(t, conversation.ai.problem, conversation.ai)}
+            : inMeeting
+              ? t.chat.inMeeting(name)
+              : elsewhere
+                ? t.chat.elsewhere(name)
+                : // Refused because of a pause that is over now.
+                  failure && failure !== 'paused'
+                  ? failure === 'outdated'
+                    ? t.chat.outdated
+                    : t.conversations.failures[failure]
+                  : conversation?.ai.status === 'problem' &&
+                    // Otherwise the last answer already says it.
+                    (!last || last.state === 'complete') &&
+                    problemText(t, conversation.ai.problem, conversation.ai)}
       </div>
       {turns.length > 0 && !answering && chatId !== undefined && (
         <SuggestMemories

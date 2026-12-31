@@ -162,13 +162,13 @@ describe('dashboard', () => {
     await figureStore.load();
     const markup = renderToStaticMarkup(createElement(Indicators));
     expect(markup).toMatch(/Completed<\/dt><dd>14</);
-    expect(markup).toMatch(/AI usage<\/dt><dd>42</);
+    expect(markup).toMatch(/AI usage<\/dt><dd>56</);
     expect(markup).toContain(
-      'Requests to the AI today: 42. Characters written: 14',
+      'Requests to the AI today: 56. Characters written: 14',
     );
     figureStore.disconnect();
     expect(renderToStaticMarkup(createElement(Indicators))).not.toMatch(
-      /AI usage<\/dt><dd>42</,
+      /AI usage<\/dt><dd>56</,
     );
   });
 });

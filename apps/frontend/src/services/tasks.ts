@@ -7,10 +7,12 @@ import {
   isTaskDetails,
   isTaskList,
   PLAN_PATH,
+  REPORT_PATH,
   TASKS_PATH,
   type Delegates,
   type NewTask,
   type PlanAcceptance,
+  type ReportRequest,
   type Task,
   type TaskChange,
   type TaskDetails,
@@ -26,7 +28,11 @@ export type TaskFailure =
   /** The employee can't divide this task, or no longer in this way. */
   | 'not_allowed'
   /** Something that it needs has stopped. */
-  | 'blocked';
+  | 'blocked'
+  /** Something is missing for the final report, and the CEO has to agree. */
+  | 'incomplete'
+  /** The final report above it is being written or finished. */
+  | 'closed';
 
 async function failureOf(response: Response): Promise<TaskFailure> {
   const { status } = response;
@@ -38,6 +44,8 @@ async function failureOf(response: Response): Promise<TaskFailure> {
   if (!isApiError(body)) return 'outdated';
   if (body.error === 'too_many_tasks') return 'too_many';
   if (body.error === 'dependency_open') return 'blocked';
+  if (body.error === 'needs_approval') return 'incomplete';
+  if (body.error === 'mission_closed') return 'closed';
   return body.error === 'not_available' ? 'not_allowed' : 'outdated';
 }
 
@@ -93,6 +101,13 @@ export const startTask = ({ id, version }: Task, csrfToken: string) =>
 
 export const cancelTask = (id: string, csrfToken: string) =>
   send('POST', `/${id}/cancel`, {}, csrfToken);
+
+/** Agrees to exactly the gaps and cancellations that were shown. */
+export const combineResults = (
+  id: string,
+  request: ReportRequest,
+  csrfToken: string,
+) => send('POST', `/${id}${REPORT_PATH}`, request, csrfToken);
 
 /** Who can plan with whom. Undefined if that isn't known. */
 export async function loadDelegates(): Promise<

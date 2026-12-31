@@ -9,8 +9,8 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 | Document | Purpose |
 |---|---|
 | [Project specification](requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md) | Requirements, business rules, permissions, data design and test scenarios |
-| [Development roadmap](roadmap/JOAOLOGY_OFFICE_DEVELOPMENT_ROADMAP.md) | 97 original work items, milestones and gates |
-| [25-prompt plan](roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md) | Active delivery plan with 54 checkpoints |
+| [Development roadmap](roadmap/JOAOLOGY_OFFICE_DEVELOPMENT_ROADMAP.md) | 112 work items, milestones and gates |
+| [25-prompt plan](roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md) | Active delivery plan with 66 checkpoints |
 
 ## Derived documents
 
