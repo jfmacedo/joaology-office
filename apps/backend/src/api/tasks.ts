@@ -1,6 +1,12 @@
-import type { Task } from '@office/shared';
+import { DELEGATES_PATH, PLAN_PATH, type Task } from '@office/shared';
 import { Router, type Response } from 'express';
-import { readNewTask, readTaskChange, readVersion } from '../tasks/input.ts';
+import {
+  readAcceptance,
+  readNewTask,
+  readPlanId,
+  readTaskChange,
+  readVersion,
+} from '../tasks/input.ts';
 import type { TaskRefusal, Tasks } from '../tasks/tasks.ts';
 import { fail } from './http.ts';
 
@@ -26,6 +32,11 @@ export function createTaskRoutes(tasks: Tasks): Router {
       else answer(response, tasks.add(task));
     });
 
+  // Before the tasks, whose IDs never look like this.
+  router.get(DELEGATES_PATH, (_request, response) => {
+    response.json({ delegates: tasks.delegates() });
+  });
+
   router
     .route('/:taskId')
     .get((request, response) => {
@@ -47,6 +58,18 @@ export function createTaskRoutes(tasks: Tasks): Router {
 
   router.post('/:taskId/cancel', (request, response) => {
     answer(response, tasks.cancel(request.params.taskId));
+  });
+
+  router.post(`/:taskId${PLAN_PATH}/accept`, (request, response) => {
+    const acceptance = readAcceptance(request.body);
+    if (!acceptance) fail(response, { error: 'invalid_request' });
+    else answer(response, tasks.acceptPlan(request.params.taskId, acceptance));
+  });
+
+  router.post(`/:taskId${PLAN_PATH}/reject`, (request, response) => {
+    const planId = readPlanId(request.body);
+    if (!planId) fail(response, { error: 'invalid_request' });
+    else answer(response, tasks.rejectPlan(request.params.taskId, planId));
   });
 
   return router;

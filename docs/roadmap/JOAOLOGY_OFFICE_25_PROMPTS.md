@@ -464,12 +464,14 @@ Implement P16: Agent orchestration and communication for Joaology Office. Read C
 Checkpoint A — feat: implement agent orchestration and bounded delegation
 - S06-01: implement agent orchestrator. Checks: Validate model-proposed plan with deterministic task orchestrator; invalid plan and missing data tests.
 - S06-02: implement bounded task delegation. Checks: Bound parent-child delegation, max depth/children and scope intersection; test denied scope and limit.
+- Built with the CEO's review of every plan, see [Missions](../architecture/ARCHITECTURE.md#missions) and [OD-24](OPEN_DECISIONS.md#od-24-how-employees-plan-and-delegate).
 - Proposed owner commit: feat: implement agent orchestration and bounded delegation
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 Checkpoint B — feat: validate task dependencies and scoped communication
 - S06-03: implement task dependency validation. Checks: Reject dependency cycles and unknown IDs; wait releases generation slot; test failure propagation.
 - S06-04: implement scoped inter-agent communication. Checks: Scoped agent messages with provenance; raw private data denied, injected message cannot alter authority.
+- Built with the results of finished parts as the only messages, see [Dependencies](../architecture/ARCHITECTURE.md#dependencies) and [What employees give each other](../architecture/ARCHITECTURE.md#what-employees-give-each-other).
 - Proposed owner commit: feat: validate task dependencies and scoped communication
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -495,6 +497,7 @@ Checkpoint A — feat: implement meetings and action items
 
 Checkpoint B — feat: consolidate and test multi-agent workflows
 - S06-07: consolidate results and handle partial failures. Checks: Consolidate child outputs and partial failures; cancellation and unknown information correctly shown.
+- Review of a temporary restriction ([OD-24](OPEN_DECISIONS.md#od-24-how-employees-plan-and-delegate)): since P16 B, a part that is linked with another one can't be divided again. Decide with the owner whether it stays once a divided part has a combined result.
 - S06-08: validate multi-agent workflows and limits. Checks: Integrated synthetic workflows, then optional real-local mission with at least two agents; record actual outcomes and limits.
 - Proposed owner commit: feat: consolidate and test multi-agent workflows
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.

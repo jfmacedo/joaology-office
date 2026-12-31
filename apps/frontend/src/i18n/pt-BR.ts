@@ -693,6 +693,19 @@ export const ptBR: Messages = {
       `O backend foi reiniciado. ${name} escreve ${task} mais uma vez`,
     'task-interrupted': (name, task) =>
       `O backend foi reiniciado. Espera por você: ${task} (${name})`,
+    'task-planned': (name, task) => `${name} sugere um plano para ${task}`,
+    'task-unclear': (name, task) => `${name} tem perguntas sobre ${task}`,
+    'task-plan-accepted': (name, task) =>
+      `Você aceitou o plano para ${task} (${name})`,
+    'task-plan-rejected': (name, task) =>
+      `Você recusou o plano para ${task} (${name})`,
+    'task-delegated': (name, task) =>
+      `${name} recebeu uma parte de um plano: ${task}`,
+    'task-parts-ended': (name, task) =>
+      `Todas as partes terminaram: ${task} (${name})`,
+    'task-ready': (name, task) => `${name} pode continuar com ${task}`,
+    'task-blocked': (name, task) =>
+      `${name} não pode continuar com ${task}. Espera por você`,
   },
 
   fileEvents: {
@@ -757,6 +770,35 @@ export const ptBR: Messages = {
     unnamed: 'uma tarefa',
     inProgressHelp: 'Tarefas em que um funcionário trabalha agora',
     completedHelp: 'Tarefas com um resultado completo',
+    plan: {
+      choose: 'Planejar com a equipe',
+      chooseHelp:
+        'Primeiro o funcionário sugere como dividir isto entre a equipe. Nada começa antes de você aceitar o plano. Memórias privadas não são usadas, porque outros leem os textos.',
+      title: 'Plano sugerido',
+      help: 'Desmarque as partes que você não quer. As partes aceitas viram tarefas e começam logo.',
+      helpLinked:
+        'Uma parte que precisa de outra é escolhida junto com ela e espera pelo resultado.',
+      needs: (titles) => `Precisa antes de: ${titles}`,
+      needed: 'Precisa antes de',
+      contributions: 'Usado de colegas',
+      contributionsHelp:
+        'Foi exatamente isto que o funcionário recebeu na última tentativa.',
+      from: (name) => `De ${name}`,
+      shortened: 'Incompleto. Marcas no texto mostram onde e por quê.',
+      incomplete: 'incompleto',
+      questions: 'Perguntas em aberto',
+      answer:
+        'Para responder, edite a descrição da tarefa e peça um novo plano.',
+      accept: 'Aceitar plano',
+      reject: 'Recusar plano',
+      again: 'Planejar de novo',
+      parts: 'Partes',
+      partOf: (title) => `Parte de “${title}”`,
+      waits: 'Um plano espera pela sua decisão.',
+      unclear: 'Há perguntas antes de poder planejar isto.',
+      ended:
+        'Nenhuma parte continua sozinha. Abra as partes para ler os resultados ou iniciar uma de novo.',
+    },
     problems: {
       paused: 'Interrompida pela pausa de emergência. Inicie quando quiser.',
       interrupted:
@@ -766,6 +808,18 @@ export const ptBR: Messages = {
       cut_off:
         'O resultado atingiu o limite de tamanho. Peça menos ou divida a tarefa.',
       too_long: 'Isto é longo demais para o modelo. Encurte a descrição.',
+      invalid_plan:
+        'O plano sugerido não pôde ser usado, então nada foi criado. Peça um novo plano ou descreva a tarefa com mais clareza.',
+      dependency:
+        'Uma parte de que esta precisa parou. Inicie aquela parte de novo ou cancele esta.',
+      not_allowed:
+        'As permissões não permitem mais este trabalho para este funcionário. Escolha outra pessoa ou cancele.',
+      memory_revoked:
+        'Uma memória usada nesta parte, ou em um resultado de que ela precisa, foi apagada ou não é mais permitida para este funcionário. Escolha alguém que possa usá-la ou cancele esta parte.',
+      not_shared:
+        'Um resultado de que esta parte precisa parece um segredo, então não foi dado a este funcionário.',
+      unreadable:
+        'Um resultado de que esta parte precisa está danificado e não pode ser lido.',
     },
     failures: {
       signed_out: 'Sua sessão terminou. Entre novamente.',
@@ -775,6 +829,9 @@ export const ptBR: Messages = {
       paused: 'O escritório está pausado.',
       too_many:
         'Há tarefas abertas demais. Conclua ou cancele algumas primeiro.',
+      not_allowed:
+        'As permissões ou os limites não permitem isto para este funcionário.',
+      blocked: 'Uma parte de que esta precisa parou. Inicie aquela primeiro.',
     },
     attemptStates: {
       running: 'em execução',

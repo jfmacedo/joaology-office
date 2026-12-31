@@ -98,6 +98,44 @@ const newMemory = (change: Partial<NewMemory> = {}): NewMemory => ({
   ...change,
 });
 
+describe('memories for work that others read', () => {
+  it('are only those that every one of them may use', () => {
+    const { memories, add, storage } = openOffice();
+    const audiences: [string, Audience][] = [
+      ['Aurora private', PRIVATE],
+      ['Aurora of Will', { type: 'private', agentId: WILL.id }],
+      ['Aurora for all', { type: 'everyone' }],
+      [
+        'Aurora for two',
+        {
+          type: 'selected',
+          agentIds: [SOPHIE.id],
+          departmentIds: [WILL.departmentId],
+        },
+      ],
+    ];
+    for (const [text, audience] of audiences) add({ text, audience });
+    const shared = (...ids: string[]) =>
+      memories
+        .recallShared(ids, 'Tell me about Aurora')
+        .map(({ text }) => text)
+        .toSorted();
+    expect(shared(SOPHIE.id, WILL.id)).toEqual([
+      'Aurora for all',
+      'Aurora for two',
+    ]);
+    expect(shared(SOPHIE.id, WILL.id, JULIA.id)).toEqual(['Aurora for all']);
+    expect(shared(SOPHIE.id, SOPHIE.id)).toHaveLength(3);
+    expect(shared(SOPHIE.id, 'agent-99')).toEqual([]);
+    expect(shared()).toEqual([]);
+    // Somebody who has left can read nothing, so nothing is given.
+    storage.database.exec(
+      `UPDATE agents SET active = 0 WHERE id = '${WILL.id}'`,
+    );
+    expect(shared(SOPHIE.id, WILL.id)).toEqual([]);
+  });
+});
+
 describe('the memory of an employee', () => {
   it('is saved, corrected and deleted by the CEO', () => {
     const { memories, add, recalled } = openOffice();

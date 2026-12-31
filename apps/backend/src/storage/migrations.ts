@@ -24,6 +24,16 @@ export const resultPlace = (executionId: string) => [
   'result',
 ];
 
+/** The same for the parts and questions of a plan. */
+export const planPlace = (planId: string) => ['task_plans', planId, 'content'];
+
+/** The same for what an employee was given from a colleague. */
+export const messagePlace = (messageId: string) => [
+  'agent_messages',
+  messageId,
+  'content',
+];
+
 /** The same for a file. Its content is not in the database. */
 export const filePlace = (fileId: string, column: 'path' | 'checksum') => [
   'files',
@@ -662,4 +672,83 @@ export const MIGRATIONS: readonly Migration[] = [
   `,
   // Every message in a row of its own (P15).
   separateMessages,
+  // Plans (P16). What a model has suggested for a task, encrypted, and what the
+  // CEO decided. A part becomes a task only once, which the last index ensures.
+  // The depth has a wide limit here. The one that counts is in the code.
+  `
+  CREATE TABLE task_plans (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    -- The attempt that suggested it, with its model.
+    execution_id TEXT NOT NULL UNIQUE REFERENCES task_executions (id),
+    status TEXT NOT NULL CHECK (status IN
+      ('proposed', 'incomplete', 'accepted', 'rejected', 'replaced')),
+    -- Who had to agree. Only the CEO's review exists.
+    autonomy TEXT NOT NULL CHECK (autonomy IN ('review', 'automatic')),
+    content BLOB NOT NULL CHECK (length(content) > 29),
+    decided_by TEXT,
+    decided_at INTEGER,
+    created_at INTEGER NOT NULL,
+    CHECK ((status IN ('accepted', 'rejected')) = (decided_at IS NOT NULL)),
+    CHECK ((decided_by IS NULL) = (decided_at IS NULL))
+  ) STRICT;
+
+  CREATE INDEX plans_by_task ON task_plans (task_id);
+  CREATE UNIQUE INDEX one_open_plan ON task_plans (task_id)
+    WHERE status IN ('proposed', 'incomplete');
+  CREATE UNIQUE INDEX one_accepted_plan ON task_plans (task_id)
+    WHERE status = 'accepted';
+
+  ALTER TABLE tasks ADD COLUMN coordinate INTEGER NOT NULL DEFAULT 0
+    CHECK (coordinate IN (0, 1));
+  ALTER TABLE tasks ADD COLUMN parent_id TEXT REFERENCES tasks (id);
+  ALTER TABLE tasks ADD COLUMN mission_id TEXT REFERENCES tasks (id);
+  ALTER TABLE tasks ADD COLUMN depth INTEGER NOT NULL DEFAULT 0
+    CHECK (depth BETWEEN 0 AND 10 AND (depth = 0) = (parent_id IS NULL)
+      AND (parent_id IS NULL) = (mission_id IS NULL) AND parent_id IS NOT id);
+  ALTER TABLE tasks ADD COLUMN plan_id TEXT REFERENCES task_plans (id);
+  ALTER TABLE tasks ADD COLUMN plan_position INTEGER
+    -- Without NULL as a result, which would count as correct.
+    CHECK (coalesce(plan_position, 0) >= 0
+      AND (plan_position IS NULL) = (plan_id IS NULL)
+      AND (plan_id IS NULL) = (parent_id IS NULL));
+
+  CREATE INDEX tasks_by_parent ON tasks (parent_id);
+  CREATE INDEX tasks_by_mission ON tasks (mission_id);
+  CREATE UNIQUE INDEX one_task_per_part ON tasks (plan_id, plan_position);
+  `,
+  // What parts of a plan need from each other (P16). The code refuses circles.
+  // An attempt also records which memories have gone into it, directly or with a
+  // result of somebody else. They stay recorded after a memory was deleted,
+  // because then nobody can say any more who may know it.
+  `
+  CREATE TABLE task_dependencies (
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    depends_on_id TEXT NOT NULL REFERENCES tasks (id),
+    PRIMARY KEY (task_id, depends_on_id),
+    CHECK (task_id <> depends_on_id)
+  ) STRICT;
+
+  CREATE INDEX dependencies_by_needed ON task_dependencies (depends_on_id);
+
+  CREATE TABLE execution_memories (
+    execution_id TEXT NOT NULL REFERENCES task_executions (id),
+    memory_id TEXT NOT NULL CHECK (length(memory_id) = 36),
+    version INTEGER NOT NULL CHECK (version > 0),
+    PRIMARY KEY (execution_id, memory_id)
+  ) STRICT;
+
+  -- What one attempt was given from another one. Both say who and when.
+  CREATE TABLE agent_messages (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    from_execution_id TEXT NOT NULL REFERENCES task_executions (id),
+    to_execution_id TEXT NOT NULL REFERENCES task_executions (id),
+    kind TEXT NOT NULL CHECK (kind IN ('result')),
+    content BLOB NOT NULL CHECK (length(content) > 29),
+    shortened INTEGER NOT NULL CHECK (shortened IN (0, 1)),
+    created_at INTEGER NOT NULL,
+    UNIQUE (to_execution_id, from_execution_id),
+    CHECK (from_execution_id <> to_execution_id)
+  ) STRICT;
+  `,
 ];

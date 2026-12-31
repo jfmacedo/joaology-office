@@ -42,7 +42,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Backups | Encrypted folders, checked before use | Recovery on this Mac or another one | P15 B |
 | Encryption | AES-256-GCM, key in the macOS Keychain | Protects sensitive fields, credentials, copies and backups | P14 B |
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
-| Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
+| [Orchestrator](#missions) | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 A (plans and delegation), P16 B (dependencies, passing on results) |
 | Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
 | External connectors | Undecided | Opt-in and individually verified | P24 |
@@ -117,8 +117,11 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `POST /api/tasks` | Add a task, as a draft or started. The page chooses the ID, so sending it twice adds one task |
 | `GET /api/tasks/:taskId` | One task with its latest 20 attempts and their results |
 | `PATCH /api/tasks/:taskId` | Change the texts, employee, priority or deadline, with the `version` that was seen. Refused with 409 while it runs, when it is completed, or if it has changed since |
-| `POST /api/tasks/:taskId/start` | Start it, also again, with the `version` that was seen |
-| `POST /api/tasks/:taskId/cancel` | Cancel it, waiting or running |
+| `POST /api/tasks/:taskId/start` | Start it, also again, with the `version` that was seen. A part that needs others waits for them. Refused with 409 and `dependency_open` if one of them has stopped |
+| `POST /api/tasks/:taskId/cancel` | Cancel it, waiting or running, with all its parts |
+| `GET /api/tasks/delegates` | Who can plan with whom, from the permissions as they are now |
+| `POST /api/tasks/:taskId/plan/accept` | Turn the chosen parts of this plan into tasks. Sending the same again adds nothing. Refused with 409 if the plan is no longer open, or if a permission or limit doesn't allow it, and with 423 during a pause |
+| `POST /api/tasks/:taskId/plan/reject` | Reject this plan |
 | `GET /api/files` | What is known about all files, and which employees may read each area |
 | `POST /api/files` | Add a file. The body is its content, and the header `x-file-details` holds the rest. Sending it twice adds one |
 | `POST /api/files/from-task` | Keep the text of one attempt as a file |
@@ -160,6 +163,10 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `agent_profiles` | Personality, responsibilities, preferred language and languages taught. Every change adds a version |
 | `agent_permissions` | Which tool each employee may ask for, for which scope, and whether the CEO must approve |
 | `tasks` | What the CEO asked for: texts, employee, priority, deadline, state and version |
+| `task_plans` | The plans that employees have suggested: encrypted content, state, level of autonomy and who decided |
+| `task_dependencies` | Which parts of a plan need which others |
+| `execution_memories` | Which memories have gone into an attempt at a part, directly or with a colleague's result, by ID and version |
+| `agent_messages` | What an attempt was given from a colleague's finished part: both attempts and the encrypted text |
 | `task_executions` | Every attempt to carry out a task, with its state, times, problem code, result and model |
 | `ai_requests` | Every request to the AI: employee, whether for a task, a conversation or suggested memories, times, state and length. Never a word of it |
 | `files` | What is known about each file: name, area, employee, kind, size, origin and version |
@@ -229,7 +236,7 @@ The code is in `apps/backend/src/ai`. [Conversations](#conversations) use it.
 - **Local only:** the address must be `127.0.0.1` or `[::1]`, without anything else in it. Redirects are refused. So are Ollama's cloud models, by their name, their entry in the list of models and their answers.
 - **No replacement:** a problem is reported as `disabled`, `unavailable`, `model_missing`, `cloud_model`, `too_long`, `busy`, `paused`, `queue_full`, `timeout`, `cancelled` or `failed`. No other model or provider is tried.
 - **Limits:** 4,096 tokens for the prompt and answer together, and 1,024 for the answer. A prompt that is too long is an error and is never shortened silently.
-- **Untrusted answers:** they are only text. Using a tool still needs the [gateway](#security-gateway), where no tool is enabled.
+- **Untrusted answers:** they are only text. Using a tool still needs the [gateway](#security-gateway), where only suggested parts of a task are enabled.
 - **Privacy:** prompts and answers are never logged, and this part does not store them.
 - **Shown to the owner:** the status names the service, the model and whether it runs on this computer.
 - **Office and Ollama are separate programs.** The backend never starts or stops Ollama, and the office works without it.
@@ -360,10 +367,10 @@ Built in P15 C, in `search` of the backend.
 
 Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that changes a stored task, each time in one transaction. `tasks.ts` gives tasks to the AI.
 
-- **From the CEO only:** no agent and no text of a model can create, change or start one.
+- **From the CEO only:** no agent and no text of a model can create, change or start one. The parts of a [mission](#missions) are created after the CEO has accepted them.
 - **One at a time:** a task waits in the database, the high priority first and then first come, first served. Only the next one is given to the [queue](#queue), so a conversation can come in between. It skips employees who are busy with a message. While an employee works on a task, the chat says so and takes no message.
 - **Any provider:** a task uses the same `ai.generate` as a conversation, with the same instructions and the same choice of model. The attempt records which model wrote the result.
-- **The result is a text.** It never reaches the gateway or a tool. Nothing is sent, booked or changed outside the office.
+- **The result is a text.** It never reaches the gateway or a tool. Only a [plan](#missions) does. Nothing is sent, booked or changed outside the office.
 - **Completed** needs a complete text. An empty one is a failure. One that reached the length limit of 1,024 tokens is a failure too, and its text is kept and labelled as incomplete.
 - **Nothing is tried again by itself** after a failure. The CEO starts it again, and every attempt is kept.
 - **Signing out or closing the page** doesn't stop tasks.
@@ -374,12 +381,74 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 | `draft` | `queued`, `cancelled` |
 | `queued` | `running`, `waiting_input`, `cancelled` |
 | `running` | `completed`, `failed`, `cancelled`, `waiting_input`, and `queued` only after a restart |
-| `waiting_dependency`, `waiting_input` | `queued`, `cancelled` |
+| `waiting_dependency` | `queued`, `waiting_input`, `cancelled` |
+| `waiting_input` | `queued`, `waiting_dependency`, `cancelled` |
 | `awaiting_approval` | `cancelled` |
-| `failed`, `cancelled` | `queued` |
+| `failed`, `cancelled` | `queued`, `waiting_dependency` |
 | `completed` | Nothing |
 
-`waiting_dependency` follows with P16 and `awaiting_approval` with P19. Until then nothing sets them. In the interface, `waiting_input` is called *Waiting for you*.
+`waiting_dependency` is a task whose parts are not finished, or a part that needs others. `awaiting_approval` follows with P19, and until then nothing sets it. In the interface, `waiting_input` is called *Waiting for you*.
+
+### Missions
+
+Built in P16 A and B. `missions` of the backend holds the rules, the request for a plan and the reader of the answer. `tasks/plans.ts` stores plans, and `taskStore.ts` creates the parts. The choices are recorded in [OD-24](../roadmap/OPEN_DECISIONS.md#od-24-how-employees-plan-and-delegate).
+
+A mission is a task with *Plan with the team*:
+
+1. The task runs, and the model suggests parts with an employee, a title and a description, or asks questions.
+2. `missions/planning.ts` reads the answer. It must be exactly one JSON object of the expected form. Unknown employees, further fields, too many parts, the same part twice, circles between parts, hidden characters or something that looks like a secret make the whole plan invalid. The task has then failed, and nothing was created.
+3. A valid plan is saved encrypted, and the task waits for the CEO. Only questions also wait: the CEO completes the description and lets it be planned again.
+4. The CEO leaves out parts, accepts or rejects. Accepted parts become queued tasks, all in one transaction.
+5. The task waits for its parts. When all have ended, also failed or cancelled ones, it waits for the CEO with the list of parts. **It has no combined result yet.** That comes in P17 B, so until then a mission can't become *completed*.
+
+- **Permissions decide, not the plan:** every part goes through the [gateway](#security-gateway) as `task.create`, for the employee who plans and for everyone above in the same mission. So a part never reaches further than the task it comes from. It is checked when the model is asked, when it answers and when the CEO accepts.
+- **Who may:** the permissions of today let Sophie give parts to everyone, and the others to their own department and Research. Paul could only ask himself, so he can't plan with the team.
+- **Limits:** see [Initial limits](#initial-limits). A part can be divided again, if the CEO chooses that for it. The number of parts counts for the whole mission and its whole life, also cancelled ones.
+- **Once:** unique indexes allow one open plan and one accepted plan for each task, and one task for each part of a plan. Accepting again changes nothing, and another choice for the same plan is refused.
+- **After a change** of the title, description or employee, or a new start, an open plan can no longer be accepted.
+- **After acceptance** the task can't be edited or started again. Its parts can. Cancelling it cancels everything below it.
+- **The parts are texts of a model.** Each one records which employee suggested it, and is never a source for suggested memories.
+- **Memories:** see [Use in an answer](#use-in-an-answer). A mission uses only what everyone in it may use.
+- **Parts can need each other**, see [Dependencies](#dependencies). Otherwise they don't know of each other.
+- **Any provider:** `ai.generate` accepts an optional JSON schema. The adapter for Ollama passes it on, and another one may ignore it, because the backend checks the answer in any case.
+- **Prepared for later:** the code names no employee and no department. `missions/rules.ts` holds every limit of a mission and how independent an employee may be. The request, the form of the answer and all checks take the numbers from there, also how much one part can need and be given, so they can be adjusted for a more capable provider. A longer plan can also need a higher limit for the length of an answer, which belongs to the [AI models](#ai-models). The only level is `review`, which needs the CEO's acceptance. New employees and departments (P22) need only permissions.
+
+### Dependencies
+
+Built in P16 B. A part of a plan can need the results of other parts of the same plan. The CEO sees this in the plan and accepts it together with the parts. It can't be changed afterwards.
+
+- **Only what can be done:** `missions/dependencies.ts` refuses a plan with a circle, an unknown part, a part that needs itself or the same one twice. This is checked when the model answers and again when the CEO accepts. A part can't be accepted without the ones it needs.
+- **Waiting costs nothing:** a waiting part is only a state in the database. It holds neither the model nor its employee.
+- **Started by completion only:** when everything it needs is completed, a part goes into the queue in the same transaction. The query for the next task and the start check it once more.
+- **When a needed part stops**, because it failed, was cancelled or waits for the CEO, all parts after it wait for the CEO with that reason. If the CEO starts it again, they wait for it again and go on by themselves. A part never runs without what it needs.
+- **The emergency pause** also holds parts that wait. Afterwards the CEO starts each of them. One that needs another started part waits for that.
+- **Not divided again:** a part that needs others, or is needed, can't be planned with the team. So the text of a colleague can never lead to a new plan. This restriction is temporary, and P17 B reviews it.
+
+### What employees give each other
+
+Employees don't chat. The only message between them is the result of a completed part, given to a part that needs it. `missions/messages.ts` prepares it.
+
+| Rule | How |
+|---|---|
+| Only along accepted dependencies | There is no other way to send or to ask for something |
+| Permissions of this moment | Everyone above in the mission must still be allowed to give work to both employees. Otherwise the part waits for the CEO |
+| No private data | A mission uses only memories that everyone in it may use. Every attempt records which ones went into it, also by way of others. If the receiver may no longer use one of them, or it was deleted, the result isn't given. A corrected text doesn't matter |
+| No secrets | Lines that look like a password or a key are left out, with a mark at that place. If nothing remains, it isn't given |
+| Only material | It stands before the task, every line marked with `>`, and never in the instructions. The receiver has no tool |
+| Limited | 5,000 characters for all results of a part together. Longer ones are cut, with a mark at the end. The number is in `missions/rules.ts` |
+| On record | The exact text that was given, encrypted, with both attempts, the author, the model and the time. The CEO sees it in the task |
+
+If a part can't go on, the task, the list of parts and the board name the reason:
+
+| Reason | Meaning |
+|---|---|
+| `dependency` | A needed part has failed, was cancelled or waits for the CEO |
+| `not_allowed` | The permission to give this work is gone, for this employee or for the author of a needed result |
+| `memory_revoked` | A memory behind it was deleted, or taken away from this employee |
+| `not_shared` | A needed result looks like a secret as a whole |
+| `unreadable` | A needed result is damaged |
+
+Permissions and memories are checked when the request is prepared, and again at the moment when the model starts. The permission of the employee is checked in this way for every part, also for one that needs nothing. A result that was given stays with the task that used it, also if a permission changes later.
 
 ### Never twice
 
@@ -396,11 +465,13 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 | Running, only writes a text, first interruption | The attempt counts as interrupted. The task is queued again once, in its old place |
 | Running, second interruption in a row | Waits for the CEO |
 | Running, and may have had an effect outside | Waits for the CEO, always. This is `repeatable = 0` of the attempt. No such work exists yet. The first tool that acts must set it |
+| A plan that waits for the CEO | Still waits |
+| A task with unfinished parts, or a part that needs others | Goes on waiting for them. Completed parts are not repeated |
 | Anything, while the office is paused | Waits for the CEO |
 
 An interrupted attempt is never counted as completed, and what it had written so far is dropped. A normal end of the backend is treated like a crash. A result that can't be saved also counts as interrupted.
 
-The [emergency pause](#supervision) puts running and queued tasks into `waiting_input`. Resuming starts none of them.
+The [emergency pause](#supervision) puts running and queued tasks, and those that wait for their parts, into `waiting_input`. No plan can be accepted meanwhile, but one can be rejected. Resuming starts none of them.
 
 ## Files
 
@@ -427,7 +498,7 @@ Every file is in one area. The areas are the scopes of `file.read` in the [permi
 
 - **From the stored permissions:** if one is taken away, the interface and the checks follow at once.
 - **Belonging:** a file can only be given to an employee who may read it, or to a task of such an employee. It can always be moved to a stricter area.
-- **No employee opens files yet.** `file.read` is switched off in the gateway like every tool until P18 D ([OD-20](../roadmap/OPEN_DECISIONS.md#od-20-when-employees-may-read-files)), and no name or content of a file reaches a model. The interface says so.
+- **No employee opens files yet.** `file.read` is switched off in the gateway until P18 D ([OD-20](../roadmap/OPEN_DECISIONS.md#od-20-when-employees-may-read-files)), and no name or content of a file reaches a model. The interface says so.
 
 ### Results and later generated files
 
@@ -542,6 +613,7 @@ A memory is one short text of at most 600 characters. Its kind is preference, pr
 - **Not repeated** while the model can still read them further up in the conversation.
 - **Up to date:** a memory that was changed, deleted or taken away is also removed from the earlier messages that the model reads. An answer that already used it stays until the conversation is deleted.
 - **Tasks** use memories in the same way, chosen by title and description.
+- **Missions** use only memories that everyone in the mission may use. While planning, that is also everyone who could get a part. Private memories therefore never reach a plan or a part, because others read those texts.
 - **Any provider:** all of this happens before `ai.generate`. What may be sent to a cloud service is decided in P24.
 
 ### Secrets
@@ -570,8 +642,8 @@ The code is in `apps/backend/src/supervision`. Only the CEO's session with its C
 - **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
 - **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
 - **Approvals:** `approvals.ts` asks the [gateway](#security-gateway) first. A denied operation never becomes a request. Each request has every detail, a digest, and 60 minutes. A decision counts once.
-- **Nothing is carried out:** an approval is only recorded in the activity. Using one to run an operation, with a new check of the permissions, comes in P19 A. Every tool stays off until then.
-- **Test request:** because no tool is on, no employee can ask for approval yet. The owner can create a labelled test request, which goes through the same checks and can never do anything.
+- **Nothing is carried out:** an approval is only recorded in the activity. Using one to run an operation, with a new check of the permissions, comes in P19 A. Until then only `task.create` is on, which needs no approval of this kind.
+- **Test request:** because no tool that needs approval is on, no employee can ask for approval yet. The owner can create a labelled test request, which goes through the same checks and can never do anything.
 - **Memory only:** open requests and the activity end with the backend. Signing out withdraws open requests.
 
 ## Security gateway
@@ -582,7 +654,7 @@ The code is in `apps/backend/src/security`. The gateway answers one question: ma
 2. The text must be one JSON object with exactly `tool` and `parameters`. Text around it, or claims such as `approved`, make it invalid.
 3. The tool must be in `tools.ts`, and every parameter must pass its check. Hiring, changing permissions, deciding approvals, reading secrets and shell commands are always refused.
 4. `policy.ts` must grant the tool to this agent for this scope, such as `finance-documents`, and so must the database. The stricter one counts, so a changed database can only take permissions away. Whatever is missing is denied.
-5. The tool must be enabled. None is yet, so nothing can run.
+5. The tool must be enabled. Only `task.create` is, since P16 A, for the parts of a [plan](#missions). It creates nothing by itself: the CEO accepts first.
 6. Sensitive operations need the CEO's approval of the exact details, identified by a digest.
 
 The policy follows section 9.2 of the specification, with these differences:
@@ -763,7 +835,11 @@ These are proposed values, to be validated by tests.
 | Concurrent local model generations | 1 |
 | Waiting requests | 10, and one for each employee |
 | Delegation depth | 3 |
-| Children per mission | 12 |
+| Children per mission | 12, and 6 in one plan |
+| Questions in one plan | 5 |
+| Parts that one part can need | 3 |
+| Results given to one part | 5,000 characters together |
+| Description of a part | 1,000 characters |
 | Model or tool steps per execution | 12 |
 | Retries, for transient and idempotent failures only | 1. Today only a text interrupted by a restart |
 | Open tasks | 200 |

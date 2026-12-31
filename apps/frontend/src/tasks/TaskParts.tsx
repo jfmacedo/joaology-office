@@ -16,10 +16,32 @@ export function taskProblemText(
       ? t.tasks.problems.repeated
       : t.tasks.problems.interrupted;
   }
-  if (problem === 'paused' || problem === 'cut_off' || problem === 'too_long') {
+  if (
+    problem === 'paused' ||
+    problem === 'cut_off' ||
+    problem === 'too_long' ||
+    problem === 'invalid_plan' ||
+    problem === 'dependency' ||
+    problem === 'not_allowed' ||
+    problem === 'memory_revoked' ||
+    problem === 'not_shared' ||
+    problem === 'unreadable'
+  ) {
     return t.tasks.problems[problem];
   }
   return problemOf(t, problem);
+}
+
+/** What the CEO has to do about a plan, if there is something. */
+export function planNote(
+  t: Messages,
+  { state, plan, problem }: Pick<Task, 'state' | 'plan' | 'problem'>,
+): string | undefined {
+  if (state !== 'waiting_input' || problem) return undefined;
+  if (plan === 'proposed') return t.tasks.plan.waits;
+  if (plan === 'incomplete') return t.tasks.plan.unclear;
+  if (plan === 'accepted') return t.tasks.plan.ended;
+  return undefined;
 }
 
 /** Moves on every half minute, which is exact enough for a deadline. */

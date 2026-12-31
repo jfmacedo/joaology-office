@@ -85,6 +85,7 @@ describe('migrations', () => {
       )
       .all();
     expect(tables.map(({ name }) => name)).toEqual([
+      'agent_messages',
       'agent_permissions',
       'agent_profiles',
       'agents',
@@ -94,6 +95,7 @@ describe('migrations', () => {
       'credentials',
       'departments',
       'encryption',
+      'execution_memories',
       'files',
       'interface_settings',
       'memories',
@@ -102,8 +104,10 @@ describe('migrations', () => {
       'message_parts',
       'messages',
       'sessions',
+      'task_dependencies',
       'task_executions',
       'task_files',
+      'task_plans',
       'tasks',
       'turn_memories',
       'users',

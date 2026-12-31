@@ -109,6 +109,13 @@ async function problemOf(work: Promise<unknown>): Promise<string> {
 }
 
 describe('local model', () => {
+  it('passes on the wanted form of an answer', async () => {
+    const { url, bodies } = await startOllama();
+    const schema = { type: 'object' };
+    await createAi(settingsFor(url)).generate({ ...JOB, schema });
+    expect(bodies[0]).toMatchObject({ format: schema });
+  });
+
   it('streams an answer and reports what it took', async () => {
     const { url, bodies } = await startOllama();
     const parts: string[] = [];

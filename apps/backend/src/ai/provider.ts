@@ -20,6 +20,11 @@ export interface AiRequest {
   model: string;
   messages: readonly AiMessage[];
   maxTokens: number;
+  /**
+   * The answer should be JSON of this form, as a JSON schema. It only helps
+   * the model: whoever asks must still check the answer.
+   */
+  schema?: Readonly<Record<string, unknown>>;
 }
 
 /** Untrusted text. Only the gateway may turn it into an action. */

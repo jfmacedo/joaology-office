@@ -12,6 +12,7 @@ import { createRoster } from '../agents/roster.ts';
 import type { AiJob, AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
 import { createQueue } from '../ai/queue.ts';
+import { createGateway } from '../security/gateway.ts';
 import type { Storage } from '../storage/database.ts';
 import { openTestStorage } from '../testing.ts';
 import { createTasks } from './tasks.ts';
@@ -94,10 +95,15 @@ function openOffice(storage: Storage = openTestStorage(), paused = false) {
   const clock = { now: 1_000 };
   const events: LiveEvent[] = [];
   const problems: string[] = [];
+  const roster = createRoster(storage);
   const tasks = createTasks({
     storage,
     ai,
-    roster: createRoster(storage),
+    roster,
+    gateway: createGateway({
+      team: roster.team,
+      policy: { get: roster.grantsOf },
+    }),
     live: {
       publish: (event) => events.push(event),
       add: (activity) => {

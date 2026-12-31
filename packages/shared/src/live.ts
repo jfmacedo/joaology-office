@@ -55,6 +55,20 @@ export const TASK_EVENTS = [
   'task-recovered',
   /** A restart interrupted it, and the CEO has to look at it. */
   'task-interrupted',
+  /** A plan for the team waits for the CEO. */
+  'task-planned',
+  /** The employee has questions before a plan is possible. */
+  'task-unclear',
+  'task-plan-accepted',
+  'task-plan-rejected',
+  /** Somebody got a part of another task. */
+  'task-delegated',
+  /** Nothing of a divided task is left to do. */
+  'task-parts-ended',
+  /** Everything it needs is there, so it is in the queue. */
+  'task-ready',
+  /** It can't go on, and the CEO has to look at it. */
+  'task-blocked',
 ] as const;
 export type TaskEvent = (typeof TASK_EVENTS)[number];
 

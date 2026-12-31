@@ -3,6 +3,7 @@ import {
   CSRF_HEADER,
   EVENTS_PATH,
   INITIAL_TEAM,
+  isDelegatesList,
   isLiveEvent,
   isTaskDetails,
   isTaskList,
@@ -84,6 +85,9 @@ describe('task API', () => {
       ['PATCH', path],
       ['POST', `${path}/start`],
       ['POST', `${path}/cancel`],
+      ['GET', `${TASKS_PATH}/delegates`],
+      ['POST', `${path}/plan/accept`],
+      ['POST', `${path}/plan/reject`],
     ] as const) {
       const send = (headers: Record<string, string>) =>
         fetch(office.baseUrl + address, {
@@ -100,6 +104,57 @@ describe('task API', () => {
         'csrf_failed',
       );
     }
+  });
+
+  it('takes only exact decisions about a plan', async () => {
+    const { id } = await add();
+    const planId = randomUUID();
+    for (const body of [
+      {},
+      { planId },
+      { planId, parts: [] },
+      { planId, parts: [0, 0] },
+      { planId, parts: ['0'] },
+      { planId, parts: [-1] },
+      { planId, parts: [0], approved: true },
+      { planId: 'x', parts: [0] },
+    ]) {
+      const response = await request('POST', `/${id}/plan/accept`, body);
+      await expectError(response, 400, 'invalid_request');
+    }
+    await expectError(
+      await request('POST', `/${id}/plan/accept`, { planId, parts: [0] }),
+      404,
+      'not_found',
+    );
+    await expectError(
+      await request('POST', `/${id}/plan/reject`, { planId, parts: [0] }),
+      400,
+      'invalid_request',
+    );
+    await expectError(
+      await request('POST', `/${id}/plan/reject`, { planId }),
+      404,
+      'not_found',
+    );
+  });
+
+  it('plans only with those who may, and never takes a wrong plan', async () => {
+    const answer = await request('GET', '/delegates');
+    const list: unknown = await answer.json();
+    if (!isDelegatesList(list)) throw new Error('No delegates');
+    expect(list.delegates.map(({ agentId }) => agentId)).toContain(SOPHIE);
+    const paul = newTask({ assigneeId: 'agent-05', coordinate: true });
+    await expectError(await request('POST', '', paul), 409, 'not_available');
+    await expectError(
+      await request('POST', '', newTask({ coordinate: 'yes' })),
+      400,
+      'invalid_request',
+    );
+    // The mock answers with a sentence, which is no plan.
+    const { id } = await add({ coordinate: true, start: true });
+    const { task } = await until(id, 'failed');
+    expect(task).toMatchObject({ coordinate: true, problem: 'invalid_plan' });
   });
 
   it.each([

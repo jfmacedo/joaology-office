@@ -77,6 +77,22 @@ async function createModel() {
     request.on('data', (data: Buffer) => (body += data.toString()));
     request.on('end', () => {
       requests.push(body);
+      // Whoever wants a form is planning.
+      if (body.includes('"format"') && !holding) {
+        const part = (employee: string, index: number) => ({
+          number: index + 1,
+          employee,
+          title: `${MARK} part of ${employee}`,
+          description: `${MARK} write a text`,
+          // The second one builds on the first.
+          uses_results_of: employee === 'Julia' ? [1] : [],
+        });
+        const plan = { questions: [], parts: ['Will', 'Julia'].map(part) };
+        response.end(
+          say(JSON.stringify(plan)) + line({ done: true, done_reason: 'stop' }),
+        );
+        return;
+      }
       response.write(say(`${MARK} begin `));
       if (!holding) {
         finish(response);
@@ -656,6 +672,74 @@ describe.concurrent('a forced stop in the middle of the work', () => {
     await untilAnswered(mac, garden.id);
     expect(model.requests.at(-1)).toMatch(/flowers.*Count the trees.*Go on/s);
     await mac.stop();
+  });
+
+  it('keeps a plan, its acceptance and every part once', async () => {
+    const model = await createModel();
+    const mac = await createMac(model);
+    await mac.start();
+    await mac.setUp();
+    const task = {
+      ...createThings().done,
+      id: randomUUID(),
+      coordinate: true,
+    };
+    const { id } = task;
+    await mac.send('POST', '/api/tasks', task);
+    const details = () => mac.json<TaskDetails>(`/api/tasks/${id}`);
+    const planned = await vi.waitFor(async () => {
+      const found = await details();
+      expect(found.task.plan).toBe('proposed');
+      return found;
+    }, 10_000);
+    await mac.kill();
+    model.hold();
+    await mac.start();
+    expect((await details()).plan).toEqual(planned.plan);
+    const accept = () =>
+      mac.send('POST', `/api/tasks/${id}/plan/accept`, {
+        planId: planned.plan!.id,
+        parts: [0, 1],
+      });
+    // Killed at once, while the first part is being written.
+    await accept();
+    await vi.waitFor(async () => {
+      const { parts = [] } = await details();
+      expect(parts.map(({ state }) => state)).toContain('running');
+    }, 10_000);
+    await mac.kill();
+    model.release();
+    await mac.start();
+    await accept();
+    await vi.waitFor(async () => {
+      const { task: whole, parts = [] } = await details();
+      expect(parts.map(({ state }) => state)).toEqual([
+        'completed',
+        'completed',
+      ]);
+      expect(whole.state).toBe('waiting_input');
+    }, 10_000);
+    const { tasks } = await mac.json<{ tasks: Task[] }>('/api/tasks');
+    expect(tasks).toHaveLength(3);
+    // The second one had to wait, and was given the text of the first one.
+    const { parts: [first, second] = [] } = await details();
+    const [one, other] = await Promise.all(
+      [first!, second!].map((part) =>
+        mac.json<TaskDetails>(`/api/tasks/${part.id}`),
+      ),
+    );
+    expect(one!.executions.map(({ state }) => state)).toEqual([
+      'completed',
+      'interrupted',
+    ]);
+    expect(other!.executions).toHaveLength(1);
+    expect(other!.messages).toMatchObject([{ fromTaskId: first!.id }]);
+    await mac.stop();
+    for (const file of readdirSync(join(mac.base, 'database'))) {
+      const content = readFileSync(join(mac.base, 'database', file));
+      expect(content.includes(MARK), file).toBe(false);
+    }
+    expect(mac.output()).not.toContain(MARK);
   });
 
   it('is not caused by a second office on the same data', async () => {

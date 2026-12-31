@@ -1,13 +1,18 @@
 // What agents may ask for. This only describes the tools: none can run yet.
-import { isSafePath } from '@office/shared';
+import { isSafePath, LONGEST_PART, type Employee } from '@office/shared';
 
 type Check = (text: string) => boolean;
 
-interface Tool {
+export interface Tool {
   /** Every parameter is a required text. Others are refused. */
   parameters: Readonly<Record<string, Check>>;
   /** The boundary that a grant must cover. */
   scope: (parameters: Readonly<Record<string, string>>) => string;
+  /** Whether the parameters fit the team as it is now. */
+  fits?: (
+    parameters: Readonly<Record<string, string>>,
+    employees: readonly Employee[],
+  ) => boolean;
 }
 
 /** One line without invisible characters, for names, titles and addresses. */
@@ -27,8 +32,21 @@ const fixed = (scope: string) => () => scope;
 
 export const TOOLS = {
   'task.create': {
-    parameters: { departmentId: id, title: line(200) },
+    parameters: {
+      departmentId: id,
+      assigneeId: id,
+      title: line(200),
+      description: body(LONGEST_PART),
+    },
     scope: ({ departmentId = '' }) => departmentId,
+    // Otherwise the permitted department would only be a claim.
+    fits: ({ departmentId, assigneeId }, employees) =>
+      employees.some(
+        (one) =>
+          one.id === assigneeId &&
+          one.departmentId === departmentId &&
+          one.active,
+      ),
   },
   'file.read': {
     parameters: { area: id, path: isSafePath },

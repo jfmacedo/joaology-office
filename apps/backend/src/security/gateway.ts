@@ -6,6 +6,7 @@ import {
   isToolName,
   readParameters,
   TOOLS,
+  type Tool,
   type ToolName,
 } from './tools.ts';
 
@@ -46,13 +47,15 @@ export type Decision =
 const LONGEST_PROPOSAL = 100_000;
 
 /**
- * Tools that exist and are safe to use. None yet, so nothing can run whatever
- * the policy says. Each is added with its own checkpoint.
+ * Tools that exist and are safe to use. All others are refused, whatever the
+ * policy says. Each is added with its own checkpoint. `task.create` only
+ * suggests a part of a task: it is saved when the CEO accepts the plan.
  */
-export const ENABLED_TOOLS: ReadonlySet<ToolName> = new Set();
+export const ENABLED_TOOLS: ReadonlySet<ToolName> = new Set(['task.create']);
 
 export interface GatewayOptions {
-  team?: Team;
+  /** Asked for every decision, so that new employees count too. */
+  team?: () => Pick<Team, 'employees'>;
   /** Asked for every decision, so a change counts at once. */
   policy?: Pick<Policy, 'get'>;
   enabledTools?: ReadonlySet<ToolName>;
@@ -88,7 +91,7 @@ function digestOf(operation: Operation): string {
  * asking, claim an approval or add a permission.
  */
 export function createGateway({
-  team = INITIAL_TEAM,
+  team = () => INITIAL_TEAM,
   policy = INITIAL_POLICY,
   enabledTools = ENABLED_TOOLS,
 }: GatewayOptions = {}) {
@@ -99,7 +102,8 @@ export function createGateway({
 
   return {
     decide({ agentId, taskId }: Caller, modelText: string): Decision {
-      const active = team.employees.some(
+      const { employees } = team();
+      const active = employees.some(
         (employee) => employee.id === agentId && employee.active,
       );
       if (!active) return deny('unknown_agent');
@@ -117,6 +121,8 @@ export function createGateway({
       if (!grants) return deny('tool_not_granted');
       const scope = TOOLS[tool].scope(parameters);
       if (!Object.hasOwn(grants, scope)) return deny('out_of_scope');
+      const { fits }: Tool = TOOLS[tool];
+      if (fits && !fits(parameters, employees)) return deny('out_of_scope');
       if (!enabledTools.has(tool)) return deny('tool_disabled');
 
       const operation: Operation = Object.freeze({
@@ -137,3 +143,5 @@ export function createGateway({
     },
   };
 }
+
+export type Gateway = ReturnType<typeof createGateway>;

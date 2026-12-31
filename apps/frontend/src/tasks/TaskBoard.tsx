@@ -2,7 +2,7 @@ import { useI18n } from '../i18n/I18n.ts';
 import { Portrait } from '../people/Portrait.tsx';
 import { findPerson } from '../people/roster.ts';
 import { arrangeTasks, type CardTask } from './board.ts';
-import { Deadline, taskProblemText, useNow } from './TaskParts.tsx';
+import { Deadline, planNote, taskProblemText, useNow } from './TaskParts.tsx';
 
 interface TaskBoardProps {
   tasks: readonly CardTask[];
@@ -14,6 +14,7 @@ interface TaskBoardProps {
 
 export function TaskBoard({ tasks, demo, assigneeId, onOpen }: TaskBoardProps) {
   const { t, format } = useI18n();
+  const titles = new Map(tasks.map(({ id, title }) => [id, title]));
   const now = useNow();
   return (
     <div className="board">
@@ -35,7 +36,13 @@ export function TaskBoard({ tasks, demo, assigneeId, onOpen }: TaskBoardProps) {
             <ul>
               {tasks.map((task) => (
                 <li key={task.id}>
-                  <TaskCard task={task} demo={demo} now={now} onOpen={onOpen} />
+                  <TaskCard
+                    task={task}
+                    whole={task.part && titles.get(task.part.parentId)}
+                    demo={demo}
+                    now={now}
+                    onOpen={onOpen}
+                  />
                 </li>
               ))}
             </ul>
@@ -48,13 +55,15 @@ export function TaskBoard({ tasks, demo, assigneeId, onOpen }: TaskBoardProps) {
 
 interface TaskCardProps extends Pick<TaskBoardProps, 'demo' | 'onOpen'> {
   task: CardTask;
+  /** The title of the task that this is a part of. */
+  whole?: string | undefined;
   now: number;
 }
 
-function TaskCard({ task, demo, now, onOpen }: TaskCardProps) {
+function TaskCard({ task, whole, demo, now, onOpen }: TaskCardProps) {
   const { t, locale } = useI18n();
   const { id, title, description, assigneeId, priority, state, dueAt } = task;
-  const reason = taskProblemText(t, task);
+  const reason = taskProblemText(t, task) ?? planNote(t, task);
   const assignee = findPerson(assigneeId, locale);
   return (
     <article className="task" data-state={state}>
@@ -78,6 +87,11 @@ function TaskCard({ task, demo, now, onOpen }: TaskCardProps) {
           </button>
         )}
       </h3>
+      {whole && (
+        <p className="secondary task-description">
+          {t.tasks.plan.partOf(whole)}
+        </p>
+      )}
       {description && (
         <p className="secondary task-description">{description}</p>
       )}

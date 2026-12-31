@@ -8,6 +8,7 @@ import {
   type AiMessage,
   type AiModelInfo,
   type AiProvider,
+  type AiRequest,
 } from './provider.ts';
 import type { AiSettings, ProviderSettings } from './settings.ts';
 
@@ -31,6 +32,8 @@ export interface AiJob {
   taskModel?: string;
   messages: readonly AiMessage[];
   maxTokens?: number;
+  /** The form of the answer. See the provider. */
+  schema?: AiRequest['schema'];
   signal?: AbortSignal;
   /** It has to wait for others. */
   onQueued?: () => void;
@@ -205,6 +208,7 @@ export function createAi(
                   job.maxTokens ?? LONGEST_ANSWER_TOKENS,
                   LONGEST_ANSWER_TOKENS,
                 ),
+                ...(job.schema && { schema: job.schema }),
               },
               ownSignal,
               (text) => {
