@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { usePreference } from '../config/usePreference.ts';
 
 const QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -10,9 +11,13 @@ function subscribe(onChange: () => void) {
   };
 }
 
+/** By the owner's choice, or else by the setting of the system. */
 export function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
+  const [motion] = usePreference('motion');
+  const system = useSyncExternalStore(
     subscribe,
     () => window.matchMedia(QUERY).matches,
+    () => false,
   );
+  return motion === 'system' ? system : motion === 'reduced';
 }

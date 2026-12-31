@@ -1,22 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_QUALITY,
-  QUALITY,
-  QUALITY_LEVELS,
-  loadQuality,
-  saveQuality,
-} from './quality.ts';
-
-function memoryStorage(): Storage {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value),
-  } as unknown as Storage;
-}
-const blocked = (): Storage => {
-  throw new Error('blocked');
-};
+import { DEFAULT_QUALITY, QUALITY, QUALITY_LEVELS } from './quality.ts';
 
 describe('graphics quality', () => {
   it('gets more demanding from Low to High', () => {
@@ -34,22 +17,5 @@ describe('graphics quality', () => {
       detail: 'full',
       signScale: 1,
     });
-  });
-
-  it('remembers the chosen level', () => {
-    const storage = memoryStorage();
-    expect(loadQuality(() => storage)).toBe(DEFAULT_QUALITY);
-    saveQuality('low', () => storage);
-    expect(loadQuality(() => storage)).toBe('low');
-  });
-
-  it('ignores unknown saved values and blocked storage', () => {
-    const storage = memoryStorage();
-    storage.setItem('office.graphics-quality', 'ultra');
-    expect(loadQuality(() => storage)).toBe(DEFAULT_QUALITY);
-    expect(loadQuality(blocked)).toBe(DEFAULT_QUALITY);
-    expect(() => {
-      saveQuality('high', blocked);
-    }).not.toThrow();
   });
 });

@@ -12,9 +12,7 @@ import { Sidebar } from './Sidebar.tsx';
 const escaped = (text: string) => text.replaceAll('&', '&amp;');
 
 describe('sidebar', () => {
-  const markup = renderToStaticMarkup(
-    createElement(Sidebar, { page: 'team', startExpanded: true }),
-  );
+  const markup = renderToStaticMarkup(createElement(Sidebar, { page: 'team' }));
 
   it('marks only the current page', () => {
     expect(markup.match(/aria-current="page"/g)).toHaveLength(1);

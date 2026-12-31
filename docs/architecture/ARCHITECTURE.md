@@ -57,15 +57,18 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14.
 - **Profile:** shows only the approved team data. Activity, availability, tasks and the AI model show an em dash, and all actions are marked as planned.
-- **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed. Nothing is saved until P10 B.
+- **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
 - **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.
 - **Focus Mode:** hides everything except the 3D view and its toolbar. A button or Escape ends it, and so does opening another page or losing the 3D view.
 - **Indicators:** only the team size is real. Everything else shows an em dash until the backend can report it.
 - **Backend status:** checked 10 seconds after each answer. No answer within 5 seconds counts as unavailable.
-- **Themes:** the colours are variables in `styles.css`, and tests check their contrast. The theme also sets the empty space around the 3D office, never the office itself. The choice is not saved until P10 B.
+- **Themes:** the colours are variables in `styles.css`, and tests check their contrast. The theme also sets the empty space around the 3D office, never the office itself. The brand can change the accent colours.
 - **Languages:** English (`en-GB`, the default) and Brazilian Portuguese (`pt-BR`), without a library. Interface texts are in `src/i18n/en-GB.ts` and `pt-BR.ts`. A missing key fails the type check, and tests find empty or untranslated texts. Components read them with `useI18n`, which also formats numbers, dates and times.
 - **Translated team and rooms:** the English originals stay in the team data and the floor plan. `src/i18n/pt-BR.content.ts` translates them by their stable IDs, and anything without a translation keeps its original text. Names and the brand are never translated.
 - **Changing the language** needs no reload and keeps the 3D view. Events are stored as codes, so older entries change too. Screens and boards painted inside the 3D office stay in English, as the owner decided on 30 December 2026.
+- **Preferences:** `src/config/preferences.ts` lists every saved choice with its key, its default and a check for saved text. Components use them through `usePreference`. Each has its own key in the browser's local storage, so one damaged value never affects the others, and the interface still works when storage is blocked. Never add secrets or personal data. The database table `settings` can take over later without changing the components.
+- **Brand:** the office name, company, slogan, colours and logo are data (`src/config/brand.ts`), never identifiers. The office name is also on the reception wall, and the company on two screens in the 3D office. Those signs are drawn again when a new brand is saved. A logo is drawn again in the browser as a PNG of 128 pixels, which removes hidden details in the file. SVG and links are refused, and nothing is uploaded.
+- **Movement and sound:** the owner can reduce movement, or follow the system. Mute and volume are saved, but there is no sound yet.
 - **Keyboard:** opening a page moves the focus to it. When the sidebar shows only icons, their names appear on hover and on focus, and Escape hides them.
 
 ## 3D view
@@ -180,7 +183,7 @@ The numbers are in the [hardware benchmark](HARDWARE_BENCHMARK.md#office-renderi
 | Medium (default) | Up to 1.5 | 2048 px | Approved look |
 | High | Up to 2 | 4096 px | Approved look, sharper signs |
 
-The chosen level is saved in the browser's local storage. Only this and the language are stored there, through `config/storage.ts`, and neither contains personal data.
+The chosen level is saved in the browser's local storage. It is one of the saved preferences described above.
 
 ## Trust boundaries
 

@@ -1,4 +1,3 @@
-import { loadChoice, saveChoice } from '../config/storage.ts';
 import type { Detail } from './furniture/geometry.ts';
 
 export const QUALITY_LEVELS = ['low', 'medium', 'high'] as const;
@@ -39,16 +38,6 @@ export const QUALITY: Record<Quality, QualitySettings> = {
 /** Looks as approved and runs well on a laptop with integrated graphics. */
 export const DEFAULT_QUALITY: Quality = 'medium';
 
-const STORAGE_KEY = 'office.graphics-quality';
-
 export function isQuality(value: unknown): value is Quality {
   return QUALITY_LEVELS.some((level) => level === value);
-}
-
-export function loadQuality(storage?: () => Storage): Quality {
-  return loadChoice(STORAGE_KEY, isQuality, DEFAULT_QUALITY, storage);
-}
-
-export function saveQuality(quality: Quality, storage?: () => Storage): void {
-  saveChoice(STORAGE_KEY, quality, storage);
 }

@@ -1,4 +1,3 @@
-import { ORGANISATION_NAME } from '../../config/brand.ts';
 import { LAND_CELLS, MAP_COLUMNS, MAP_ROWS } from './worldMap.ts';
 
 // Pictures for screens and boards. All content is invented for demonstration
@@ -140,7 +139,15 @@ function demoTag(c: Context, x: number, y: number, dark = false) {
   });
 }
 
-function logo(c: Context, x: number, y: number, size: number, color: string) {
+function logo(
+  c: Context,
+  company: string,
+  x: number,
+  y: number,
+  size: number,
+  width: number,
+) {
+  const color = '#ffffff';
   [0.45, 0.7, 1, 0.8].forEach((share, i) => {
     panel(
       c,
@@ -153,9 +160,12 @@ function logo(c: Context, x: number, y: number, size: number, color: string) {
       size * 0.05,
     );
   });
-  text(c, ORGANISATION_NAME, x + size * 1.2, y - size * 0.4, {
+  const start = x + size * 1.2;
+  text(c, company, start, y - size * 0.4, {
     size: size * 0.75,
     color,
+    // Longer names get narrower letters.
+    width: width - start - x,
   });
 }
 
@@ -252,16 +262,16 @@ const INK = '#2f3340';
 
 export const DISPLAY_DRAWINGS: Record<
   DisplayId,
-  (context: Context, size: Size) => void
+  (context: Context, size: Size, company: string) => void
 > = {
-  'presentation-screen': (c, size) => {
+  'presentation-screen': (c, size, company) => {
     backdrop(c, size, '#2a1238', '#6b2f86');
     const shine = c.createRadialGradient(2.9, 0.4, 0.05, 2.9, 0.4, 1.6);
     shine.addColorStop(0, '#b06ad070');
     shine.addColorStop(1, '#b06ad000');
     c.fillStyle = shine;
     c.fillRect(0, 0, ...size);
-    logo(c, 0.28, 0.44, 0.2, '#ffffff');
+    logo(c, company, 0.28, 0.44, 0.2, size[0]);
     text(c, 'Boardroom', 0.28, 0.83, { size: 0.32, weight: 700 });
     text(c, 'Sample presentation slide', 0.28, 1.12, {
       size: 0.13,
@@ -827,9 +837,9 @@ export const DISPLAY_DRAWINGS: Record<
     }
     c.restore();
   },
-  'mobile-display': (c, size) => {
+  'mobile-display': (c, size, company) => {
     backdrop(c, size, '#3a1c66', '#6b3fae');
-    logo(c, 0.16, 0.32, 0.14, '#ffffff');
+    logo(c, company, 0.16, 0.32, 0.14, size[0]);
     text(c, 'Collaboration', 0.16, 0.55, { size: 0.19, weight: 700 });
     text(c, 'Lounge', 0.16, 0.76, { size: 0.19, weight: 700 });
   },

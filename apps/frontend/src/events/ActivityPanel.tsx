@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Icon } from '../app/Icon.tsx';
+import { PANEL_LIMITS } from '../app/panelSize.ts';
 import { ResizeHandle } from '../app/ResizeHandle.tsx';
+import { usePanelOpen } from '../app/usePanelOpen.ts';
+import { usePreference } from '../config/usePreference.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import {
   filterActivity,
@@ -10,13 +13,11 @@ import {
 import { Count, EventTime, LevelIcon } from './EventParts.tsx';
 import { useEvents } from './useEvents.ts';
 
-const LIMITS = { min: 112, max: 420, start: 152 };
-
 /** Below the office. Shows only what really happened. */
-export function ActivityPanel({ startOpen }: { startOpen: boolean }) {
+export function ActivityPanel() {
   const { t } = useI18n();
-  const [open, setOpen] = useState(startOpen);
-  const [height, setHeight] = useState(LIMITS.start);
+  const [open, setOpen] = usePanelOpen('activity');
+  const [height, setHeight] = usePreference('activitySize');
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const activity = useEvents('activity');
   const shown = filterActivity(activity, filter);
@@ -99,7 +100,7 @@ export function ActivityPanel({ startOpen }: { startOpen: boolean }) {
           label={t.panels.activity.size}
           controls="activity"
           size={height}
-          limits={LIMITS}
+          limits={PANEL_LIMITS.activity}
           onChange={setHeight}
         />
       )}

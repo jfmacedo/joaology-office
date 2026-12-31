@@ -1,32 +1,26 @@
-import { useState, type ReactNode } from 'react';
-import type { Messages } from '../i18n/en-GB.ts';
+import type { ReactNode } from 'react';
+import { usePreference } from '../config/usePreference.ts';
+import { useI18n } from '../i18n/I18n.ts';
 import { Icon } from './Icon.tsx';
-import type { PanelLimits } from './panelSize.ts';
+import { PANEL_LIMITS } from './panelSize.ts';
 import { ResizeHandle } from './ResizeHandle.tsx';
+import { usePanelOpen } from './usePanelOpen.ts';
 
 interface SidePanelProps {
-  id: string;
-  labels: Messages['panels']['directory'];
+  id: 'directory' | 'profile';
   side: 'left' | 'right';
-  limits: PanelLimits;
-  startOpen: boolean;
   children: ReactNode;
 }
 
 /**
- * A panel beside the office that can be collapsed and resized. It keeps its
- * own size, so dragging its edge redraws nothing else in React.
+ * A panel beside the office that can be collapsed and resized. Dragging
+ * its edge redraws nothing else in React.
  */
-export function SidePanel({
-  id,
-  labels,
-  side,
-  limits,
-  startOpen,
-  children,
-}: SidePanelProps) {
-  const [open, setOpen] = useState(startOpen);
-  const [width, setWidth] = useState(limits.start);
+export function SidePanel({ id, side, children }: SidePanelProps) {
+  const { t } = useI18n();
+  const labels = t.panels[id];
+  const [open, setOpen] = usePanelOpen(id);
+  const [width, setWidth] = usePreference(`${id}Size`);
   const label = open ? labels.collapse : labels.expand;
   const pointsLeft = open === (side === 'left');
   return (
@@ -64,7 +58,7 @@ export function SidePanel({
           label={labels.size}
           controls={id}
           size={width}
-          limits={limits}
+          limits={PANEL_LIMITS[id]}
           onChange={setWidth}
         />
       )}

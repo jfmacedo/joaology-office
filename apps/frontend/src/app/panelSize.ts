@@ -4,6 +4,12 @@ export interface PanelLimits {
   start: number;
 }
 
+export const PANEL_LIMITS = {
+  directory: { min: 200, max: 380, start: 240 },
+  profile: { min: 230, max: 440, start: 272 },
+  activity: { min: 112, max: 420, start: 152 },
+} as const satisfies Record<string, PanelLimits>;
+
 /** Where a panel is. Its inner edge faces the office. */
 export type PanelSide = 'left' | 'right' | 'bottom';
 
