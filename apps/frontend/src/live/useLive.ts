@@ -1,9 +1,11 @@
 import { use, useEffect } from 'react';
 import { SessionContext } from '../auth/useSession.ts';
+import { backupStore } from '../backups/backupStore.ts';
 import { chatStore } from '../chat/chatStore.ts';
 import { eventStore } from '../events/eventStore.ts';
 import { figureStore } from '../figures/figureStore.ts';
 import { fileStore } from '../files/fileStore.ts';
+import { memoryStore } from '../memories/memoryStore.ts';
 import { watchLive } from '../services/live.ts';
 import { taskStore } from '../tasks/taskStore.ts';
 import { liveStore } from './liveStore.ts';
@@ -29,6 +31,8 @@ export function useLive() {
             void taskStore.load();
             void figureStore.load();
             void fileStore.load();
+            void memoryStore.load();
+            backupStore.refresh();
             break;
           case 'queue':
             liveStore.set({ queue: event.queue });
@@ -52,11 +56,20 @@ export function useLive() {
           case 'files':
             void fileStore.load();
             break;
+          case 'memories':
+            void memoryStore.load();
+            break;
+          case 'backups':
+            backupStore.refresh();
+            break;
           case 'figures':
             void figureStore.load();
             break;
           case 'chat':
-            chatStore.apply(event.agentId, event.event);
+            chatStore.apply(event.conversationId, event.event);
+            break;
+          case 'conversations':
+            void chatStore.loadList();
         }
       },
       onLost: () => {
@@ -64,6 +77,8 @@ export function useLive() {
         taskStore.disconnect();
         figureStore.disconnect();
         fileStore.disconnect();
+        memoryStore.disconnect();
+        backupStore.disconnect();
         // It also closes when the session has ended.
         void refresh();
       },
@@ -74,6 +89,8 @@ export function useLive() {
       taskStore.disconnect();
       figureStore.disconnect();
       fileStore.disconnect();
+      memoryStore.disconnect();
+      backupStore.disconnect();
     };
   }, [refresh]);
 }

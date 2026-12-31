@@ -139,3 +139,37 @@ describe('brand', () => {
     expect(INITIAL_TEAM).toEqual(before);
   });
 });
+
+describe('the copy of the settings in the office', () => {
+  it('holds only what was chosen, and can be taken over elsewhere', () => {
+    const here = memoryStorage({ other: 'stays out' });
+    const before = here.open();
+    expect(before.saved()).toEqual({});
+    before.set('language', 'pt-BR');
+    before.set('brand', BRAND);
+    const elsewhere = memoryStorage({ 'office.theme': 'light' });
+    const after = elsewhere.open();
+    after.takeOver(before.saved());
+    expect(after.get('language')).toBe('pt-BR');
+    expect(after.get('brand')).toEqual(BRAND);
+    // What the copy doesn't have is no longer chosen.
+    expect(after.get('theme')).toBe('dark');
+    expect(after.saved()).toEqual(before.saved());
+    expect(elsewhere.open().get('language')).toBe('pt-BR');
+  });
+
+  it('is checked like everything saved', () => {
+    const { open } = memoryStorage();
+    const preferences = open();
+    preferences.takeOver({
+      'office.theme': 'neon',
+      'office.brand': '{"logo":"https://example.com/x.png"}',
+      'office.unknown': 'x',
+      'office.volume': '9999',
+    });
+    expect(preferences.get('theme')).toBe('dark');
+    expect(preferences.get('brand')).toEqual(DEFAULT_BRAND);
+    expect(preferences.get('volume')).toBe(100);
+    expect(Object.keys(preferences.saved())).not.toContain('office.unknown');
+  });
+});

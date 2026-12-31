@@ -39,7 +39,7 @@ SEC identifiers refer to the test scenarios in section 10 of the specification. 
 | T13 | Unsafe HTML or database operations | Escaped rendering, schema validation, parameterised SQL | Injection tests; no SEC ID | P12, P14 |
 | T14 | Private data in the public repository | Private runtime directory, ignore rules, secret scanning, synthetic fixtures | SEC10 | P01, P02 (CI scan) |
 
-SEC12 (restoring a backup) covers recoverability rather than a specific threat above, and is delivered in P15.
+SEC12 (restoring a backup) covers recoverability rather than a specific threat above. It is met since P15 B.
 
 Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 
@@ -70,7 +70,7 @@ Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 | T01, T02 | Instructions and answers cannot grant anything. Answers never reach the gateway, and no tool is enabled. |
 | T13 | Answers are shown as text. There is no HTML, link or picture, so an answer cannot load anything. |
 | T10 | Limits for the length of messages, answers, history and conversations. Nobody waiting for an answer stops the model. |
-| T08 | Conversations stay in the backend's memory until sign-out. They are not in the database, the logs or the browser's storage. |
+| T08 | Conversations are not in the logs or the browser's storage. Since P15 C they are saved, see below. |
 
 ## Controls built in P12 B
 
@@ -153,6 +153,56 @@ This changes one control of P12 A: tasks go on when no page is open or the CEO h
 | T10 | Counting is done by the database with an index, and the page asks once at a time. It can't stop or change an answer. |
 | T01, T02 | Employees and models can't write figures. No permission, tool or approval changed. |
 
+## Controls built in P15 A
+
+| Risk | Control |
+|---|---|
+| T03 | The database selects by employee and department before a memory is decrypted. Private memory reaches only its employee. A memory that is taken away, changed or deleted also leaves the earlier messages that a model reads. |
+| T12 | Only the CEO saves, changes and deletes memories. A suggestion is used by nobody until the CEO confirms it. It comes from the CEO's words and never from an answer of a model, and its origin stays recorded. Automatic saving is refused by the backend. |
+| T01, T02 | Memories are given to a model as part of the message, with a note that they allow nothing. No permission, tool or approval depends on them. |
+| T08 | The words are encrypted, each bound to its own row. Text that looks like a password, key, token or card number is refused. The activity and the terminal never hold words of a memory. |
+| T09 | Reading needs the session, and every change also a trusted origin and the CSRF token. Unknown fields are refused. |
+| T10 | At most 500 memories, 5 with one message, and one request for suggestions for each employee, in the normal queue with its pause and time limit. |
+| T13 | The interface shows memories as text only. A damaged or swapped memory is left out and reported. |
+
+## Controls built in P15 B
+
+| Risk | Control |
+|---|---|
+| T08 | Everything private in a backup is encrypted. The keys in it are only in encrypted form. The recovery key is asked for only in a terminal and is never shown, logged or kept. |
+| T14 | Backups are in the private data folder. The source tree and every Git repository are refused as a second folder, and `.gitignore` names the backups too. |
+| T08 | The office uploads nothing. Folders of known online services are refused. |
+| T09 | Restoring needs the session, the CSRF token and the CEO's password again, with the same limit of attempts as the sign-in. IDs and paths are checked. All sessions end afterwards. |
+| SEC12 | Every part is checked by hash and by its encryption before anything is replaced. A changed, missing, added or swapped part is refused. The present state is kept first. An interruption at any moment leaves the old or the restored state, never a mixture. |
+| T10 | One backup, check or restore at a time. Old automatic backups are deleted, and the newest is always kept. |
+| T01, T02 | Employees and models can't make, read or restore a backup. |
+
+## Controls built in P15 C
+
+| Risk | Control |
+|---|---|
+| T08 | Titles, projects, messages and answers are encrypted, each bound to its own conversation, turn, message, speaker and position. A damaged or moved text is left out and reported. The terminal and the activity never hold a word of them. |
+| T08 | The search keeps no index and no history. What the CEO looks for is in no address and no log. |
+| T03 | A model gets the messages and the project of one conversation only. Memories are filtered for the employee as before, and one that was changed, deleted or taken away also leaves the saved messages that a model reads. |
+| T01, T02 | A project is background from the CEO and allows nothing. No permission, tool or approval changed, and employees can't search. |
+| T09 | Reading needs the session. Every change and the search also need a trusted origin and the CSRF token. Unknown fields are refused, and an older version can't overwrite a newer one. |
+| T10 | At most 500 conversations, 100 messages for each page and one answer at a time for each employee. A search stops when nobody waits for it. |
+| T13 | The interface shows titles, projects and what was found as text only. |
+| T08 | Tool messages and references to files are only prepared in the database. Nothing writes them, and no file reaches a model. |
+
+## Controls checked in P15 D
+
+P15 D added tests and no new control. The whole office is stopped, killed, restored and started again as a real process.
+
+| Risk | What was checked |
+|---|---|
+| T08 | After a forced stop and after a restore, no private text can be read in any file of the data folder, in a backup or in what the terminal shows. |
+| T03 | After a restart, an employee still gets no private memory of another one, and no message or project of another conversation. |
+| T09 | A sign-out and the password survive a forced stop. A restore ends every session, and needs the password. |
+| T10 | The emergency pause survives a forced stop. A restore starts no work by itself, and a second backend on the same data changes nothing. |
+
+After P15, a message that is sent again is recognised by its text and the message it follows (T10). This happens after the checks of the session, the origin and the CSRF token, and only within the named conversation. The answer says no more than that the message has arrived, and nothing about it is logged.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -163,6 +213,10 @@ These remain even if every planned control works:
 - While the backend runs, the key is in its memory.
 - Old unencrypted text is removed from the files, but parts could remain on the disk itself or in earlier system backups such as Time Machine.
 - An older state of an encrypted text can't be told from the present one if somebody puts back a whole older database.
+- A whole older backup is valid. Restoring one brings back permissions, memories and the password of that time. Only the CEO can do that, or somebody with the owner's account.
+- Whoever has a backup and the recovery key can read everything, also after the recovery key was replaced: an old backup keeps its old one.
+- The date, the size and the number of files of a backup are readable.
+- Online services can upload a folder that the office doesn't recognise. The backups in it are encrypted, but the owner should choose another place.
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.
@@ -172,6 +226,18 @@ These remain even if every planned control works:
 - The number, size and dates of files, their area and their employee stay readable. A deleted file can remain on the disk in encrypted form.
 - When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures, and P20 decides about deleting it.
 - A file that was saved to the computer is no longer protected by the office.
+- The check for secrets knows common formats and words. An unusual secret can still be saved in a memory, so the CEO shouldn't write any there.
+- A model can misunderstand a memory or ignore it. A note in the text asks it not to take a permission from it. What really prevents that is the gateway.
+- A confirmed memory can be wrong or contain an instruction that somebody else wrote and the CEO copied. It then influences answers until it is corrected.
+- Conversations are kept until the CEO deletes them. Before P15 C they were gone at every sign-out, so more private text now stays on this Mac, encrypted. Backups made before a deletion still contain it.
+- With whom, when and how often the CEO talked, the length and order of the messages, and later the kinds of their parts, stay readable in the database.
+- After a forced stop, up to about two seconds of an answer can be missing.
+- If the connection breaks while a message is sent, it can already be saved although the page shows a problem. Sending it again from the same page doesn't ask it twice. After the page was reloaded, the message can be seen in the conversation, and typing it again counts as a new one.
+- The tests end the process, not the power. What a disk loses in a power cut depends on the Mac and the disk.
+- The CEO's messages are not checked for passwords or keys. They stay on this Mac today. Before P24 may send anything outside, [OD-23](../roadmap/OPEN_DECISIONS.md#requirements-for-external-providers) requires that check and the CEO's consent.
+- The number of messages in a conversation is not limited, so the database can grow with use.
+- An answer that already used a memory stays in that conversation after the memory is deleted. A request that already waits in the queue keeps the memories it was given.
+- Who may use a memory, its kind, dates and origin stay readable in the database.
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.

@@ -129,9 +129,26 @@ export function createAuth({
     return row && sessionOf(token, String(row.id), Number(row.expires_at));
   };
 
+  /** Undefined if it is the password. Wrong attempts slow down the next. */
+  const confirm = async (password: string): Promise<ApiError | undefined> => {
+    const stored = passwordHash();
+    if (stored === undefined) return { error: 'setup_required' };
+    const retryAfter = loginAttempts.start();
+    if (retryAfter > 0) return { error: 'too_many_attempts', retryAfter };
+    if (!(await verifyPassword(password, stored))) {
+      return { error: 'invalid_password' };
+    }
+    // It may have been reset while this one was checked.
+    if (passwordHash() !== stored) return { error: 'invalid_password' };
+    loginAttempts.succeeded();
+    return undefined;
+  };
+
   return {
     needsSetup,
     findSession,
+    /** For a step that needs more than an open session. */
+    confirm,
 
     state(token: string | undefined): SessionState {
       const session = findSession(token);
@@ -179,21 +196,8 @@ export function createAuth({
     },
 
     async signIn(password: string): Promise<SignInResult> {
-      const stored = passwordHash();
-      if (stored === undefined) return { ok: false, error: 'setup_required' };
-      const retryAfter = loginAttempts.start();
-      if (retryAfter > 0) {
-        return { ok: false, error: 'too_many_attempts', retryAfter };
-      }
-      if (!(await verifyPassword(password, stored))) {
-        return { ok: false, error: 'invalid_password' };
-      }
-      // It may have been reset while this one was checked.
-      if (passwordHash() !== stored) {
-        return { ok: false, error: 'invalid_password' };
-      }
-      loginAttempts.succeeded();
-      return startSession();
+      const refused = await confirm(password);
+      return refused ? { ok: false, ...refused } : startSession();
     },
 
     signOut({ id }: Session) {

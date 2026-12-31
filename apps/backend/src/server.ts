@@ -2,16 +2,19 @@ import { createServer } from 'node:http';
 import type { Ai } from './ai/ai.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
+import { createBackups, type BackupPlace } from './backups/backups.ts';
 import { createFigures } from './figures/figures.ts';
 import { createFiles } from './files/files.ts';
 import type { Vault } from './files/vault.ts';
 import { createConversations } from './conversations/conversations.ts';
 import { createLive } from './live/live.ts';
+import { createMemories } from './memories/memories.ts';
 import { createPresence } from './live/presence.ts';
 import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
 import type { PauseStore } from './supervision/pauseFile.ts';
+import { createSearch } from './search/search.ts';
 import type { Storage } from './storage/database.ts';
 import { createTasks } from './tasks/tasks.ts';
 
@@ -31,6 +34,11 @@ export interface OfficeOptions
   onTaskProblem?: (problem: string) => void;
   onFileProblem?: (problem: string) => void;
   onFigureProblem?: (problem: string) => void;
+  onMemoryProblem?: (problem: string) => void;
+  onChatProblem?: (problem: string) => void;
+  onBackupProblem?: (problem: string) => void;
+  /** Where backups go. Without it there are none. */
+  backups?: BackupPlace;
   /** Milliseconds for which the end of a request is shown. */
   showOutcome?: number;
 }
@@ -82,11 +90,23 @@ export function createOfficeServer(options: OfficeOptions) {
       }
     },
   });
+  const memories = createMemories({
+    storage,
+    ai,
+    roster,
+    live,
+    wordsOf: ({ agentId, source }) =>
+      source.type === 'conversation'
+        ? conversations.questionsIn(source.conversationId, agentId)
+        : tasks.wordsOf(source.taskId, agentId),
+    onProblem: options.onMemoryProblem,
+  });
   const tasks = createTasks({
     storage,
     ai,
     roster,
     live,
+    memories,
     isPaused: () => control.state().paused,
     onProblem: options.onTaskProblem,
   });
@@ -97,6 +117,15 @@ export function createOfficeServer(options: OfficeOptions) {
     live,
     onProblem: options.onFileProblem,
   });
+  const backups =
+    options.backups &&
+    createBackups({
+      ...options.backups,
+      storage,
+      live,
+      isSetUp: () => !auth.needsSetup(),
+      ...(options.onBackupProblem && { onProblem: options.onBackupProblem }),
+    });
   const presence = createPresence({
     hasQueuedTask: tasks.hasQueued,
     queue: ai.queue,
@@ -115,9 +144,19 @@ export function createOfficeServer(options: OfficeOptions) {
   ai.onQueueChange((queue) => {
     live.publish({ type: 'queue', queue });
   });
-  const conversations = createConversations(ai, live);
+  const conversations = createConversations({
+    storage,
+    ai,
+    roster,
+    live,
+    memories,
+    onProblem: options.onChatProblem,
+  });
+  const search = createSearch({ conversations, tasks, files });
   auth.onSignOut(() => {
-    conversations.clearAll();
+    // They are saved. Only the answers end.
+    conversations.stopAll();
+    memories.forgetSuggestions();
     approvals.cancelAll();
     presence.clear();
   });
@@ -127,6 +166,9 @@ export function createOfficeServer(options: OfficeOptions) {
       conversations,
       tasks,
       files,
+      memories,
+      search,
+      backups,
       figures,
       control,
       approvals,
@@ -136,19 +178,30 @@ export function createOfficeServer(options: OfficeOptions) {
     ...options,
     live,
     // Tasks go on, because their results are saved.
-    onAbandoned: conversations.stopAll,
+    onAbandoned: () => {
+      conversations.stopAll();
+      memories.stopAll();
+    },
   });
   // Not before: listening proves that no other backend is running.
   server.once('listening', () => {
     files.start();
     figures.start();
+    conversations.start();
     tasks.start();
+    backups?.start();
   });
   return {
     server,
-    close() {
+    /** Resolves when nothing uses the database any more. */
+    async settled() {
+      await Promise.all([backups?.stop(), conversations.settled()]);
+    },
+    close: () => {
+      void backups?.stop();
       // Otherwise the backend would run until the last answer is written.
-      conversations.stopAll();
+      conversations.close();
+      memories.stopAll();
       tasks.stop();
       figures.stop();
       events.close();

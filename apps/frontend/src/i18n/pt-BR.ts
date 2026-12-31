@@ -27,8 +27,67 @@ export const ptBR: Messages = {
   },
 
   topBar: {
-    search: 'Pesquisa, planejada',
-    searchHint: 'Pesquisar pessoas, tarefas e arquivos (planejado)',
+    search: 'Pesquisar',
+    searchHint: 'Pesquisar pessoas, tarefas, conversas e arquivos',
+  },
+
+  search: {
+    results: 'Resultados da pesquisa',
+    searching: 'Pesquisando…',
+    nothing: 'Nada encontrado. Tente outras palavras.',
+    failed: 'O backend não respondeu. Tente novamente.',
+    more: 'Há mais resultados. Acrescente uma palavra para ver menos.',
+    kinds: {
+      person: 'Pessoas',
+      task: 'Tarefas',
+      conversation: 'Conversas',
+      file: 'Arquivos',
+    },
+  },
+
+  conversations: {
+    title: 'Conversas',
+    search: 'Pesquisar conversas',
+    choose: 'Conversa mostrada',
+    create: 'Nova conversa',
+    untitled: 'Conversa sem nome',
+    details: 'Nome e projeto',
+    name: 'Nome',
+    nameHint: 'Se ficar vazio, vale a primeira mensagem',
+    context: 'Contexto do projeto',
+    contextHelp: (most) =>
+      `Informações que o funcionário recebe com cada mensagem, só nesta conversa. Até ${most} caracteres. Sem senhas.`,
+    hasContext: 'Com contexto do projeto',
+    save: 'Salvar',
+    archive: 'Arquivar',
+    unarchive: 'Tirar do arquivo',
+    archiveHelp:
+      'As conversas arquivadas continuam guardadas, mas não é possível escrever nelas.',
+    archived: 'Arquivadas',
+    archivedShort: 'arquivada',
+    archivedNote: 'Esta conversa está arquivada.',
+    none: 'Ainda não há conversas. Escreva para um funcionário para começar.',
+    noneArchived: 'Nenhuma conversa arquivada.',
+    shown: (shown, all) => `Mostradas: ${shown} de ${all}`,
+    removeAll: 'Excluir todas…',
+    removeAllTitle: 'Excluir todas as conversas?',
+    removeAllHelp: (count) =>
+      `Todas as conversas (${count}) serão excluídas para sempre, também as arquivadas. Não é possível desfazer.`,
+    backupHelp:
+      'As memórias que você confirmou continuam. Os backups anteriores ainda contêm as conversas até serem excluídos.',
+    confirmRemoveAll: 'Sim, excluir todas',
+    failures: {
+      signed_out: 'Você saiu.',
+      unreachable: 'O backend não respondeu. Uma nova verificação será feita.',
+      already_answering:
+        'Uma resposta está sendo escrita. Interrompa ou aguarde.',
+      paused: 'O escritório está pausado. Retome para enviar mensagens.',
+      archived: 'Esta conversa está arquivada.',
+      outdated: 'Ela mudou em outra janela. Feche isto e tente novamente.',
+      secret:
+        'Isto parece uma senha ou chave. Remova: os funcionários não devem receber nenhuma.',
+      storage_full: 'Há conversas demais. Exclua algumas primeiro.',
+    },
   },
 
   backend: {
@@ -140,7 +199,13 @@ export const ptBR: Messages = {
     conversation: 'Conversa',
     list: (name) => `Conversa com ${name}`,
     empty: (name) => `Escreva para ${name} para começar uma conversa.`,
-    kept: 'As mensagens só ficam guardadas até você sair ou o backend parar.',
+    kept: 'As mensagens ficam salvas e criptografadas neste computador até você as excluir.',
+    earlier: 'Mostrar mensagens anteriores',
+    elsewhere: (name) =>
+      `${name} está respondendo em outra conversa. Você pode escrever quando terminar.`,
+    interrupted: 'O escritório parou antes de a resposta terminar.',
+    outdated:
+      'Há algo mais novo nesta conversa. Leia e envie sua mensagem de novo, se ainda fizer sentido.',
     practice: 'Idiomas para praticar:',
     practise: (language) => `Vamos praticar ${language}. Sou iniciante.`,
     message: (name) => `Mensagem para ${name}`,
@@ -160,7 +225,6 @@ export const ptBR: Messages = {
     simulated: 'respostas de teste inventadas',
     disclaimer:
       'A IA pode errar, inclusive em fatos, números e idiomas. Confira o que for importante.',
-    unreachable: 'O backend não respondeu. Uma nova verificação será feita.',
     cutOff: 'A resposta atingiu o limite de tamanho. Peça para continuar.',
     unavailable: (service) =>
       `${service} não responde. Verifique se está em execução.`,
@@ -285,7 +349,8 @@ export const ptBR: Messages = {
     accountHelp:
       'Seu acesso dura até 12 horas. Sair fecha o escritório neste navegador.',
     signOut: 'Sair',
-    saved: 'Todas as configurações ficam salvas somente neste navegador.',
+    saved:
+      'Estas configurações são salvas neste navegador. O escritório guarda uma cópia criptografada, para que os backups as incluam.',
     view: 'Visualização 3D',
     accessibility: 'Acessibilidade',
     motion: 'Movimento',
@@ -323,7 +388,7 @@ export const ptBR: Messages = {
     logo: 'Logotipo',
     chooseLogo: 'Escolher uma imagem',
     removeLogo: 'Usar o símbolo original',
-    logoHelp: 'PNG, JPEG ou WebP, até 5 MB. Ela fica neste navegador.',
+    logoHelp: 'PNG, JPEG ou WebP, até 5 MB. Ela fica neste computador.',
     logoFailed: 'Não foi possível usar esta imagem. Escolha outra.',
     saveBrand: 'Salvar marca',
     restoreBrand: 'Restaurar marca original',
@@ -338,6 +403,141 @@ export const ptBR: Messages = {
     confirmRestore: 'Sim, restaurar',
     cancel: 'Cancelar',
     restored: 'Configurações padrão restauradas.',
+  },
+
+  backups: {
+    title: 'Backups',
+    help: 'Um backup contém funcionários, permissões, memórias, tarefas, arquivos e configurações, tudo criptografado. Ele fica neste computador e no disco que você escolher. Nada é enviado para a internet.',
+    notCurrent: 'Sem conexão. Isto pode estar desatualizado.',
+    lastSuccess: 'Último backup bem-sucedido',
+    none: 'Nenhum backup ainda',
+    failing: 'A última tentativa falhou.',
+    noRecoveryKey:
+      'Você ainda não tem uma chave de recuperação. Sem ela, os backups só abrem neste Mac. Em um terminal, execute:',
+    create: 'Fazer backup agora',
+    jobs: {
+      backup: 'Um backup está sendo feito…',
+      verify: 'Um backup está sendo verificado…',
+      restore: 'Um backup está sendo restaurado…',
+    },
+    automatic: 'Fazer backups automaticamente enquanto o escritório funciona',
+    frequency: 'Frequência',
+    frequencies: {
+      'twice-daily': 'Duas vezes por dia',
+      daily: 'Todos os dias',
+      weekly: 'Toda semana',
+    },
+    keepDaily: 'Backups diários a manter',
+    keepWeekly: 'Backups semanais a manter',
+    keepHelp:
+      'Conta o backup automático mais recente de cada dia e de cada semana. Os mais antigos são excluídos sozinhos. Os que você mesmo faz nunca são excluídos automaticamente.',
+    destination: 'Segunda cópia nesta pasta (opcional)',
+    destinationHelp:
+      'Por exemplo, em um disco externo. No Finder, selecione a pasta e pressione Option-Command-C para copiar o caminho. Pastas enviadas por um serviço on-line são recusadas.',
+    notConnected:
+      'Esta pasta não está disponível agora. A cópia será feita quando o disco for conectado.',
+    save: 'Salvar configurações de backup',
+    saved: 'Configurações de backup salvas.',
+    list: 'Backups disponíveis',
+    madeAt: 'Feito em',
+    kind: 'Tipo',
+    kinds: {
+      automatic: 'Automático',
+      manual: 'Feito por você',
+      'before-restore': 'Antes de uma restauração',
+    },
+    size: 'Tamanho',
+    place: 'Local',
+    local: 'Este Mac',
+    external: 'Segunda pasta',
+    state: 'Estado',
+    states: {
+      ok: 'Utilizável',
+      damaged: 'Danificado',
+      other_key: 'De outro escritório',
+      too_new: 'De uma versão mais nova',
+    },
+    contents: 'Conteúdo',
+    contentsText: (
+      employees: string,
+      tasks: string,
+      memories: string,
+      files: string,
+      conversations?: string,
+    ) =>
+      `Funcionários: ${employees} · Tarefas: ${tasks} · Memórias: ${memories} · Arquivos: ${files}${conversations === undefined ? '' : ` · Conversas: ${conversations}`}`,
+    opens: 'Abre',
+    withRecoveryKey:
+      'Neste Mac e, com a sua chave de recuperação, em outros lugares',
+    onlyHere: 'Só neste Mac, porque não tem chave de recuperação',
+    named: (time: string) => `Backup de ${time}`,
+    damagedFiles: (count: number, text: string) =>
+      count === 1
+        ? 'Um arquivo já estava danificado quando este backup foi feito.'
+        : `${text} arquivos já estavam danificados quando este backup foi feito.`,
+    checking: 'Verificando tudo. Isto pode levar um minuto…',
+    complete: 'Este backup está completo e sem danos.',
+    verify: 'Verificar',
+    remove: 'Excluir backup',
+    deleteHelp:
+      'Este backup será excluído para sempre, em todos os locais mostrados aqui.',
+    restore: 'Restaurar…',
+    restoreHelp: 'Isto substitui tudo no escritório por este backup.',
+    restoreKeeps:
+      'Antes, o estado atual é guardado como backup, para você poder voltar.',
+    restorePassword:
+      'O escritório reinicia. Você entra com a senha da época do backup.',
+    restoreTasks:
+      'As conversas voltam a ser as do backup. As tarefas que esperavam na época só começam quando você as iniciar.',
+    password: 'Sua senha atual',
+    confirmRestore: 'Substituir tudo',
+    restarting:
+      'O backup está completo. O escritório reinicia agora. Entre novamente em instantes.',
+    history: 'Histórico',
+    events: {
+      created: (backup: string) => `Backup feito: ${backup}`,
+      failed: (backup: string) => `O backup falhou. ${backup}`.trim(),
+      copied: (backup: string) => `Copiado para a segunda pasta: ${backup}`,
+      'copy-failed': (backup: string) =>
+        `Não copiado para a segunda pasta: ${backup}.`,
+      verified: (backup: string) => `Verificado, sem danos: ${backup}`,
+      'verify-failed': (backup: string) => `A verificação falhou: ${backup}.`,
+      deleted: (backup: string) => `Você excluiu: ${backup}`,
+      expired: (backup: string) => `Antigo excluído: ${backup}`,
+      restored: (backup: string) => `Restaurado: ${backup}`,
+      'restore-failed': (backup: string) =>
+        `Não restaurado, nada foi alterado: ${backup}.`,
+    },
+    problems: {
+      damaged: 'Está danificado.',
+      other_key: 'Pertence a outro escritório.',
+      too_new: 'É de uma versão mais nova.',
+      no_space: 'Não há espaço suficiente no disco.',
+      no_access: 'O macOS não permitiu o acesso à pasta.',
+      unreachable: 'A pasta não está disponível.',
+      in_use: 'Outro programa está usando o banco de dados.',
+      failed: 'O motivo não é conhecido.',
+    },
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'Não funcionou. Verifique a conexão e tente novamente.',
+      busy: 'Outro backup ou verificação ainda está em andamento. Tente novamente em instantes.',
+      damaged: 'Este backup está danificado. Nada foi alterado.',
+      other_key:
+        'Este backup pertence a outro escritório. Ele só pode ser restaurado em um terminal, com npm run restore-backup.',
+      too_new: 'Este backup é de uma versão mais nova do escritório.',
+      missing: 'Este backup não está mais lá. O disco está conectado?',
+      storage_full: 'Não há espaço suficiente no disco.',
+      invalid_password: 'Esta não é a sua senha.',
+      too_many_attempts:
+        'Tentativas demais. Espere um minuto e tente novamente.',
+      folder_missing: 'Esta pasta não existe. O disco está conectado?',
+      folder_protected: 'O escritório não pode gravar nesta pasta.',
+      folder_refused:
+        'Escolha outra pasta. Esta pertence ao escritório ou a um repositório de código.',
+      folder_synced:
+        'Um serviço on-line envia esta pasta. Escolha uma que fique só nos seus discos.',
+    },
   },
 
   view: {
@@ -437,6 +637,7 @@ export const ptBR: Messages = {
       meeting: 'Reunião',
       approval: 'Aprovação',
       file: 'Arquivo',
+      memory: 'Memória',
       system: 'Sistema',
     },
     levels: {
@@ -457,6 +658,11 @@ export const ptBR: Messages = {
     'characters-unavailable': 'Não foi possível carregar os personagens',
     'office-paused': 'Você pausou o escritório. Todo o trabalho da IA parou',
     'office-resumed': 'Você retomou o escritório',
+    'backup-created': 'Um backup foi feito',
+    'backup-failed': 'Um backup falhou. Veja Backups nas Configurações.',
+    'backup-restored': 'Um backup foi restaurado',
+    'restore-failed':
+      'Não foi possível restaurar um backup. Nada foi alterado.',
     'demo-approval': 'Um funcionário pede sua aprovação.',
     'demo-completed': 'Uma tarefa foi concluída.',
     'demo-failed': 'Uma tarefa falhou.',
@@ -685,6 +891,95 @@ export const ptBR: Messages = {
     },
   },
 
+  memories: {
+    title: 'Memórias',
+    parts: 'Arquivos e memórias',
+    shared: 'conhecimento compartilhado',
+    noneTitle: 'Ainda não há memórias.',
+    noneText:
+      'Escreva a primeira com “Nova memória” ou peça sugestões a um funcionário em uma conversa ou tarefa.',
+    create: 'Nova memória',
+    edit: 'Editar memória',
+    review: 'Revisar sugestão',
+    decide: 'Revisar…',
+    reviewHelp:
+      'Uma IA escreveu isto. Corrija se for preciso. Só é salvo e usado depois que você confirmar.',
+    text: 'O que lembrar',
+    textHelp: (longest) =>
+      `Até ${longest} caracteres. Textos curtos funcionam melhor. Nunca escreva senhas, chaves nem números de cartão aqui.`,
+    kind: 'Tipo',
+    allKinds: 'Todos os tipos',
+    kinds: {
+      preference: 'Preferência',
+      project: 'Projeto',
+      instruction: 'Instrução',
+      fact: 'Fato',
+    },
+    audience: 'Para',
+    audiences: {
+      private: 'Um funcionário',
+      selected: 'Pessoas escolhidas',
+      everyone: 'Todos os funcionários',
+    },
+    audienceHelp: {
+      private: 'Memória particular: só este funcionário pode usá-la.',
+      selected:
+        'Conhecimento compartilhado: todos de um departamento escolhido podem usá-lo, e cada funcionário escolhido.',
+      everyone: 'Conhecimento compartilhado: todo funcionário pode usá-lo.',
+    },
+    departments: 'Departamentos',
+    usableBy: 'Pode ser usada por',
+    changedAt: 'Alterada',
+    remove: 'Excluir memória',
+    removeHelp:
+      'A memória é excluída definitivamente. As respostas já escritas continuam como estão.',
+    confirm: 'Confirmar e salvar',
+    refuse: 'Descartar',
+    waiting: 'Aguardando a sua confirmação',
+    waitingHelp:
+      'Ninguém usa estas ainda. Elas ficam só até você sair ou o backend parar.',
+    suggest: 'Sugerir memórias',
+    suggestHelp:
+      'A IA procura no que você escreveu algo que valha a pena lembrar. Você decide o que é salvo.',
+    looking: (name) => `${name} está procurando algo para lembrar…`,
+    lookingNow: 'Procurando algo para lembrar…',
+    found: (count, one) =>
+      `${count} ${one ? 'sugestão espera' : 'sugestões esperam'} por você.`,
+    nothingFound: 'Nada novo para lembrar foi encontrado.',
+    withheld: 'Algo ficou de fora porque parecia um segredo.',
+    reviewNow: 'Revisar agora',
+    used: (count, one) => `Recebeu ${count} ${one ? 'memória' : 'memórias'}`,
+    suggestedBy: (name, model, fromTask) =>
+      `Sugerida por ${name} com ${model}, a partir de uma ${fromTask ? 'tarefa' : 'conversa'}.`,
+    edited: 'Você mudou o texto.',
+    automatic: 'Salva automaticamente.',
+    shown: (shown, all) => `${shown} de ${all} memórias`,
+    mode: 'Como salvar sugestões',
+    modes: { manual: 'Manual', automatic: 'Automático' },
+    modeHelp: {
+      manual: 'Você confirma cada sugestão antes de ela ser salva.',
+      automatic:
+        'Para serviços de IA futuros. Você decide quando ativar e ainda poderá corrigir e excluir tudo.',
+    },
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'O backend não confirmou isto. Tente novamente.',
+      outdated: 'Isto mudou nesse meio-tempo. Feche e verifique.',
+      secret:
+        'Isto parece uma senha, uma chave ou um número de cartão, por isso não é salvo. Remova ou escreva de outro jeito.',
+      storage_full: 'Há memórias demais. Exclua algumas primeiro.',
+      not_available: 'Este modo ainda não pode ser usado.',
+    },
+  },
+
+  memoryEvents: {
+    'memory-suggested': (name) => `${name} sugeriu uma memória`,
+    'memory-saved': (name) => `Uma memória foi salva (${name})`,
+    'memory-changed': (name) => `Você alterou uma memória (${name})`,
+    'memory-deleted': (name) => `Você excluiu uma memória (${name})`,
+    'memory-refused': (name) => `Você descartou uma sugestão (${name})`,
+  },
+
   figures: {
     now: 'Agora',
     results: 'Resultados',
@@ -705,6 +1000,7 @@ export const ptBR: Messages = {
     characters: 'Caracteres escritos',
     meaning:
       'Uma tarefa conta no dia em que terminou, e um pedido no dia em que começou. O tempo de trabalho é o tempo de que a IA precisou. O movimento no escritório 3D nunca conta.',
+    memoryRequests: (count) => `Pedidos à IA para sugerir memórias: ${count}.`,
     unanswered: (count) => `Pedidos à IA sem resposta completa: ${count}.`,
     unknown: (count) =>
       `Pedidos à IA com tempo ou texto desconhecido, que faltam nas somas: ${count}.`,

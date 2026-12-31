@@ -234,7 +234,7 @@ This security foundation starts before real tools or private data. Advanced Secu
 | S09-17 | feat: add OpenAI as an AI provider |
 | S09-18 | feat: add image generation with OpenAI |
 
-**Gate:** scheduler has reliable occurrence IDs and missed execution review. Reports use real stored data. Test notification permissions; conditional integrations need official free authorised access and scoped credentials, otherwise keep disabled and document reasons. S09-16 to S09-18 are not conditional: they are built and tested for version 1.0, but stay switched off until the owner approves the sign-in method, any separate billing and what leaves the computer. Voice stays post-1.0 unless a separately approved free local solution is verified. Public research is not guaranteed, and inaccessible sources must be labelled.
+**Gate:** scheduler has reliable occurrence IDs and missed execution review. Reports use real stored data. Test notification permissions; conditional integrations need official free authorised access and scoped credentials, otherwise keep disabled and document reasons. S09-16 to S09-18 are not conditional: they are built and tested for version 1.0, but stay switched off until the owner approves the sign-in method, any separate billing and what leaves the computer. They also meet the owner's [requirements for external providers](OPEN_DECISIONS.md#requirements-for-external-providers). Voice stays post-1.0 unless a separately approved free local solution is verified. Public research is not guaranteed, and inaccessible sources must be labelled.
 
 ## 13. Sprint 10 — Release (v1.0)
 

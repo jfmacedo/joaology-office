@@ -10,6 +10,8 @@ export const FIGURE_KEYS = [
   /** Times the AI was asked, also if it still answers. */
   'taskRequests',
   'chatRequests',
+  /** For suggestions of memories. */
+  'memoryRequests',
   /** Those of them that ended without a complete answer. */
   'unanswered',
   /** Milliseconds during which the AI worked, for requests that have ended. */

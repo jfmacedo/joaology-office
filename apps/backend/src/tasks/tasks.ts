@@ -10,6 +10,8 @@ import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import { AiError, type AiMessage } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
+import type { Memories } from '../memories/memories.ts';
+import { withMemories } from '../memories/prompt.ts';
 import type { Storage } from '../storage/database.ts';
 import { createTaskStore, type Attempt, type TaskStore } from './taskStore.ts';
 
@@ -26,6 +28,8 @@ interface TasksOptions {
   ai: Pick<Ai, 'generate' | 'queue' | 'onQueueChange'>;
   roster: Pick<Roster, 'find'>;
   live: Pick<Live, 'publish' | 'add'>;
+  /** What the employees remember. Nothing without it. */
+  memories?: Pick<Memories, 'recall'> | undefined;
   isPaused: () => boolean;
   now?: (() => number) | undefined;
   onProblem?: ((problem: string) => void) | undefined;
@@ -54,6 +58,7 @@ export function createTasks({
   ai,
   roster,
   live,
+  memories,
   isPaused,
   now = Date.now,
   onProblem = () => {},
@@ -100,14 +105,22 @@ export function createTasks({
       preferredLanguage === 'auto'
         ? store.languageOf(task.id)
         : preferredLanguage;
-    const { content } = withReminders(
-      [task.title, task.description].filter(Boolean).join('\n\n'),
+    const text = [task.title, task.description].filter(Boolean).join('\n\n');
+    const { content, usual } = withReminders(
+      text,
       employee,
       language === 'pt-BR' ? 'pt' : 'en',
     );
     return [
       { role: 'system', content: instructionsFor(employee) },
-      { role: 'user', content },
+      {
+        role: 'user',
+        content: withMemories(
+          content,
+          memories?.recall(employee.id, text) ?? [],
+          usual,
+        ),
+      },
     ];
   }
 
@@ -214,6 +227,15 @@ export function createTasks({
   return {
     list: () => store.list(),
     details: (id: string): TaskDetails | undefined => store.details(id),
+
+    /** What the CEO has written for a task of this employee. */
+    wordsOf(id: string, agentId: string): readonly string[] | undefined {
+      const task = store.details(id)?.task;
+      return task?.assigneeId === agentId
+        ? [task.title, task.description].filter(Boolean)
+        : undefined;
+    },
+
     hasQueued: (agentId: string) => open && store.hasQueued(agentId),
 
     add(task: NewTask): Task | TaskRefusal {

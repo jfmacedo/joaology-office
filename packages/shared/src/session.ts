@@ -19,11 +19,28 @@ export type SessionState =
 
 export const API_ERRORS = [
   'already_answering',
+  /** The CEO has put this conversation aside. */
+  'archived',
   'already_set_up',
+  'backup_damaged',
+  /** Another backup or restore is not finished yet. */
+  'backup_busy',
+  /** It belongs to other data, and opens only in the terminal. */
+  'backup_other_key',
+  'backup_too_new',
+  /** It looks like a password, a key or a card number. */
+  'contains_secret',
   'csrf_failed',
   /** Its content was changed outside the office, or is missing. */
   'file_damaged',
   'file_too_large',
+  /** Its folder isn't there, for example a disk that isn't connected. */
+  'folder_missing',
+  /** Inside the office itself or a code repository. */
+  'folder_refused',
+  /** An online service would upload what is in it. */
+  'folder_synced',
+  'folder_protected',
   'forbidden_origin',
   'internal_error',
   'invalid_password',
@@ -33,6 +50,8 @@ export const API_ERRORS = [
   'name_taken',
   /** This employee may not read the file. */
   'no_access',
+  /** Prepared, but it can't be chosen yet. */
+  'not_available',
   'not_authenticated',
   'not_found',
   /** All AI work is stopped until the CEO resumes it. */

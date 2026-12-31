@@ -4,9 +4,11 @@ import type {
   AgentEvent,
   AiProblem,
   ApprovalActivity,
+  BackupActivity,
   ControlActivity,
   FileActivity,
   LiveEvent,
+  MemoryActivity,
   TaskActivity,
 } from '@office/shared';
 import { randomUUID } from 'node:crypto';
@@ -41,8 +43,10 @@ export function createLive(state: () => LiveState) {
       | New<AgentActivity>
       | New<TaskActivity>
       | New<FileActivity>
+      | New<MemoryActivity>
       | New<ApprovalActivity>
-      | New<ControlActivity>,
+      | New<ControlActivity>
+      | New<BackupActivity>,
   ) => {
     const added: Activity = { id: randomUUID(), at: Date.now(), ...happened };
     activity = [...activity, added].slice(-MOST_ACTIVITY);

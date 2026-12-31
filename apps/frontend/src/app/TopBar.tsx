@@ -7,8 +7,14 @@ import { PauseControl } from '../supervision/PauseControl.tsx';
 import { BackendStatus } from './BackendStatus.tsx';
 import { Icon } from './Icon.tsx';
 import { hrefOf, type PageId } from './navigation.ts';
+import { Search } from './Search.tsx';
 
-export function TopBar({ page }: { page: PageId }) {
+interface TopBarProps {
+  page: PageId;
+  onSelectPerson: (id: string) => void;
+}
+
+export function TopBar({ page, onSelectPerson }: TopBarProps) {
   const { t, locale } = useI18n();
   const [brand] = usePreference('brand');
   const { avatarId, displayName, role } = teamIn(locale).ceo;
@@ -26,11 +32,7 @@ export function TopBar({ page }: { page: PageId }) {
         </span>
       </span>
       <h1>{t.navigation[page]}</h1>
-      <label className="search">
-        <Icon name="search" />
-        <span className="visually-hidden">{t.topBar.search}</span>
-        <input type="search" disabled placeholder={t.topBar.searchHint} />
-      </label>
+      <Search onSelectPerson={onSelectPerson} />
       <BackendStatus />
       <PauseControl />
       <NotificationCenter />

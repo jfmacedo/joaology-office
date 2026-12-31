@@ -67,7 +67,7 @@ export const listCopies = (folder: string): string[] =>
     .sort();
 
 /** Refuses while the office is running. A damaged database is not in use. */
-function closeForRestore(path: string): void {
+export function closeForRestore(path: string): void {
   if (!existsSync(path)) return;
   const database = new DatabaseSync(path);
   try {

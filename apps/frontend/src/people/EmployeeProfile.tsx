@@ -9,6 +9,7 @@ import { openFiles } from '../files/fileStore.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useAgentStatus, useQueue, workOf } from '../live/liveStore.ts';
 import { StateLabel, useStateText } from '../live/WorkStatus.tsx';
+import { openMemories } from '../memories/memoryStore.ts';
 import { openTasks, useCurrentTasks } from '../tasks/taskStore.ts';
 import { Portrait } from './Portrait.tsx';
 import { findPerson } from './roster.ts';
@@ -39,12 +40,14 @@ function CurrentActivity({ personId }: { personId: string }) {
   const { t } = useI18n();
   const status = useAgentStatus(personId);
   const text = useStateText(status);
-  const taskId = workOf(useQueue(), personId)?.taskId;
+  const work = workOf(useQueue(), personId);
+  const taskId = work?.taskId;
   const task = useCurrentTasks()?.find(({ id }) => id === taskId);
   if (!status) return <Unknown />;
   if (task && (status.state === 'thinking' || status.state === 'working')) {
     return t.tasks.worksOn(task.title);
   }
+  if (work?.memory && status.state !== 'queued') return t.memories.lookingNow;
   switch (status.state) {
     case 'available':
       return t.queue.nothing;
@@ -172,7 +175,6 @@ export function EmployeeProfile({
     return (
       <article className="profile-chat" aria-label={name}>
         {views}
-        {/* Starts at the end of each conversation. */}
         <ChatPanel
           key={person.id}
           person={person}
@@ -283,6 +285,15 @@ export function EmployeeProfile({
               >
                 <Icon name="folder" />
                 <span>{t.files.title}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openMemories({ agentId: person.id });
+                }}
+              >
+                <Icon name="bookmark" />
+                <span>{t.memories.title}</span>
               </button>
               <button
                 type="button"

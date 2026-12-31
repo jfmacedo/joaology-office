@@ -16,7 +16,8 @@ export function preparePrivateFile(path: string): void {
   chmodSync(path, 0o600);
 }
 
-function saveFolder(path: string): void {
+/** So that a new name in a folder survives a power failure. */
+export function saveFolder(path: string): void {
   const folder = openSync(dirname(path), 'r');
   try {
     fsyncSync(folder);

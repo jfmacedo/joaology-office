@@ -31,6 +31,9 @@ export function FigureNotes({ totals }: { totals: Totals }) {
   return (
     <div className="figure-notes secondary">
       <p>{t.figures.meaning}</p>
+      {totals.memoryRequests > 0 && (
+        <p>{t.figures.memoryRequests(format.number(totals.memoryRequests))}</p>
+      )}
       {totals.unanswered > 0 && (
         <p>{t.figures.unanswered(format.number(totals.unanswered))}</p>
       )}

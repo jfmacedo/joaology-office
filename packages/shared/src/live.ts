@@ -19,8 +19,12 @@ export type QueueState = (typeof QUEUE_STATES)[number];
 export interface QueueEntry {
   agentId: string;
   state: QueueState;
-  /** Missing for a message in a conversation. */
+  /** If it is a task. */
   taskId?: string;
+  /** If it is a message in a conversation. */
+  conversationId?: string;
+  /** The employee looks for something to remember. */
+  memory?: true;
 }
 
 /** In the order in which they run. Every employee is in it once at most. */
@@ -61,6 +65,15 @@ export const FILE_EVENTS = [
 ] as const;
 export type FileEvent = (typeof FILE_EVENTS)[number];
 
+export const MEMORY_EVENTS = [
+  'memory-suggested',
+  'memory-saved',
+  'memory-changed',
+  'memory-deleted',
+  'memory-refused',
+] as const;
+export type MemoryEvent = (typeof MEMORY_EVENTS)[number];
+
 export const APPROVAL_EVENTS = [
   'approval-requested',
   'approval-approved',
@@ -72,6 +85,15 @@ export type ApprovalEvent = (typeof APPROVAL_EVENTS)[number];
 
 export const CONTROL_EVENTS = ['office-paused', 'office-resumed'] as const;
 export type ControlEvent = (typeof CONTROL_EVENTS)[number];
+
+/** What happened to all data together. The details are in the history. */
+export const OFFICE_BACKUP_EVENTS = [
+  'backup-created',
+  'backup-failed',
+  'backup-restored',
+  'restore-failed',
+] as const;
+export type OfficeBackupEvent = (typeof OFFICE_BACKUP_EVENTS)[number];
 
 interface Happened {
   /** Unique, also after a restart of the backend. */
@@ -104,6 +126,13 @@ export interface FileActivity extends Happened {
   event: FileEvent;
 }
 
+/** Without its words. */
+export interface MemoryActivity extends Happened {
+  /** Whose memory it is. Null for shared knowledge. */
+  ownerId: string | null;
+  event: MemoryEvent;
+}
+
 /** Without the details of the operation. */
 export interface ApprovalActivity extends Happened {
   agentId: string;
@@ -117,12 +146,18 @@ export interface ControlActivity extends Happened {
   event: ControlEvent;
 }
 
+export interface BackupActivity extends Happened {
+  event: OfficeBackupEvent;
+}
+
 export type Activity =
   | AgentActivity
   | TaskActivity
   | FileActivity
+  | MemoryActivity
   | ApprovalActivity
-  | ControlActivity;
+  | ControlActivity
+  | BackupActivity;
 
 /** One message of the WebSocket. The first one is the snapshot. */
 export type LiveEvent =
@@ -144,9 +179,15 @@ export type LiveEvent =
   | { type: 'task'; task: Task }
   /** The list of files has to be loaded again. */
   | { type: 'files' }
+  /** The list of memories has to be loaded again. */
+  | { type: 'memories' }
+  /** The backups have to be loaded again. */
+  | { type: 'backups' }
   /** The figures of the AI have to be loaded again. */
   | { type: 'figures' }
-  | { type: 'chat'; agentId: string; event: ChatEvent };
+  /** The list of conversations has to be loaded again. */
+  | { type: 'conversations' }
+  | { type: 'chat'; conversationId: string; event: ChatEvent };
 
 type Unknown = Record<string, unknown>;
 
@@ -162,7 +203,10 @@ function isQueue(value: unknown): value is Queue {
         isObject(entry) &&
         typeof entry.agentId === 'string' &&
         QUEUE_STATES.some((state) => state === entry.state) &&
-        (entry.taskId === undefined || typeof entry.taskId === 'string'),
+        (entry.taskId === undefined || typeof entry.taskId === 'string') &&
+        (entry.conversationId === undefined ||
+          typeof entry.conversationId === 'string') &&
+        (entry.memory === undefined || entry.memory === true),
     )
   );
 }
@@ -177,8 +221,12 @@ function isActivity(value: unknown): value is Activity {
   }
   const { event } = value;
   if (CONTROL_EVENTS.some((one) => one === event)) return true;
+  if (OFFICE_BACKUP_EVENTS.some((one) => one === event)) return true;
   if (FILE_EVENTS.some((one) => one === event)) {
     return typeof value.fileId === 'string';
+  }
+  if (MEMORY_EVENTS.some((one) => one === event)) {
+    return value.ownerId === null || typeof value.ownerId === 'string';
   }
   if (typeof value.agentId !== 'string') return false;
   if (APPROVAL_EVENTS.some((one) => one === event)) {
@@ -225,10 +273,15 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
     case 'task':
       return isTask(value.task);
     case 'files':
+    case 'memories':
+    case 'backups':
     case 'figures':
+    case 'conversations':
       return true;
     case 'chat':
-      return typeof value.agentId === 'string' && isChatEvent(value.event);
+      return (
+        typeof value.conversationId === 'string' && isChatEvent(value.event)
+      );
     default:
       return false;
   }

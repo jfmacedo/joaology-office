@@ -40,10 +40,16 @@ export async function startTestOffice({
   abandonedAfter = 50,
   pauseStore = createPauseMemory(),
   storage = openTestStorage(),
+  backups,
 }: Partial<
   Pick<
     OfficeOptions,
-    'checkInterval' | 'ai' | 'abandonedAfter' | 'pauseStore' | 'storage'
+    | 'checkInterval'
+    | 'ai'
+    | 'abandonedAfter'
+    | 'pauseStore'
+    | 'storage'
+    | 'backups'
   >
 > = {}) {
   const { database } = storage;
@@ -66,6 +72,7 @@ export async function startTestOffice({
     checkInterval,
     abandonedAfter,
     pauseStore,
+    ...(backups && { backups }),
   });
   office.server.listen(0, HOST);
   await once(office.server, 'listening');
@@ -111,6 +118,7 @@ export async function startTestOffice({
       office.close();
       office.server.closeAllConnections();
       await closed;
+      await office.settled();
       database.close();
       rmSync(filesFolder, { recursive: true });
     },

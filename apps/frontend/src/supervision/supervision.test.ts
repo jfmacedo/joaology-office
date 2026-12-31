@@ -8,7 +8,7 @@ import { createEventStore } from '../events/eventStore.ts';
 import { I18N, I18nContext } from '../i18n/I18n.ts';
 import type { Locale } from '../i18n/locales.ts';
 import { liveStore } from '../live/liveStore.ts';
-import { askAgent } from '../services/chat.ts';
+import { sendMessage } from '../services/chat.ts';
 import {
   decideApproval,
   pauseOffice,
@@ -73,14 +73,15 @@ describe('requests to the backend', () => {
     }
     mock.mockRejectedValueOnce(new Error('offline'));
     expect(await pauseOffice('token')).toBe('unreachable');
-    mock.mockResolvedValueOnce(new Response('', { status: 423 }));
+    mock.mockResolvedValueOnce(
+      Response.json({ error: 'office_paused' }, { status: 423 }),
+    );
     expect(
-      await askAgent({
-        agentId: 'agent-01',
-        text: 'Hi',
-        language: 'en-GB',
-        csrfToken: 'token',
-      }),
+      await sendMessage(
+        'one',
+        { text: 'Hi', language: 'en-GB', after: 0 },
+        'token',
+      ),
     ).toBe('paused');
   });
 });

@@ -4,6 +4,7 @@ import {
   type ChatEvent,
   type ChatTurn,
   type Conversation,
+  type ConversationSummary,
   type TurnState,
 } from '@office/shared';
 import { createElement } from 'react';
@@ -13,13 +14,18 @@ import { I18N, I18nContext } from '../i18n/I18n.ts';
 import type { Locale } from '../i18n/locales.ts';
 import { findPerson } from '../people/roster.ts';
 import {
-  askAgent,
-  changeConversation,
+  createConversation,
+  deleteConversation,
+  editConversation,
+  loadAiStatus,
   loadConversation,
+  loadConversations,
+  sendMessage,
+  stopAnswer,
 } from '../services/chat.ts';
 import { AnswerText } from './AnswerText.tsx';
 import { ChatPanel } from './ChatPanel.tsx';
-import { chatOf, createChatStore, type Chat } from './chatStore.ts';
+import { chatOf, createChatStore, selectedOf, type Chat } from './chatStore.ts';
 
 vi.mock('../services/chat.ts');
 
@@ -40,21 +46,40 @@ const turnOf = (state: TurnState, answer = '', id = 1): ChatTurn => ({
   question: `Question ${id}`,
   answer,
   state,
+  createdAt: id,
+});
+const summaryOf = (
+  id: string,
+  change: Partial<ConversationSummary> = {},
+): ConversationSummary => ({
+  id,
+  agentId: 'agent-01',
+  title: `Title ${id}`,
+  hasContext: false,
+  archivedAt: null,
+  messages: 1,
+  createdAt: 1,
+  updatedAt: 1,
+  version: 1,
+  ...change,
 });
 const withTurns = (
   turns: ChatTurn[] = [],
   ai: AiStatus = READY,
   readFrom = 0,
-): Conversation => ({ turns, readFrom, ai });
+): Conversation => ({
+  ...summaryOf('one'),
+  context: '',
+  earlier: false,
+  turns,
+  readFrom,
+  ai,
+});
 
 describe('chat store', () => {
-  const ID = 'agent-01';
-  const question = {
-    agentId: ID,
-    text: 'Question 1',
-    language: 'en-GB',
-    csrfToken: 'token',
-  } as const;
+  const ID = 'one';
+  const SOPHIE = 'agent-01';
+  const question = ['Question 1', 'en-GB', 'token'] as const;
   const turnEvent = (turn: ChatTurn): ChatEvent => ({
     type: 'turn',
     turn,
@@ -69,8 +94,15 @@ describe('chat store', () => {
 
   beforeEach(() => {
     vi.mocked(loadConversation).mockResolvedValue(withTurns());
-    vi.mocked(changeConversation).mockResolvedValue(undefined);
-    vi.mocked(askAgent).mockResolvedValue(undefined);
+    vi.mocked(loadConversations).mockResolvedValue([summaryOf(ID)]);
+    vi.mocked(loadAiStatus).mockResolvedValue(READY);
+    vi.mocked(createConversation).mockImplementation(({ id, agentId }) =>
+      Promise.resolve(summaryOf(id, { agentId, title: '', messages: 0 })),
+    );
+    vi.mocked(editConversation).mockResolvedValue(summaryOf(ID));
+    vi.mocked(deleteConversation).mockResolvedValue(undefined);
+    vi.mocked(stopAnswer).mockResolvedValue(undefined);
+    vi.mocked(sendMessage).mockResolvedValue(undefined);
   });
   afterEach(() => vi.resetAllMocks());
 
@@ -132,8 +164,8 @@ describe('chat store', () => {
   it('clears the field only when the message has arrived', async () => {
     const { store, chat } = await open();
     store.setDraft(ID, ' Question 1 ');
-    vi.mocked(askAgent).mockResolvedValueOnce('unreachable');
-    expect(await store.ask(question)).toBe('unreachable');
+    vi.mocked(sendMessage).mockResolvedValueOnce('unreachable');
+    expect(await store.ask(ID, ...question)).toBe('unreachable');
     expect(chat()).toMatchObject({
       draft: ' Question 1 ',
       failure: 'unreachable',
@@ -142,7 +174,7 @@ describe('chat store', () => {
     vi.mocked(loadConversation).mockResolvedValue(
       withTurns([turnOf('waiting')]),
     );
-    expect(await store.ask(question)).toBeUndefined();
+    expect(await store.ask(ID, ...question)).toBeUndefined();
     expect(chat()).toMatchObject({
       draft: '',
       asking: false,
@@ -153,17 +185,106 @@ describe('chat store', () => {
 
   it('shows the message of another page instead of asking twice', async () => {
     const { store, chat } = await open();
-    store.setDraft(ID, 'Question 1');
-    vi.mocked(askAgent).mockResolvedValue('already_answering');
+    store.setDraft(ID, 'Question 2');
+    vi.mocked(sendMessage).mockResolvedValue('already_answering');
     vi.mocked(loadConversation).mockResolvedValue(
       withTurns([turnOf('reading')]),
     );
-    await store.ask(question);
+    await store.ask(ID, 'Question 2', 'en-GB', 'token');
     expect(chat()).toMatchObject({
-      draft: 'Question 1',
+      draft: 'Question 2',
       failure: undefined,
       conversation: { turns: [{ state: 'reading' }] },
     });
+  });
+
+  describe('when the confirmation is lost', () => {
+    const old = turnOf('complete', 'Yes', 5);
+    const arrived = { ...turnOf('complete', 'Yes', 6), question: 'Go on' };
+    const lose = async () => {
+      const page = await open([old]);
+      page.store.setDraft(ID, 'Go on');
+      vi.mocked(sendMessage).mockResolvedValueOnce('unreachable');
+      const ask = (text = 'Go on') =>
+        page.store.ask(ID, text, 'en-GB', 'token');
+      expect(await ask()).toBe('unreachable');
+      expect(page.chat().draft).toBe('Go on');
+      return { ...page, ask };
+    };
+    const sent = () =>
+      vi.mocked(sendMessage).mock.calls.map(([, one]) => [one.text, one.after]);
+
+    it('sends the same message again, not a second one', async () => {
+      const { ask, chat } = await lose();
+      vi.mocked(loadConversation).mockResolvedValue(withTurns([old, arrived]));
+      expect(await ask()).toBeUndefined();
+      expect(chat()).toMatchObject({ draft: '', sent: undefined });
+      // Meant this time.
+      await ask();
+      expect(sent()).toEqual([
+        ['Go on', 5],
+        ['Go on', 5],
+        ['Go on', 6],
+      ]);
+    });
+
+    it('notices by itself that the message has arrived', async () => {
+      const heard = await lose();
+      heard.send(turnEvent(arrived));
+      const loaded = await lose();
+      vi.mocked(loadConversation).mockResolvedValue(withTurns([old, arrived]));
+      await loaded.store.load(ID);
+      for (const { chat } of [heard, loaded]) {
+        expect(chat()).toMatchObject({ draft: '', failure: undefined });
+        expect(chat().sent).toBeUndefined();
+      }
+    });
+
+    it('believes a live event more than a broken connection', async () => {
+      const { store, chat, send } = await open([old]);
+      store.setDraft(ID, 'Go on');
+      vi.mocked(loadConversation).mockResolvedValue(withTurns([old, arrived]));
+      vi.mocked(sendMessage).mockImplementationOnce(() => {
+        send(turnEvent(arrived));
+        return Promise.resolve('unreachable');
+      });
+      expect(await store.ask(ID, 'Go on', 'en-GB', 'token')).toBeUndefined();
+      expect(chat()).toMatchObject({ draft: '', failure: undefined });
+    });
+
+    it('keeps what was typed since, and what did not arrive', async () => {
+      const changed = await lose();
+      changed.store.setDraft(ID, 'Go on, please');
+      changed.send(turnEvent(arrived));
+      expect(changed.chat().draft).toBe('Go on, please');
+      const { chat, send, ask } = await lose();
+      send(turnEvent({ ...arrived, question: 'From another window' }));
+      expect(chat()).toMatchObject({ draft: 'Go on', failure: 'unreachable' });
+      await ask();
+      expect(sent().at(-1)).toEqual(['Go on', 6]);
+    });
+  });
+
+  it('shows what is newer instead of sending into the unknown', async () => {
+    const { store, chat } = await open();
+    store.setDraft(ID, 'Mine');
+    const other = turnOf('complete', 'Yes', 3);
+    vi.mocked(sendMessage).mockResolvedValueOnce('outdated');
+    vi.mocked(loadConversation).mockResolvedValue(withTurns([other]));
+    expect(await store.ask(ID, 'Mine', 'en-GB', 'token')).toBe('outdated');
+    expect(chat()).toMatchObject({
+      draft: 'Mine',
+      failure: 'outdated',
+      conversation: { turns: [other] },
+    });
+    await store.ask(ID, 'Mine', 'en-GB', 'token');
+    expect(vi.mocked(sendMessage).mock.lastCall?.[1].after).toBe(3);
+    // The whole conversation is gone.
+    vi.mocked(sendMessage).mockResolvedValueOnce('outdated');
+    vi.mocked(loadConversation).mockResolvedValue('outdated');
+    vi.mocked(loadConversations).mockResolvedValue([]);
+    await store.ask(ID, 'Mine', 'en-GB', 'token');
+    expect(store.getState().chats.has(ID)).toBe(false);
   });
 
   it('replaces an attempt without an answer', async () => {
@@ -175,23 +296,112 @@ describe('chat store', () => {
 
   it('asks several employees, but each only once at a time', async () => {
     const { store } = await open();
-    const other = { ...question, agentId: 'agent-02' };
-    await Promise.all([store.ask(question), store.ask(question)]);
-    expect(askAgent).toHaveBeenCalledTimes(1);
-    await Promise.all([store.ask(question), store.ask(other)]);
-    expect(askAgent).toHaveBeenCalledTimes(3);
+    await Promise.all([store.ask(ID, ...question), store.ask(ID, ...question)]);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    await Promise.all([
+      store.ask(ID, ...question),
+      store.ask('two', ...question),
+    ]);
+    expect(sendMessage).toHaveBeenCalledTimes(3);
   });
 
   it('follows a conversation deleted in another page', async () => {
-    const { turns, send } = await open([turnOf('complete', 'Yes')]);
-    send({ type: 'cleared' });
-    expect(turns()).toEqual([]);
+    const { store, chat, send } = await open([turnOf('complete', 'Yes')]);
+    await store.loadList();
+    expect(selectedOf(store.getState(), SOPHIE)).toBe(ID);
+    send({ type: 'deleted' });
+    expect(chat().conversation).toBeUndefined();
+    expect(selectedOf(store.getState(), SOPHIE)).toBe('new:agent-01');
+  });
+
+  it('opens the latest one that is not archived, and keeps the choice', async () => {
+    const list = [
+      summaryOf('old', { archivedAt: 1 }),
+      summaryOf('two'),
+      summaryOf(ID),
+      summaryOf('will', { agentId: 'agent-02' }),
+    ];
+    vi.mocked(loadConversations).mockResolvedValue(list);
+    const store = createChatStore();
+    const selected = (agentId = SOPHIE) =>
+      selectedOf(store.getState(), agentId);
+    await store.loadList();
+    expect(selected()).toBe('two');
+    expect(selected('agent-02')).toBe('will');
+    expect(selected('agent-03')).toBe('new:agent-03');
+    // Another one has a newer message now.
+    vi.mocked(loadConversations).mockResolvedValue(list.toReversed());
+    await store.loadList();
+    expect(selected()).toBe('two');
+  });
+
+  it('saves a new one with the first message, and only once', async () => {
+    vi.mocked(loadConversations).mockResolvedValue([]);
+    const store = createChatStore();
+    await store.loadList();
+    const draft = 'new:agent-01';
+    await store.load(draft);
+    store.setDraft(draft, 'Question 1');
+    vi.mocked(createConversation).mockResolvedValueOnce('unreachable');
+    expect(await store.ask(draft, ...question)).toBe('unreachable');
+    expect(chatOf(store.getState(), draft).draft).toBe('Question 1');
+    expect(sendMessage).not.toHaveBeenCalled();
+    await store.ask(draft, ...question);
+    const ids = vi.mocked(createConversation).mock.calls.map(([one]) => one.id);
+    // The same ID, in case the first try did arrive.
+    expect(ids[1]).toBe(ids[0]);
+    expect(selectedOf(store.getState(), SOPHIE)).toBe(ids[0]);
+    expect(vi.mocked(sendMessage).mock.calls[0]?.[0]).toBe(ids[0]);
+    expect(store.getState().chats.has(draft)).toBe(false);
+  });
+
+  it('never moves what is being written to another conversation', async () => {
+    vi.mocked(loadConversations).mockResolvedValue([]);
+    const store = createChatStore();
+    await store.loadList();
+    store.setDraft('new:agent-01', 'Only for a new one');
+    vi.mocked(loadConversations).mockResolvedValue([summaryOf(ID)]);
+    await store.loadList();
+    expect(selectedOf(store.getState(), SOPHIE)).toBe('new:agent-01');
+  });
+
+  it('adds earlier messages, and keeps them when it loads again', async () => {
+    const page = [turnOf('complete', 'Yes', 5), turnOf('complete', 'Yes', 6)];
+    const { store, turns, chat } = await open();
+    const latest = { ...withTurns(page), earlier: true };
+    vi.mocked(loadConversation).mockResolvedValue(latest);
+    await store.load(ID);
+    vi.mocked(loadConversation).mockResolvedValueOnce(
+      withTurns([turnOf('complete', 'Yes', 4)]),
+    );
+    await store.loadEarlier(ID);
+    expect(loadConversation).toHaveBeenLastCalledWith(ID, 5);
+    expect(turns()?.map(({ id }) => id)).toEqual([4, 5, 6]);
+    await store.load(ID);
+    expect(turns()?.map(({ id }) => id)).toEqual([4, 5, 6]);
+    expect(chat().conversation?.earlier).toBe(false);
+  });
+
+  it('loads the project again when another window has changed it', async () => {
+    const { store, chat } = await open();
+    vi.mocked(loadConversation).mockResolvedValue({
+      ...withTurns(),
+      version: 2,
+      context: 'New project',
+    });
+    vi.mocked(loadConversations).mockResolvedValue([
+      summaryOf(ID, { version: 2 }),
+    ]);
+    await store.loadList();
+    await vi.waitFor(() => {
+      expect(chat().conversation?.context).toBe('New project');
+    });
   });
 
   it('forgets everything at sign-out, also what arrives later', async () => {
     const { store, chat, send } = await open();
     store.setDraft(ID, 'Private');
-    const asked = store.ask(question);
+    const asked = store.ask(ID, ...question);
     store.reset();
     send(turnEvent(turnOf('reading')));
     await asked;
@@ -239,9 +449,10 @@ describe('chat panel', () => {
         createElement(ChatPanel, {
           person: findPerson(id, locale)!,
           inputRef: { current: null },
+          chatId: 'one',
           chat: { draft: '', asking: false, ...chat },
           csrfToken: 'secret-token',
-          report: () => Promise.resolve(),
+          report: () => Promise.resolve(undefined),
         }),
       ),
     );
@@ -293,6 +504,7 @@ describe('chat panel', () => {
     ['writing', 'Sophie is writing…'],
     ['cancelled', 'Stopped.'],
     ['cut_off', 'length limit'],
+    ['interrupted', 'The office stopped before'],
     ['unavailable', 'Ollama does not answer'],
     ['model_missing', 'not installed'],
     ['busy', 'still busy'],
@@ -328,6 +540,27 @@ describe('chat panel', () => {
     // Refused by a pause that is over. The message must not stay.
     expect(render({ failure: 'paused' })).toContain(
       '<div role="alert" class="problem"></div>',
+    );
+  });
+
+  it('shows the project, and only reads an archived conversation', () => {
+    const conversation = {
+      ...withTurns([turnOf('complete', 'Yes')]),
+      hasContext: true,
+      context: 'Garden <b>300</b>',
+      archivedAt: 1,
+    };
+    const markup = render({ conversation });
+    expect(markup).toContain('Garden &lt;b&gt;300');
+    expect(markup).toContain('This conversation is archived.');
+    expect(markup).toMatch(/aria-label="Send message"[^>]*disabled/);
+    expect(render({ conversation: withTurns() })).not.toContain('is archived');
+  });
+
+  it('keeps the label of an invented answer', () => {
+    const turn = { ...turnOf('complete', 'Yes'), simulated: true };
+    expect(render({ conversation: withTurns([turn]) })).toContain(
+      'invented test answers',
     );
   });
 

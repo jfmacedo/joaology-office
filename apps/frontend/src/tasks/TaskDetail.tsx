@@ -12,6 +12,7 @@ import { AnswerText } from '../chat/AnswerText.tsx';
 import { TaskFiles } from '../files/TaskFiles.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
+import { SuggestMemories } from '../memories/SuggestMemories.tsx';
 import { findPerson } from '../people/roster.ts';
 import {
   cancelTask,
@@ -143,6 +144,13 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
           key={withResult?.attempt}
           task={task}
           execution={withResult}
+          onLeave={onClose}
+        />
+        <SuggestMemories
+          key={assigneeId}
+          agentId={assigneeId}
+          name={findPerson(assigneeId, locale)?.name ?? ''}
+          source={{ type: 'task', taskId: id }}
           onLeave={onClose}
         />
         {executions && executions.length > 0 && (
