@@ -6,6 +6,7 @@ import {
   HEALTH_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
+  QUEUE_CANCEL_PATH,
   SESSION_PATH,
   SETUP_PATH,
   type HealthResponse,
@@ -19,7 +20,7 @@ import express, {
 } from 'express';
 import type { Ai } from '../ai/ai.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
-import { createConversations } from '../conversations/conversations.ts';
+import type { Conversations } from '../conversations/conversations.ts';
 import {
   hasLocalHost,
   hasTrustedOrigin,
@@ -68,19 +69,21 @@ const handleError: ErrorRequestHandler = (
 
 export interface AppOptions {
   auth: Auth;
-  ai: Pick<Ai, 'status' | 'generate'>;
+  ai: Pick<Ai, 'status'>;
+  conversations: Conversations;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
 }
 
 /** Creates the API without starting it. */
-export function createApp({ auth, ai, trustedOrigins }: AppOptions): Express {
+export function createApp({
+  auth,
+  ai,
+  conversations,
+  trustedOrigins,
+}: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
-  const conversations = createConversations(ai);
-  auth.onSignOut(() => {
-    conversations.clearAll();
-  });
 
   app.use((request, response, next) => {
     response.set({
@@ -176,14 +179,12 @@ export function createApp({ auth, ai, trustedOrigins }: AppOptions): Express {
     response.json(await ai.status());
   });
 
-  app.use(
-    CHAT_PATH,
-    createChatRoutes({
-      conversations,
-      isSignedIn: ({ req }) =>
-        auth.findSession(sessionToken(req.headers)) !== undefined,
-    }),
-  );
+  app.post(QUEUE_CANCEL_PATH, (_request, response) => {
+    conversations.stopAll();
+    response.status(204).end();
+  });
+
+  app.use(CHAT_PATH, createChatRoutes(conversations));
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

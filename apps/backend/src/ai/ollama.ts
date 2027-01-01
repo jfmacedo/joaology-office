@@ -24,23 +24,50 @@ function parse(text: string): Json {
   throw new AiError('failed');
 }
 
-async function* readLines(response: Response): AsyncGenerator<Json> {
+/**
+ * Listens to the signal itself. In Node.js 22, fetch forgets its signal once
+ * the memory was cleaned up, and a long answer could not be stopped any more.
+ */
+async function* readLines(
+  response: Response,
+  signal: AbortSignal,
+): AsyncGenerator<Json> {
+  const reader = response.body?.getReader();
+  if (!reader) return;
+  // Also closes the connection, and with it Ollama stops writing.
+  const stop = () => {
+    reader.cancel().catch(() => undefined);
+  };
+  signal.addEventListener('abort', stop, { once: true });
   const decoder = new TextDecoder();
   let rest = '';
   let size = 0;
-  for await (const bytes of response.body ?? []) {
-    const chunk = bytes as Uint8Array;
-    size += chunk.length;
-    if (size > LONGEST_RESPONSE) throw new AiError('failed');
-    const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n');
-    rest = lines.pop() ?? '';
-    for (const line of lines) if (line) yield parse(line);
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      const { done, value } = (await reader.read()) as {
+        done: boolean;
+        value?: Uint8Array;
+      };
+      signal.throwIfAborted();
+      if (done || !value) break;
+      size += value.length;
+      if (size > LONGEST_RESPONSE) throw new AiError('failed');
+      const lines = (rest + decoder.decode(value, { stream: true })).split(
+        '\n',
+      );
+      rest = lines.pop() ?? '';
+      for (const line of lines) if (line) yield parse(line);
+    }
+    if (rest) yield parse(rest);
+  } finally {
+    signal.removeEventListener('abort', stop);
+    stop();
   }
-  if (rest) yield parse(rest);
 }
 
-async function readAll(response: Response): Promise<Json> {
-  for await (const value of readLines(response)) return value;
+async function readAll(response: Response, signal: AbortSignal): Promise<Json> {
+  for await (const value of readLines(response, signal)) return value;
   throw new AiError('failed');
 }
 
@@ -72,7 +99,7 @@ export function createOllama(address: string): AiProvider {
   async function get(path: string, signal: AbortSignal) {
     const response = await call(path, signal);
     if (!response.ok) throw new AiError('unavailable');
-    return readAll(response);
+    return readAll(response, signal);
   }
 
   async function findModel(model: string, signal: AbortSignal) {
@@ -115,14 +142,14 @@ export function createOllama(address: string): AiProvider {
       });
       if (response.status === 404) throw new AiError('model_missing');
       if (!response.ok) {
-        const { error } = await readAll(response);
+        const { error } = await readAll(response, signal);
         const tooLong =
           response.status === 400 && /context length/.test(String(error));
         throw new AiError(tooLong ? 'too_long' : 'failed');
       }
 
       let text = '';
-      for await (const line of readLines(response)) {
+      for await (const line of readLines(response, signal)) {
         if (isRemote(line)) throw new AiError('cloud_model');
         if (line.error !== undefined) throw new AiError('failed');
         const content = isObject(line.message) ? line.message.content : '';

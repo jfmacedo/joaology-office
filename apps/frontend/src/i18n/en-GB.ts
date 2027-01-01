@@ -146,12 +146,10 @@ export const enGB = {
     keys: 'Enter sends. Shift + Enter starts a new line.',
     send: 'Send message',
     stop: 'Stop answer',
+    cancelRequest: 'Cancel request',
     reading: (name: string) => `${name} is reading your message…`,
     writing: (name: string) => `${name} is writing…`,
     answered: (name: string) => `${name} has answered.`,
-    otherAnswering: (name: string) =>
-      `${name} is still answering. One employee can answer at a time.`,
-    stopOther: (name: string) => `Stop ${name}`,
     readFrom: (name: string) => `${name} no longer sees the messages above.`,
     remove: 'Delete conversation',
     confirmRemove: 'Yes, delete',
@@ -166,15 +164,31 @@ export const enGB = {
     unavailable: (service: string) =>
       `${service} does not answer. Check that it is running.`,
     problems: {
-      busy: 'Another answer is still being written. Try again afterwards.',
+      busy: 'This employee is still busy with another request.',
       cancelled: 'Stopped.',
       cloud_model: 'This model runs in the cloud, which is not allowed.',
       disabled: 'AI is switched off in the settings file.',
       failed: 'The answer was interrupted or could not be read.',
       model_missing: 'The chosen AI model is not installed.',
       timeout: 'The answer took too long and was stopped.',
+      queue_full: 'Too many requests are waiting. Try again later.',
       too_long: 'This is too long for the model. Shorten your message.',
     },
+  },
+
+  /** Requests to the AI. The backend runs them in this order. */
+  queue: {
+    title: 'AI queue',
+    waiting: (position: string) => `Waiting, number ${position} in line`,
+    reading: 'Reading the message…',
+    writing: 'Writing…',
+    inLine: 'Waiting in line…',
+    nothing: 'No request now',
+    cancel: (name: string) => `Cancel the request to ${name}`,
+    cancelAll: 'Cancel all',
+    failed: 'The backend did not answer. Try again.',
+    unavailable: 'The AI service does not answer.',
+    workingHelp: 'Employees who are being answered by the AI now',
   },
 
   team: {
@@ -367,6 +381,16 @@ export const enGB = {
     'demo-approval': 'An employee asks for your approval.',
     'demo-completed': 'A task is completed.',
     'demo-failed': 'A task has failed.',
+  },
+
+  /** What an employee did, for the activity feed. */
+  agentEvents: {
+    'request-queued': (name: string) => `${name} is waiting for the AI`,
+    'request-started': (name: string) => `${name} started an answer`,
+    'request-answered': (name: string) => `${name} answered`,
+    'request-cancelled': (name: string) =>
+      `The request to ${name} was cancelled`,
+    'request-failed': (name: string) => `${name} could not answer.`,
   },
 
   notifications: {

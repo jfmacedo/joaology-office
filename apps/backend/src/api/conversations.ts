@@ -1,7 +1,6 @@
 import {
   CHAT_LANGUAGES,
   LONGEST_QUESTION,
-  type ChatEvent,
   type Employee,
 } from '@office/shared';
 import { Router, type Response } from 'express';
@@ -9,17 +8,8 @@ import { findAgent } from '../agents/instructions.ts';
 import type { Conversations } from '../conversations/conversations.ts';
 import { fail, readTexts } from './http.ts';
 
-interface ChatRoutesOptions {
-  conversations: Conversations;
-  /** Checked while an answer is written, which can take minutes. */
-  isSignedIn: (response: Response) => boolean;
-}
-
 /** Talking to an employee. Only for use below the session check. */
-export function createChatRoutes({
-  conversations,
-  isSignedIn,
-}: ChatRoutesOptions): Router {
+export function createChatRoutes(conversations: Conversations): Router {
   const router = Router();
   const agentOf = (response: Response) => response.locals.agent as Employee;
 
@@ -48,7 +38,7 @@ export function createChatRoutes({
     response.status(204).end();
   });
 
-  router.post('/:agentId/messages', async (request, response) => {
+  router.post('/:agentId/messages', (request, response) => {
     const texts = readTexts(request, ['text', 'language'], LONGEST_QUESTION);
     const language = CHAT_LANGUAGES.find((one) => one === texts?.language);
     const question = texts?.text.trim();
@@ -56,28 +46,12 @@ export function createChatRoutes({
       fail(response, { error: 'invalid_request' });
       return;
     }
-    const agent = agentOf(response);
-    let open = true;
-    const leave = () => {
-      if (!open) return;
-      open = false;
-      conversations.stop(agent.id);
-    };
-    // The page was closed or reloaded, so nobody waits for the answer.
-    response.once('close', leave);
-    // One JSON object on each line, as soon as it is known.
-    response.type('application/x-ndjson');
-    await conversations.ask(agent, question, language, (event: ChatEvent) => {
-      if (!open) return;
-      if (isSignedIn(response)) {
-        response.write(`${JSON.stringify(event)}\n`);
-      } else {
-        leave();
-        response.end();
-      }
-    });
-    open = false;
-    response.end();
+    if (!conversations.ask(agentOf(response), question, language)) {
+      fail(response, { error: 'already_answering' });
+      return;
+    }
+    // The answer follows through the live events.
+    response.status(202).end();
   });
 
   return router;

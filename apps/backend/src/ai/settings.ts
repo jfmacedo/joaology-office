@@ -5,7 +5,7 @@ import { readLocalUrl } from './localUrl.ts';
 export type ProviderSettings =
   | { type: 'ollama'; url: string }
   /** Labelled, invented answers for tests. */
-  | { type: 'mock' };
+  | { type: 'mock'; parallel?: number };
 
 export interface ModelSettings {
   /** One of the providers below. */
@@ -32,6 +32,9 @@ export const DEFAULT_SETTINGS: AiSettings = {
   defaultModel: 'standard',
   agents: {},
 };
+
+/** So that a mistake cannot send any number of requests at once. */
+const MOST_PARALLEL = 4;
 
 const ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Such as qwen3:4b-instruct. The tag makes the choice exact. */
@@ -73,14 +76,30 @@ function readEntries<T>(
 }
 
 function readProvider(value: unknown, place: string): ProviderSettings {
-  const { type, url } = readObject(value, place, ['type', 'url']);
+  const { type, url, parallel } = readObject(value, place, [
+    'type',
+    'url',
+    'parallel',
+  ]);
   if (type === 'mock') {
     check(url === undefined, `${place} needs no url`);
-    return { type };
+    if (parallel === undefined) return { type };
+    check(
+      typeof parallel === 'number' &&
+        Number.isInteger(parallel) &&
+        parallel >= 1 &&
+        parallel <= MOST_PARALLEL,
+      `${place}.parallel must be a whole number from 1 to ${String(MOST_PARALLEL)}`,
+    );
+    return { type, parallel };
   }
   // Cloud services have no adapter, so they cannot be switched on here.
   check(type === 'ollama', `${place}.type must be "ollama" or "mock"`);
   check(typeof url === 'string', `${place}.url is missing`);
+  check(
+    parallel === undefined || parallel === 1,
+    `${place} runs on this computer, so one answer at a time`,
+  );
   return { type, url: readLocalUrl(url).origin };
 }
 

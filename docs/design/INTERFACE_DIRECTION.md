@@ -89,8 +89,8 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Saved interface preferences, configurable branding, reduced movement, sound choices without playback | P10 B (S03-06, S03-07), built |
 | Sign-in page, sign-out in Settings | P11 A (S04-01), built |
 | Conversations and the model in use, in the profile panel | P12 A (S04-05, S04-06), built |
-| Queue for several requests | P12 B (S04-07) |
-| Basic approvals, real availability and activity | P13 |
+| Queue for several requests: marks in the directory, a line above the activity feed, current activity in the profile, number of employees working | P12 B (S04-07), built |
+| Basic approvals, emergency pause, availability, and real states in the 3D office | P13 |
 | Real tasks, task history, Files | P14 |
 | Meetings | P17 |
 | Build Mode | P21 |

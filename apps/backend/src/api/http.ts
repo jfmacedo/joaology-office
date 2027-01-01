@@ -2,6 +2,7 @@ import type { ApiError, ApiErrorCode } from '@office/shared';
 import type { Request, Response } from 'express';
 
 const STATUS: Record<ApiErrorCode, number> = {
+  already_answering: 409,
   already_set_up: 409,
   csrf_failed: 403,
   forbidden_origin: 403,

@@ -72,6 +72,16 @@ Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 | T10 | Limits for the length of messages, answers, history and conversations. Nobody waiting for an answer stops the model. |
 | T08 | Conversations stay in the backend's memory until sign-out. They are not in the database, the logs or the browser's storage. |
 
+## Controls built in P12 B
+
+| Risk | Control |
+|---|---|
+| T10 | One queue in front of every model, with one local answer at a time, one unfinished request for each employee and at most 10 waiting. Cancelling and the time limit close the connection to Ollama, also after Node.js has cleaned up its memory. |
+| T09 | Live events need a session and a trusted origin, and the session is checked before each one is sent. Cancelling needs the CSRF token. The connection accepts no messages. |
+| T08 | The queue and the activity name employees and states, never words of a conversation. They are kept in memory only. |
+
+This changes one control of P12 A: closing the page stops the model after 30 seconds instead of at once, so that a reload doesn't lose the queue.
+
 **Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. Approvals can be required but not given until P13. Gateway decisions are not recorded yet.
 
 ## Residual risks

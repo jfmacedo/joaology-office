@@ -1,17 +1,23 @@
+import { once } from 'node:events';
 import {
   CHAT_PATH,
   CSRF_HEADER,
+  EVENTS_PATH,
   INITIAL_TEAM,
-  isChatEvent,
   isConversation,
+  isLiveEvent,
   LOGOUT_PATH,
   LONGEST_QUESTION,
-  type ChatEvent,
+  QUEUE_CANCEL_PATH,
   type Conversation,
+  type LiveEvent,
 } from '@office/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
 import type { AiJob, AiResult } from '../ai/ai.ts';
 import { AiError } from '../ai/provider.ts';
+import { createQueue } from '../ai/queue.ts';
+import { createLive } from '../live/live.ts';
 import { expectError, ORIGIN, startTestOffice } from '../testing.ts';
 import { createConversations } from './conversations.ts';
 
@@ -20,18 +26,26 @@ const [SOPHIE, WILL] = INITIAL_TEAM.employees as [
   (typeof INITIAL_TEAM.employees)[0],
 ];
 
-/** An AI whose answers the test decides. */
+/** An AI whose answers the test decides, behind the real queue. */
 function createFakeAi(answer: (job: AiJob) => Promise<string | undefined>) {
   const jobs: AiJob[] = [];
+  const queue = createQueue();
+  const lane = { id: 'test', limit: 1 };
   return {
     jobs,
+    queue: queue.entries,
+    onQueueChange: queue.onChange,
     status: () => Promise.resolve({ status: 'disabled' as const }),
-    async generate(job: AiJob) {
-      jobs.push(job);
-      const text = await answer(job);
-      if (text) job.onText?.(text);
-      return { complete: true } as AiResult;
-    },
+    generate: (job: AiJob) =>
+      queue.run({ ...job, lane }, async (onWriting) => {
+        jobs.push(job);
+        const text = await answer(job);
+        if (text) {
+          onWriting();
+          job.onText?.(text);
+        }
+        return { complete: true } as AiResult;
+      }),
   };
 }
 
@@ -50,28 +64,89 @@ function setUp(
     Promise.resolve('Yes'),
 ) {
   const ai = createFakeAi(answer);
-  const conversations = createConversations(ai);
+  const live = createLive(ai.queue);
+  const events: LiveEvent[] = [];
+  live.subscribe((event) => events.push(event));
+  const conversations = createConversations(ai, live);
+  /** What was published about one employee, until the end of the answer. */
   const ask = async (question: string, employee = SOPHIE) => {
-    const events: ChatEvent[] = [];
-    await conversations.ask(employee, question, 'en-GB', (event) =>
-      events.push(event),
-    );
-    return events;
+    const from = events.length;
+    await conversations.ask(employee, question, 'en-GB')?.done;
+    return events
+      .slice(from)
+      .flatMap((one) =>
+        one.type === 'chat' && one.agentId === employee.id ? [one.event] : [],
+      );
   };
-  return { ai, conversations, ask };
+  const activity = () =>
+    events.flatMap((one) =>
+      one.type === 'activity' ? [one.activity.event] : [],
+    );
+  return { ai, conversations, ask, events, activity };
 }
 
 describe('conversations', () => {
   it('report the start, the text and the end of an answer', async () => {
-    const { ask } = setUp();
-    const events = await ask('Ready?');
-    const turn = { id: 1, question: 'Ready?', answer: '', state: 'reading' };
-    expect(events).toEqual([
-      { type: 'start', turn, readFrom: 0 },
-      { type: 'text', text: 'Yes' },
-      { type: 'end', turn: { ...turn, answer: 'Yes', state: 'complete' } },
+    const { ask, events, activity } = setUp();
+    const seen = await ask('Ready?');
+    const [first] = seen;
+    if (first?.type !== 'turn') throw new Error('No turn');
+    const { turn } = first;
+    expect(turn).toMatchObject({ question: 'Ready?', state: 'waiting' });
+    expect(seen).toEqual([
+      { type: 'turn', turn, readFrom: 0 },
+      { type: 'turn', turn: { ...turn, state: 'reading' }, readFrom: 0 },
+      { type: 'text', turnId: turn.id, at: 0, text: 'Yes' },
+      {
+        type: 'turn',
+        turn: { ...turn, answer: 'Yes', state: 'complete' },
+        readFrom: 0,
+      },
     ]);
-    expect(events.every(isChatEvent)).toBe(true);
+    expect(events.every(isLiveEvent)).toBe(true);
+    expect(activity()).toEqual(['request-started', 'request-answered']);
+  });
+
+  it('wait in line, and say so', async () => {
+    const { conversations, ask, activity } = setUp(never);
+    const first = ask('First?');
+    const second = ask('Second?', WILL);
+    const state = async (employee: typeof SOPHIE) =>
+      (await conversations.view(employee)).turns[0]?.state;
+    expect(await state(SOPHIE)).toBe('reading');
+    expect(await state(WILL)).toBe('waiting');
+    conversations.stop(SOPHIE.id);
+    await first;
+    await vi.waitFor(async () => {
+      expect(await state(WILL)).toBe('reading');
+    });
+    conversations.stop(WILL.id);
+    await second;
+    expect(activity()).toEqual([
+      'request-started',
+      'request-queued',
+      'request-cancelled',
+      'request-started',
+      'request-cancelled',
+    ]);
+  });
+
+  it('take no second message before the answer', async () => {
+    const { ai, conversations, ask } = setUp(never);
+    const running = ask('Twice?');
+    expect(conversations.ask(SOPHIE, 'Twice?', 'en-GB')).toBeUndefined();
+    expect((await conversations.view(SOPHIE)).turns).toHaveLength(1);
+    conversations.stopAll();
+    await running;
+    expect(ai.jobs).toHaveLength(1);
+  });
+
+  it('never publish words of a conversation as activity', async () => {
+    const { events, ask } = setUp();
+    await ask('Private question');
+    const others = events.filter(({ type }) => type !== 'chat');
+    expect(others.length).toBeGreaterThan(0);
+    expect(JSON.stringify(others)).not.toMatch(/Private|Yes/);
   });
 
   it('remember only what was said with the same employee', async () => {
@@ -126,16 +201,19 @@ describe('conversations', () => {
       Promise.resolve('a'.repeat(900)),
     );
     const starts: number[] = [];
+    let first = 0;
     for (let count = 0; count < 20; count++) {
       await ask('q'.repeat(100));
       const sent = ai.jobs.at(-1)!.messages.slice(1);
       const size = sent.reduce((sum, { content }) => sum + content.length, 0);
       expect(size).toBeLessThanOrEqual(6_000);
-      starts.push((await conversations.view(SOPHIE)).readFrom);
+      const { turns, readFrom } = await conversations.view(SOPHIE);
+      first = turns[0]!.id;
+      starts.push(readFrom);
     }
     // Every change makes the model read everything again.
     expect(new Set(starts).size).toBeLessThan(7);
-    expect(starts.at(-1)).toBeGreaterThan(10);
+    expect(starts.at(-1)).toBeGreaterThan(first + 9);
   });
 
   it('keep a stopped answer, and answer again afterwards', async () => {
@@ -184,12 +262,12 @@ describe('conversations', () => {
   });
 
   it('forget everything when asked, also while answering', async () => {
-    const { conversations, ask } = setUp(never);
+    const { ai, conversations, ask } = setUp(never);
     const running = ask('Hello?');
     conversations.clear(SOPHIE.id);
-    expect((await running).at(-1)).toMatchObject({
-      turn: { state: 'cancelled' },
-    });
+    // Nothing about a deleted conversation is published any more.
+    expect((await running).at(-1)).toEqual({ type: 'cleared' });
+    expect(ai.jobs[0]!.signal!.aborted).toBe(true);
     expect((await conversations.view(SOPHIE)).turns).toEqual([]);
   });
 });
@@ -201,9 +279,12 @@ describe('conversations in the API', () => {
   const sophie = `${CHAT_PATH}/${SOPHIE.id}`;
   const question = { text: 'Private question?', language: 'pt-BR' };
 
-  async function start(answer?: (job: AiJob) => Promise<string | undefined>) {
+  async function start(
+    answer?: (job: AiJob) => Promise<string | undefined>,
+    abandonedAfter = 50,
+  ) {
     const ai = answer && createFakeAi(answer);
-    office = await startTestOffice(ai ? { ai } : {});
+    office = await startTestOffice({ abandonedAfter, ...(ai && { ai }) });
     const headers = await office.setUp();
     const send = (method: string, path: string) =>
       fetch(office.baseUrl + path, {
@@ -215,11 +296,19 @@ describe('conversations in the API', () => {
     return { ai, headers, send, view };
   }
 
-  const eventsOf = async (response: Response) =>
-    (await response.text())
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line) as ChatEvent);
+  /** A page that is open, and what it hears. */
+  async function listen(cookie: string) {
+    const socket = new WebSocket(
+      `ws://127.0.0.1:${office.port}${EVENTS_PATH}`,
+      { headers: { origin: ORIGIN, cookie } },
+    );
+    const events: LiveEvent[] = [];
+    socket.on('message', (data: Buffer) => {
+      events.push(JSON.parse(data.toString()) as LiveEvent);
+    });
+    await once(socket, 'message');
+    return { socket, events };
+  }
 
   it('need a session and, for changes, the CSRF token', async () => {
     const { headers } = await start();
@@ -235,7 +324,7 @@ describe('conversations in the API', () => {
       'not_authenticated',
     );
     const { cookie } = headers;
-    for (const path of [messages, `${sophie}/stop`]) {
+    for (const path of [messages, `${sophie}/stop`, QUEUE_CANCEL_PATH]) {
       await expectError(
         await office.post(path, question, { cookie }),
         403,
@@ -252,14 +341,20 @@ describe('conversations in the API', () => {
     );
   });
 
-  it('answer in lines, labelled if they are invented', async () => {
+  it('answer through the live events, labelled if invented', async () => {
     const log = vi.spyOn(console, 'log');
     const { headers, view } = await start();
+    const { events } = await listen(headers.cookie);
     const response = await office.post(`${sophie}/messages`, question, headers);
-    expect(response.headers.get('content-type')).toContain('x-ndjson');
-    const events = await eventsOf(response);
-    expect(events.map(({ type }) => type)).toEqual(['start', 'text', 'end']);
-    expect(events.every(isChatEvent)).toBe(true);
+    expect(response.status).toBe(202);
+    await vi.waitFor(() => {
+      expect(events.at(-1)).toMatchObject({
+        type: 'activity',
+        activity: { event: 'request-answered' },
+      });
+    });
+    expect(events.every(isLiveEvent)).toBe(true);
+    expect(events[0]).toEqual({ type: 'snapshot', queue: [], activity: [] });
     const conversation = await view();
     expect(isConversation(conversation)).toBe(true);
     expect(conversation).toMatchObject({
@@ -267,6 +362,10 @@ describe('conversations in the API', () => {
       ai: { status: 'ready', service: 'Mock', simulated: true },
     });
     expect(conversation.turns[0]!.answer).toContain('Mock answer');
+    // A page that opens later sees what happened, without any words.
+    const later = (await listen(headers.cookie)).events[0];
+    expect(later).toMatchObject({ activity: [{}, {}] });
+    expect(JSON.stringify(later)).not.toContain('Private');
     expect(log).not.toHaveBeenCalled();
     log.mockRestore();
   });
@@ -296,47 +395,85 @@ describe('conversations in the API', () => {
     }
   });
 
-  it('can be stopped and forgotten', async () => {
+  it('can be stopped and forgotten, but not asked twice', async () => {
     const { ai, headers, send, view } = await start(never);
-    const response = office.post(`${sophie}/messages`, question, headers);
-    await vi.waitFor(() => {
-      expect(ai!.jobs).toHaveLength(1);
-    });
+    const ask = () => office.post(`${sophie}/messages`, question, headers);
+    const answers = await Promise.all([ask(), ask(), ask()]);
+    expect(answers.map(({ status }) => status).toSorted()).toEqual([
+      202, 409, 409,
+    ]);
+    expect(ai!.jobs).toHaveLength(1);
     expect((await send('POST', `${sophie}/stop`)).status).toBe(204);
-    expect((await eventsOf(await response)).at(-1)).toMatchObject({
-      turn: { state: 'cancelled' },
+    await vi.waitFor(async () => {
+      expect((await view()).turns.map(({ state }) => state)).toEqual([
+        'cancelled',
+      ]);
     });
-    expect((await view()).turns).toHaveLength(1);
     expect((await send('DELETE', sophie)).status).toBe(204);
     expect((await view()).turns).toEqual([]);
   });
 
-  it('stop the model when the page is closed', async () => {
-    const { ai, headers, view } = await start(never);
-    const page = new AbortController();
-    const response = await fetch(`${office.baseUrl}${sophie}/messages`, {
-      method: 'POST',
-      headers: {
-        origin: ORIGIN,
-        'content-type': 'application/json',
-        ...headers,
-      },
-      body: JSON.stringify(question),
-      signal: page.signal,
+  it('answer all seven employees one by one', async () => {
+    let running = 0;
+    let most = 0;
+    const { ai, headers } = await start(async () => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running--;
+      return 'Yes';
     });
-    expect(response.ok).toBe(true);
-    page.abort();
+    const { events } = await listen(headers.cookie);
+    const ids = INITIAL_TEAM.employees.map(({ id }) => id);
+    for (const id of ids) {
+      const path = `${CHAT_PATH}/${id}/messages`;
+      expect((await office.post(path, question, headers)).status).toBe(202);
+    }
+    await vi.waitFor(() => {
+      expect(events.at(-1)).toMatchObject({
+        activity: { agentId: ids.at(-1), event: 'request-answered' },
+      });
+    });
+    expect(ai!.jobs.map(({ agentId }) => agentId)).toEqual(ids);
+    expect(most).toBe(1);
+  });
+
+  it('can all be cancelled at once', async () => {
+    const { ai, headers, send, view } = await start(never);
+    const will = `${CHAT_PATH}/${WILL.id}/messages`;
+    await office.post(`${sophie}/messages`, question, headers);
+    await office.post(will, question, headers);
+    expect(ai!.queue()).toHaveLength(2);
+    expect((await send('POST', QUEUE_CANCEL_PATH)).status).toBe(204);
+    await vi.waitFor(() => {
+      expect(ai!.queue()).toEqual([]);
+    });
+    // The one that waited never reached the model.
+    expect(ai!.jobs).toHaveLength(1);
+    expect((await view()).turns[0]!.state).toBe('cancelled');
+  });
+
+  it('go on while a page reloads, and stop once all are closed', async () => {
+    const { ai, headers } = await start(never, 150);
+    const first = await listen(headers.cookie);
+    await office.post(`${sophie}/messages`, question, headers);
+    first.socket.close();
+    await once(first.socket, 'close');
+    const second = await listen(headers.cookie);
+    expect(second.events[0]).toMatchObject({
+      queue: [{ agentId: SOPHIE.id, state: 'reading' }],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(ai!.jobs[0]!.signal!.aborted).toBe(false);
+    second.socket.close();
     await vi.waitFor(() => {
       expect(ai!.jobs[0]!.signal!.aborted).toBe(true);
     });
-    expect((await view()).turns[0]!.state).toBe('cancelled');
   });
 
   it('end with the session', async () => {
     const { ai, headers, send } = await start(never);
-    const response = await office.post(`${sophie}/messages`, question, headers);
+    await office.post(`${sophie}/messages`, question, headers);
     await send('POST', LOGOUT_PATH);
-    await response.text();
     expect(ai!.jobs[0]!.signal!.aborted).toBe(true);
     expect(headers[CSRF_HEADER]).toBeTruthy();
     await expectError(
@@ -349,16 +486,31 @@ describe('conversations in the API', () => {
   });
 
   it('show nothing more once the session has run out', async () => {
-    const { headers } = await start((job) => {
+    let go = () => {};
+    const { headers } = await start(async (job) => {
+      await new Promise<void>((resolve) => {
+        go = resolve;
+      });
       job.onText?.('Before.');
       office.clock.now += 13 * 60 * 60_000;
       job.onText?.('After.');
-      return Promise.resolve('Later.');
+      return 'Later.';
     });
-    const text = await (
-      await office.post(`${sophie}/messages`, question, headers)
-    ).text();
-    expect(text).toContain('Before.');
-    expect(text).not.toContain('After.');
+    const { socket, events } = await listen(headers.cookie);
+    const closed = once(socket, 'close');
+    await office.post(`${sophie}/messages`, question, headers);
+    go();
+    await closed;
+    expect(JSON.stringify(events)).toContain('Before.');
+    expect(JSON.stringify(events)).not.toMatch(/After|Later/);
+  });
+
+  it('do not keep the backend from stopping', async () => {
+    const { ai, headers } = await start(never);
+    await office.post(`${sophie}/messages`, question, headers);
+    await office.stop();
+    expect(ai!.jobs[0]!.signal!.aborted).toBe(true);
+    // For the clean-up after this test.
+    office = await startTestOffice();
   });
 });

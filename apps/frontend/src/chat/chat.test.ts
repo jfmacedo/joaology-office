@@ -16,7 +16,6 @@ import {
   askAgent,
   changeConversation,
   loadConversation,
-  type ChatFailure,
 } from '../services/chat.ts';
 import { AnswerText } from './AnswerText.tsx';
 import { ChatPanel } from './ChatPanel.tsx';
@@ -56,108 +55,148 @@ describe('chat store', () => {
     language: 'en-GB',
     csrfToken: 'token',
   } as const;
-  let send: (event: ChatEvent) => void;
-  let end: (failure?: ChatFailure) => void;
+  const turnEvent = (turn: ChatTurn): ChatEvent => ({
+    type: 'turn',
+    turn,
+    readFrom: 0,
+  });
+  const text = (at: number, more: string): ChatEvent => ({
+    type: 'text',
+    turnId: 1,
+    at,
+    text: more,
+  });
 
   beforeEach(() => {
     vi.mocked(loadConversation).mockResolvedValue(withTurns());
     vi.mocked(changeConversation).mockResolvedValue(undefined);
-    vi.mocked(askAgent).mockImplementation((_question, onEvent) => {
-      send = onEvent;
-      return new Promise((resolve) => {
-        end = resolve;
-      });
-    });
+    vi.mocked(askAgent).mockResolvedValue(undefined);
   });
   afterEach(() => vi.resetAllMocks());
 
-  async function open() {
+  async function open(turns: ChatTurn[] = []) {
+    vi.mocked(loadConversation).mockResolvedValue(withTurns(turns));
     const store = createChatStore();
     await store.load(ID);
-    return { store, chat: () => chatOf(store.getState(), ID) };
+    const chat = () => chatOf(store.getState(), ID);
+    return {
+      store,
+      chat,
+      turns: () => chat().conversation?.turns,
+      send: (event: ChatEvent) => {
+        store.apply(ID, event);
+      },
+    };
   }
 
-  it('shows an answer while it is written', async () => {
-    const { store, chat } = await open();
-    store.setDraft(ID, ' Question 1 ');
-    const asked = store.ask(question);
-    expect(store.getState().askingId).toBe(ID);
-    expect(chat().draft).not.toBe('');
-    send({ type: 'start', turn: turnOf('reading'), readFrom: 0 });
-    expect(chat().draft).toBe('');
-    send({ type: 'text', text: 'Good ' });
-    send({ type: 'text', text: 'day' });
-    expect(chat().conversation?.turns).toEqual([turnOf('writing', 'Good day')]);
-    send({ type: 'end', turn: turnOf('complete', 'Good day') });
-    end();
-    await asked;
-    expect(chat()).toMatchObject({
-      asking: false,
-      conversation: { turns: [{ state: 'complete' }] },
-    });
-    expect(store.getState().askingId).toBeUndefined();
+  it('shows an answer from the queue to the end', async () => {
+    const { turns, send } = await open();
+    send(turnEvent(turnOf('waiting')));
+    expect(turns()).toEqual([turnOf('waiting')]);
+    send(turnEvent(turnOf('reading')));
+    send(text(0, 'Good '));
+    send(text(5, 'day'));
+    expect(turns()).toEqual([turnOf('writing', 'Good day')]);
+    send(turnEvent(turnOf('complete', 'Good day')));
+    expect(turns()).toEqual([turnOf('complete', 'Good day')]);
   });
 
-  it('keeps the text when the message never arrived', async () => {
+  it('is not confused by old, repeated or missing events', async () => {
+    const { turns, send } = await open([turnOf('writing', 'Good day')]);
+    // Already part of what was loaded.
+    send(turnEvent(turnOf('reading')));
+    send(text(0, 'Good '));
+    expect(turns()).toEqual([turnOf('writing', 'Good day')]);
+    send(text(5, 'day, João'));
+    expect(turns()).toEqual([turnOf('writing', 'Good day, João')]);
+    // A piece is missing, so everything is loaded again.
+    const whole = turnOf('writing', 'Good day, João. How are you?');
+    vi.mocked(loadConversation).mockResolvedValue(withTurns([whole]));
+    send(text(24, 'you?'));
+    await vi.waitFor(() => {
+      expect(turns()).toEqual([whole]);
+    });
+    send(turnEvent(turnOf('cancelled', 'Good')));
+    send(text(4, ' day'));
+    expect(turns()).toEqual([turnOf('cancelled', 'Good')]);
+  });
+
+  it('keeps an event that is newer than a loaded conversation', async () => {
+    const { store, turns, send } = await open([turnOf('reading')]);
+    const loading = store.load(ID);
+    send(turnEvent(turnOf('complete', 'Yes')));
+    await loading;
+    expect(turns()).toEqual([turnOf('complete', 'Yes')]);
+  });
+
+  it('clears the field only when the message has arrived', async () => {
     const { store, chat } = await open();
-    store.setDraft(ID, 'Question 1');
-    const asked = store.ask(question);
-    end('unreachable');
-    expect(await asked).toBe('unreachable');
+    store.setDraft(ID, ' Question 1 ');
+    vi.mocked(askAgent).mockResolvedValueOnce('unreachable');
+    expect(await store.ask(question)).toBe('unreachable');
     expect(chat()).toMatchObject({
-      draft: 'Question 1',
+      draft: ' Question 1 ',
       failure: 'unreachable',
       asking: false,
     });
+    vi.mocked(loadConversation).mockResolvedValue(
+      withTurns([turnOf('waiting')]),
+    );
+    expect(await store.ask(question)).toBeUndefined();
+    expect(chat()).toMatchObject({
+      draft: '',
+      asking: false,
+      // Also without live events.
+      conversation: { turns: [{ state: 'waiting' }] },
+    });
   });
 
-  it('never leaves a broken answer as still being written', async () => {
+  it('shows the message of another page instead of asking twice', async () => {
     const { store, chat } = await open();
-    const asked = store.ask(question);
-    send({ type: 'start', turn: turnOf('reading'), readFrom: 0 });
-    send({ type: 'text', text: 'Half' });
-    end('unreachable');
-    await asked;
-    expect(chat().conversation?.turns).toEqual([turnOf('failed', 'Half')]);
+    store.setDraft(ID, 'Question 1');
+    vi.mocked(askAgent).mockResolvedValue('already_answering');
+    vi.mocked(loadConversation).mockResolvedValue(
+      withTurns([turnOf('reading')]),
+    );
+    await store.ask(question);
+    expect(chat()).toMatchObject({
+      draft: 'Question 1',
+      failure: undefined,
+      conversation: { turns: [{ state: 'reading' }] },
+    });
   });
 
   it('replaces an attempt without an answer', async () => {
-    vi.mocked(loadConversation).mockResolvedValue(
-      withTurns([turnOf('unavailable')]),
-    );
-    const { store, chat } = await open();
-    void store.ask(question);
-    const again = { ...turnOf('reading'), id: 2 };
-    send({ type: 'start', turn: again, readFrom: 0 });
-    expect(chat().conversation?.turns).toEqual([again]);
+    const { turns, send } = await open([turnOf('unavailable')]);
+    const again = { ...turnOf('waiting'), id: 2 };
+    send(turnEvent(again));
+    expect(turns()).toEqual([again]);
   });
 
-  it('asks one employee at a time', async () => {
+  it('asks several employees, but each only once at a time', async () => {
     const { store } = await open();
-    void store.ask(question);
-    void store.ask({ ...question, agentId: 'agent-02' });
+    const other = { ...question, agentId: 'agent-02' };
+    await Promise.all([store.ask(question), store.ask(question)]);
     expect(askAgent).toHaveBeenCalledTimes(1);
+    await Promise.all([store.ask(question), store.ask(other)]);
+    expect(askAgent).toHaveBeenCalledTimes(3);
+  });
+
+  it('follows a conversation deleted in another page', async () => {
+    const { turns, send } = await open([turnOf('complete', 'Yes')]);
+    send({ type: 'cleared' });
+    expect(turns()).toEqual([]);
   });
 
   it('forgets everything at sign-out, also what arrives later', async () => {
-    const { store, chat } = await open();
+    const { store, chat, send } = await open();
     store.setDraft(ID, 'Private');
     const asked = store.ask(question);
     store.reset();
-    send({ type: 'start', turn: turnOf('reading'), readFrom: 0 });
-    end();
+    send(turnEvent(turnOf('reading')));
     await asked;
     expect(store.getState().chats.size).toBe(0);
     expect(chat().conversation).toBeUndefined();
-  });
-
-  it('ignores a loaded conversation that is older than a message', async () => {
-    const { store, chat } = await open();
-    const loading = store.load(ID);
-    void store.ask(question);
-    send({ type: 'start', turn: turnOf('reading'), readFrom: 0 });
-    await loading;
-    expect(chat().conversation?.turns).toHaveLength(1);
   });
 });
 
@@ -249,18 +288,24 @@ describe('chat panel', () => {
   });
 
   it.each<[TurnState, string]>([
+    ['waiting', 'Waiting in line'],
     ['reading', 'Sophie is reading your message…'],
     ['writing', 'Sophie is writing…'],
     ['cancelled', 'Stopped.'],
     ['cut_off', 'length limit'],
     ['unavailable', 'Ollama does not answer'],
     ['model_missing', 'not installed'],
-    ['busy', 'Another answer'],
+    ['busy', 'still busy'],
+    ['queue_full', 'Too many requests'],
   ])('shows the state %s', (state, text) => {
     const markup = render({ conversation: withTurns([turnOf(state)]) });
     expect(markup).toContain(text);
-    const running = state === 'reading' || state === 'writing';
-    expect(markup.includes('aria-label="Stop answer"')).toBe(running);
+    const waiting = state === 'waiting';
+    const running = state === 'reading' || state === 'writing' || waiting;
+    expect(markup.includes('aria-label="Stop answer"')).toBe(
+      running && !waiting,
+    );
+    expect(markup.includes('aria-label="Cancel request"')).toBe(waiting);
     expect(markup.includes('aria-label="Send message"')).toBe(!running);
     expect(markup.includes('Try again')).toBe(!running && state !== 'cut_off');
   });

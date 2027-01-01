@@ -19,13 +19,13 @@ export const CHAT_LANGUAGES = ['en-GB', 'pt-BR'] as const;
 export type ChatLanguage = (typeof CHAT_LANGUAGES)[number];
 
 /**
- * `reading` until the first word, then `writing`. A `cut_off` answer reached
+ * `waiting` in the queue, then `reading` until the first word, then `writing`. A `cut_off` answer reached
  * the length limit. A problem can also leave a part of an answer.
  */
 export type TurnState =
-  'reading' | 'writing' | 'complete' | 'cut_off' | AiProblem;
+  'waiting' | 'reading' | 'writing' | 'complete' | 'cut_off' | AiProblem;
 
-const TURN_STATES = ['reading', 'writing', 'complete', 'cut_off'];
+const TURN_STATES = ['waiting', 'reading', 'writing', 'complete', 'cut_off'];
 
 /** One message of the CEO, and what the employee answered. */
 export interface ChatTurn {
@@ -43,14 +43,18 @@ export interface Conversation {
   ai: AiStatus;
 }
 
-/** One line of the streamed answer to a message. The last one is `end`. */
+/** A change in the conversation with one employee, sent as it happens. */
 export type ChatEvent =
-  | { type: 'start'; turn: ChatTurn; readFrom: number }
-  | { type: 'text'; text: string }
-  | { type: 'end'; turn: ChatTurn };
+  /** A new message, or one whose state has changed. */
+  | { type: 'turn'; turn: ChatTurn; readFrom: number }
+  /** More of the answer. `at` is the length of the answer before it. */
+  | { type: 'text'; turnId: number; at: number; text: string }
+  /** The conversation was deleted. */
+  | { type: 'cleared' };
 
+/** Not finished yet, so the employee takes no other message. */
 export const isAnswering = ({ state }: ChatTurn) =>
-  state === 'reading' || state === 'writing';
+  state === 'waiting' || state === 'reading' || state === 'writing';
 
 type Unknown = Record<string, unknown>;
 
@@ -80,16 +84,20 @@ export function isConversation(value: unknown): value is Conversation {
   );
 }
 
-/** Validates one untrusted line of a stream before it is used. */
+/** Validates one untrusted event before it is used. */
 export function isChatEvent(value: unknown): value is ChatEvent {
   if (!isObject(value)) return false;
   switch (value.type) {
-    case 'start':
+    case 'turn':
       return isTurn(value.turn) && typeof value.readFrom === 'number';
     case 'text':
-      return typeof value.text === 'string';
-    case 'end':
-      return isTurn(value.turn);
+      return (
+        typeof value.turnId === 'number' &&
+        typeof value.at === 'number' &&
+        typeof value.text === 'string'
+      );
+    case 'cleared':
+      return true;
     default:
       return false;
   }

@@ -7,10 +7,13 @@ import {
   hasTrustedOrigin,
   sessionToken,
 } from '../security/requests.ts';
-import type { AppOptions } from './app.ts';
+import type { Auth } from '../auth/auth.ts';
+import type { Live } from '../live/live.ts';
 
 /** Milliseconds between checks that the sessions are still valid. */
 const CHECK_INTERVAL = 30_000;
+/** Milliseconds without any open page. Long enough to reload one. */
+const ABANDONED_AFTER = 30_000;
 const POLICY_VIOLATION = 1008;
 const GOING_AWAY = 1001;
 
@@ -20,20 +23,36 @@ function refuse(socket: Duplex, status: number) {
   );
 }
 
-export interface EventsOptions extends AppOptions {
+export interface EventsOptions {
+  auth: Auth;
+  live: Pick<Live, 'snapshot' | 'subscribe'>;
+  /** Pages that may listen. */
+  trustedOrigins: readonly string[];
+  /** Nobody has had the office open for a while. */
+  onAbandoned: () => void;
   checkInterval?: number;
+  abandonedAfter?: number;
 }
 
 /**
- * Live events for the signed-in interface. Only the protected connection
- * exists: real events follow with the task queue.
+ * Live events for the signed-in interface: a snapshot first, and then every
+ * change. The connection only sends.
  */
 export function attachEvents(
   server: Server,
-  { auth, trustedOrigins, checkInterval = CHECK_INTERVAL }: EventsOptions,
+  {
+    auth,
+    live,
+    trustedOrigins,
+    onAbandoned,
+    checkInterval = CHECK_INTERVAL,
+    abandonedAfter = ABANDONED_AFTER,
+  }: EventsOptions,
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const connections = new Map<WebSocket, { id: string; token: string }>();
+
+  let abandoned: ReturnType<typeof setTimeout> | undefined;
 
   server.on('upgrade', (request, socket, head) => {
     socket.on('error', () => {
@@ -59,7 +78,14 @@ export function attachEvents(
     }
     sockets.handleUpgrade(request, socket, head, (connection) => {
       connections.set(connection, { id: session.id, token });
-      connection.on('close', () => connections.delete(connection));
+      clearTimeout(abandoned);
+      connection.on('close', () => {
+        connections.delete(connection);
+        if (connections.size > 0) return;
+        clearTimeout(abandoned);
+        abandoned = setTimeout(onAbandoned, abandonedAfter);
+        abandoned.unref();
+      });
       connection.on('error', () => {
         connection.terminate();
       });
@@ -67,7 +93,7 @@ export function attachEvents(
       connection.on('message', () => {
         connection.close(POLICY_VIOLATION, 'No messages expected');
       });
-      connection.send(JSON.stringify({ type: 'connected' }));
+      connection.send(JSON.stringify(live.snapshot()));
     });
   });
 
@@ -77,18 +103,30 @@ export function attachEvents(
     }
   });
 
-  // Sessions also end by time, or when the password is reset.
-  const timer = setInterval(() => {
+  /** Sessions also end by time, or when the password is reset. */
+  const closeEnded = () => {
     for (const [connection, { token }] of connections) {
       if (!auth.findSession(token)) {
         connection.close(POLICY_VIOLATION, 'Session ended');
       }
     }
-  }, checkInterval);
+  };
+  const timer = setInterval(closeEnded, checkInterval);
+
+  const unsubscribe = live.subscribe((event) => {
+    // Before anything is sent, because it can hold private text.
+    closeEnded();
+    const data = JSON.stringify(event);
+    for (const connection of connections.keys()) {
+      if (connection.readyState === connection.OPEN) connection.send(data);
+    }
+  });
 
   return {
     close() {
       clearInterval(timer);
+      clearTimeout(abandoned);
+      unsubscribe();
       for (const connection of connections.keys()) {
         connection.close(GOING_AWAY);
         // For a browser that doesn't answer.

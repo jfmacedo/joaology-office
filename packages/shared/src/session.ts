@@ -18,6 +18,7 @@ export type SessionState =
   | { status: 'signed_in'; csrfToken: string; expiresAt: number };
 
 export const API_ERRORS = [
+  'already_answering',
   'already_set_up',
   'csrf_failed',
   'forbidden_origin',

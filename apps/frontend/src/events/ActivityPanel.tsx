@@ -4,6 +4,8 @@ import { PANEL_LIMITS } from '../app/panelSize.ts';
 import { ResizeHandle } from '../app/ResizeHandle.tsx';
 import { usePanelOpen } from '../app/usePanelOpen.ts';
 import { usePreference } from '../config/usePreference.ts';
+import { QueueBar } from '../live/QueueBar.tsx';
+import { findPerson } from '../people/roster.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import {
   filterActivity,
@@ -11,7 +13,19 @@ import {
   type ActivityFilter,
 } from './activityFilters.ts';
 import { Count, EventTime, LevelIcon } from './EventParts.tsx';
+import type { ActivityEntry } from './eventStore.ts';
 import { useEvents } from './useEvents.ts';
+
+function EventText({ entry }: { entry: ActivityEntry }) {
+  const { t, locale } = useI18n();
+  if (entry.agentId === undefined) return t.events[entry.event];
+  const { agentId, event, problem } = entry;
+  const text = t.agentEvents[event](findPerson(agentId, locale)?.name ?? '');
+  if (!problem) return text;
+  const reason =
+    problem === 'unavailable' ? t.queue.unavailable : t.chat.problems[problem];
+  return `${text} ${reason}`;
+}
 
 /** Below the office. Shows only what really happened. */
 export function ActivityPanel() {
@@ -64,6 +78,7 @@ export function ActivityPanel() {
           <Icon name={open ? 'chevron-down' : 'chevron-up'} />
         </button>
       </div>
+      {open && <QueueBar />}
       {/* Can be scrolled by keyboard, so it can also have the focus. */}
       <div
         id="activity"
@@ -75,16 +90,21 @@ export function ActivityPanel() {
       >
         {shown.length > 0 && (
           <ol>
-            {shown.map(({ id, at, kind, level, event, count }) => (
-              <li key={id}>
-                <LevelIcon level={level} />
-                <span>
-                  {t.events[event]} <Count count={count} />
-                </span>
-                <span className="secondary kind">{t.activity.kinds[kind]}</span>
-                <EventTime at={at} />
-              </li>
-            ))}
+            {shown.map((entry) => {
+              const { id, at, kind, level, count } = entry;
+              return (
+                <li key={id}>
+                  <LevelIcon level={level} />
+                  <span>
+                    <EventText entry={entry} /> <Count count={count} />
+                  </span>
+                  <span className="secondary kind">
+                    {t.activity.kinds[kind]}
+                  </span>
+                  <EventTime at={at} />
+                </li>
+              );
+            })}
           </ol>
         )}
         {shown.length === 0 && (

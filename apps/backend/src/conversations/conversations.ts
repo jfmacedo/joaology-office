@@ -1,5 +1,5 @@
 import {
-  isAnswering,
+  isAiProblem,
   type ChatEvent,
   type ChatLanguage,
   type ChatTurn,
@@ -13,6 +13,7 @@ import {
 } from '../agents/instructions.ts';
 import type { Ai } from '../ai/ai.ts';
 import { AiError, type AiMessage } from '../ai/provider.ts';
+import type { Live } from '../live/live.ts';
 
 /** A plan or report of a page. Over a minute of writing on the target Mac. */
 const ANSWER_TOKENS = 768;
@@ -35,7 +36,7 @@ interface Kept {
   sent: Map<number, string>;
   /** English or Portuguese, as the CEO last wrote to this employee. */
   usual?: OwnLanguage;
-  /** Stops the answer that is being written. */
+  /** Stops the request that is waiting or being answered. */
   running?: AbortController;
 }
 
@@ -43,9 +44,13 @@ interface Kept {
  * The CEO's conversations, one for each employee. They are kept in memory
  * only, until the CEO signs out or the backend stops. Nothing is logged.
  */
-export function createConversations(ai: Pick<Ai, 'generate' | 'status'>) {
+export function createConversations(
+  ai: Pick<Ai, 'generate' | 'status'>,
+  live: Pick<Live, 'publish' | 'record'>,
+) {
   const conversations = new Map<string, Kept>();
-  let nextId = 1;
+  // Higher than before a restart, so that pages don't mix up messages.
+  let nextId = Date.now();
 
   function open(agentId: string): Kept {
     const found = conversations.get(agentId);
@@ -74,13 +79,71 @@ export function createConversations(ai: Pick<Ai, 'generate' | 'status'>) {
     ]);
   }
 
+  const send = (agentId: string, event: ChatEvent) => {
+    live.publish({ type: 'chat', agentId, event });
+  };
+
   const stop = (agentId: string) => {
     conversations.get(agentId)?.running?.abort();
   };
   const clear = (agentId: string) => {
     stop(agentId);
-    conversations.delete(agentId);
+    if (conversations.delete(agentId)) send(agentId, { type: 'cleared' });
   };
+
+  /** Asks the model. Never rejects: a problem becomes the state of the turn. */
+  async function answer(
+    { id: agentId }: Employee,
+    conversation: Kept,
+    turn: ChatTurn,
+    messages: readonly AiMessage[],
+    signal: AbortSignal,
+  ): Promise<void> {
+    /** A deleted conversation says nothing more. */
+    const report = (event: ChatEvent) => {
+      if (conversations.get(agentId) === conversation) send(agentId, event);
+    };
+    const change = (state: ChatTurn['state']) => {
+      turn.state = state;
+      const { readFrom } = conversation;
+      report({ type: 'turn', turn: { ...turn }, readFrom });
+    };
+    change('waiting');
+    try {
+      const { complete } = await ai.generate({
+        agentId,
+        messages,
+        maxTokens: ANSWER_TOKENS,
+        signal,
+        onQueued: () => {
+          live.record(agentId, 'request-queued');
+        },
+        onStart: () => {
+          live.record(agentId, 'request-started');
+          change('reading');
+        },
+        onText: (text) => {
+          const at = turn.answer.length;
+          turn.answer += text;
+          turn.state = 'writing';
+          report({ type: 'text', turnId: turn.id, at, text });
+        },
+      });
+      turn.state = complete ? 'complete' : 'cut_off';
+      if (!turn.answer.trim()) turn.state = 'failed';
+    } catch (error) {
+      turn.state = error instanceof AiError ? error.problem : 'failed';
+    }
+    delete conversation.running;
+    change(turn.state);
+    if (turn.state === 'complete' || turn.state === 'cut_off') {
+      live.record(agentId, 'request-answered');
+    } else if (turn.state === 'cancelled') {
+      live.record(agentId, 'request-cancelled');
+    } else if (isAiProblem(turn.state)) {
+      live.record(agentId, 'request-failed', turn.state);
+    }
+  }
 
   return {
     async view({ id }: Employee): Promise<Conversation> {
@@ -90,26 +153,24 @@ export function createConversations(ai: Pick<Ai, 'generate' | 'status'>) {
     },
 
     /**
-     * Asks the model and reports everything that happens. Never rejects: a
-     * problem becomes the state of the turn. The text is only shown. It
-     * never reaches the gateway or a tool. The language is the one of the
-     * interface, and only used while the CEO's own is not known.
+     * Takes a message and puts it in the queue. Everything that happens then
+     * is published, and `done` resolves at the end. Returns undefined if the
+     * employee still has an unfinished request, so none runs twice. The text
+     * is only shown. It never reaches the gateway or a tool. The language is
+     * the one of the interface, and only used while the CEO's own is not
+     * known.
      */
-    async ask(
+    ask(
       employee: Employee,
       question: string,
       language: ChatLanguage,
-      onEvent: (event: ChatEvent) => void,
-    ): Promise<void> {
+    ): { done: Promise<void> } | undefined {
       const conversation = open(employee.id);
+      if (conversation.running) return undefined;
       const { turns } = conversation;
       const last = turns.at(-1);
       // Trying again replaces the attempt that had no answer.
-      if (
-        last?.question === question &&
-        last.answer === '' &&
-        !isAnswering(last)
-      ) {
+      if (last?.question === question && last.answer === '') {
         turns.pop();
         conversation.sent.delete(last.id);
       }
@@ -117,7 +178,7 @@ export function createConversations(ai: Pick<Ai, 'generate' | 'status'>) {
         id: nextId++,
         question,
         answer: '',
-        state: 'reading',
+        state: 'waiting',
       };
       turns.push(turn);
       const forgotten = turns.length > MOST_TURNS ? turns.shift() : undefined;
@@ -134,37 +195,16 @@ export function createConversations(ai: Pick<Ai, 'generate' | 'status'>) {
         ...history(conversation, turn),
         { role: 'user', content },
       ];
-      onEvent({
-        type: 'start',
-        turn: { ...turn },
-        readFrom: conversation.readFrom,
-      });
-
       const controller = new AbortController();
-      // Another answer that is already running keeps its own.
-      conversation.running ??= controller;
-      try {
-        const { complete } = await ai.generate({
-          agentId: employee.id,
-          messages,
-          maxTokens: ANSWER_TOKENS,
-          signal: controller.signal,
-          onText: (text) => {
-            turn.answer += text;
-            turn.state = 'writing';
-            onEvent({ type: 'text', text });
-          },
-        });
-        turn.state = complete ? 'complete' : 'cut_off';
-        if (!turn.answer.trim()) turn.state = 'failed';
-      } catch (error) {
-        turn.state = error instanceof AiError ? error.problem : 'failed';
-      }
-      if (conversation.running === controller) delete conversation.running;
-      onEvent({ type: 'end', turn: { ...turn } });
+      conversation.running = controller;
+      const { signal } = controller;
+      return { done: answer(employee, conversation, turn, messages, signal) };
     },
 
     stop,
+    stopAll: () => {
+      for (const agentId of conversations.keys()) stop(agentId);
+    },
     /** Forgets everything said with this employee. */
     clear,
     clearAll() {
