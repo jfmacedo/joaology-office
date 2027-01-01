@@ -46,6 +46,10 @@ export interface AiModelInfo {
  * signal is aborted.
  */
 export interface AiProvider {
+  /** Its name for people, such as Ollama. */
+  service: string;
+  /** It runs on this computer, so prompts don't leave it. */
+  local: boolean;
   /** Its answers are invented. */
   simulated: boolean;
   check(model: string, signal: AbortSignal): Promise<AiModelInfo>;

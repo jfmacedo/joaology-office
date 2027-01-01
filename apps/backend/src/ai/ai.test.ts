@@ -131,7 +131,7 @@ describe('local model', () => {
         think: false,
         truncate: false,
         shift: false,
-        options: { num_ctx: 4096, num_predict: 1024 },
+        options: { num_ctx: 4096, num_predict: 1024, temperature: 0.3 },
       },
     ]);
   });
@@ -313,6 +313,8 @@ describe('problems', () => {
       status: 'problem',
       problem: 'unavailable',
       provider: 'local',
+      service: 'Ollama',
+      local: true,
       model: MODEL,
       simulated: false,
     });
@@ -373,6 +375,8 @@ describe('AI status in the API', () => {
     expect(await response.json()).toEqual({
       status: 'ready',
       provider: 'test',
+      service: 'Mock',
+      local: true,
       model: 'mock:1',
       version: 'mock',
       simulated: true,

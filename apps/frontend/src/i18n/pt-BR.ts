@@ -119,7 +119,6 @@ export const ptBR: Messages = {
       'Você controla este personagem: clique no chão ou use W, A, S, D ou as setas do teclado na visualização 3D.',
     responsibilities: 'Responsabilidades',
     aiActivity: 'Atividade de IA',
-    aiNotConnected: 'A IA ainda não está conectada.',
     availability: 'Disponibilidade',
     currentActivity: 'Atividade atual',
     currentTasks: 'Tarefas atuais',
@@ -134,8 +133,52 @@ export const ptBR: Messages = {
     performance: 'Desempenho',
   },
 
+  chat: {
+    views: 'Painel do funcionário',
+    profile: 'Perfil',
+    conversation: 'Conversa',
+    list: (name) => `Conversa com ${name}`,
+    empty: (name) => `Escreva para ${name} para começar uma conversa.`,
+    kept: 'As mensagens só ficam guardadas até você sair ou o backend parar.',
+    practice: 'Idiomas para praticar:',
+    practise: (language) => `Vamos praticar ${language}. Sou iniciante.`,
+    message: (name) => `Mensagem para ${name}`,
+    keys: 'Enter envia. Shift + Enter começa uma nova linha.',
+    send: 'Enviar mensagem',
+    stop: 'Parar resposta',
+    reading: (name) => `${name} está lendo sua mensagem…`,
+    writing: (name) => `${name} está escrevendo…`,
+    answered: (name) => `${name} respondeu.`,
+    otherAnswering: (name) =>
+      `${name} ainda está respondendo. Só um funcionário responde por vez.`,
+    stopOther: (name) => `Parar ${name}`,
+    readFrom: (name) => `${name} não vê mais as mensagens acima.`,
+    remove: 'Excluir conversa',
+    confirmRemove: 'Sim, excluir',
+    tryAgain: 'Tentar novamente',
+    local: 'neste computador',
+    remote: 'fora deste computador',
+    simulated: 'respostas de teste inventadas',
+    disclaimer:
+      'A IA pode errar, inclusive em fatos, números e idiomas. Confira o que for importante.',
+    unreachable: 'O backend não respondeu. Uma nova verificação será feita.',
+    cutOff: 'A resposta atingiu o limite de tamanho. Peça para continuar.',
+    unavailable: (service) =>
+      `${service} não responde. Verifique se está em execução.`,
+    problems: {
+      busy: 'Outra resposta ainda está sendo escrita. Tente depois.',
+      cancelled: 'Interrompida.',
+      cloud_model: 'Este modelo roda na nuvem, o que não é permitido.',
+      disabled: 'A IA está desligada no arquivo de configurações.',
+      failed: 'A resposta foi interrompida ou não pôde ser lida.',
+      model_missing: 'O modelo de IA escolhido não está instalado.',
+      timeout: 'A resposta demorou demais e foi interrompida.',
+      too_long: 'Isto é longo demais para o modelo. Encurte sua mensagem.',
+    },
+  },
+
   team: {
-    note: 'Somente perfis. Os recursos de IA e a disponibilidade em tempo real ainda não foram implementados.',
+    note: 'Apenas perfis. Para conversar com um funcionário, selecione-o na visualização do escritório. A disponibilidade em tempo real ainda não existe.',
     rooms: 'Salas',
     room: 'Sala',
     usedBy: 'Usada por',
@@ -277,7 +320,8 @@ export const ptBR: Messages = {
   activity: {
     filter: 'Filtrar atividade',
     list: 'Lista de atividades',
-    noAgents: 'Ainda não há atividade de agentes. A IA não está conectada.',
+    noAgents:
+      'Ainda não há atividade de agentes. As conversas ficam no painel do funcionário.',
     filters: {
       all: 'Tudo',
       tasks: 'Tarefas',

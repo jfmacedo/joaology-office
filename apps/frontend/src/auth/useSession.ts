@@ -87,6 +87,7 @@ export function useSession() {
 
   return {
     session,
+    refresh,
     signIn: (password: string) => apply(signIn(password)),
     setUp: (code: string, password: string) => apply(setUp(code, password)),
     signOut: () =>
@@ -96,7 +97,18 @@ export function useSession() {
   };
 }
 
-/** For the sign-out button. Returns an error if the backend didn't answer. */
-export const SignOutContext = createContext<
-  () => Promise<SignInError | undefined>
->(() => Promise.resolve(undefined));
+interface OpenSession {
+  /** Must be sent with every change. */
+  csrfToken: string;
+  /** Asks again whether the session is still valid. */
+  refresh: () => Promise<void>;
+  /** Returns an error if the backend didn't answer. */
+  signOut: () => Promise<SignInError | undefined>;
+}
+
+/** The session of the signed-in CEO, for everything inside the office. */
+export const SessionContext = createContext<OpenSession>({
+  csrfToken: '',
+  refresh: () => Promise.resolve(),
+  signOut: () => Promise.resolve(undefined),
+});

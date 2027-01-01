@@ -3,6 +3,8 @@ import { readLocalUrl } from './localUrl.ts';
 
 /** Room for the prompt and the answer. More needs more memory. */
 const CONTEXT_TOKENS = 4096;
+/** Low, because small models invent more when they vary more. */
+const TEMPERATURE = 0.3;
 /** Far more than any answer within the token limit. */
 const LONGEST_RESPONSE = 4_000_000;
 
@@ -83,6 +85,8 @@ export function createOllama(address: string): AiProvider {
   }
 
   return {
+    service: 'Ollama',
+    local: true,
     simulated: false,
 
     async check(model, signal) {
@@ -103,7 +107,11 @@ export function createOllama(address: string): AiProvider {
         // Too long is an error. Otherwise the start would be lost silently.
         truncate: false,
         shift: false,
-        options: { num_ctx: CONTEXT_TOKENS, num_predict: maxTokens },
+        options: {
+          num_ctx: CONTEXT_TOKENS,
+          num_predict: maxTokens,
+          temperature: TEMPERATURE,
+        },
       });
       if (response.status === 404) throw new AiError('model_missing');
       if (!response.ok) {

@@ -110,14 +110,18 @@ describe('profile', () => {
       for (const text of [displayName, role, department, ...responsibilities]) {
         expect(markup).toContain(escaped(text));
       }
-      const values = [...markup.matchAll(/<dd>(.*?)<\/dd>/g)].map(
+      const values = [...markup.matchAll(/<dd[^>]*>(.*?)<\/dd>/g)].map(
         ([, value = '']) => value.replaceAll(/<[^>]+>/g, ''),
       );
       expect(new Set(values)).toEqual(new Set(['—Not available yet']));
-      const buttons = markup.match(/<button/g);
-      expect(markup.match(/aria-disabled="true"/g)).toHaveLength(
-        buttons!.length,
-      );
+      // The two views and the conversation work. The rest is only planned.
+      const works = [...markup.matchAll(/<button(.*?)<\/button>/g)]
+        .map(([, button = '']) => button)
+        .filter((button) => !button.includes('aria-disabled="true"'))
+        .map((button) =>
+          button.replace(/^[^>]*>/, '').replaceAll(/<[^>]+>/g, ''),
+        );
+      expect(works).toEqual(['Profile', 'Conversation', 'Start conversation']);
     },
   );
 

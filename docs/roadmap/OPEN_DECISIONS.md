@@ -70,7 +70,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Options:** test other free models of similar size, accept the limits and label Charlotte's answers as possibly wrong, or reduce the languages offered.
 - **Recommendation:** use `qwen3:4b-instruct` provisionally, and compare one or two other models on a larger language test in P11 B, after approval of the downloads. Keep a visible accuracy warning whichever model is chosen.
 - **Outcome so far:** P11 B uses `qwen3:4b-instruct`, already installed, as the provisional model for everyone. The download of another model for comparison has not been approved. The candidate is `granite4.2:3b` (2.24 GB, Apache 2.0), whose published languages include Portuguese, Czech, French and Spanish.
-- **Still needed:** the accuracy warning in the chat (P12), and a decision about the comparison before Charlotte is used for real lessons.
+- **P12 A:** every conversation shows an accuracy warning. In repeated real tests Charlotte recognised correct sentences and fixed simple English ones, but gave wrong corrections or explanations in French, Spanish and Czech. Better instructions did not solve this. Other employees sometimes gave wrong details, such as places in a travel plan.
+- **Still needed:** a decision about the comparison before Charlotte is used for real lessons.
 
 ## OD-09: Approved floor plan and team of seven
 

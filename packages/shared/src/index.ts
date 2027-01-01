@@ -1,4 +1,22 @@
-export { AI_STATUS_PATH, type AiProblem, type AiStatus } from './ai.ts';
+export {
+  AI_STATUS_PATH,
+  isAiStatus,
+  type AiProblem,
+  type AiStatus,
+} from './ai.ts';
+export {
+  CHAT_LANGUAGES,
+  CHAT_PATH,
+  isAnswering,
+  isChatEvent,
+  isConversation,
+  LONGEST_QUESTION,
+  type ChatEvent,
+  type ChatLanguage,
+  type ChatTurn,
+  type Conversation,
+  type TurnState,
+} from './chat.ts';
 export {
   HEALTH_PATH,
   isHealthResponse,
