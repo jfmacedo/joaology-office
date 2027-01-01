@@ -5,7 +5,12 @@ import { createAuth } from './auth/auth.ts';
 import { HOST, PORT, TRUSTED_ORIGINS } from './config.ts';
 import { createOfficeServer } from './server.ts';
 import { openDatabase } from './storage/database.ts';
-import { aiSettingsFile, openDatabaseFolder } from './storage/dataDirectory.ts';
+import {
+  aiSettingsFile,
+  openDatabaseFolder,
+  pauseFile,
+} from './storage/dataDirectory.ts';
+import { createPauseFile } from './supervision/pauseFile.ts';
 
 /** A mistake in the file switches the AI off, and never the office. */
 function openAi() {
@@ -31,6 +36,7 @@ function start(database: DatabaseSync) {
   const office = createOfficeServer({
     auth,
     ai: openAi(),
+    pauseStore: createPauseFile(pauseFile()),
     trustedOrigins: TRUSTED_ORIGINS,
   });
   const { server } = office;

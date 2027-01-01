@@ -249,6 +249,31 @@ describe('problems', () => {
     });
   });
 
+  it('stops the model for the emergency pause, and asks it nothing more', async () => {
+    let closed = false;
+    const { url, bodies } = await startOllama((response) => {
+      response.once('close', () => (closed = true));
+      response.write(part('One'));
+    });
+    const ai = createAi(settingsFor(url));
+    const running = ai.generate({
+      ...JOB,
+      onText: () => {
+        ai.pause();
+      },
+    });
+    const waiting = ai.generate({ ...JOB, agentId: 'agent-02' });
+    expect(await Promise.all([running, waiting].map(problemOf))).toEqual([
+      'paused',
+      'paused',
+    ]);
+    await vi.waitFor(() => {
+      expect(closed).toBe(true);
+    });
+    expect(await problemOf(ai.generate(JOB))).toBe('paused');
+    expect(bodies).toHaveLength(1);
+  });
+
   it.each(['cancelled', 'timeout'])(
     'still stops after the memory was cleaned up: %s',
     async (reason) => {

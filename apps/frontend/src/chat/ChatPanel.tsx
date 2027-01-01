@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Icon } from '../app/Icon.tsx';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
-import { useQueue, workOf } from '../live/liveStore.ts';
+import { useControl, useQueue, workOf } from '../live/liveStore.ts';
 import { Dots, workText } from '../live/WorkStatus.tsx';
 import { Portrait } from '../people/Portrait.tsx';
 import type { Person } from '../people/roster.ts';
@@ -83,7 +83,10 @@ function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
         </p>
       )}
       {isAiProblem(state) && (
-        <p className="chat-note" data-problem={state !== 'cancelled'}>
+        <p
+          className="chat-note"
+          data-problem={state !== 'cancelled' && state !== 'paused'}
+        >
           {problemText(t, state, ai)}
           {onRetry && (
             <button type="button" onClick={onRetry}>
@@ -165,7 +168,8 @@ export function ChatPanel({
     (turn) => turn.id >= (conversation?.readFrom ?? 0),
   );
   const answering = last !== undefined && isAnswering(last);
-  const free = conversation !== undefined && !asking && !answering;
+  const paused = useControl()?.paused === true;
+  const free = conversation !== undefined && !asking && !answering && !paused;
   const waiting =
     work?.state === 'waiting'
       ? workText(t, work, format.number)
@@ -290,12 +294,14 @@ export function ChatPanel({
         {last?.state === 'complete' && t.chat.answered(name)}
       </p>
       <div role="alert" className="problem">
-        {failure
-          ? t.chat.unreachable
-          : conversation?.ai.status === 'problem' &&
-            // Otherwise the last answer already says it.
-            (!last || last.state === 'complete') &&
-            problemText(t, conversation.ai.problem, conversation.ai)}
+        {paused || failure === 'paused'
+          ? t.supervision.chatPaused
+          : failure
+            ? t.chat.unreachable
+            : conversation?.ai.status === 'problem' &&
+              // Otherwise the last answer already says it.
+              (!last || last.state === 'complete') &&
+              problemText(t, conversation.ai.problem, conversation.ai)}
       </div>
       <form
         className="chat-form"

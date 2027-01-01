@@ -1,29 +1,49 @@
 import type {
+  Activity,
   AgentActivity,
   AgentEvent,
   AiProblem,
+  ApprovalActivity,
+  ControlActivity,
   LiveEvent,
-  Queue,
 } from '@office/shared';
 import { randomUUID } from 'node:crypto';
 
 /** The interface shows no more than this either. */
 const MOST_ACTIVITY = 200;
 
+/** Without the ID and the time, which are added here. */
+type New<One> = Omit<One, 'id' | 'at'>;
+
+/** What a page has to know at once when it opens. */
+type LiveState = Omit<
+  Extract<LiveEvent, { type: 'snapshot' }>,
+  'type' | 'activity'
+>;
+
 /**
  * Passes on what happens to every open page. Keeps the latest activity in
- * memory for pages that open later: who and when, but never what was said.
+ * memory for pages that open later: who and when, but never what was said or asked for.
  */
-export function createLive(queue: () => Queue) {
-  let activity: AgentActivity[] = [];
+export function createLive(state: () => LiveState) {
+  let activity: Activity[] = [];
   const listeners = new Set<(event: LiveEvent) => void>();
 
   const publish = (event: LiveEvent) => {
     for (const listener of listeners) listener(event);
   };
 
+  const add = (
+    happened: New<AgentActivity> | New<ApprovalActivity> | New<ControlActivity>,
+  ) => {
+    const added: Activity = { id: randomUUID(), at: Date.now(), ...happened };
+    activity = [...activity, added].slice(-MOST_ACTIVITY);
+    publish({ type: 'activity', activity: added });
+  };
+
   return {
     publish,
+    add,
 
     subscribe(listener: (event: LiveEvent) => void) {
       listeners.add(listener);
@@ -32,18 +52,10 @@ export function createLive(queue: () => Queue) {
       };
     },
 
-    snapshot: (): LiveEvent => ({ type: 'snapshot', queue: queue(), activity }),
+    snapshot: (): LiveEvent => ({ type: 'snapshot', ...state(), activity }),
 
     record(agentId: string, event: AgentEvent, problem?: AiProblem) {
-      const added: AgentActivity = {
-        id: randomUUID(),
-        at: Date.now(),
-        agentId,
-        event,
-        ...(problem && { problem }),
-      };
-      activity = [...activity, added].slice(-MOST_ACTIVITY);
-      publish({ type: 'activity', activity: added });
+      add({ agentId, event, ...(problem && { problem }) });
     },
   };
 }

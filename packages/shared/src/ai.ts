@@ -10,6 +10,8 @@ export const AI_PROBLEMS = [
   'disabled',
   'failed',
   'model_missing',
+  /** Stopped or refused by the emergency pause. */
+  'paused',
   'queue_full',
   'timeout',
   'too_long',

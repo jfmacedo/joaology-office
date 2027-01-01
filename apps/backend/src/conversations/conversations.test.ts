@@ -35,6 +35,8 @@ function createFakeAi(answer: (job: AiJob) => Promise<string | undefined>) {
     jobs,
     queue: queue.entries,
     onQueueChange: queue.onChange,
+    pause: queue.pause,
+    resume: queue.resume,
     status: () => Promise.resolve({ status: 'disabled' as const }),
     generate: (job: AiJob) =>
       queue.run({ ...job, lane }, async (onWriting) => {
@@ -64,7 +66,11 @@ function setUp(
     Promise.resolve('Yes'),
 ) {
   const ai = createFakeAi(answer);
-  const live = createLive(ai.queue);
+  const live = createLive(() => ({
+    control: { paused: false },
+    queue: ai.queue(),
+    approvals: [],
+  }));
   const events: LiveEvent[] = [];
   live.subscribe((event) => events.push(event));
   const conversations = createConversations(ai, live);
@@ -354,7 +360,13 @@ describe('conversations in the API', () => {
       });
     });
     expect(events.every(isLiveEvent)).toBe(true);
-    expect(events[0]).toEqual({ type: 'snapshot', queue: [], activity: [] });
+    expect(events[0]).toEqual({
+      type: 'snapshot',
+      control: { paused: false },
+      queue: [],
+      approvals: [],
+      activity: [],
+    });
     const conversation = await view();
     expect(isConversation(conversation)).toBe(true);
     expect(conversation).toMatchObject({

@@ -1,12 +1,12 @@
 import { INITIAL_TEAM } from '@office/shared';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
-import { useQueue } from '../live/liveStore.ts';
+import { useApprovals, useControl, useQueue } from '../live/liveStore.ts';
 import { Icon, type IconName } from './Icon.tsx';
 
 const EMPLOYEES = INITIAL_TEAM.employees.filter(({ active }) => active).length;
 
-/** Only `working` is measured. The others may not show a value yet. */
+/** Those without a value below may not show one yet. */
 const ITEMS = [
   ['chip', 'activeAgents'],
   ['activity', 'working'],
@@ -26,6 +26,28 @@ export function Indicators() {
   const teamSize = t.indicators.teamSize(format.number(EMPLOYEES));
   const queue = useQueue();
   const working = queue?.filter(({ state }) => state !== 'waiting').length;
+  const approvals = useApprovals()?.length;
+  const control = useControl();
+  const paused = control?.paused;
+  const measured: Partial<
+    Record<keyof Messages['indicators'], { value: string; help: string }>
+  > = {
+    ...(working !== undefined && {
+      working: { value: format.number(working), help: t.queue.workingHelp },
+    }),
+    ...(approvals !== undefined && {
+      approvals: {
+        value: format.number(approvals),
+        help: t.supervision.approvals,
+      },
+    }),
+    ...(paused !== undefined && {
+      system: {
+        value: paused ? t.supervision.paused : t.supervision.running,
+        help: paused ? t.supervision.pausedHelp : t.supervision.runningHelp,
+      },
+    }),
+  };
   return (
     <dl className="indicators" aria-label={t.indicators.label}>
       <div title={teamSize}>
@@ -39,13 +61,13 @@ export function Indicators() {
         </dd>
       </div>
       {ITEMS.map(([icon, id]) => {
-        const value = id === 'working' ? working : undefined;
-        const known = value !== undefined;
+        const known = measured[id];
         return (
           <div
             key={id}
             data-unavailable={known ? undefined : true}
-            title={known ? t.queue.workingHelp : t.notAvailable}
+            data-paused={id === 'system' && paused ? true : undefined}
+            title={known?.help ?? t.notAvailable}
           >
             <dt>
               <Icon name={icon} />
@@ -53,7 +75,7 @@ export function Indicators() {
             </dt>
             <dd>
               {known ? (
-                format.number(value)
+                known.value
               ) : (
                 <>
                   <span aria-hidden="true">—</span>

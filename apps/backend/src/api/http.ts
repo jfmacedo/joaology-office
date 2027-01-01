@@ -12,6 +12,8 @@ const STATUS: Record<ApiErrorCode, number> = {
   invalid_setup_code: 401,
   not_authenticated: 401,
   not_found: 404,
+  office_paused: 423,
+  outdated: 409,
   setup_required: 409,
   too_many_attempts: 429,
   weak_password: 400,

@@ -25,6 +25,8 @@ interface Item {
   lane: Lane;
   state: QueueState;
   start: () => void;
+  /** Ends it whether it waits or runs, and says why. */
+  stopping: AbortController;
 }
 
 /**
@@ -33,6 +35,7 @@ interface Item {
  */
 export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
   let items: readonly Item[] = [];
+  let paused = false;
   const listeners = new Set<(queue: Queue) => void>();
 
   const isWaiting = ({ state }: Item) => state === 'waiting';
@@ -81,13 +84,28 @@ export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
     },
 
     /**
+     * Stops everything at once and refuses anything new. A running request
+     * keeps its place until its work has really ended.
+     */
+    pause: () => {
+      paused = true;
+      for (const { stopping } of items) stopping.abort(new AiError('paused'));
+    },
+    /** Takes requests again. Nothing that was stopped comes back. */
+    resume: () => {
+      paused = false;
+    },
+
+    /**
      * Does the work when it is its turn. Its place becomes free however the
-     * work ends. Rejects with an AiError if it never starts.
+     * work ends. Rejects with an AiError if it never starts. The work must
+     * end when its signal says so.
      */
     async run<T>(
       { agentId, lane, signal, onQueued, onStart }: Ticket,
-      work: (onWriting: () => void) => Promise<T>,
+      work: (onWriting: () => void, signal: AbortSignal) => Promise<T>,
     ): Promise<T> {
+      if (paused) throw new AiError('paused');
       if (signal?.aborted) throw new AiError('cancelled');
       if (items.some((one) => one.agentId === agentId)) {
         throw new AiError('busy');
@@ -95,20 +113,31 @@ export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
       if (items.filter(isWaiting).length >= mostWaiting) {
         throw new AiError('queue_full');
       }
-      const item: Item = { agentId, lane, state: 'waiting', start: () => {} };
+      const stopping = new AbortController();
+      const cancel = () => {
+        stopping.abort(new AiError('cancelled'));
+      };
+      signal?.addEventListener('abort', cancel, { once: true });
+      const item: Item = {
+        agentId,
+        lane,
+        state: 'waiting',
+        start: () => {},
+        stopping,
+      };
       try {
         await new Promise<void>((resolve, reject) => {
-          const cancel = () => {
+          const giveUp = () => {
             // At once, so that it can't be started any more.
             leave(item);
-            reject(new AiError('cancelled'));
+            reject(stopping.signal.reason as AiError);
           };
           item.start = () => {
-            signal?.removeEventListener('abort', cancel);
+            stopping.signal.removeEventListener('abort', giveUp);
             onStart?.();
             resolve();
           };
-          signal?.addEventListener('abort', cancel, { once: true });
+          stopping.signal.addEventListener('abort', giveUp, { once: true });
           items = [...items, item];
           advance();
           if (isWaiting(item)) {
@@ -120,8 +149,9 @@ export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
           if (item.state === 'writing') return;
           item.state = 'writing';
           publish();
-        });
+        }, stopping.signal);
       } finally {
+        signal?.removeEventListener('abort', cancel);
         leave(item);
       }
     },

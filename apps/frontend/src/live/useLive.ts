@@ -13,30 +13,40 @@ export function useLive() {
       onEvent: (event) => {
         switch (event.type) {
           case 'snapshot':
-            liveStore.setQueue(event.queue);
-            eventStore.addAgentActivity(event.activity);
+            liveStore.set({
+              control: event.control,
+              queue: event.queue,
+              approvals: event.approvals,
+            });
+            eventStore.addActivity(event.activity);
             // Changes may have been missed.
             chatStore.reload();
             break;
           case 'queue':
-            liveStore.setQueue(event.queue);
+            liveStore.set({ queue: event.queue });
+            break;
+          case 'control':
+            liveStore.set({ control: event.control });
+            break;
+          case 'approvals':
+            liveStore.set({ approvals: event.approvals });
             break;
           case 'activity':
-            eventStore.addAgentActivity([event.activity]);
+            eventStore.addActivity([event.activity]);
             break;
           case 'chat':
             chatStore.apply(event.agentId, event.event);
         }
       },
       onLost: () => {
-        liveStore.setQueue(undefined);
+        liveStore.reset();
         // It also closes when the session has ended.
         void refresh();
       },
     });
     return () => {
       stop();
-      liveStore.setQueue(undefined);
+      liveStore.reset();
     };
   }, [refresh]);
 }

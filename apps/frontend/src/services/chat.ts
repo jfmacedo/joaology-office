@@ -7,11 +7,13 @@ import {
 } from '@office/shared';
 
 /** The backend didn't do it: there is no session, or no usable answer. */
-export type ChatFailure = 'signed_out' | 'unreachable' | 'already_answering';
+export type ChatFailure =
+  'signed_out' | 'unreachable' | 'already_answering' | 'paused';
 
 function failureOf({ status }: Response): ChatFailure {
   // Another page was faster.
   if (status === 409) return 'already_answering';
+  if (status === 423) return 'paused';
   // 403 means that the page belongs to an older session.
   return status === 401 || status === 403 ? 'signed_out' : 'unreachable';
 }

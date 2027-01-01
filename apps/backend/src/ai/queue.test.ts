@@ -81,6 +81,35 @@ describe('queue', () => {
     expect(await run('d', LANE, AbortSignal.abort())).toBe('cancelled');
   });
 
+  it('stops everything for the emergency pause, and starts nothing', async () => {
+    const queue = createQueue();
+    const started: string[] = [];
+    const run = (agentId: string) =>
+      queue
+        .run({ agentId, lane: LANE }, (_onWriting, signal) => {
+          started.push(agentId);
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              reject(signal.reason as Error);
+            });
+          });
+        })
+        .catch((error: unknown) => (error as AiError).problem);
+    const all = [run('a'), run('b')];
+    await settle();
+    queue.pause();
+    expect(await run('c')).toBe('paused');
+    expect(await Promise.all(all)).toEqual(['paused', 'paused']);
+    await settle();
+    expect(queue.entries()).toEqual([]);
+    queue.resume();
+    await settle();
+    expect(started).toEqual(['a']);
+    void run('c');
+    await settle();
+    expect(started).toEqual(['a', 'c']);
+  });
+
   it('is free again after an error', async () => {
     const { queue, run, started } = setUp();
     const broken = queue.run({ agentId: 'a', lane: LANE }, () =>

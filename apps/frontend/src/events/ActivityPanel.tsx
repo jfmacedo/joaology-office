@@ -19,8 +19,17 @@ import { useEvents } from './useEvents.ts';
 function EventText({ entry }: { entry: ActivityEntry }) {
   const { t, locale } = useI18n();
   if (entry.agentId === undefined) return t.events[entry.event];
-  const { agentId, event, problem } = entry;
+  const { agentId, event } = entry;
   const text = t.agentEvents[event](findPerson(agentId, locale)?.name ?? '');
+  if ('test' in entry) {
+    if (!entry.test) return text;
+    return (
+      <>
+        <span className="demo-tag">{t.supervision.test}</span> {text}
+      </>
+    );
+  }
+  const { problem } = entry;
   if (!problem) return text;
   const reason =
     problem === 'unavailable' ? t.queue.unavailable : t.chat.problems[problem];

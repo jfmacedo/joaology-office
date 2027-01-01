@@ -1,4 +1,9 @@
-import type { AgentActivity, AgentEvent, AiProblem } from '@office/shared';
+import type {
+  Activity,
+  AgentEvent,
+  AiProblem,
+  ApprovalEvent,
+} from '@office/shared';
 import type { Messages } from '../i18n/en-GB.ts';
 import type { BackendState } from '../services/health.ts';
 
@@ -11,12 +16,19 @@ export type Level = 'info' | 'success' | 'warning' | 'error';
 /** What happened. The words are in the translations. */
 export type EventId = keyof Messages['events'];
 
-const LEVELS: Record<AgentEvent, Level> = {
+const LEVELS: Record<Activity['event'], Level> = {
   'request-queued': 'info',
   'request-started': 'info',
   'request-answered': 'success',
   'request-cancelled': 'warning',
   'request-failed': 'error',
+  'approval-requested': 'warning',
+  'approval-approved': 'success',
+  'approval-denied': 'info',
+  'approval-expired': 'info',
+  'approval-cancelled': 'info',
+  'office-paused': 'warning',
+  'office-resumed': 'success',
 };
 
 interface Entry {
@@ -33,7 +45,9 @@ interface Entry {
 export type ActivityEntry =
   | (Entry & { event: EventId; agentId?: undefined })
   /** What an employee did, and why it failed. */
-  | (Entry & { event: AgentEvent; agentId: string; problem?: AiProblem });
+  | (Entry & { event: AgentEvent; agentId: string; problem?: AiProblem })
+  /** What an employee asked for, and what the CEO decided. */
+  | (Entry & { event: ApprovalEvent; agentId: string; test: boolean });
 
 export interface Notice {
   id: number;
@@ -63,6 +77,28 @@ const EXAMPLES: readonly Pick<Notice, 'key' | 'level' | 'event'>[] = [
   { key: 'demo-completed', level: 'success', event: 'demo-completed' },
   { key: 'demo-failed', level: 'error', event: 'demo-failed' },
 ];
+
+/** For the feed. The backend's own ID is no longer needed. */
+function entryOf(reported: Activity, id: number): ActivityEntry {
+  const { at } = reported;
+  const base = { id, at, level: LEVELS[reported.event], count: 1 };
+  if (!('agentId' in reported)) {
+    return { ...base, kind: 'system', event: reported.event };
+  }
+  const { agentId } = reported;
+  if ('test' in reported) {
+    const { event, test } = reported;
+    return { ...base, kind: 'approval', event, agentId, test };
+  }
+  const { event, problem } = reported;
+  return {
+    ...base,
+    kind: 'conversation',
+    event,
+    agentId,
+    ...(problem && { problem }),
+  };
+}
 
 /** Keeps events only while the page is open. */
 export function createEventStore(now: () => number = Date.now) {
@@ -132,19 +168,10 @@ export function createEventStore(now: () => number = Date.now) {
     record,
     notify,
     /** Each one is added once, however often it is reported. */
-    addAgentActivity: (reported: readonly AgentActivity[]) => {
+    addActivity: (reported: readonly Activity[]) => {
       const added = reported.filter(({ id }) => !known.has(id));
       if (added.length === 0) return;
-      const entries = added.map(({ at, agentId, event, problem }) => ({
-        id: nextId++,
-        at,
-        kind: 'conversation' as const,
-        level: LEVELS[event],
-        event,
-        agentId,
-        ...(problem && { problem }),
-        count: 1,
-      }));
+      const entries = added.map((one) => entryOf(one, nextId++));
       // Not all remembered ones can be needed again.
       known = new Set([...known, ...added.map(({ id }) => id)].slice(-1_000));
       const activity = [...entries.toReversed(), ...state.activity]

@@ -29,6 +29,7 @@ import {
 } from '../security/requests.ts';
 import { createChatRoutes } from './conversations.ts';
 import { fail, readTexts } from './http.ts';
+import { createSupervisionRoutes, type Supervision } from './supervision.ts';
 
 const COOKIE = { httpOnly: true, sameSite: 'strict', path: '/api' } as const;
 const READING = ['GET', 'HEAD'];
@@ -67,7 +68,7 @@ const handleError: ErrorRequestHandler = (
   fail(response, { error: 'internal_error' });
 };
 
-export interface AppOptions {
+export interface AppOptions extends Supervision {
   auth: Auth;
   ai: Pick<Ai, 'status'>;
   conversations: Conversations;
@@ -80,6 +81,8 @@ export function createApp({
   auth,
   ai,
   conversations,
+  control,
+  approvals,
   trustedOrigins,
 }: AppOptions): Express {
   const app = express();
@@ -184,7 +187,11 @@ export function createApp({
     response.status(204).end();
   });
 
-  app.use(CHAT_PATH, createChatRoutes(conversations));
+  app.use(createSupervisionRoutes({ control, approvals }));
+  app.use(
+    CHAT_PATH,
+    createChatRoutes(conversations, () => control.state().paused),
+  );
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

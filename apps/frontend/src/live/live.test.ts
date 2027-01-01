@@ -41,7 +41,13 @@ describe('live connection', () => {
       this.onmessage?.({ data: JSON.stringify(value) });
     }
   }
-  const snapshot: LiveEvent = { type: 'snapshot', queue: QUEUE, activity: [] };
+  const snapshot: LiveEvent = {
+    type: 'snapshot',
+    control: { paused: false },
+    queue: QUEUE,
+    approvals: [],
+    activity: [],
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -88,6 +94,12 @@ describe('live connection', () => {
 
   it.each([
     { type: 'run', tool: 'shell' },
+    { type: 'control', control: { paused: true } },
+    { type: 'approvals', approvals: [{ id: 'one' }] },
+    {
+      type: 'activity',
+      activity: { id: 'a', at: 1, agentId: 'x', event: 'approval-denied' },
+    },
     { type: 'queue', queue: [{ agentId: 'agent-01', state: 'x' }] },
     { type: 'activity', activity: { event: 'request-started' } },
     { type: 'chat', agentId: 'agent-01', event: { type: 'text' } },
@@ -124,7 +136,7 @@ describe('live connection', () => {
 
 describe('the queue in the interface', () => {
   afterEach(() => {
-    liveStore.setQueue(undefined);
+    liveStore.reset();
   });
   const render = (element: ReactNode, locale: Locale = 'en-GB') =>
     renderToStaticMarkup(
@@ -143,7 +155,7 @@ describe('the queue in the interface', () => {
 
   it('shows everyone in order, each with a way to cancel', () => {
     expect(render(createElement(QueueBar))).toBe('');
-    liveStore.setQueue(QUEUE);
+    liveStore.set({ queue: QUEUE });
     const markup = render(createElement(QueueBar));
     const at = ['Sophie', 'Will', 'Julia'].map((name) =>
       markup.indexOf(`aria-label="Cancel the request to ${name}"`),
@@ -155,7 +167,7 @@ describe('the queue in the interface', () => {
     expect(render(createElement(QueueBar), 'pt-BR')).toContain(
       'número 2 na fila',
     );
-    liveStore.setQueue(QUEUE.slice(0, 1));
+    liveStore.set({ queue: QUEUE.slice(0, 1) });
     expect(render(createElement(QueueBar))).not.toContain('Cancel all');
   });
 
@@ -170,7 +182,7 @@ describe('the queue in the interface', () => {
     // Not known without a connection.
     expect(render(directory)).not.toContain('work-status');
     expect(render(profile('agent-01'))).not.toContain('No request now');
-    liveStore.setQueue(QUEUE);
+    liveStore.set({ queue: QUEUE });
     expect(render(directory).match(/class="work-status"/g)).toHaveLength(3);
     expect(render(profile('agent-01'))).toContain('Writing…');
     expect(render(profile('agent-02'))).toContain('number 1 in line');
@@ -182,7 +194,7 @@ describe('the queue in the interface', () => {
 
   it('puts employees and reasons into the activity feed', () => {
     const base = { at: 1, agentId: 'agent-02' } as const;
-    eventStore.addAgentActivity([
+    eventStore.addActivity([
       { ...base, id: 'x', event: 'request-answered' },
       { ...base, id: 'y', event: 'request-failed', problem: 'timeout' },
       { ...base, id: 'z', event: 'request-failed', problem: 'unavailable' },

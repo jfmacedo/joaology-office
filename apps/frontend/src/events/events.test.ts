@@ -115,9 +115,9 @@ describe('activity of employees', () => {
   it('adds each one once, newest first', () => {
     const store = newStore();
     store.reportBackend('connected');
-    store.addAgentActivity([activity('a', 10), activity('b', 20)]);
+    store.addActivity([activity('a', 10), activity('b', 20)]);
     // The snapshot after a lost connection.
-    store.addAgentActivity([
+    store.addActivity([
       activity('a', 10),
       activity('b', 20),
       activity('c', 30, { event: 'request-failed', problem: 'timeout' }),
@@ -135,7 +135,7 @@ describe('activity of employees', () => {
 
   it('is limited like everything else', () => {
     const store = newStore();
-    store.addAgentActivity(
+    store.addActivity(
       Array.from({ length: 300 }, (_, at) => activity(String(at), at)),
     );
     const { activity: entries } = store.getState();

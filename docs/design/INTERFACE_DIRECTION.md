@@ -20,7 +20,7 @@ It decides the arrangement, colours and general look of the interface. It does n
 | Area | Content |
 |---|---|
 | Far left | Collapsible navigation: icons with labels, or icons with tooltips |
-| Top | Brand, page title, search, backend status, notifications, settings, CEO portrait |
+| Top | Brand, page title, search, backend status, emergency pause, notifications, settings, CEO portrait |
 | Below the top bar | Compact row of indicators |
 | Left panel | Employee directory with search and department groups |
 | Centre | 3D office with a floating toolbar |
@@ -90,7 +90,8 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Sign-in page, sign-out in Settings | P11 A (S04-01), built |
 | Conversations and the model in use, in the profile panel | P12 A (S04-05, S04-06), built |
 | Queue for several requests: marks in the directory, a line above the activity feed, current activity in the profile, number of employees working | P12 B (S04-07), built |
-| Basic approvals, emergency pause, availability, and real states in the 3D office | P13 |
+| Emergency pause in the top bar, approvals in the notifications, their indicators | P13 A (S04-08), built |
+| Availability, and real states in the 3D office | P13 B (S04-09) |
 | Real tasks, task history, Files | P14 |
 | Meetings | P17 |
 | Build Mode | P21 |

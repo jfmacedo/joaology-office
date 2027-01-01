@@ -36,7 +36,9 @@ async function connected() {
   const [data] = (await once(socket, 'message')) as [Buffer];
   expect(JSON.parse(data.toString())).toEqual({
     type: 'snapshot',
+    control: { paused: false },
     queue: [],
+    approvals: [],
     activity: [],
   });
   return socket;

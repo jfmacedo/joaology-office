@@ -8,6 +8,7 @@ import { readSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
 import { HOST } from './config.ts';
 import { createOfficeServer, type OfficeOptions } from './server.ts';
+import { createPauseMemory } from './supervision/pauseFile.ts';
 import { openDatabase } from './storage/database.ts';
 
 export const ORIGIN = 'http://127.0.0.1:5173';
@@ -24,8 +25,9 @@ export async function startTestOffice({
   checkInterval = 20,
   ai = createAi(MOCK_SETTINGS),
   abandonedAfter = 50,
+  pauseStore = createPauseMemory(),
 }: Partial<
-  Pick<OfficeOptions, 'checkInterval' | 'ai' | 'abandonedAfter'>
+  Pick<OfficeOptions, 'checkInterval' | 'ai' | 'abandonedAfter' | 'pauseStore'>
 > = {}) {
   const database = openDatabase();
   const clock = { now: Date.UTC(2030, 0, 1) };
@@ -41,6 +43,7 @@ export async function startTestOffice({
     trustedOrigins: [ORIGIN],
     checkInterval,
     abandonedAfter,
+    pauseStore,
   });
   office.server.listen(0, HOST);
   await once(office.server, 'listening');

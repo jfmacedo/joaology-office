@@ -1,10 +1,26 @@
-import type { Queue, QueueState } from '@office/shared';
+import type {
+  ApprovalRequest,
+  Control,
+  Queue,
+  QueueState,
+} from '@office/shared';
 import { useSyncExternalStore } from 'react';
 
-/** The queue as the backend reports it, or undefined while it is not known. */
+/** What the backend reports. Something is missing while it is not known. */
+interface LiveState {
+  control?: Control | undefined;
+  queue?: Queue | undefined;
+  /** Requests that wait for the CEO. */
+  approvals?: readonly ApprovalRequest[] | undefined;
+}
+
 export function createLiveStore() {
-  let queue: Queue | undefined;
+  let state: LiveState = {};
   const listeners = new Set<() => void>();
+  const update = (next: LiveState) => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
   return {
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -12,23 +28,27 @@ export function createLiveStore() {
         listeners.delete(listener);
       };
     },
-    getQueue: () => queue,
-    setQueue: (next: Queue | undefined) => {
-      queue = next;
-      for (const listener of listeners) listener();
+    getState: () => state,
+    set: (change: LiveState) => {
+      update({ ...state, ...change });
+    },
+    /** The connection is lost, so nothing is known any more. */
+    reset: () => {
+      update({});
     },
   };
 }
 
 export const liveStore = createLiveStore();
 
-export function useQueue(): Queue | undefined {
-  return useSyncExternalStore(
-    liveStore.subscribe,
-    liveStore.getQueue,
-    liveStore.getQueue,
-  );
+function useLiveValue<Key extends keyof LiveState>(key: Key): LiveState[Key] {
+  const read = () => liveStore.getState()[key];
+  return useSyncExternalStore(liveStore.subscribe, read, read);
 }
+
+export const useQueue = () => useLiveValue('queue');
+export const useControl = () => useLiveValue('control');
+export const useApprovals = () => useLiveValue('approvals');
 
 export interface Work {
   state: QueueState;

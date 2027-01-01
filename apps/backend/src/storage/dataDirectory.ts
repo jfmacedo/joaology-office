@@ -38,6 +38,11 @@ export function aiSettingsFile(
   return privatePath('ai-settings.json', configured);
 }
 
+/** Exists while the CEO has paused the office. */
+export function pauseFile(configured = process.env.OFFICE_DATA_DIR): string {
+  return privatePath('paused.json', configured);
+}
+
 /** The folder for the database, readable only by the owner's account. */
 export function openDatabaseFolder(
   configured = process.env.OFFICE_DATA_DIR,

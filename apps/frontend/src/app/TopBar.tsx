@@ -3,6 +3,7 @@ import { NotificationCenter } from '../events/NotificationCenter.tsx';
 import { teamIn } from '../i18n/content.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { Portrait } from '../people/Portrait.tsx';
+import { PauseControl } from '../supervision/PauseControl.tsx';
 import { BackendStatus } from './BackendStatus.tsx';
 import { Icon } from './Icon.tsx';
 import { hrefOf, type PageId } from './navigation.ts';
@@ -31,6 +32,7 @@ export function TopBar({ page }: { page: PageId }) {
         <input type="search" disabled placeholder={t.topBar.searchHint} />
       </label>
       <BackendStatus />
+      <PauseControl />
       <NotificationCenter />
       <a
         className="icon-button"

@@ -33,7 +33,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Web interface | React, Vite | Administration views that work without 3D | P09 |
 | 3D office | Three.js, React Three Fiber, Drei | Displays backend state; decorative motion is never shown as work | P03 |
 | Local API | Node.js, Express | Validated REST, sessions, origin and CSRF checks | P11 |
-| Event stream | Authenticated WebSocket | Safe live events and resynchronisation after reconnect | P11 (handshake), P12 (queue, chat, activity), P13 (3D states) |
+| Event stream | Authenticated WebSocket | Safe live events and resynchronisation after reconnect | P11 (handshake), P12 (queue, chat, activity), P13 (pause, approvals, 3D states) |
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
 | Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
 | Queue | Lanes in backend memory | One local generation at a time | P12, saved in P14 |
@@ -54,7 +54,7 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Employee directory:** `src/people` groups everyone by the departments of the team data. The search covers names, titles and departments, and ignores accents.
 - **One selection:** the Office page holds who is selected, for the directory, the 3D view and the profile. It starts with the CEO, and only the owner changes it afterwards. A click on the floor or on empty space clears it.
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
-- **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples.
+- **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14.
 - **Profile:** shows only the approved team data. It names the AI model in use and the current activity from the queue. Availability and tasks show an em dash, and all actions except the conversation are marked as planned.
 - **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. Answers become text, bold text or code, never HTML, links or pictures.
@@ -62,7 +62,8 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
 - **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.
 - **Focus Mode:** hides everything except the 3D view and its toolbar. A button or Escape ends it, and so does opening another page or losing the 3D view.
-- **Indicators:** only the team size and the number of employees being answered now are real. Everything else shows an em dash until the backend can report it.
+- **Supervision:** `src/supervision` holds the pause button in the top bar, the list of approvals and the dialog that confirms sensitive steps. Pausing works with one click, because it is always safe. Resuming and approving ask first. The state shown is always the one that the backend reports. Focus Mode hides the button, like the rest of the top bar.
+- **Indicators:** only the team size, the number of employees being answered now, the open approvals and whether the office is running or paused are real. Everything else shows an em dash until the backend can report it.
 - **Backend status:** checked 10 seconds after each answer. No answer within 5 seconds counts as unavailable.
 - **Themes:** the colours are variables in `styles.css`, and tests check their contrast. The theme also sets the empty space around the 3D office, never the office itself. The brand can change the accent colours.
 - **Languages:** English (`en-GB`, the default) and Brazilian Portuguese (`pt-BR`), without a library. Interface texts are in `src/i18n/en-GB.ts` and `pt-BR.ts`. A missing key fails the type check, and tests find empty or untranslated texts. Components read them with `useI18n`, which also formats numbers, dates and times.
@@ -82,7 +83,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. Only `users` and `sessions` exist.
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
-- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the queue, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation.
+- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the approvals, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
 
 | Route | Purpose |
@@ -97,6 +98,10 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `POST /api/conversations/:agentId/stop` | Cancel the request, waiting or running |
 | `DELETE /api/conversations/:agentId` | Delete the conversation |
 | `POST /api/queue/cancel` | Cancel all requests |
+| `POST /api/control/pause` | Emergency pause |
+| `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409 |
+| `POST /api/approvals/:id/decision` | `approve` or `deny`, with the `digest` of what was shown. Refused with 409 if it was decided, has expired or is different |
+| `POST /api/approvals/test` | Create a harmless test request |
 | `/api/events` | WebSocket for live events |
 
 ## AI models
@@ -106,7 +111,7 @@ The code is in `apps/backend/src/ai`. [Conversations](#conversations) use it.
 - **One way in:** `ai.ts` chooses the model, puts the request in the [queue](#queue), and ends it after 5 minutes or when it is cancelled. Nothing can reach a model without the queue.
 - **Providers:** `provider.ts` describes what every provider must do. `ollama.ts` runs real local models. `mock.ts` gives invented answers for tests, and every one is labelled.
 - **Local only:** the address must be `127.0.0.1` or `[::1]`, without anything else in it. Redirects are refused. So are Ollama's cloud models, by their name, their entry in the list of models and their answers.
-- **No replacement:** a problem is reported as `disabled`, `unavailable`, `model_missing`, `cloud_model`, `too_long`, `busy`, `queue_full`, `timeout`, `cancelled` or `failed`. No other model or provider is tried.
+- **No replacement:** a problem is reported as `disabled`, `unavailable`, `model_missing`, `cloud_model`, `too_long`, `busy`, `paused`, `queue_full`, `timeout`, `cancelled` or `failed`. No other model or provider is tried.
 - **Limits:** 4,096 tokens for the prompt and answer together, and 1,024 for the answer. A prompt that is too long is an error and is never shortened silently.
 - **Untrusted answers:** they are only text. Using a tool still needs the [gateway](#security-gateway), where no tool is enabled.
 - **Privacy:** prompts and answers are never logged, and this part does not store them.
@@ -122,6 +127,7 @@ The code is in `apps/backend/src/ai`. [Conversations](#conversations) use it.
 - **Limit:** at most 10 requests wait. One more gets `queue_full`.
 - **Problems:** each request ends with its own reason, and the next one starts. Nothing is tried again by itself. The 5 minutes count from the start of the answer, not while waiting.
 - **Cancelling:** a waiting request never reaches the model. For a running one the connection is closed, so Ollama stops too.
+- **Emergency pause:** stops every request at once and refuses new ones with `paused`, whichever provider they use. Nothing starts again by itself.
 - **Closed pages:** requests go on while a page reloads. If no page is open for 30 seconds, all are cancelled.
 - **Several at once, later:** another provider gets a lane of its own, as wide as `parallel` in its settings (1 to 4, and 1 by default). Its requests don't wait for the local ones. Today only the mock for tests can use this.
 - **Memory only:** a restart of the backend forgets the queue, like the conversations. Saving it is S05-04 in P14.
@@ -171,6 +177,18 @@ Neither is built, and the settings refuse both today. The provider interface fit
 - **Memory only:** conversations end at sign-out or when the backend stops. Saving them needs a decision about encryption first (OD-02, P14).
 - **Length:** at most 4,000 characters for a message and 768 tokens for an answer. When the history passes 6,000 characters, only about the last 2,000 are kept for the model, and a line in the chat shows where it still reads.
 - **Stopping:** the stop button, deleting the conversation, signing out, and keeping every page closed for 30 seconds all stop the model.
+
+## Supervision
+
+The code is in `apps/backend/src/supervision`. Only the CEO's session with its CSRF token reaches it. No agent, model answer or tool can.
+
+- **Emergency pause:** `control.ts` first stops the [queue](#queue), then withdraws open approvals and saves the pause. While paused, the API answers new messages with 423, and the queue refuses them too.
+- **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
+- **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
+- **Approvals:** `approvals.ts` asks the [gateway](#security-gateway) first. A denied operation never becomes a request. Each request has every detail, a digest, and 60 minutes. A decision counts once.
+- **Nothing is carried out:** an approval is only recorded in the activity. Using one to run an operation, with a new check of the permissions, comes in P19 A. Every tool stays off until then.
+- **Test request:** because no tool is on, no employee can ask for approval yet. The owner can create a labelled test request, which goes through the same checks and can never do anything.
+- **Memory only:** open requests and the activity end with the backend. Signing out withdraws open requests.
 
 ## Security gateway
 

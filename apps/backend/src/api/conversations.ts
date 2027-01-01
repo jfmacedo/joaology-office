@@ -9,7 +9,10 @@ import type { Conversations } from '../conversations/conversations.ts';
 import { fail, readTexts } from './http.ts';
 
 /** Talking to an employee. Only for use below the session check. */
-export function createChatRoutes(conversations: Conversations): Router {
+export function createChatRoutes(
+  conversations: Conversations,
+  isPaused: () => boolean,
+): Router {
   const router = Router();
   const agentOf = (response: Response) => response.locals.agent as Employee;
 
@@ -44,6 +47,11 @@ export function createChatRoutes(conversations: Conversations): Router {
     const question = texts?.text.trim();
     if (!question || !language) {
       fail(response, { error: 'invalid_request' });
+      return;
+    }
+    // The queue refuses it too. This way the message stays in the field.
+    if (isPaused()) {
+      fail(response, { error: 'office_paused' });
       return;
     }
     if (!conversations.ask(agentOf(response), question, language)) {

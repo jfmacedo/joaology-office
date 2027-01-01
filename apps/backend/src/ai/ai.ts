@@ -81,7 +81,8 @@ async function limited<T>(
     controller.abort();
   };
   const cancel = () => {
-    stop('cancelled');
+    const why: unknown = outside?.reason;
+    stop(why instanceof AiError ? why.problem : 'cancelled');
   };
   const timer = setTimeout(stop, milliseconds, 'timeout');
   outside?.addEventListener('abort', cancel, { once: true });
@@ -130,6 +131,9 @@ export function createAi(
     /** Who waits and who is answered now. */
     queue: queue.entries,
     onQueueChange: queue.onChange,
+    /** For the emergency pause. Applies to every provider. */
+    pause: queue.pause,
+    resume: queue.resume,
 
     /** Which exact model would answer, or why none can. */
     async check(
@@ -175,8 +179,8 @@ export function createAi(
       const { agentId, signal, onQueued, onStart, onText } = job;
       return queue.run(
         { agentId, lane: provider.lane, signal, onQueued, onStart },
-        async (onWriting) => {
-          const answer = await limited(answerMs, signal, (ownSignal) =>
+        async (onWriting, stopping) => {
+          const answer = await limited(answerMs, stopping, (ownSignal) =>
             provider.generate(
               {
                 model: model.name,
