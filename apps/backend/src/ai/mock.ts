@@ -9,6 +9,10 @@ export function createMock(): AiProvider {
     local: true,
     simulated: true,
 
+    list() {
+      return Promise.resolve([{ name: 'mock:1' }, { name: 'mock:2' }]);
+    },
+
     check() {
       return Promise.resolve({ version: 'mock', digest: 'mock' });
     },

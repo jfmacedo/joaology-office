@@ -1,7 +1,9 @@
 import {
   CHAT_LANGUAGES,
+  isModelChoice,
   LONGEST_DESCRIPTION,
   LONGEST_TITLE,
+  MOST_ATTACHED,
   PRIORITIES,
   type NewTask,
   type PlanAcceptance,
@@ -22,6 +24,12 @@ const LATEST_DEADLINE = Date.UTC(2101, 0, 1);
 const isTitle = line(LONGEST_TITLE);
 /** Control characters other than a tab and a new line. */
 const HIDDEN = /[^\P{Cc}\t\n]/u;
+
+/** Different files, and few enough. Whether they can be read comes later. */
+export function readAttached(value: unknown): string[] | undefined {
+  const ids = readIds(value);
+  return ids && ids.length <= MOST_ATTACHED ? ids : undefined;
+}
 
 type Reader = (value: unknown) => unknown;
 
@@ -51,9 +59,14 @@ const READERS: { [Name in keyof TaskContent]-?: Reader } = {
       ? value
       : undefined,
   coordinate: (value) => (typeof value === 'boolean' ? value : undefined),
+  // Whether it can be used is asked from its provider.
+  model: (value) =>
+    value === null || isModelChoice(value) ? value : undefined,
+  files: readAttached,
 };
 /** A new task needs all of these. */
-const NEEDED = Object.keys(READERS).filter((name) => name !== 'coordinate');
+const OPTIONAL = ['coordinate', 'model', 'files'];
+const NEEDED = Object.keys(READERS).filter((name) => !OPTIONAL.includes(name));
 
 function readContent(
   given: Record<string, unknown>,

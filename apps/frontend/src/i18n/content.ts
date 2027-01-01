@@ -6,7 +6,7 @@ import { ptBRContent } from './pt-BR.content.ts';
 /** Texts of the team and the rooms, by their stable IDs. Never names. */
 export interface Content {
   departments: Record<string, { name: string; description: string }>;
-  people: Record<string, { role: string; responsibilities: string[] }>;
+  people: Record<string, { role: string; responsibilities: readonly string[] }>;
   rooms: Record<string, string>;
 }
 

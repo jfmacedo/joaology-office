@@ -23,7 +23,9 @@ type Ending = 'completed' | 'failed' | 'cancelled';
 
 function endingOf(error: unknown): Ending {
   const problem = error instanceof AiError ? error.problem : 'failed';
-  return problem === 'cancelled' || problem === 'paused'
+  return problem === 'cancelled' ||
+    problem === 'paused' ||
+    problem === 'access_revoked'
     ? 'cancelled'
     : 'failed';
 }
@@ -40,12 +42,13 @@ export function createFigures({
   onProblem = () => {},
 }: FiguresOptions) {
   const begin = database.prepare(
-    `INSERT INTO ai_requests (id, agent_id, purpose, status, started_at)
-     VALUES (?, ?, ?, 'running', ?)`,
+    `INSERT INTO ai_requests (id, agent_id, purpose, status, started_at,
+       provider, model, simulated)
+     VALUES (?, ?, ?, 'running', ?, ?, ?, ?)`,
   );
   const finish = database.prepare(
     `UPDATE ai_requests SET status = ?, ended_at = max(started_at, ?),
-       characters = ?, simulated = ?
+       characters = ?, simulated = coalesce(?, simulated)
      WHERE id = ? AND status = 'running'`,
   );
   const interrupt = database.prepare(
@@ -113,20 +116,26 @@ export function createFigures({
         try {
           const result = await generate({
             ...job,
-            onStart: () => {
-              job.onStart?.();
+            onStart: (origin) => {
+              const messages = job.onStart?.(origin);
               // Withdrawn at the last moment, so nothing is asked.
-              if (job.signal?.aborted) return;
+              if (job.signal?.aborted) return messages;
               attempt(() => {
-                const purpose = job.memory
-                  ? 'memory'
-                  : job.meetingId
-                    ? 'meeting'
-                    : job.taskId
-                      ? 'task'
-                      : 'conversation';
-                begin.run(id, job.agentId, purpose, now());
+                const purpose =
+                  job.activity === 'plan' || job.activity === 'report'
+                    ? 'task'
+                    : job.activity;
+                begin.run(
+                  id,
+                  job.agentId,
+                  purpose,
+                  now(),
+                  origin.provider,
+                  origin.model,
+                  Number(origin.simulated),
+                );
               });
+              return messages;
             },
             onText: (text) => {
               characters += text.length;

@@ -145,8 +145,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 | Locate an employee, camera that follows | S05-13 | P14 E |
 | Saved conversations and Conversations page | S05-14 | P15 C |
 | Search in the top bar | S05-15 | P15 C |
-| Employee editor | S07-11 | P18 C |
-| AI models per employee and task | S07-12 | P18 C |
+| Employee editor | S07-11 | P18 C, built |
+| AI models per employee and task | S07-12 | P18 C, built |
 
 - **Modules without a navigation entry:** the Knowledge Center goes into Files, the Automation Center into Calendar and the Security Center into Settings.
 - **Update:** on 30 December 2026 the owner removed cost dashboards from the requirements ([OD-16](#od-16-ai-providers-subscriptions-and-costs)). Operating costs are no longer part of this decision.
@@ -204,10 +204,20 @@ A cloud provider would also send prompts outside this computer, so it needs its 
 - **Question:** P14 D keeps files and knows who may read each area, but `file.read` is switched off. No work item says when it is switched on.
 - **Decision:** on 30 December 2026 the owner approved switching it on only after the improved permissions and path checks of P18 checkpoint A.
 - **Where it is built:** the new work item S07-13, as the new checkpoint P18 D. It comes last in P18, so the CEO can already see and change permissions in the employee editor (P18 C).
-- **Until then** no name or content of a file reaches a model, and the interface says so.
+- **Until then** no name or content of a file reached a model, and the interface said so.
 - **Rules:** every read goes through the security gateway, with the stored permissions of that moment. Reading is all it allows: an employee can't change, delete, run or send a file. What a file says is untrusted and never gives a permission. The CEO sees which files were read for a task.
 - **Areas that need approval each time**, such as security logs for Sophie, stay closed until approved operations can be carried out (P19 A).
 - **Cloud models:** a file would leave this computer. That needs its own privacy decision in P24, so P18 D works with local models only.
+
+**Decided by the owner on 1 January 2027, with the start of P18 D:**
+
+1. Employees read only files that the CEO attaches to a task or message (D1). They can't look for files.
+2. Text, Markdown, CSV and JSON. No PDF and Office files (D2), because reading them needs a new dependency.
+3. A result based on a file goes only to colleagues who may read that file. The CEO can release one by saving it as a file in a shared area (D3).
+4. At most 3 files and 5,000 characters together, with a visible mark where something is missing.
+
+- **Found while building:** the local models are asked with room for 4,096 tokens. Tables with many numbers need more of it, so they are cut before 5,000 characters. More room needs more memory, so this was not changed.
+- **Built in P18 D:** see [Files that employees read](../architecture/ARCHITECTURE.md#files-that-employees-read).
 
 ## OD-21: Who saves memories
 
@@ -376,6 +386,35 @@ The owner asked for a review of whether this is possible without a redesign and 
 | Walking | The character is on the way to a seat or back | The 3D office only, never sent to the backend |
 
 - **Walking hides nothing:** an employee can already think or speak for the meeting while the character still walks. The sign and the page then keep the state of the backend, and walking is shown only as a movement. The movement for speaking begins when the character sits. The states are also shown in words, never only by colour or movement.
+
+## OD-26: Permissions, isolation and employee settings
+
+**Decided by the owner on 1 January 2027, with the plan of P18:**
+
+1. **Permissions are sealed (A1).** They are encrypted with the key of the office as complete sets with a version, so a change from outside is noticed. Whoever has a set that can't be trusted has no permissions until the CEO sets them again.
+2. **What the CEO can give now (A2):** work for a department (`task.create`) and reading files (`file.read`). The other tools can be taken away now, and given once they exist.
+3. New employees start without permissions, and nothing is ever given automatically. The upgrade keeps exactly what counted before.
+4. The branch is `feat/p18-agent-capabilities-and-permissions`.
+5. The recommendations for the checkpoints B, C and D are accepted provisionally. Each is reviewed before it is built.
+6. The isolated execution of code stays off. An experiment with a sandbox is no approval for real use.
+
+**Added while building P18 A:**
+
+- The table `conversations` got one more column, `clean_from`. Without it, an employee could still read an answer that repeats a memory which was taken away.
+- After that, the employee no longer reads *any* earlier message of this conversation, and not only the one answer, because later answers can repeat it.
+- A permission for a tool that doesn't exist yet can't be given back once it was taken away, until the tool is built.
+
+- **Built in P18 A:** see [Permissions of employees](../architecture/ARCHITECTURE.md#permissions-of-employees).
+
+**Decided by the owner on 1 January 2027, with the start of P18 B:** running code stays off for all employees, also if every experiment succeeds (B2). The deprecated tool of macOS is used for this experiment only (B1).
+
+- **Built in P18 B:** see [Isolated code runner](../architecture/ARCHITECTURE.md#isolated-code-runner) and [what it does not show](../security/THREAT_MODEL.md#controls-built-in-p18-b). Turning it on would need a decision of its own.
+
+**Decided by the owner on 1 January 2027, with the start of P18 C:** a model is chosen in this order: the task, the kind of work, the employee, the office. The provider and the model are saved for every attempt, also if it fails. Only local models that are already installed can be chosen.
+
+- **How it was built:** the model for a kind of work is chosen for each employee, as in the work item S07-12, and not once for the whole office. Models stay in the AI settings and not in the employees.
+- **Responsibilities** are written separately in English and Portuguese. Nothing is translated automatically.
+- **Built in P18 C:** see [Stored employees](../architecture/ARCHITECTURE.md#stored-employees) and [Choosing models](../architecture/ARCHITECTURE.md#choosing-models).
 
 ## Requests for later interface checkpoints
 

@@ -141,7 +141,7 @@ This changes one control of P12 A: tasks go on when no page is open or the CEO h
 | T04 | Only listed kinds, checked by ending and content, at most 25 MB each and 2 GB together. The session is checked before a content is received. |
 | T08 | Contents, names, folders and checksums are encrypted. The activity and the terminal never name a file. |
 | T09 | Reading needs the session, and every change also a trusted origin and the CSRF token. |
-| T01, T02 | No employee can open a file, because `file.read` is off. Who may read one later follows only from the stored permissions, and new files are for the CEO only. A model can't add, change or delete a file. |
+| T01, T02 | An employee reads a file only since P18 D, and only if the CEO attaches it. Who may read one later follows only from the stored permissions, and new files are for the CEO only. A model can't add, change or delete a file. |
 | T13 | A content is only sent as something to save, never as a page. The interface shows text as text. A changed or swapped content is not opened. |
 
 ## Controls built in P14 E
@@ -284,6 +284,96 @@ The CEO can take part in a [meeting](../architecture/ARCHITECTURE.md#the-ceo-in-
 
 **Residual risk:** a remark can lead a model to agree with the CEO too easily. The minutes are written by the same model and can still misquote a remark. The full discussion stays beside them.
 
+## Controls built in P18 A
+
+Permissions that the CEO can change, work that stops when something is taken away, and one set of rules for paths. See [Permissions of employees](../architecture/ARCHITECTURE.md#permissions-of-employees).
+
+| Risk | Control |
+|---|---|
+| T01, T03 | The backend decides from the stored permissions at the moment of use. Nothing that a model writes can change them, and `permission.change` stays a forbidden tool. Only the CEO's session with its CSRF token and the right origin can. |
+| T03 | Limits in code hold for every change, also by the CEO. They name tools and areas and never people, so a later employee can't pass them. New and unknown employees have nothing. |
+| T03 | A set of permissions is encrypted and bound to its employee, version and origin. A set that is missing, changed, moved or older than the present one counts as none. |
+| T03, T08 | A deleted or withdrawn memory stops what is running, is never put into a request that still waits, and closes the earlier messages that could repeat it. |
+| T03 | In a mission, the whole line above a part is checked when it starts, when a permission changes and before its result is saved. |
+| T04 | Paths are judged by where they really lead. Links, second names and exchanged folders are refused for files, the database folder and backups. |
+| T10 | The upgrade to version 16 is one transaction with an encrypted copy before it. It gives nobody more than before. |
+
+**Checked:** all tools and areas for every employee, each way of changing the stored sets from outside, and the upgrade with a real process that was killed at 24 different moments. All of it with synthetic data.
+
+**Residual risk:** see the last entries below. The isolated execution of code is not part of this and stays off.
+
+## Controls built in P18 B
+
+An experiment with the sandbox of macOS. See [Isolated code runner](../architecture/ARCHITECTURE.md#isolated-code-runner). Nothing can be run by an employee, whatever the experiment shows.
+
+| Risk | Control |
+|---|---|
+| T05 | `tests.run` and `code.edit` stay off in the gateway for everybody. The runner is off by default, and a test checks that nothing else in the backend uses it. |
+| T05 | Only the name of a suite in the repository is accepted, never a command, a path or code. The text that starts it is fixed, and values are given as separate arguments. |
+| T05 | Everything is refused by default: files outside, other programs, signals and every kind of network. A probe tries this before each suite, and one unexpected answer is enough to refuse. |
+| T05 | Limits for time, memory, output, files and folder. Something that can't be measured is stopped. |
+| T05 | Processes and folders are removed after every run, also after a stop. If that fails, nothing more is run. |
+
+**Checked:** on one Intel Mac with macOS 14.5 and Node.js 22.20.0. All ways out were refused, each limit stopped the suite made for it, and 10 holes made on purpose in the sandbox led to a refusal. In 24 runs, half of them with all cores busy, memory passed the limit of 256 MB by at most 33 MB.
+
+**What this does not show, and why it stays off:**
+
+- **`sandbox-exec` is deprecated.** Apple doesn't document the language of its profiles and can change or remove it with any update. Other versions of macOS and Macs with Apple chips were not tested.
+- **It is no virtual machine.** The code uses the same kernel and the same user account. A flaw in macOS or Node.js could let it out, and the probe wouldn't notice. The probe shows that 18 known ways are closed, not that no other way exists. Services of macOS that are reached without files or network are refused by the profile, but not tried out.
+- **macOS has no fixed limit for memory here.** Memory is measured from outside and can pass the limit for a moment. Memory that macOS has compressed isn't counted. If the backend is stopped but not ended, for example in a debugger, nobody measures.
+- **The limit for processor time can be ignored** by the code. Only the limit for time of the runner counts.
+- **Some things can be seen:** the name of the computer, the version of macOS, the path of Node.js, and whether a file with a guessed path exists. Its content, size and dates can't be read.
+- **Time between the checks:** the probe and the suite run one after the other. A change of the system between them isn't noticed. The folder is measured at intervals too, so more than 5 MB can be written for a moment.
+- **After a forced stop** of the backend, the code is ended, but its temporary folder stays until macOS removes it. Today it holds invented content only.
+- **The suites are harmless and known.** Code that was written to attack was not tried, so this is no result about such code.
+
+## Controls built in P18 C
+
+The CEO changes employees, permissions and models in the interface. See [Stored employees](../architecture/ARCHITECTURE.md#stored-employees) and [Choosing models](../architecture/ARCHITECTURE.md#choosing-models).
+
+| Risk | Control |
+|---|---|
+| T09 | Profiles, permissions and models are changed only with the session, the CSRF token and the right origin. No tool, answer of a model or employee can reach these routes. |
+| T02 | More permissions need a confirmation that names exactly what is added. The backend checks it, so a mistake in the page can't give more. The limits of P18 A stay. |
+| T02 | An earlier profile brings back words only, never permissions. |
+| T03 | Only models that the local provider lists as installed can be chosen. Cloud models and unknown providers are refused, and no other model steps in. |
+| T08 | Texts that look like a password or key are refused. The AI settings have no place for credentials, so none can be shown. |
+| T10 | The upgrade to version 17 is one transaction with an encrypted copy before it. The bytes of everything stored before stay the same. |
+
+**Checked:** with synthetic data: every step of the order of models, outdated and incomplete changes, a damaged and an edited settings file, the chosen model after failures, cancelling and a stop, and the upgrade with its copy and with a backup of version 16.
+
+**Residual risks:**
+
+- A personality or responsibility is part of the instructions. Words in it can make answers worse or misleading, but give no permission.
+- The check for passwords finds usual forms, not every secret.
+- The settings file isn't encrypted or sealed. Somebody with the owner's account can name another installed model in it. It holds no secrets, and addresses outside this computer are refused.
+- The name of a model is what the provider says. The office doesn't check whether the model behind a name was exchanged.
+
+## Controls built in P18 D
+
+Employees read text files that the CEO attaches. See [Files that employees read](../architecture/ARCHITECTURE.md#files-that-employees-read).
+
+| Risk | Control |
+|---|---|
+| T01 | The words of a file are marked line by line as material and are never part of the instructions. A model has no tool that could open, change or send a file, so an instruction in a file can't cause an action. |
+| T02, T03 | Every read asks the gateway with the permissions of that moment: when attached, when it is asked, on every change while it runs, and before the result is saved. The employee and the task come from the backend, never from a model. |
+| T03 | A text based on a file reaches a colleague only if the colleague may read that file. This is recorded for every attempt and followed through missions, final reports and kept results. |
+| T04 | Files are named by their random ID only. Paths, addresses and lists of more than three are refused. |
+| T08 | Lines that look like a secret are left out. Requests with words of a file are refused for a provider outside this computer. Events, the activity and the terminal never hold words of a file. |
+| T10 | 3 files and 5,000 characters, less with many numbers, and only the beginning of a large file is searched. The queue, the time limit and the emergency pause hold as before. |
+| T13 | The upgrade to version 18 is one transaction with an encrypted copy before it, and attaches nothing. A damaged file is refused. |
+
+**Checked** with synthetic data: withdrawn permissions and deleted files while waiting, while writing and at the end; other areas; results through one and several colleagues; files that contain instructions or secrets; a provider that isn't local; the upgrade with its copy, with a backup of version 17, and with 24 forced stops.
+
+**Residual risks:**
+
+- **Instructions in a file** can still change what an answer says, because a model can follow them. They can't do more than that, so the CEO should read results based on files from others with care.
+- **Wrong answers:** a small model can misread a table or calculate wrongly, also if the file is complete.
+- **Secrets** in an unusual form aren't noticed and reach the local model.
+- **Already read:** after a permission is taken away, the CEO still sees what was written of an answer until then. No employee gets it.
+- **Room:** how much a text needs is estimated, not measured with the tokens of a model. The office was not tested with a real model in this checkpoint.
+- **The CEO's own words:** what the CEO copies from a file or an answer into a message, task or memory isn't recognised as coming from that file.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -327,12 +417,18 @@ These remain even if every planned control works:
 - The words of a memory can also be in the description of a part. A description isn't checked again when the memory is taken away later.
 - Who gave something to whom, and which memories went into it, stay readable in the database, never the words. An entry for a deleted memory remains with its ID.
 - Which task belongs to which mission, its depth and who got a part stay readable in the database.
-- An answer that already used a memory stays in that conversation after the memory is deleted. A request that already waits in the queue keeps the memories it was given.
+- An answer that already used a memory stays visible to the CEO after the memory is deleted. The employee no longer reads it.
+- What a model has already read can't be taken back. When something is taken away, the request ends and its text isn't used, but a model on this computer has seen the words until then. With an external provider (P24) they would already have left this Mac.
+- Results of tasks that were finished before a memory was taken away stay with the CEO. They can't be given to somebody who may not use that memory, but the CEO can copy them anywhere.
+- If the CEO writes the content of a memory into a message or a title, nothing connects the two. Taking the memory away doesn't remove those words.
+- **Between a check and its use:** Node.js can't open a file relative to a folder that is already open. A program in the owner's account could exchange a folder or put a link in its place in the very short moment after the check. Stored files and backups are encrypted and bound to their ID, so exchanged content is noticed, but a write or a deletion could then reach another folder. Such a program could do the same by itself.
+- **Older permissions:** the sealed version notices a single set that was brought back, not a set that was brought back together with its sealed version, or a whole older database. Somebody with access to the files and an older copy can therefore bring back permissions of that time. Nothing outside the database records the newest version.
+- Who has how many versions of permissions, when they changed and how long they are stays readable in the database, never what they allow.
 - Who may use a memory, its kind, dates and origin stay readable in the database.
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.
-- Implementation errors and weaknesses in code isolation.
+- Implementation errors and weaknesses in code isolation. Running code is off for this reason, see [Controls built in P18 B](#controls-built-in-p18-b).
 - Compromised external services, once connectors are enabled.
 - The database as a whole is not encrypted. Names, permissions, dates and the length of texts stay readable, and so does the password hash, which can only be guessed slowly.
 - Ignore rules can't recognise a secret in an unexpected file or remove one already committed.

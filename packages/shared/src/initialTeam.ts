@@ -170,3 +170,50 @@ export const INITIAL_TEAM: Team = {
     },
   ],
 };
+
+/**
+ * The same responsibilities in Brazilian Portuguese, by employee. Only for a new
+ * database and for the upgrade to version 17.
+ */
+export const INITIAL_RESPONSIBILITIES_PT: Readonly<
+  Record<string, readonly string[]>
+> = {
+  'agent-01': [
+    'Receber pedidos, planejar o trabalho e distribuir tarefas',
+    'Reunir os resultados de outros departamentos',
+    'Preparar resumos diários e semanais',
+    'Organizar lembretes e agendas locais',
+    'Preparar roteiros',
+  ],
+  'agent-02': [
+    'Analisar arquivos CSV e contracheques fornecidos',
+    'Calcular com ferramentas determinísticas',
+    'Preparar orçamentos e relatórios financeiros',
+  ],
+  'agent-03': [
+    'Planejar os estudos e acompanhar prazos',
+    'Preparar materiais de revisão e quizzes',
+    'Explicar temas acadêmicos',
+  ],
+  'agent-04': [
+    'Revisar códigos, logs e configurações autorizados',
+    'Avaliar os riscos das dependências',
+    'Propor medidas de mitigação',
+  ],
+  'agent-05': [
+    'Comparar fontes acessíveis',
+    'Registrar a origem das informações',
+    'Propor conclusões e indicar suas limitações',
+  ],
+  'agent-07': [
+    'Implementar e revisar projetos aprovados',
+    'Escrever testes',
+    'Documentar o trabalho e propor mudanças',
+  ],
+  'agent-08': [
+    'Ensinar inglês, francês, tcheco e espanhol',
+    'Corrigir textos e praticar conversação',
+    'Planejar vocabulário e revisão espaçada',
+    'Explicar o contexto cultural',
+  ],
+};

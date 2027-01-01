@@ -2,7 +2,8 @@ import { constants, existsSync, realpathSync } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { isInside, SOURCE_TREE } from '../storage/dataDirectory.ts';
+import { SOURCE_TREE } from '../storage/dataDirectory.ts';
+import { isInside } from '../storage/paths.ts';
 
 export type DestinationProblem =
   'folder_missing' | 'folder_protected' | 'folder_refused' | 'folder_synced';

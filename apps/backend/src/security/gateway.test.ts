@@ -143,12 +143,12 @@ describe('permission matrix', () => {
     expect([...INITIAL_POLICY.keys()].toSorted()).toEqual(ids.toSorted());
   });
 
-  it('lets nobody do anything yet but suggest parts of a task', () => {
-    expect([...ENABLED_TOOLS]).toEqual(['task.create']);
+  it('lets nobody do more than suggest parts of a task and read files', () => {
+    expect([...ENABLED_TOOLS]).toEqual(['task.create', 'file.read']);
     const real = createGateway();
     for (const agentId of INITIAL_POLICY.keys()) {
       for (const [, tool, parameters] of USES) {
-        if (tool === 'task.create') continue;
+        if (ENABLED_TOOLS.has(tool)) continue;
         const text = JSON.stringify({ tool, parameters });
         expect(real.decide(caller(agentId), text).outcome).toBe('denied');
       }

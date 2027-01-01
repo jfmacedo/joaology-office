@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  isSameModel,
   canBecome,
   canEdit,
   canStart,
@@ -11,6 +12,7 @@ import {
   isTask,
   isTaskDetails,
   type ChatLanguage,
+  type UsedFile,
   type ExecutionKind,
   type ExecutionState,
   type NewTask,
@@ -26,6 +28,7 @@ import {
   type TaskProblem,
   type TaskState,
 } from '@office/shared';
+import type { Origin } from '../ai/provider.ts';
 import { canBeOrdered } from '../missions/dependencies.ts';
 import { needsOf, type PlanContent } from '../missions/planning.ts';
 import type { Autonomy } from '../missions/rules.ts';
@@ -52,6 +55,8 @@ const TASKS = `SELECT tasks.*, (SELECT status FROM task_plans
     WHERE task_id = tasks.id) AS needs,
   (SELECT meeting_id FROM meeting_tasks
     WHERE task_id = tasks.id) AS meeting,
+  (SELECT json_group_array(file_id ORDER BY position) FROM task_attachments
+    WHERE task_id = tasks.id) AS attached,
   ${IS_PARTIAL} AS partial FROM tasks`;
 /** Something that this task needs is not completed. */
 const NEEDS_MORE = `EXISTS (SELECT 1 FROM task_dependencies
@@ -92,6 +97,30 @@ export interface UsedMemory {
   version: number;
 }
 
+/** A file whose words can be in a text. */
+export type FileBehind = UsedFile & { version: number };
+
+/** Each file once. The one that somebody has read comes before the same one
+ * through a colleague. */
+export const filesBehind = (
+  read: readonly { id: string; version: number; shortened: boolean }[],
+  texts: readonly { files: readonly FileBehind[] }[],
+): FileBehind[] => {
+  const all = [
+    ...read.map(({ id, version, shortened }) => ({
+      id,
+      version,
+      ...(shortened && { shortened }),
+    })),
+    ...texts.flatMap(({ files }) =>
+      files.map((one) => ({ ...one, indirect: true })),
+    ),
+  ];
+  return all.filter(
+    ({ id }, at) => all.findIndex((other) => other.id === id) === at,
+  );
+};
+
 /** What a completed part offers to those that need it. */
 export interface Contribution {
   task: Task;
@@ -102,6 +131,7 @@ export interface Contribution {
   authors: readonly string[];
   result: string;
   memories: readonly UsedMemory[];
+  files: readonly FileBehind[];
 }
 
 /** A part of a divided task, with its finished text if there is one. */
@@ -117,6 +147,7 @@ export interface PartOutcome {
 export interface Given {
   kind: ExecutionKind;
   memories: readonly UsedMemory[];
+  files: readonly FileBehind[];
   /** Only for a final report. */
   report?: ReportBasis;
   messages: readonly {
@@ -240,6 +271,9 @@ export function createTaskStore(
       `SELECT memory_id AS id, version FROM execution_memories
        WHERE execution_id = ?`,
     ),
+    usedFiles: database.prepare(
+      'SELECT * FROM execution_files WHERE execution_id = ? ORDER BY position',
+    ),
     meetingMemories: database.prepare(
       `SELECT memory_id AS id, max(version) AS version FROM meeting_tasks
          JOIN meeting_executions USING (meeting_id)
@@ -263,10 +297,10 @@ export function createTaskStore(
   };
   const addTask = database.prepare(
     `INSERT INTO tasks (id, created_by, assigned_agent_id, title, description,
-       language, priority, status, due_at, queued_at, coordinate, parent_id,
-       mission_id, depth, plan_id, plan_position, version, created_at,
-       updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+       language, priority, status, due_at, queued_at, coordinate,
+       model_provider, model_name, parent_id, mission_id, depth, plan_id,
+       plan_position, version, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
   );
   const addNeed = database.prepare(
     'INSERT INTO task_dependencies (task_id, depends_on_id) VALUES (?, ?)',
@@ -275,6 +309,16 @@ export function createTaskStore(
     `INSERT INTO execution_memories (execution_id, memory_id, version)
      VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
   );
+  const addUsedFile = database.prepare(
+    `INSERT INTO execution_files (execution_id, position, file_id, version,
+       direct, shortened) VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  const detachAll = database.prepare(
+    'DELETE FROM task_attachments WHERE task_id = ?',
+  );
+  const attach = database.prepare(
+    'INSERT INTO task_attachments (task_id, position, file_id) VALUES (?, ?, ?)',
+  );
   const addMessage = database.prepare(
     `INSERT INTO agent_messages (id, from_execution_id, to_execution_id, kind,
        content, shortened, created_at)
@@ -282,8 +326,8 @@ export function createTaskStore(
   );
   const updateContent = database.prepare(
     `UPDATE tasks SET assigned_agent_id = ?, title = ?, description = ?,
-       priority = ?, due_at = ?, coordinate = ?, version = version + 1,
-       updated_at = ?
+       priority = ?, due_at = ?, coordinate = ?, model_provider = ?,
+       model_name = ?, version = version + 1, updated_at = ?
      WHERE id = ?`,
   );
   const updateState = database.prepare(
@@ -300,16 +344,17 @@ export function createTaskStore(
   );
   const addExecution = database.prepare(
     `INSERT INTO task_executions (id, task_id, agent_id, attempt, status,
-       repeatable, kind, started_at)
+       repeatable, kind, provider, model, simulated, started_at)
      SELECT ?, id, assigned_agent_id,
        (SELECT coalesce(max(attempt), 0) + 1 FROM task_executions
         WHERE task_id = tasks.id),
-       'running', ?, ?, ?
+       'running', ?, ?, ?, ?, ?, ?
      FROM tasks WHERE id = ?`,
   );
   const endExecution = database.prepare(
     `UPDATE task_executions SET status = ?, ended_at = ?, problem = ?,
-       result = ?, model = ?, simulated = ?
+       result = ?, model = coalesce(?, model),
+       simulated = coalesce(?, simulated)
      WHERE id = ? AND status = 'running'`,
   );
   const findRunning = database.prepare(
@@ -319,6 +364,7 @@ export function createTaskStore(
   function read(row: Row): Task {
     const id = String(row.id);
     const needs = JSON.parse(String(row.needs)) as string[];
+    const files = JSON.parse(String(row.attached)) as (string | null)[];
     const task: unknown = {
       id,
       title: cipher.open(taskPlace(id, 'title'), row.title),
@@ -330,6 +376,10 @@ export function createTaskStore(
       version: row.version,
       ...(row.problem !== null && { problem: row.problem }),
       ...(row.coordinate === 1 && { coordinate: true }),
+      ...(row.model_name !== null && {
+        model: { provider: row.model_provider, model: row.model_name },
+      }),
+      ...(files.length > 0 && { files }),
       ...(row.plan !== null && { plan: row.plan }),
       ...(row.partial === 1 && row.status === 'completed' && { partial: true }),
       ...(row.parent_id !== null && {
@@ -573,6 +623,13 @@ export function createTaskStore(
       ids.map((id) => select.one.get(id)).filter((row) => row !== undefined),
     );
 
+  function setFiles(id: string, files: Task['files'] = []): void {
+    detachAll.run(id);
+    for (const [position, file] of files.entries()) {
+      attach.run(id, position, file);
+    }
+  }
+
   type AddOptions = Pick<
     NewTask,
     | 'id'
@@ -584,6 +641,8 @@ export function createTaskStore(
     | 'language'
     | 'start'
     | 'coordinate'
+    | 'model'
+    | 'files'
   > & {
     createdBy: string;
     from?: {
@@ -609,6 +668,8 @@ export function createTaskStore(
       task.dueAt,
       task.start ? at : null,
       Number(task.coordinate === true),
+      task.model?.provider ?? null,
+      task.model?.model ?? null,
       parent?.id ?? null,
       parent ? missionOf(parent) : null,
       parent ? (parent.part?.depth ?? 0) + 1 : 0,
@@ -617,6 +678,7 @@ export function createTaskStore(
       at,
       at,
     );
+    setFiles(id, task.files);
     const added = find(id);
     if (!added) throw new Error('The task was not saved');
     return added;
@@ -637,6 +699,9 @@ export function createTaskStore(
     }
   }
 
+  const listed = (files: readonly FileBehind[]) =>
+    files.length > 0 ? { files } : {};
+
   /** The report above it is being written or finished. */
   const isClosedPart = (task: Task) =>
     isClosed(task, (id) => {
@@ -648,6 +713,14 @@ export function createTaskStore(
     select.usedMemories.all(executionId).map((one) => ({
       id: String(one.id),
       version: Number(one.version),
+    }));
+
+  const filesOf = (executionId: string): FileBehind[] =>
+    select.usedFiles.all(executionId).map((one) => ({
+      id: one.file_id === null ? null : String(one.file_id),
+      version: Number(one.version),
+      ...(one.shortened === 1 && { shortened: true }),
+      ...(one.direct === 0 && { indirect: true }),
     }));
 
   const authorsOf = (executionId: string): string[] =>
@@ -711,6 +784,7 @@ export function createTaskStore(
       const task = find(id);
       if (!task) return undefined;
       const executions = select.executions.all(id).map((row) => ({
+        ...listed(filesOf(String(row.id))),
         attempt: row.attempt,
         agentId: row.agent_id,
         state: row.status,
@@ -720,6 +794,7 @@ export function createTaskStore(
         ...(row.result !== null && {
           result: cipher.open(resultPlace(String(row.id)), row.result),
         }),
+        ...(row.provider !== null && { provider: row.provider }),
         ...(row.model !== null && { model: row.model }),
         ...(row.simulated !== null && { simulated: row.simulated === 1 }),
         ...(row.kind !== 'text' && { kind: row.kind }),
@@ -779,7 +854,10 @@ export function createTaskStore(
             known.assigneeId === task.assigneeId &&
             known.priority === task.priority &&
             known.dueAt === task.dueAt &&
-            (known.coordinate ?? false) === (task.coordinate ?? false);
+            (known.coordinate ?? false) === (task.coordinate ?? false) &&
+            isSameModel(known.model, task.model) &&
+            JSON.stringify(known.files ?? []) ===
+              JSON.stringify(task.files ?? []);
           return isSame ? { task: known, added: false } : 'outdated';
         }
         if (Number(select.openCount.get()?.count) >= MOST_OPEN) {
@@ -839,9 +917,12 @@ export function createTaskStore(
           priority,
           dueAt,
           Number(coordinate),
+          after.model?.provider ?? null,
+          after.model?.model ?? null,
           now(),
           id,
         );
+        if (changes.files) setFiles(id, changes.files);
         return find(id) ?? 'not_found';
       });
     },
@@ -968,17 +1049,28 @@ export function createTaskStore(
     begin(
       id: string,
       repeatable: boolean,
-      { kind, memories, messages, report }: Given = {
+      { kind, memories, files, messages, report }: Given = {
         kind: 'text',
         memories: [],
+        files: [],
         messages: [],
       },
+      origin?: Origin,
     ): Attempt | undefined {
       return inTransaction(database, () => {
         if (find(id)?.state !== 'queued') return undefined;
         if (readiness(id) !== 'queued') return undefined;
         const executionId = randomUUID();
-        addExecution.run(executionId, Number(repeatable), kind, now(), id);
+        addExecution.run(
+          executionId,
+          Number(repeatable),
+          kind,
+          origin?.provider ?? null,
+          origin?.model ?? null,
+          origin ? Number(origin.simulated) : null,
+          now(),
+          id,
+        );
         if (report) {
           const at = select.approvedAt.get(id)?.at;
           const by = INITIAL_TEAM.ceo.id;
@@ -990,6 +1082,16 @@ export function createTaskStore(
         }
         for (const memory of memories) {
           addUsedMemory.run(executionId, memory.id, memory.version);
+        }
+        for (const [position, file] of files.entries()) {
+          addUsedFile.run(
+            executionId,
+            position,
+            file.id,
+            file.version,
+            Number(!file.indirect),
+            Number(file.shortened === true),
+          );
         }
         for (const { executionId: from, text, shortened } of messages) {
           const messageId = randomUUID();
@@ -1027,6 +1129,7 @@ export function createTaskStore(
             agentId: String(last.agent_id),
             authors: authorsOf(executionId),
             memories: memoriesOf(executionId),
+            files: filesOf(executionId),
             ...(result !== undefined && { result }),
           },
         };
@@ -1045,6 +1148,7 @@ export function createTaskStore(
           authors: authorsOf(executionId),
           result: cipher.open(resultPlace(executionId), row.result),
           memories: memoriesOf(executionId),
+          files: filesOf(executionId),
         };
       }),
 
@@ -1053,6 +1157,22 @@ export function createTaskStore(
       return inTransaction(database, () => {
         if (select.one.get(id)?.status !== 'queued') return undefined;
         move(id, 'queued', 'waiting_input', problem);
+        return find(id);
+      });
+    },
+
+    /**
+     * Ends a running attempt because something that it was given, or the
+     * permission for it, was taken away. What it has written is not kept. Only
+     * the CEO starts it again. Undefined if it had already ended.
+     */
+    revoke(
+      { executionId, task: { id } }: Attempt,
+      problem: TaskProblem,
+    ): Task | undefined {
+      return inTransaction(database, () => {
+        if (!end(executionId, 'cancelled', { problem })) return undefined;
+        move(id, 'running', 'waiting_input', problem);
         return find(id);
       });
     },

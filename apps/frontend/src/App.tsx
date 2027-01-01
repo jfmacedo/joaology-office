@@ -21,6 +21,7 @@ import { TasksPage } from './pages/TasksPage.tsx';
 import { TeamPage } from './pages/TeamPage.tsx';
 import { fileStore } from './files/fileStore.ts';
 import { meetingStore } from './meetings/meetingStore.ts';
+import { employeeStore } from './employees/employeeStore.ts';
 import { memoryStore } from './memories/memoryStore.ts';
 import { figureStore } from './figures/figureStore.ts';
 import { taskStore } from './tasks/taskStore.ts';
@@ -94,6 +95,7 @@ function Office() {
       meetingStore.reset();
       fileStore.reset();
       memoryStore.reset();
+      employeeStore.reset();
       figureStore.reset();
       backupStore.reset();
     },

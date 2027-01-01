@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createRoster } from '../agents/roster.ts';
+import { createOldRoster } from '../testPermissions.ts';
 import { createBackup } from '../backups/create.ts';
 import { prepareRestore, replaceData } from '../backups/restore.ts';
 import { createTaskStore } from '../tasks/taskStore.ts';
@@ -42,7 +42,7 @@ afterEach(() => {
 /** All parts were completed, and the CEO was asked to read them. */
 function makeOld(): void {
   const { database, cipher, ...storage } = openDatabase(folder, keys, OLD);
-  createRoster({ database, cipher, ...storage });
+  createOldRoster({ database, cipher, ...storage });
   const addTask = (one: string, state: string, position: number | null) => {
     const isPart = position !== null;
     database
@@ -215,6 +215,7 @@ describe('a backup of a report that was being written', () => {
     store.begin(ROOT, true, {
       kind: 'report',
       memories: [],
+      files: [],
       messages: [],
       report: { partial: true, parts },
     });

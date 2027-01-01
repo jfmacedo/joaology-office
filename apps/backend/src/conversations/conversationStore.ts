@@ -6,7 +6,9 @@ import {
   type ConversationChange,
   type ConversationSummary,
   type NewConversation,
+  type UsedFile,
 } from '@office/shared';
+import type { Origin } from '../ai/provider.ts';
 import type { OwnLanguage } from '../agents/instructions.ts';
 import type { Recalled } from '../memories/memories.ts';
 import { inTransaction, type Storage } from '../storage/database.ts';
@@ -32,9 +34,17 @@ export interface StoredTurn extends ChatTurn {
   given: readonly GivenMemory[];
 }
 
+/** A file that was read for a message. */
+export type GivenFile = UsedFile & { id: string; version: number };
+
 export interface StoredConversation extends ConversationSummary {
   context: string;
   readFrom: number;
+  /**
+   * Nothing from before this turn has reached the employee since then, not
+   * even through a later answer.
+   */
+  cleanFrom: number;
 }
 
 /** What is known when an answer ends, however it ends. */
@@ -101,6 +111,51 @@ export function createConversationStore(
     'UPDATE conversations SET read_from = ?, updated_at = ? WHERE id = ?',
   );
 
+  const setReading = database.prepare(
+    'UPDATE conversations SET read_from = ?, clean_from = ? WHERE id = ?',
+  );
+
+  /** Turns with memories, whose answer the employee could have read later. */
+  const ANSWERED = `conversation_turns AS turns
+    WHERE conversation_id = ? AND turns.id >= ? AND memories > 0
+      AND EXISTS (SELECT 1 FROM messages
+        WHERE turn_id = turns.id AND role = 'assistant')`;
+  const selectUsed = database.prepare(
+    `SELECT DISTINCT memory_id FROM turn_memories
+     WHERE turn_id IN (SELECT turns.id FROM ${ANSWERED})`,
+  );
+  // A deleted memory is gone from there, but it was counted.
+  const selectLost = database.prepare(
+    `SELECT 1 FROM ${ANSWERED} AND memories >
+       (SELECT count(*) FROM turn_memories WHERE turn_id = turns.id)
+     LIMIT 1`,
+  );
+  /** Files that were read for the answers since a turn. */
+  const selectFilesSince = database.prepare(
+    `SELECT DISTINCT file_id FROM message_parts
+       JOIN messages ON messages.id = message_id
+     WHERE messages.conversation_id = ? AND turn_id >= ?
+       AND file_version IS NOT NULL
+       AND EXISTS (SELECT 1 FROM messages AS replies
+         WHERE replies.turn_id = messages.turn_id AND role = 'assistant')`,
+  );
+  const insertFile = database.prepare(
+    `INSERT INTO message_parts (message_id, position, kind, file_id)
+     SELECT id, ?, 'document', ? FROM messages
+     WHERE turn_id = ? AND role = 'user'`,
+  );
+  const markRead = database.prepare(
+    `UPDATE message_parts SET file_version = ?, shortened = ?
+     WHERE file_id = ? AND message_id IN
+       (SELECT id FROM messages WHERE turn_id = ? AND role = 'user')`,
+  );
+  const takeBack = database.prepare(
+    `DELETE FROM turn_memories WHERE turn_id = ?
+       AND memory_id NOT IN (SELECT value FROM json_each(?))`,
+  );
+  const setCount = database.prepare(
+    'UPDATE conversation_turns SET memories = ? WHERE id = ?',
+  );
   const selectTurns = database.prepare(
     `SELECT * FROM (SELECT * FROM conversation_turns
        WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?)
@@ -127,7 +182,8 @@ export function createConversationStore(
      WHERE id = ?`,
   );
   const selectParts = database.prepare(
-    `SELECT id, role, message_parts.position, kind, content, for_model
+    `SELECT id, role, message_parts.position, kind, content, for_model,
+       file_id, file_version, shortened
      FROM messages JOIN message_parts ON message_id = id
      WHERE turn_id = ? ORDER BY messages.position, message_parts.position`,
   );
@@ -155,8 +211,13 @@ export function createConversationStore(
     `UPDATE message_parts SET content = ? WHERE message_id = ? AND position = 0`,
   );
   const endTurn = database.prepare(
-    `UPDATE conversation_turns SET state = ?, provider = ?, model = ?,
-       simulated = ?, ended_at = ? WHERE id = ?`,
+    `UPDATE conversation_turns SET state = ?,
+       provider = coalesce(?, provider), model = coalesce(?, model),
+       simulated = coalesce(?, simulated), ended_at = ? WHERE id = ?`,
+  );
+  const chooseOrigin = database.prepare(
+    `UPDATE conversation_turns SET provider = ?, model = ?, simulated = ?
+     WHERE id = ?`,
   );
   const eraseTurn = database.prepare(
     'DELETE FROM conversation_turns WHERE id = ?',
@@ -188,6 +249,7 @@ export function createConversationStore(
       updatedAt: row.updated_at,
       version: row.version,
       readFrom: row.read_from,
+      cleanFrom: row.clean_from,
     };
     if (!isConversationSummary(conversation)) {
       throw new Error('Stored conversation is invalid');
@@ -201,7 +263,17 @@ export function createConversationStore(
     const question: string[] = [];
     const sent: string[] = [];
     const answer: string[] = [];
+    const files: UsedFile[] = [];
     for (const part of selectParts.all(id)) {
+      if (part.kind === 'document') {
+        files.push({
+          id: part.file_id === null ? null : String(part.file_id),
+          ...(part.file_version !== null && {
+            version: Number(part.file_version),
+          }),
+          ...(part.shortened === 1 && { shortened: true }),
+        });
+      }
       // Nothing writes the other kinds yet.
       if (part.kind !== 'text') continue;
       const role = part.role as MessageRole;
@@ -226,6 +298,7 @@ export function createConversationStore(
       state: row.state === RUNNING ? 'waiting' : row.state,
       createdAt: row.created_at,
       ...(Number(row.memories) > 0 && { memories: row.memories }),
+      ...(files.length > 0 && { files }),
       ...(row.model !== null && { model: row.model }),
       ...(row.simulated !== null && { simulated: row.simulated === 1 }),
     };
@@ -328,6 +401,47 @@ export function createConversationStore(
       }
       return undefined;
     },
+    /**
+     * Memories behind the answers since this turn. `lost` means that there
+     * were more, which are deleted now.
+     */
+    usedSince: (id: string, turnId: number) => ({
+      ids: selectUsed.all(id, turnId).map(({ memory_id }) => String(memory_id)),
+      lost: selectLost.get(id, turnId) !== undefined,
+    }),
+
+    /** Null stands for one that is deleted now. */
+    filesSince: (id: string, turnId: number) =>
+      selectFilesSince
+        .all(id, turnId)
+        .map(({ file_id }) => (file_id === null ? null : String(file_id))),
+
+    /** What the model is really given, decided when it is asked. */
+    settle: (
+      conversationId: string,
+      turnId: number,
+      {
+        given,
+        files,
+        readFrom,
+        cleanFrom,
+      }: {
+        given: readonly GivenMemory[];
+        files: readonly GivenFile[];
+      } & Pick<StoredConversation, 'readFrom' | 'cleanFrom'>,
+      origin?: Origin,
+    ): void =>
+      inTransaction(database, () => {
+        setReading.run(readFrom, cleanFrom, conversationId);
+        takeBack.run(turnId, JSON.stringify(given.map(({ id }) => id)));
+        setCount.run(given.length, turnId);
+        for (const { id, version, shortened } of files) {
+          markRead.run(version, Number(shortened === true), id, turnId);
+        }
+        if (!origin) return;
+        const { provider, model, simulated } = origin;
+        chooseOrigin.run(provider, model, Number(simulated), turnId);
+      }),
     lastTurnId: () => Number(selectLastId.get()?.id ?? 0),
 
     add(
@@ -379,11 +493,15 @@ export function createConversationStore(
       { readFrom, replaces }: { readFrom: number; replaces?: number },
     ): void {
       inTransaction(database, () => {
-        const { id, question, sent, usual, given, createdAt } = turn;
+        const { id, question, sent, usual, given, files, createdAt } = turn;
         if (replaces !== undefined) eraseTurn.run(replaces);
         insertTurn.run(id, usual, given.length, createdAt, conversationId);
         const words = { content: question, forModel: sent };
         addMessage(conversationId, id, 'user', words, createdAt);
+        // The words are at 0.
+        for (const [index, file] of (files ?? []).entries()) {
+          insertFile.run(index + 1, file.id, id);
+        }
         for (const memory of given) {
           insertGiven.run(id, memory.id, memory.version);
         }

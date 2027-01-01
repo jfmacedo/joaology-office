@@ -22,6 +22,7 @@ import {
   type NewRemark,
   type Remark,
 } from '@office/shared';
+import type { Origin as AiOrigin } from '../ai/provider.ts';
 import { inTransaction, type Storage } from '../storage/database.ts';
 import {
   meetingPlace,
@@ -209,12 +210,13 @@ export function createMeetingStore(
   );
   const addExecution = database.prepare(
     `INSERT INTO meeting_executions (id, meeting_id, kind, number, agent_id,
-       status, started_at)
-     VALUES (?, ?, ?, ?, ?, 'running', ?)`,
+       status, provider, model, simulated, started_at)
+     VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?, ?)`,
   );
   const endExecution = database.prepare(
     `UPDATE meeting_executions SET status = 'completed', content = ?,
-       entry = ?, shortened = ?, condensed = ?, model = ?, simulated = ?,
+       entry = ?, shortened = ?, condensed = ?, model = coalesce(?, model),
+       simulated = coalesce(?, simulated),
        ended_at = ?
      WHERE id = ? AND status = 'running'`,
   );
@@ -663,6 +665,7 @@ export function createMeetingStore(
       meetingId: string,
       step: Step,
       memories: readonly UsedMemory[],
+      origin?: AiOrigin,
     ): Execution | undefined {
       return inTransaction(database, () => {
         const meeting = find(meetingId);
@@ -682,6 +685,9 @@ export function createMeetingStore(
           step.kind,
           step.number,
           step.agentId,
+          origin?.provider ?? null,
+          origin?.model ?? null,
+          origin ? Number(origin.simulated) : null,
           now(),
         );
         for (const memory of memories) {

@@ -19,7 +19,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { Roster } from '../agents/roster.ts';
 import type { Ai, AiJob, AiResult } from '../ai/ai.ts';
-import { AiError } from '../ai/provider.ts';
+import { AiError, type Origin } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
 import type { Memories } from '../memories/memories.ts';
 import { createDelegation } from '../missions/delegation.ts';
@@ -70,7 +70,8 @@ interface MeetingsOptions {
   rules?: MeetingRules;
   live: Pick<Live, 'publish' | 'add'>;
   /** What the employees remember. Nothing without it. */
-  memories?: Pick<Memories, 'recallShared' | 'mayUseAll'> | undefined;
+  memories?:
+    Pick<Memories, 'recallShared' | 'mayUseAll' | 'stillValid'> | undefined;
   tasks: {
     find: (id: string) => Task | undefined;
     /** All or none, together with `record` in one transaction. */
@@ -88,6 +89,9 @@ interface MeetingsOptions {
 /** What was given to the AI for one meeting. */
 interface Active {
   controller: AbortController;
+  /** Who speaks, and which memories are in the request. */
+  agentId: string;
+  memories: readonly UsedMemory[];
   /** Missing while it only waits for its turn. */
   execution?: Execution;
   /** It could not be started, so trying again at once is no use. */
@@ -271,6 +275,21 @@ export function createMeetings({
     }
   }
 
+  /** Why this employee must not go on with it, if there is a reason. */
+  function revocationOf(
+    id: string,
+    { agentId, memories: used }: Active,
+  ): Blocked['problem'] | undefined {
+    try {
+      const meeting = store.find(id);
+      if (!meeting) return 'not_allowed';
+      check(meeting, agentId, used);
+      return undefined;
+    } catch (error) {
+      return error instanceof Blocked ? error.problem : 'not_allowed';
+    }
+  }
+
   type Asked = Pick<AiJob, 'messages' | 'schema' | 'maxTokens'> & {
     memories: readonly UsedMemory[];
     /** Makes something of the answer, for the attempt that is running. */
@@ -379,12 +398,27 @@ export function createMeetings({
   }
 
   /** Started by the queue at the moment when the model is asked. */
-  function begin(id: string, step: Step, asked: Asked, own: Active): void {
+  function begin(
+    id: string,
+    step: Step,
+    asked: Asked,
+    own: Active,
+    origin?: Origin,
+  ): void {
     try {
       const meeting = store.find(id);
       // It may have waited for the model, and the permissions have changed.
       if (meeting) check(meeting, step.agentId, asked.memories);
-      const execution = store.begin(id, step, asked.memories);
+      // The CEO has changed the words of a memory, so it is asked again.
+      const { length } = asked.memories;
+      if (
+        length > 0 &&
+        memories?.stillValid(step.agentId, asked.memories).length !== length
+      ) {
+        own.controller.abort();
+        return;
+      }
+      const execution = store.begin(id, step, asked.memories, origin);
       if (execution) {
         own.execution = execution;
         return;
@@ -405,19 +439,26 @@ export function createMeetings({
     const { agentId } = step;
     try {
       const asked = prepare(meeting, step);
+      own.memories = asked.memories;
       const { messages, schema, maxTokens, take } = asked;
       const answer = await ai.generate({
         agentId,
+        activity: 'meeting',
         meetingId: id,
         messages,
         ...(schema && { schema }),
         ...(maxTokens !== undefined && { maxTokens }),
         signal: own.controller.signal,
-        onStart: () => {
-          begin(id, step, asked, own);
+        onStart: (origin) => {
+          begin(id, step, asked, own, origin);
+          return undefined;
         },
       });
-      if (open && own.execution) take(own.execution, answer);
+      if (!open || !own.execution) return;
+      // Permissions of this moment count, and not those of the start.
+      const revoked = revocationOf(id, own);
+      if (revoked) fail(id, revoked, agentId);
+      else take(own.execution, answer);
     } catch (error) {
       // Stopped by the CEO, or by the pause. That is saved already.
       if (!open || own.controller.signal.aborted) return;
@@ -442,7 +483,11 @@ export function createMeetings({
       const step = nextStep(meeting);
       if (!step) continue;
       if (ai.queue().some(({ agentId }) => agentId === step.agentId)) continue;
-      const own: Active = { controller: new AbortController() };
+      const own: Active = {
+        controller: new AbortController(),
+        agentId: step.agentId,
+        memories: [],
+      };
       active.set(id, own);
       void work(meeting, step, own).finally(() => {
         active.delete(id);
@@ -750,6 +795,7 @@ export function createMeetings({
       try {
         const answer = await ai.generate({
           agentId: proposer.id,
+          activity: 'meeting',
           meetingId: id,
           messages: proposalMessages(asked, text, language),
           schema: proposalSchema(asked),
@@ -803,6 +849,22 @@ export function createMeetings({
     stopAll() {
       for (const controller of proposing.values()) controller.abort();
       for (const { id } of store.running()) stop(id);
+    },
+
+    /**
+     * After a permission or a memory was taken away. Whoever speaks now stops
+     * if something in the discussion is no longer for them, and the meeting
+     * waits for the CEO. Everyone else is checked before their turn.
+     */
+    revalidate(): void {
+      if (!open) return;
+      for (const [id, own] of active) {
+        if (!own.execution) continue;
+        const problem = revocationOf(id, own);
+        if (!problem) continue;
+        own.controller.abort();
+        fail(id, problem, own.agentId);
+      }
     },
 
     /** For the emergency pause. Resuming starts none of them again. */

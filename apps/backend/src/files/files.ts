@@ -62,8 +62,8 @@ const checksumOf = (content: Buffer) =>
 /**
  * The CEO's files: what is known about them in the database, and their
  * contents encrypted in the vault. Only the CEO can reach this. Who else may
- * read a file follows from the permissions of the employees, but no employee
- * can open one yet, because the tool for it is switched off in the gateway.
+ * read a file follows from the permissions of the employees. They get its words
+ * only through `reading.ts`.
  */
 export function createFiles({
   storage: { database, cipher },
@@ -102,6 +102,16 @@ export function createFiles({
   const selectExecution = database.prepare(
     `SELECT id, agent_id, result FROM task_executions
      WHERE task_id = ? AND attempt = ? AND result IS NOT NULL`,
+  );
+  const selectSourceFiles = database.prepare(
+    `SELECT execution_files.file_id FROM files JOIN execution_files
+       ON execution_files.execution_id = files.execution_id
+     WHERE files.id = ?`,
+  );
+  const selectSourceMemories = database.prepare(
+    `SELECT memory_id FROM files JOIN execution_memories
+       ON execution_memories.execution_id = files.execution_id
+     WHERE files.id = ?`,
   );
   const insert = database.prepare(
     `INSERT INTO files (id, created_by, agent_id, area, path, type, size,
@@ -309,6 +319,17 @@ export function createFiles({
 
   return {
     list: (): FileList => ({ files: readAll(), access: access() }),
+    find,
+
+    /** What a kept result was made of. Nothing for other files. */
+    sourcesOf: (id: string) => ({
+      fileIds: selectSourceFiles
+        .all(id)
+        .map(({ file_id }) => (file_id === null ? null : String(file_id))),
+      memoryIds: selectSourceMemories
+        .all(id)
+        .map(({ memory_id }) => String(memory_id)),
+    }),
 
     add: (file: NewFile, content: Buffer) =>
       store(file, content, { origin: 'uploaded' }),

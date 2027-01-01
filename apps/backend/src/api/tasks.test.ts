@@ -22,6 +22,7 @@ import { WebSocket } from 'ws';
 import { createAi } from '../ai/ai.ts';
 import { createPauseMemory } from '../supervision/pauseFile.ts';
 import {
+  TEST_ORIGIN,
   expectError,
   MOCK_SETTINGS,
   openTestStorage,
@@ -334,7 +335,7 @@ describe('task API', () => {
       ai: {
         ...ai,
         generate: ({ agentId, schema, messages, onStart }) => {
-          onStart?.();
+          onStart?.(TEST_ORIGIN);
           asked.push({ agentId, text: messages.at(-1)?.content ?? '' });
           const text = schema
             ? JSON.stringify({

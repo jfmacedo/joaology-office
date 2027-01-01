@@ -173,6 +173,37 @@ export function readersOf(
     : access[area];
 }
 
+/** Files that one message or task can be given. */
+export const MOST_ATTACHED = 3;
+/**
+ * Characters of all attached files together. Tables with many numbers are cut
+ * earlier, because a model needs more room for them.
+ */
+export const LONGEST_ATTACHED = 5_000;
+
+/** A file that the CEO has attached, or that has gone into a text. */
+export interface UsedFile {
+  /** Null if it was deleted. Its name is then unknown too. */
+  id: string | null;
+  /** The one that was read. Missing if it wasn't read. */
+  version?: number;
+  /** Something was cut off or left out. */
+  shortened?: boolean;
+  /** It came with the text of a colleague. */
+  indirect?: boolean;
+}
+
+/** Whether this employee can be given the file now. */
+export const canAttach = (
+  file: Pick<OfficeFile, 'area' | 'agentId' | 'type'>,
+  agentId: string,
+  access: FileAccess,
+): boolean =>
+  isTextType(file.type) &&
+  readersOf(file, access).some(
+    (one) => one.agentId === agentId && !one.needsApproval,
+  );
+
 type Unknown = Record<string, unknown>;
 
 function isObject(value: unknown): value is Unknown {
@@ -207,6 +238,13 @@ export function isOfficeFile(value: unknown): value is OfficeFile {
     typeof value.updatedAt === 'number'
   );
 }
+
+export const isUsedFile = (value: unknown): value is UsedFile =>
+  isObject(value) &&
+  (value.id === null || typeof value.id === 'string') &&
+  (value.version === undefined || typeof value.version === 'number') &&
+  (value.shortened === undefined || typeof value.shortened === 'boolean') &&
+  (value.indirect === undefined || typeof value.indirect === 'boolean');
 
 const isReader = (value: unknown) =>
   isObject(value) &&

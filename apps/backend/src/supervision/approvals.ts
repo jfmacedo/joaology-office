@@ -59,10 +59,13 @@ export function createApprovals({
 }: ApprovalsOptions) {
   let pending: readonly ApprovalRequest[] = [];
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Exactly what was asked, to check it again. */
+  const asked = new Map<string, { caller: Caller; modelText: string }>();
 
   const settle = (request: ApprovalRequest, event: ApprovalEvent) => {
     clearTimeout(timers.get(request.id));
     timers.delete(request.id);
+    asked.delete(request.id);
     pending = pending.filter((one) => one !== request);
     onChange(pending);
     onEvent(request, event);
@@ -75,13 +78,30 @@ export function createApprovals({
     }
   };
 
+  const gatewayFor = (test: boolean) => (test ? TEST_GATEWAY : gateway);
+
+  /** Withdraws what would no longer need, or get, exactly this approval. */
+  const recheck = () => {
+    for (const request of pending) {
+      const known = asked.get(request.id);
+      const decision =
+        known && gatewayFor(request.test).decide(known.caller, known.modelText);
+      if (
+        decision?.outcome !== 'approval_required' ||
+        decision.digest !== request.digest
+      ) {
+        settle(request, 'approval-cancelled');
+      }
+    }
+  };
+
   const propose = (
     caller: Caller,
     modelText: string,
     test: boolean,
   ): Proposal => {
     if (isPaused()) return { outcome: 'denied', reason: 'paused' };
-    const decision = (test ? TEST_GATEWAY : gateway).decide(caller, modelText);
+    const decision = gatewayFor(test).decide(caller, modelText);
     if (decision.outcome !== 'approval_required') return decision;
     expire();
     const { digest, operation } = decision;
@@ -107,6 +127,7 @@ export function createApprovals({
       expiresAt: at + lifetime,
       test,
     };
+    asked.set(request.id, { caller, modelText });
     pending = [...pending, request];
     timers.set(request.id, setTimeout(expire, lifetime).unref());
     onChange(pending);
@@ -127,6 +148,7 @@ export function createApprovals({
     /** Works once, and only for the exact details that the CEO has seen. */
     decide(id: string, digest: string, decision: ApprovalDecision): boolean {
       expire();
+      recheck();
       const request = pending.find((one) => one.id === id);
       if (!request || request.digest !== digest || isPaused()) return false;
       settle(
@@ -135,6 +157,9 @@ export function createApprovals({
       );
       return true;
     },
+
+    /** After a change of the permissions. */
+    recheck,
 
     /** For the emergency pause and signing out. Agents have to ask again. */
     cancelAll() {

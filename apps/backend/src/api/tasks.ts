@@ -1,7 +1,9 @@
 import {
   DELEGATES_PATH,
+  isSameModel,
   PLAN_PATH,
   REPORT_PATH,
+  type ModelChoice,
   type Task,
 } from '@office/shared';
 import { Router, type Response } from 'express';
@@ -20,7 +22,10 @@ import { fail } from './http.ts';
  * The CEO's tasks. Only for use below the session and CSRF checks. No agent
  * and no text of a model can reach it.
  */
-export function createTaskRoutes(tasks: Tasks): Router {
+export function createTaskRoutes(
+  tasks: Tasks,
+  canUse: (model: ModelChoice) => Promise<boolean>,
+): Router {
   const router = Router();
   const answer = (response: Response, result: Task | TaskRefusal) => {
     if (typeof result === 'string') fail(response, { error: result });
@@ -32,10 +37,12 @@ export function createTaskRoutes(tasks: Tasks): Router {
     .get((_request, response) => {
       response.json({ tasks: tasks.list() });
     })
-    .post((request, response) => {
+    .post(async (request, response) => {
       const task = readNewTask(request.body);
       if (!task) fail(response, { error: 'invalid_request' });
-      else answer(response, tasks.add(task));
+      else if (task.model && !(await canUse(task.model))) {
+        fail(response, { error: 'model_unavailable' });
+      } else answer(response, tasks.add(task));
     });
 
   // Before the tasks, whose IDs never look like this.
@@ -50,10 +57,16 @@ export function createTaskRoutes(tasks: Tasks): Router {
       if (details) response.json(details);
       else fail(response, { error: 'not_found' });
     })
-    .patch((request, response) => {
+    .patch(async (request, response) => {
       const change = readTaskChange(request.body);
+      // The present one can stay, also while its provider doesn't answer.
+      const isNew =
+        change?.model &&
+        !isSameModel(tasks.find(request.params.taskId)?.model, change.model);
       if (!change) fail(response, { error: 'invalid_request' });
-      else answer(response, tasks.change(request.params.taskId, change));
+      else if (isNew && change.model && !(await canUse(change.model))) {
+        fail(response, { error: 'model_unavailable' });
+      } else answer(response, tasks.change(request.params.taskId, change));
     });
 
   router.post('/:taskId/start', (request, response) => {

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createRoster } from '../agents/roster.ts';
+import { createOldRoster } from '../testPermissions.ts';
 import { createBackup } from '../backups/create.ts';
 import { prepareRestore, replaceData } from '../backups/restore.ts';
 import { createConversationStore } from '../conversations/conversationStore.ts';
@@ -96,7 +97,7 @@ const TURNS: readonly OldTurn[] = [
 function makeOld(): void {
   const storage = openDatabase(folder, keys, OLD);
   const { database, cipher } = storage;
-  createRoster(storage);
+  createOldRoster(storage);
   const add = database.prepare(
     `INSERT INTO conversations VALUES (?, 'ceo', ?, ?, ?, 10, NULL, 2, 5, 13)`,
   );
@@ -398,7 +399,9 @@ function prepared() {
     more: { file?: string; call?: string } = {},
   ) =>
     database
-      .prepare('INSERT INTO message_parts VALUES (?, ?, ?, ?, NULL, ?, ?)')
+      .prepare(
+        'INSERT INTO message_parts VALUES (?, ?, ?, ?, NULL, ?, ?, NULL, NULL)',
+      )
       .run(
         id,
         position,

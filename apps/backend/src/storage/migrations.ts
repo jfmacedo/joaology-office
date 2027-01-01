@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { INITIAL_RESPONSIBILITIES_PT, INITIAL_TEAM } from '@office/shared';
+import { INITIAL_POLICY, type Permission } from '../security/policy.ts';
 import type { Cipher } from './cipher.ts';
 
 /** SQL, or code when existing texts have to be encrypted. */
@@ -9,8 +11,23 @@ export type Migration =
 export const profilePlace = (
   agentId: string,
   version: number,
-  column: 'personality' | 'responsibilities',
+  column: 'personality' | 'responsibilities' | 'responsibilities_pt',
 ) => ['agent_profiles', agentId, String(version), column];
+
+/** The first start, the upgrade to version 16, or a change by the CEO. */
+export type PermissionOrigin = 'initial' | 'upgrade' | 'ceo';
+/** The same for everything that one employee may ask for. */
+export const permissionsPlace = (
+  agentId: string,
+  version: number,
+  origin: PermissionOrigin,
+) => ['permission_sets', agentId, String(version), origin, 'content'];
+/** The same for the version that counts. */
+export const currentPermissionsPlace = (agentId: string) => [
+  'current_permissions',
+  agentId,
+  'version',
+];
 
 /** The same for a text of a task, or of one attempt to carry it out. */
 export const taskPlace = (taskId: string, column: 'title' | 'description') => [
@@ -409,6 +426,181 @@ function separateMessages(database: DatabaseSync, cipher: Cipher): void {
       WHERE state = 'running';
   `);
 }
+
+/**
+ * Puts the permissions of each employee into one sealed set. It holds exactly
+ * what counted in version 15: a stored permission within the approved ones of
+ * the code. What was beyond them never counted, so it is not carried over. It
+ * stays in the copy that is made before the upgrade.
+ */
+function sealPermissions(database: DatabaseSync, cipher: Cipher): void {
+  database.exec(`
+    -- Every change adds a complete set, so the earlier ones stay known.
+    CREATE TABLE permission_sets (
+      agent_id TEXT NOT NULL REFERENCES agents (id),
+      version INTEGER NOT NULL CHECK (version > 0),
+      origin TEXT NOT NULL CHECK (origin IN ('initial', 'upgrade', 'ceo')),
+      content BLOB NOT NULL CHECK (length(content) > 29),
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (agent_id, version)
+    ) STRICT;
+
+    -- Which of them counts, sealed too. Without it, somebody could bring back
+    -- an earlier set by removing the latest one.
+    CREATE TABLE current_permissions (
+      agent_id TEXT PRIMARY KEY REFERENCES agents (id),
+      version BLOB NOT NULL CHECK (length(version) > 29)
+    ) STRICT;
+
+    -- The employee has seen nothing from before this message, not even through
+    -- a later answer. It moves when a memory behind an answer is taken away.
+    ALTER TABLE conversations ADD COLUMN clean_from INTEGER NOT NULL DEFAULT 0
+      CHECK (clean_from >= 0);
+  `);
+  const selectOld = database.prepare(
+    `SELECT tool, scope, permission, created_at FROM agent_permissions
+     WHERE agent_id = ? ORDER BY tool, scope`,
+  );
+  const addSet = database.prepare(
+    `INSERT INTO permission_sets VALUES (?, 1, 'upgrade', ?, ?)`,
+  );
+  const addCurrent = database.prepare(
+    'INSERT INTO current_permissions VALUES (?, ?)',
+  );
+  const seal = (place: readonly string[], text: string) => {
+    const sealed = cipher.seal(place, text);
+    if (cipher.open(place, sealed) !== text) {
+      throw new Error('The permissions could not be encrypted');
+    }
+    return sealed;
+  };
+  for (const agent of database
+    .prepare('SELECT id, created_at FROM agents ORDER BY id')
+    .all()) {
+    const id = String(agent.id);
+    const approved = new Map(
+      Object.entries(INITIAL_POLICY.get(id) ?? {}).map(([tool, scopes]) => [
+        tool,
+        new Map(Object.entries(scopes)),
+      ]),
+    );
+    const grants: Record<string, Record<string, Permission>> = {};
+    let at = Number(agent.created_at);
+    for (const row of selectOld.all(id)) {
+      const [tool, scope] = [String(row.tool), String(row.scope)];
+      const most = approved.get(tool)?.get(scope);
+      at = Math.max(at, Number(row.created_at));
+      if (!most) continue;
+      (grants[tool] ??= {})[scope] =
+        row.permission === 'allowed' ? most : 'approval';
+    }
+    const content = JSON.stringify(grants);
+    addSet.run(id, seal(permissionsPlace(id, 1, 'upgrade'), content), at);
+    addCurrent.run(id, seal(currentPermissionsPlace(id), '1'));
+  }
+  database.exec('DROP TABLE agent_permissions');
+}
+
+/**
+ * Version 17: responsibilities in Portuguese, where a profile was brought back
+ * from, a model for one task, and the provider of every attempt. What was
+ * written before keeps its words. Attempts from before have no provider, because
+ * nobody has written it down.
+ */
+function addProfilesAndModels(database: DatabaseSync, cipher: Cipher): void {
+  database.exec(`
+    -- Encrypted like the English ones. Missing if nobody has written any.
+    ALTER TABLE agent_profiles ADD COLUMN responsibilities_pt BLOB
+      CHECK (length(responsibilities_pt) > 29);
+    ALTER TABLE agent_profiles ADD COLUMN restored_from INTEGER
+      CHECK (restored_from > 0 AND restored_from < version);
+
+    -- The CEO's choice for this one task, by the names of the provider.
+    ALTER TABLE tasks ADD COLUMN model_provider TEXT
+      CHECK (model_provider <> '');
+    ALTER TABLE tasks ADD COLUMN model_name TEXT
+      CHECK (model_name <> '' AND
+        (model_name IS NULL) = (model_provider IS NULL));
+
+    -- Written before the model is asked, so a failure keeps it too.
+    ALTER TABLE task_executions ADD COLUMN provider TEXT;
+    ALTER TABLE meeting_executions ADD COLUMN provider TEXT;
+    ALTER TABLE ai_requests ADD COLUMN provider TEXT;
+    ALTER TABLE ai_requests ADD COLUMN model TEXT;
+  `);
+  const fill = database.prepare(
+    `UPDATE agent_profiles SET responsibilities_pt = ?
+     WHERE agent_id = ? AND version = ?`,
+  );
+  for (const row of database
+    .prepare('SELECT agent_id, version, responsibilities FROM agent_profiles')
+    .all()) {
+    const id = String(row.agent_id);
+    const version = Number(row.version);
+    const original = INITIAL_TEAM.employees.find((one) => one.id === id);
+    const translated = INITIAL_RESPONSIBILITIES_PT[id];
+    if (!original || !translated) continue;
+    let english: string;
+    try {
+      const place = profilePlace(id, version, 'responsibilities');
+      english = cipher.open(place, row.responsibilities);
+    } catch {
+      // An earlier version can be damaged. It stays as it is.
+      continue;
+    }
+    // Only what it is a translation of.
+    if (english !== JSON.stringify(original.responsibilities)) continue;
+    const text = JSON.stringify(translated);
+    const place = profilePlace(id, version, 'responsibilities_pt');
+    const sealed = cipher.seal(place, text);
+    if (cipher.open(place, sealed) !== text) {
+      throw new Error('The profiles could not be encrypted');
+    }
+    fill.run(sealed, id, version);
+  }
+}
+
+/**
+ * Which files the CEO gives to an employee, and which of them were really read.
+ * Never their names or words. Files that only belong to a task stay unread: the
+ * upgrade attaches nothing.
+ */
+const ATTACHMENTS = `
+  CREATE TABLE task_attachments (
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    -- A deleted file leaves an empty place, so the task doesn't just go on.
+    file_id TEXT REFERENCES files (id) ON DELETE SET NULL,
+    PRIMARY KEY (task_id, position),
+    UNIQUE (task_id, file_id)
+  ) STRICT;
+
+  CREATE INDEX task_attachments_by_file ON task_attachments (file_id)
+    WHERE file_id IS NOT NULL;
+
+  -- Everything behind a text, also what came with the texts of colleagues.
+  CREATE TABLE execution_files (
+    execution_id TEXT NOT NULL REFERENCES task_executions (id),
+    position INTEGER NOT NULL CHECK (position >= 0),
+    -- Empty after it was deleted. Then nobody else gets the text.
+    file_id TEXT REFERENCES files (id) ON DELETE SET NULL,
+    version INTEGER NOT NULL CHECK (version > 0),
+    direct INTEGER NOT NULL CHECK (direct IN (0, 1)),
+    shortened INTEGER NOT NULL CHECK (shortened IN (0, 1)),
+    PRIMARY KEY (execution_id, position),
+    UNIQUE (execution_id, file_id)
+  ) STRICT;
+
+  CREATE INDEX execution_files_by_file ON execution_files (file_id)
+    WHERE file_id IS NOT NULL;
+
+  -- For a document in a message, once it was read.
+  ALTER TABLE message_parts ADD COLUMN file_version INTEGER
+    CHECK (file_version IS NULL OR (file_version > 0 AND kind = 'document'));
+  ALTER TABLE message_parts ADD COLUMN shortened INTEGER
+    CHECK (shortened IN (0, 1) AND
+      (shortened IS NULL) = (file_version IS NULL));
+`;
 
 /**
  * Changes to the database, in order. Never edit one that has been released:
@@ -1058,4 +1250,10 @@ export const MIGRATIONS: readonly Migration[] = [
     WHERE meeting_id = NEW.meeting_id AND entry = NEW.entry)
   BEGIN SELECT RAISE(ABORT, 'constraint failed: entry is taken'); END;
   `,
+  // Permissions as sealed sets, and from where a conversation is clean (P18).
+  sealPermissions,
+  // Profiles in two languages, and which model was chosen (P18).
+  addProfilesAndModels,
+  // Files that employees read (P18 D).
+  ATTACHMENTS,
 ];

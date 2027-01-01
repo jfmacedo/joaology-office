@@ -77,6 +77,10 @@ export function attachEvents(
       return;
     }
     sockets.handleUpgrade(request, socket, head, (connection) => {
+      // Before the page is added: making it can find a change and report it at
+      // once, and a page must never hear that first. Nothing is missed between
+      // the two, because nothing else runs in this moment.
+      const snapshot = JSON.stringify(live.snapshot());
       connections.set(connection, { id: session.id, token });
       clearTimeout(abandoned);
       connection.on('close', () => {
@@ -93,7 +97,7 @@ export function attachEvents(
       connection.on('message', () => {
         connection.close(POLICY_VIOLATION, 'No messages expected');
       });
-      connection.send(JSON.stringify(live.snapshot()));
+      connection.send(snapshot);
     });
   });
 

@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   AGENTS_PATH,
+  AI_SETTINGS_PATH,
   AI_STATUS_PATH,
   BACKUPS_PATH,
   CHAT_PATH,
@@ -29,6 +30,7 @@ import express, {
 } from 'express';
 import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
+import type { ModelSettingsControl } from '../ai/modelSettings.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
 import type { Backups } from '../backups/backups.ts';
 import type { Conversations } from '../conversations/conversations.ts';
@@ -46,6 +48,7 @@ import {
   sessionToken,
 } from '../security/requests.ts';
 import { createAgentRoutes } from './agents.ts';
+import { createAiSettingsRoutes } from './aiSettings.ts';
 import { createBackupRoutes } from './backups.ts';
 import { createChatRoutes } from './conversations.ts';
 import { createFigureRoutes } from './figures.ts';
@@ -98,6 +101,7 @@ const handleError: ErrorRequestHandler = (
 export interface AppOptions extends Supervision {
   auth: Auth;
   ai: Pick<Ai, 'status'>;
+  models: ModelSettingsControl;
   conversations: Conversations;
   roster: Roster;
   tasks: Tasks;
@@ -117,6 +121,7 @@ export interface AppOptions extends Supervision {
 export function createApp({
   auth,
   ai,
+  models,
   conversations,
   roster,
   tasks,
@@ -244,7 +249,8 @@ export function createApp({
 
   app.use(createSupervisionRoutes({ control, approvals }));
   app.use(AGENTS_PATH, createAgentRoutes(roster));
-  app.use(TASKS_PATH, createTaskRoutes(tasks));
+  app.use(AI_SETTINGS_PATH, createAiSettingsRoutes(models));
+  app.use(TASKS_PATH, createTaskRoutes(tasks, models.canUse));
   app.use(MEETINGS_PATH, createMeetingRoutes(meetings));
   app.use(FILES_PATH, createFileRoutes(files));
   app.use(MEMORIES_PATH, createMemoryRoutes(memories));

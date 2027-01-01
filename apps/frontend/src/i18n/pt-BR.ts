@@ -87,6 +87,10 @@ export const ptBR: Messages = {
       secret:
         'Isto parece uma senha ou chave. Remova: os funcionários não devem receber nenhuma.',
       storage_full: 'Há conversas demais. Exclua algumas primeiro.',
+      file_refused:
+        'Este funcionário não pode ler um arquivo anexado agora, ou ele foi excluído. Remova-o.',
+      file_unusable:
+        'Um arquivo anexado está danificado, ou nada nele pode ser usado. Remova-o.',
     },
   },
 
@@ -192,6 +196,128 @@ export const ptBR: Messages = {
     performance: 'Desempenho',
   },
 
+  employee: {
+    titleOf: (name) => `Configurações de ${name}`,
+    action: 'Configurações do funcionário',
+    parts: 'Partes das configurações do funcionário',
+    loading: 'Carregando…',
+    saved: 'Salvo.',
+    reload: 'Carregar novamente',
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'O servidor não confirmou. Tente novamente.',
+      outdated:
+        'Isto mudou nesse meio-tempo, por isso nada foi salvo. Carregue novamente.',
+      secret: 'Isto parece uma senha ou chave, por isso não foi salvo.',
+      invalid: 'Não é possível salvar assim. Verifique os textos.',
+      not_confirmed:
+        'As permissões mudaram nesse meio-tempo, por isso nada foi concedido. Carregue novamente.',
+      model_unavailable:
+        'Este modelo não está instalado, ou o provedor não responde. Nada foi alterado.',
+      not_available: 'Isto não é possível no momento. Nada foi alterado.',
+    },
+    profile: {
+      title: 'Perfil',
+      fixed: 'Nome, cargo, departamento e aparência continuam como estão.',
+      personality: 'Personalidade',
+      personalityHelp: 'Como este funcionário escreve, em poucas palavras.',
+      english: 'Responsabilidades em inglês',
+      portuguese: 'Responsabilidades em português',
+      limits: (lines, characters) =>
+        `Uma por linha, no máximo ${lines} com ${characters} caracteres cada.`,
+      languagesHelp:
+        'A IA lê as que estão em inglês. Se um idioma estiver vazio, o outro é usado.',
+      language: 'Idioma das respostas',
+      languages: {
+        auto: 'O mesmo da minha mensagem',
+        'en-GB': 'Inglês, se minha mensagem não deixar claro',
+        'pt-BR': 'Português, se minha mensagem não deixar claro',
+      },
+      problems: {
+        many: 'Há linhas demais.',
+        long: 'Uma das linhas é longa demais.',
+        together:
+          'As linhas juntas são longas demais. Escreva de forma mais curta.',
+        twice: 'Uma linha aparece duas vezes.',
+        none: 'É necessária pelo menos uma responsabilidade.',
+      },
+      history: 'Histórico do perfil',
+      version: (number) => `Versão ${number}`,
+      current: 'atual',
+      restoredFrom: (number) => `recuperada da versão ${number}`,
+      restore: 'Recuperar',
+      restoreHelp: 'Isto cria uma nova versão. A atual é mantida.',
+      confirmRestore: 'Sim, recuperar',
+    },
+    permissions: {
+      title: 'Permissões',
+      help: 'Uma mudança vale imediatamente, também para trabalho em andamento. O que não é permitido é negado.',
+      limits:
+        'Seus arquivos privados, suas senhas e esta página ficam fora do alcance de todos os funcionários. A execução de código está desligada para todos.',
+      filesHelp:
+        'Isto só permite. Um funcionário lê um arquivo quando você o anexa a uma tarefa ou mensagem.',
+      notBuilt:
+        'O escritório ainda não sabe fazer isto. Pode ser retirado, mas por enquanto não pode ser devolvido aqui.',
+      damaged:
+        'As permissões salvas estão danificadas, por isso este funcionário não tem nenhuma. Escolha novamente e salve.',
+      tools: {
+        'task.create': 'Dar trabalho a um departamento',
+        'file.read': 'Ler arquivos',
+        'file.delete': 'Excluir arquivos',
+        'code.edit': 'Alterar código',
+        'tests.run': 'Executar testes',
+        'repository.publish': 'Publicar código',
+        'web.research': 'Pesquisar na internet',
+        'email.send': 'Enviar e-mails',
+      },
+      scopes: {
+        'own-workspace': 'Espaço de trabalho próprio',
+        'public-web': 'Sites públicos',
+        'external-email': 'Pessoas de fora do escritório',
+      },
+      levels: {
+        denied: 'Não permitido',
+        approval: 'Perguntar sempre',
+        allowed: 'Permitido',
+      },
+      review: 'Conferir e confirmar…',
+      confirmTitle: (name) => `Dar mais permissões a ${name}?`,
+      confirmHelp:
+        'Isto vale imediatamente, e até você retirar. Só é acrescentado o que está nesta lista.',
+      confirm: 'Sim, dar estas permissões',
+    },
+    models: {
+      title: 'Modelo de IA',
+      help: 'Só é possível escolher modelos que já estão neste computador. Nada é baixado, e nenhum modelo é trocado por outro sozinho.',
+      employee: 'Modelo deste funcionário',
+      officeDefault: 'Modelo para todo o escritório',
+      office: (model) => `O mesmo do escritório (${model})`,
+      byActivity: 'Outro modelo para alguns trabalhos',
+      usual: (model) => `O de sempre (${model})`,
+      activities: {
+        conversation: 'Conversas',
+        task: 'Tarefas',
+        plan: 'Dividir uma tarefa com a equipe',
+        report: 'Relatórios finais',
+        meeting: 'Reuniões',
+        memory: 'Sugerir memórias',
+      },
+      order:
+        'Primeiro vale o modelo de uma tarefa, depois o do tipo de trabalho, depois o do funcionário e por fim o do escritório. Pedidos que já esperam mantêm o seu.',
+      forTask: 'Modelo de IA (opcional)',
+      missing: (model) => `${model} (não instalado)`,
+      notListed: 'Não é possível listar os modelos instalados no momento.',
+      settingsProblems: {
+        damaged:
+          'O arquivo com as configurações de IA tem um erro. Corrija-o e reinicie o escritório.',
+        changed_outside:
+          'O arquivo com as configurações de IA foi editado. Reinicie o escritório antes de mudar algo aqui.',
+      },
+      usedBy: (provider, model) => `${model} de ${provider}`,
+      unknown: 'Modelo de IA não registrado',
+    },
+  },
+
   chat: {
     views: 'Painel do funcionário',
     profile: 'Perfil',
@@ -232,13 +358,21 @@ export const ptBR: Messages = {
     onTask: (name) =>
       `${name} está trabalhando em uma tarefa. Você pode escrever quando ela terminar.`,
     problems: {
+      access_revoked:
+        'Parado, porque algo que foi usado deixou de estar disponível para este funcionário. Pergunte de novo.',
       busy: 'Este funcionário ainda está ocupado com outro pedido.',
       cancelled: 'Interrompida.',
       cloud_model: 'Este modelo roda na nuvem, o que não é permitido.',
       disabled: 'A IA está desligada no arquivo de configurações.',
       failed: 'A resposta foi interrompida ou não pôde ser lida.',
+      local_only:
+        'Arquivos só podem ser usados com um modelo neste computador, então nada foi enviado.',
       model_missing: 'O modelo de IA escolhido não está instalado.',
       paused: 'Interrompida pela pausa de emergência.',
+      file_revoked:
+        'Sem resposta, porque um arquivo anexado foi excluído ou este funcionário não pode mais lê-lo.',
+      file_unusable:
+        'Sem resposta, porque um arquivo anexado está danificado ou nada nele pode ser usado.',
       timeout: 'A resposta demorou demais e foi interrompida.',
       queue_full: 'Há pedidos demais na fila. Tente mais tarde.',
       too_long: 'Isto é longo demais para o modelo. Encurte sua mensagem.',
@@ -816,6 +950,8 @@ export const ptBR: Messages = {
       choose: 'Planejar com a equipe',
       chooseHelp:
         'Primeiro o funcionário sugere como dividir isto entre a equipe. Nada começa antes de você aceitar o plano. Memórias privadas não são usadas, porque outros leem os textos.',
+      noFiles:
+        'Uma tarefa com arquivos não pode ser planejada com a equipe. Anexe-os a uma das partes dela.',
       title: 'Plano sugerido',
       help: 'Desmarque as partes que você não quer. As partes aceitas viram tarefas e começam logo.',
       helpLinked:
@@ -880,6 +1016,8 @@ export const ptBR: Messages = {
         not_shared:
           'Um texto pronto parece conter um segredo, então não é usado.',
         unreadable: 'Um texto pronto está danificado e não pode ser lido.',
+        file_revoked:
+          'Um texto pronto se baseia em um arquivo que foi excluído ou que quem escreve o relatório não pode ler.',
       },
     },
     problems: {
@@ -903,8 +1041,14 @@ export const ptBR: Messages = {
         'Um resultado de que esta parte precisa parece um segredo, então não foi dado a este funcionário.',
       unreadable:
         'Um resultado de que esta parte precisa está danificado e não pode ser lido.',
+      file_revoked:
+        'Um arquivo usado nesta tarefa, ou em um resultado de que ela precisa, foi excluído ou não é para este funcionário. Edite a tarefa, ou mude a permissão ou a área do arquivo.',
+      file_unusable:
+        'Um arquivo anexado está danificado, ou nada nele pode ser usado. Edite a tarefa e escolha outro.',
     },
     failures: {
+      model_unavailable:
+        'Este modelo não está instalado, ou o provedor não responde. A tarefa não foi salva.',
       signed_out: 'Sua sessão terminou. Entre novamente.',
       unreachable: 'O backend não confirmou isto. Tente novamente.',
       outdated:
@@ -918,6 +1062,10 @@ export const ptBR: Messages = {
       incomplete: 'Falta algo para o relatório. Feche isto e verifique.',
       closed:
         'O relatório final está sendo escrito ou está pronto, então esta parte fica como está.',
+      file_refused:
+        'Este funcionário não pode ler um arquivo anexado, ou ele foi excluído. Remova-o ou escolha outra pessoa.',
+      file_unusable:
+        'Um arquivo anexado está danificado, ou nada nele pode ser usado. Remova-o.',
     },
     attemptKinds: { text: 'texto', plan: 'plano', report: 'relatório final' },
     attemptStates: {
@@ -1125,9 +1273,28 @@ export const ptBR: Messages = {
     onlyYou: 'só você',
     youToo: 'você',
     withApproval: (name) => `${name} (só com a sua aprovação)`,
-    notReadYet:
-      'Os funcionários ainda não conseguem abrir arquivos. Isto só define quem terá permissão.',
-    notUsedYet: 'O funcionário ainda não consegue abrir estes arquivos.',
+    readHelp:
+      'Eles só leem um arquivo de texto quando você o anexa a uma tarefa ou mensagem.',
+    belongsOnly: 'Só os arquivos anexados são lidos. Anexe-os com “Editar”.',
+    attach: {
+      title: 'Arquivos para ler',
+      count: (count) => `Arquivos para ler (${count})`,
+      choose: 'Escolha um arquivo…',
+      add: 'Anexar',
+      remove: (path) => `Não anexar ${path}`,
+      chooseEmployee: 'Escolha primeiro o funcionário.',
+      none: (name) =>
+        `Não há arquivo de texto, Markdown, CSV ou JSON que ${name} possa ler.`,
+      help: (most, longest) =>
+        `Até ${most} arquivos e ${longest} caracteres no total, menos em tabelas com muitos números. O que é cortado fica marcado. Linhas que parecem um segredo são omitidas.`,
+      refused: (name) => `${name} não pode ler isto agora.`,
+      deleted: 'arquivo excluído',
+      shortened: 'incompleto',
+      indirect: 'por meio de um colega',
+      read: (names) => `Arquivos lidos: ${names}.`,
+      unread: (names) => `Anexados, não lidos: ${names}.`,
+      reads: (name) => `${name} lê para esta tarefa:`,
+    },
     hiddenFrom: (name) =>
       `${name} não pode ler todos estes arquivos, por causa da área deles.`,
     keepResult: 'Salvar resultado como arquivo',

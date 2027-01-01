@@ -7,7 +7,7 @@ import {
   type NewConversation,
   type NewMessage,
 } from '@office/shared';
-import { asObject, isId } from '../tasks/input.ts';
+import { asObject, isId, readAttached } from '../tasks/input.ts';
 
 /** One line without control characters. Empty means the usual title. */
 function readTitle(value: unknown): string | undefined {
@@ -74,12 +74,20 @@ export function readConversationChange(
 }
 
 export function readNewMessage(value: unknown): NewMessage | undefined {
-  const { text: given, language: wanted, after, ...others } = asObject(value);
+  const {
+    text: given,
+    language: wanted,
+    after,
+    files: attached = [],
+    ...others
+  } = asObject(value);
+  const files = readAttached(attached);
   const language = CHAT_LANGUAGES.find((one) => one === wanted);
   if (
     typeof given !== 'string' ||
     given.length > LONGEST_QUESTION ||
     !language ||
+    !files ||
     typeof after !== 'number' ||
     !Number.isSafeInteger(after) ||
     after < 0 ||
@@ -88,5 +96,7 @@ export function readNewMessage(value: unknown): NewMessage | undefined {
     return undefined;
   }
   const text = given.trim();
-  return text ? { text, language, after } : undefined;
+  return text
+    ? { text, language, after, ...(files.length > 0 && { files }) }
+    : undefined;
 }

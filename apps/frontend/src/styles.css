@@ -574,10 +574,12 @@ main:focus {
   gap: 0.75rem;
 }
 
+/* Not a grid: Safari would make its heading as narrow as one word. */
 fieldset.card {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.6rem;
-  justify-items: start;
+  align-items: start;
   margin: 0;
 }
 
@@ -1469,6 +1471,8 @@ time {
   background: var(--panel);
   font-size: 0.9375rem;
   font-weight: 400;
+  /* Not the one of a panel around it, which breaks words after any letter. */
+  overflow-wrap: break-word;
 }
 
 .confirm-dialog button {
@@ -1927,6 +1931,64 @@ time {
   overflow-wrap: anywhere;
 }
 
+.file-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  font-size: 0.875rem;
+}
+
+.file-picker p {
+  margin: 0;
+}
+
+.file-picker li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.file-picker li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.file-picker-add {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.file-picker-add select {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.file-choice legend {
+  margin-bottom: 0.3rem;
+  padding: 0;
+}
+
+.chat-files {
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+.chat-files summary {
+  cursor: pointer;
+}
+
+.chat-files[open] summary {
+  margin-bottom: 0.4rem;
+}
+
 .chosen-files .problem {
   display: block;
 }
@@ -1957,6 +2019,81 @@ time {
   margin-top: 0.5rem;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* Employee settings */
+
+.employee-dialog > .view-switch {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block: 0.75rem;
+}
+
+.employee-part:not([hidden]) {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* Not grids: Safari would make their headings as narrow as one word. */
+.permission-group,
+.model-activities {
+  display: flex;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.permission-group,
+.model-activities {
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.model-activities {
+  flex-wrap: wrap;
+}
+
+.model-activities label {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.permission-group {
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.permission-group legend {
+  align-self: start;
+}
+
+.task-form .permission-group label {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 11rem);
+  gap: 0.75rem;
+  align-items: center;
+}
+
+@media (max-width: 34rem) {
+  .employee-dialog > .view-switch button {
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .task-form .permission-group label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+.profile-history li {
+  gap: 0.2rem;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.office-model form {
+  width: min(32rem, 100%);
 }
 
 /* Memories */

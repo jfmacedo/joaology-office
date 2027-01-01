@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { aiSettingsFile } from '../storage/dataDirectory.ts';
 import { chooseModel } from './ai.ts';
 import { readLocalUrl } from './localUrl.ts';
-import { DEFAULT_SETTINGS, loadSettings, readSettings } from './settings.ts';
+import { DEFAULT_SETTINGS, readSettings } from './settings.ts';
+import { loadSettings } from './settingsFile.ts';
 
 describe('address of the local AI', () => {
   it.each(['http://127.0.0.1:11434', 'http://127.0.0.1:1/', 'http://[::1]:5'])(
@@ -42,7 +43,7 @@ describe('AI settings', () => {
     const settings = readSettings({});
     expect(settings).toEqual(DEFAULT_SETTINGS);
     const names = INITIAL_TEAM.employees.map(
-      ({ id }) => chooseModel(settings, { agentId: id }).name,
+      ({ id }) => chooseModel(settings, { agentId: id, activity: 'task' }).name,
     );
     expect(names).toEqual(Array(7).fill('qwen3:4b-instruct'));
   });

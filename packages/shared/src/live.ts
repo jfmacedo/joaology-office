@@ -253,6 +253,12 @@ export type LiveEvent =
   | { type: 'files' }
   /** The list of memories has to be loaded again. */
   | { type: 'memories' }
+  /** Somebody may do more or less now, which files and tasks show. */
+  | { type: 'permissions' }
+  /** The profiles have to be loaded again. */
+  | { type: 'agents' }
+  /** The choice of AI models has to be loaded again. */
+  | { type: 'ai' }
   /** The backups have to be loaded again. */
   | { type: 'backups' }
   /** The figures of the AI have to be loaded again. */
@@ -355,6 +361,9 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
       return isMeeting(value.meeting);
     case 'files':
     case 'memories':
+    case 'permissions':
+    case 'agents':
+    case 'ai':
     case 'backups':
     case 'figures':
     case 'conversations':

@@ -13,6 +13,7 @@
     "restore-copy": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/restoreCopy.ts",
     "restore-backup": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/restoreBackup.ts",
     "test:ai": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/ai/smokeTest.ts",
+    "verify-isolation": "node --disable-warning=ExperimentalWarning src/runner/verifyIsolation.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

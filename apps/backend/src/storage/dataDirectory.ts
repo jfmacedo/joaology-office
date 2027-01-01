@@ -1,23 +1,13 @@
-import { chmodSync, existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { chmodSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isFreeOrFolder, isInside } from './paths.ts';
 import { finishRestore } from './restoreJournal.ts';
 
 export const SOURCE_TREE = fileURLToPath(
   new URL('../../../../', import.meta.url),
 );
-
-/** The real location, also if the last folders do not exist yet. */
-function realLocation(path: string): string {
-  if (existsSync(path)) return realpathSync.native(path);
-  return join(realLocation(dirname(path)), basename(path));
-}
-
-export function isInside(path: string, folder: string): boolean {
-  const way = relative(realLocation(folder), realLocation(path));
-  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
-}
 
 /** Refuses a place inside the source tree, where it could be published. */
 function privatePath(name: string, configured: string | undefined): string {
@@ -53,6 +43,10 @@ export function pauseFile(configured = process.env.OFFICE_DATA_DIR): string {
 /** A folder that only the owner's account can open. */
 function openPrivateFolder(name: string, configured: string | undefined) {
   const folder = privatePath(name, configured);
+  // A link would bring everything private to another place.
+  if (!isFreeOrFolder(folder)) {
+    throw new Error(`"${name}" in the private folder must be a real folder`);
+  }
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   // Also if the folder existed before, with wider access.
   chmodSync(folder, 0o700);

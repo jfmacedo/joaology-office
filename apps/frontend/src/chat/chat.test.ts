@@ -10,6 +10,7 @@ import {
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { enGB } from '../i18n/en-GB.ts';
 import { I18N, I18nContext } from '../i18n/I18n.ts';
 import type { Locale } from '../i18n/locales.ts';
 import { findPerson } from '../people/roster.ts';
@@ -355,6 +356,31 @@ describe('chat store', () => {
     expect(store.getState().chats.has(draft)).toBe(false);
   });
 
+  it('sends the attached files, and keeps them for the next message', async () => {
+    vi.mocked(loadConversations).mockResolvedValue([]);
+    const store = createChatStore();
+    await store.loadList();
+    const draft = 'new:agent-01';
+    await store.load(draft);
+    store.attach(draft, ['rent']);
+    await store.ask(draft, ...question);
+    const sent = () => vi.mocked(sendMessage).mock.calls.at(-1)?.[1];
+    expect(sent()?.files).toEqual(['rent']);
+    const saved = selectedOf(store.getState(), SOPHIE);
+    expect(chatOf(store.getState(), saved).files).toEqual(['rent']);
+    store.attach(saved, []);
+    await store.ask(saved, ...question);
+    expect(sent()).not.toHaveProperty('files');
+  });
+
+  it('sends an earlier message again with its own files', async () => {
+    const { store } = await open([turnOf('failed')]);
+    store.attach(ID, ['rent']);
+    await store.ask(ID, ...question, ['study']);
+    expect(vi.mocked(sendMessage).mock.calls[0]?.[1].files).toEqual(['study']);
+    expect(chatOf(store.getState(), ID).files).toEqual(['rent']);
+  });
+
   it('never moves what is being written to another conversation', async () => {
     vi.mocked(loadConversations).mockResolvedValue([]);
     const store = createChatStore();
@@ -450,7 +476,7 @@ describe('chat panel', () => {
           person: findPerson(id, locale)!,
           inputRef: { current: null },
           chatId: 'one',
-          chat: { draft: '', asking: false, ...chat },
+          chat: { draft: '', files: [], asking: false, ...chat },
           csrfToken: 'secret-token',
           report: () => Promise.resolve(undefined),
         }),
@@ -555,6 +581,23 @@ describe('chat panel', () => {
     expect(markup).toContain('This conversation is archived.');
     expect(markup).toMatch(/aria-label="Send message"[^>]*disabled/);
     expect(render({ conversation: withTurns() })).not.toContain('is archived');
+  });
+
+  it.each(['file_revoked', 'file_unusable', 'local_only'] as const)(
+    'explains %s, and can try again',
+    (state) => {
+      const markup = render({ conversation: withTurns([turnOf(state)]) });
+      expect(markup).toContain(enGB.chat.problems[state]);
+      expect(markup).toContain('Try again');
+    },
+  );
+
+  it('names the files of a message', () => {
+    const files = [{ id: null, version: 1, shortened: true }];
+    const turn = { ...turnOf('complete', 'Yes'), files };
+    expect(render({ conversation: withTurns([turn]) })).toContain(
+      'Files read: deleted file (not complete).',
+    );
   });
 
   it('keeps the label of an invented answer', () => {

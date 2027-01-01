@@ -1,25 +1,13 @@
-import {
-  closeSync,
-  constants,
-  fstatSync,
-  lstatSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-} from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Cipher } from '../storage/cipher.ts';
 import { writePrivateFile } from '../storage/files.ts';
+import { pinFolder, readPlainFile } from '../storage/paths.ts';
 import { isId } from '../tasks/input.ts';
 
 const ENDING = '.encrypted';
 /** Encrypted content is this much longer than the content itself. */
 const OVERHEAD = 29;
-
-/** A link would lead out of the folder, and a pipe would block. */
-const READ_ONLY =
-  constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
 /** The stored content is missing or isn't what was stored. */
 export class DamagedFileError extends Error {
@@ -34,21 +22,19 @@ export class DamagedFileError extends Error {
  * no name can lead out of here.
  */
 export function createVault(folder: string, cipher: Cipher) {
-  const opened = lstatSync(folder);
-
   /** Refuses to work if somebody has put another folder in its place. */
+  const checkFolder = pinFolder(folder);
+
   function placeOf(id: string): string {
     if (!isId(id)) throw new Error('Not the ID of a file');
-    const now = lstatSync(folder);
-    if (
-      !now.isDirectory() ||
-      now.ino !== opened.ino ||
-      now.dev !== opened.dev
-    ) {
-      throw new Error('The folder of the files was replaced');
-    }
+    checkFolder();
     return join(folder, id + ENDING);
   }
+
+  const names = () => {
+    checkFolder();
+    return readdirSync(folder);
+  };
 
   return {
     /** Completely or not at all, and never over another one. */
@@ -62,20 +48,9 @@ export function createVault(folder: string, cipher: Cipher) {
     read(id: string, size: number): Buffer {
       const path = placeOf(id);
       try {
-        const file = openSync(path, READ_ONLY);
-        try {
-          const stats = fstatSync(file);
-          if (
-            !stats.isFile() ||
-            stats.nlink !== 1 ||
-            stats.size !== size + OVERHEAD
-          ) {
-            throw new DamagedFileError();
-          }
-          return cipher.openFile(id, readFileSync(file));
-        } finally {
-          closeSync(file);
-        }
+        const sealed = readPlainFile(path, size + OVERHEAD);
+        if (!sealed) throw new DamagedFileError();
+        return cipher.openFile(id, sealed);
       } catch {
         throw new DamagedFileError();
       }
@@ -84,14 +59,14 @@ export function createVault(folder: string, cipher: Cipher) {
     /** Also what an interrupted write has left. A link itself is removed. */
     remove(id: string): void {
       placeOf(id);
-      for (const name of readdirSync(folder)) {
+      for (const name of names()) {
         if (name.startsWith(id + ENDING)) rmSync(join(folder, name));
       }
     },
 
     /** Every ID that has a content here. */
     ids: (): string[] =>
-      readdirSync(folder)
+      names()
         .filter((name) => name.endsWith(ENDING))
         .map((name) => name.slice(0, -ENDING.length))
         .filter(isId),

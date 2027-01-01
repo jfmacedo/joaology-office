@@ -1,10 +1,13 @@
 import { createServer } from 'node:http';
 import type { Ai } from './ai/ai.ts';
+import { createModelSettings } from './ai/modelSettings.ts';
+import { createSettingsMemory, type SettingsStore } from './ai/settingsFile.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createBackups, type BackupPlace } from './backups/backups.ts';
 import { createFigures } from './figures/figures.ts';
 import { createFiles } from './files/files.ts';
+import { createReading } from './files/reading.ts';
 import type { Vault } from './files/vault.ts';
 import { createConversations } from './conversations/conversations.ts';
 import { createLive } from './live/live.ts';
@@ -25,8 +28,18 @@ export interface OfficeOptions
     Pick<EventsOptions, 'checkInterval' | 'abandonedAfter'> {
   ai: Pick<
     Ai,
-    'status' | 'generate' | 'queue' | 'onQueueChange' | 'pause' | 'resume'
+    | 'status'
+    | 'generate'
+    | 'queue'
+    | 'onQueueChange'
+    | 'pause'
+    | 'resume'
+    | 'settings'
+    | 'choose'
+    | 'list'
   >;
+  /** Where the choice of models is kept. Without it, only in memory. */
+  aiSettings?: SettingsStore;
   pauseStore: PauseStore;
   storage: Storage;
   /** The contents of the files. */
@@ -67,6 +80,16 @@ export function createOfficeServer(options: OfficeOptions) {
     states: presence.current(),
     approvals: approvals.pending(),
   }));
+  const models = createModelSettings({
+    ai: options.ai,
+    store:
+      options.aiSettings ??
+      createSettingsMemory(JSON.stringify(options.ai.settings())),
+    isEmployee: (agentId) => roster.find(agentId) !== undefined,
+    onChange: () => {
+      live.publish({ type: 'ai' });
+    },
+  });
   const gateway = createGateway({
     team: roster.team,
     policy: { get: roster.grantsOf },
@@ -94,6 +117,18 @@ export function createOfficeServer(options: OfficeOptions) {
       }
     },
   });
+  const files = createFiles({
+    storage,
+    vault: options.vault,
+    roster,
+    live,
+    onProblem: options.onFileProblem,
+  });
+  const reader = createReading({
+    files,
+    gateway,
+    mayUseMemories: (agentId, ids) => memories.mayUseAll(agentId, ids),
+  });
   const memories = createMemories({
     storage,
     ai,
@@ -112,6 +147,7 @@ export function createOfficeServer(options: OfficeOptions) {
     gateway,
     live,
     memories,
+    reader,
     isPaused: () => control.state().paused,
     onProblem: options.onTaskProblem,
   });
@@ -125,13 +161,6 @@ export function createOfficeServer(options: OfficeOptions) {
     tasks,
     isPaused: () => control.state().paused,
     onProblem: options.onMeetingProblem,
-  });
-  const files = createFiles({
-    storage,
-    vault: options.vault,
-    roster,
-    live,
-    onProblem: options.onFileProblem,
   });
   const backups =
     options.backups &&
@@ -158,6 +187,37 @@ export function createOfficeServer(options: OfficeOptions) {
   live.subscribe((event) => {
     presence.follow(event);
   });
+  // Whatever was taken away counts at once, also for what is running.
+  live.subscribe(({ type }) => {
+    if (type !== 'permissions' && type !== 'memories' && type !== 'files') {
+      return;
+    }
+    for (const check of [
+      () => {
+        conversations.revalidate();
+      },
+      () => {
+        tasks.revalidate();
+      },
+      () => {
+        meetings.revalidate();
+      },
+      approvals.recheck,
+    ]) {
+      // One that can't be saved must not keep the others running.
+      try {
+        check();
+      } catch {
+        console.error('Work that had to stop could not be saved');
+      }
+    }
+  });
+  roster.onPermissionsChange(() => {
+    live.publish({ type: 'permissions' });
+  });
+  roster.onProfileChange(() => {
+    live.publish({ type: 'agents' });
+  });
   ai.onQueueChange((queue) => {
     live.publish({ type: 'queue', queue });
   });
@@ -167,6 +227,7 @@ export function createOfficeServer(options: OfficeOptions) {
     roster,
     live,
     memories,
+    reader,
     onProblem: options.onChatProblem,
   });
   const search = createSearch({ conversations, tasks, files });
@@ -181,6 +242,7 @@ export function createOfficeServer(options: OfficeOptions) {
   const server = createServer(
     createApp({
       ...options,
+      models,
       conversations,
       tasks,
       files,

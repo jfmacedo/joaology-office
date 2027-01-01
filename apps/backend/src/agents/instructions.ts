@@ -1,5 +1,6 @@
 import {
   INITIAL_TEAM,
+  responsibilitiesIn,
   type AgentProfile,
   type Employee,
   type Team,
@@ -110,8 +111,7 @@ export function instructionsFor(
   today = new Date(),
   team: Team = INITIAL_TEAM,
 ): string {
-  const { id, displayName, role, departmentId, responsibilities, teaches } =
-    employee;
+  const { id, displayName, role, departmentId, teaches } = employee;
   const own = INSTRUCTIONS[id];
   if (!own) throw new Error(`No instructions for ${id}`);
   const department = team.departments.find((one) => one.id === departmentId);
@@ -121,7 +121,7 @@ export function instructionsFor(
     `You are ${displayName}, ${role} (${department?.name ?? departmentId}).`,
     `Personality: ${employee.personality ?? own.personality}.`,
     `Expertise: ${own.expertise}.`,
-    `Responsibilities: ${responsibilities.join('; ')}.`,
+    `Responsibilities: ${responsibilitiesIn(employee, 'en').join('; ')}.`,
     own.method,
     ...(languages ? [`You teach ${list.format(languages)}.`] : []),
   ].join('\n');

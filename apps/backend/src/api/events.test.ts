@@ -1,7 +1,15 @@
 import { once } from 'node:events';
-import { EVENTS_PATH, INITIAL_TEAM, LOGOUT_PATH } from '@office/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  EVENTS_PATH,
+  INITIAL_TEAM,
+  LOGOUT_PATH,
+  type LiveEvent,
+  type Queue,
+} from '@office/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import { createAi } from '../ai/ai.ts';
+import { DEFAULT_SETTINGS } from '../ai/settings.ts';
 import { SESSION_LENGTH } from '../auth/auth.ts';
 import { ORIGIN, startTestOffice } from '../testing.ts';
 
@@ -103,5 +111,63 @@ describe('live events', () => {
     const closed = once(socket, 'close');
     socket.send('{"type":"permission.change"}');
     expect((await closed)[0]).toBe(1008);
+  });
+});
+
+describe('the first event', () => {
+  it('is the snapshot, also if making it finds a change', async () => {
+    await office.stop();
+    // Has changed, but nobody was told yet. In a busy or restarting office
+    // this lasts a moment, and here it lasts until somebody connects.
+    let queue: Queue = [];
+    const ai = createAi({ ...DEFAULT_SETTINGS, enabled: false });
+    office = await startTestOffice({ ai: { ...ai, queue: () => queue } });
+    session = await office.setUp();
+    const open = async () => {
+      const heard: LiveEvent[] = [];
+      const socket = connect({ origin: ORIGIN, cookie: session.cookie });
+      socket.on('message', (data: Buffer) => {
+        heard.push(JSON.parse(data.toString()) as LiveEvent);
+      });
+      await vi.waitFor(() => {
+        expect(heard).not.toHaveLength(0);
+      });
+      return heard;
+    };
+    const states = (revision: number, state: string) => ({
+      revision,
+      agents: expect.arrayContaining([
+        { agentId: 'agent-01', state },
+      ]) as unknown,
+    });
+
+    const first = await open();
+    queue = [{ agentId: 'agent-01', state: 'reading' }];
+    const second = await open();
+    expect(second[0]).toMatchObject({
+      type: 'snapshot',
+      queue,
+      states: states(2, 'thinking'),
+    });
+    queue = [];
+    const third = await open();
+
+    // Whoever was there before hears of each change once, and in order.
+    await vi.waitFor(() => {
+      expect(first).toHaveLength(3);
+      expect(second).toHaveLength(2);
+    });
+    expect(first).toMatchObject([
+      { type: 'snapshot', states: states(1, 'available') },
+      { type: 'states', states: states(2, 'thinking') },
+      { type: 'states', states: states(3, 'available') },
+    ]);
+    expect(second[1]).toMatchObject({
+      type: 'states',
+      states: states(3, 'available'),
+    });
+    expect(third).toMatchObject([
+      { type: 'snapshot', states: states(3, 'available') },
+    ]);
   });
 });

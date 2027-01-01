@@ -1,4 +1,5 @@
 import {
+  canEdit,
   cleanFileName,
   fileNameOf,
   readersOf,
@@ -34,6 +35,7 @@ export function TaskFiles({ task, execution, onLeave }: TaskFilesProps) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<FileFailure>();
   if (!list) return null;
+  const name = findPerson(task.assigneeId, locale)?.name ?? '';
   const files = filesOf(list, task.id);
   const path = execution && resultName(task.title, execution.attempt);
   const isKept = list.files.some(
@@ -64,6 +66,19 @@ export function TaskFiles({ task, execution, onLeave }: TaskFilesProps) {
   return (
     <section>
       <h3>{t.files.title}</h3>
+      {task.files && (
+        <>
+          <p className="secondary">{t.files.attach.reads(name)}</p>
+          <ul className="file-links">
+            {task.files.map((id, position) => (
+              <li key={id ?? position}>
+                {list.files.find((file) => file.id === id)?.path ??
+                  t.files.attach.deleted}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {files.length > 0 && (
         <ul className="file-links">
           {files.map((file) => (
@@ -82,12 +97,10 @@ export function TaskFiles({ task, execution, onLeave }: TaskFilesProps) {
           ))}
         </ul>
       )}
-      {isHidden && (
-        <p className="secondary">
-          {t.files.hiddenFrom(findPerson(task.assigneeId, locale)?.name ?? '')}
-        </p>
+      {isHidden && <p className="secondary">{t.files.hiddenFrom(name)}</p>}
+      {canEdit(task) && !task.coordinate && (
+        <p className="secondary">{t.files.belongsOnly}</p>
       )}
-      <p className="secondary">{t.files.notUsedYet}</p>
       <div role="alert" className="problem">
         {failure && t.files.failures[failure]}
       </div>

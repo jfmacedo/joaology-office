@@ -1,6 +1,7 @@
 // The task engine with a queue that a test answers. Synthetic data only.
 import {
   INITIAL_TEAM,
+  type FileArea,
   type LiveEvent,
   type NewTask,
   type Task,
@@ -11,12 +12,15 @@ import { createRoster } from './agents/roster.ts';
 import type { AiJob, AiResult } from './ai/ai.ts';
 import type { AiError } from './ai/provider.ts';
 import { createQueue } from './ai/queue.ts';
+import { createFiles } from './files/files.ts';
+import { createReading } from './files/reading.ts';
+import { DamagedFileError, type Vault } from './files/vault.ts';
 import { createMeetings } from './meetings/meetings.ts';
 import { MEETING_RULES } from './meetings/rules.ts';
 import { createMemories } from './memories/memories.ts';
 import { createGateway } from './security/gateway.ts';
 import { createTasks } from './tasks/tasks.ts';
-import { openTestStorage } from './testing.ts';
+import { TEST_ORIGIN, openTestStorage } from './testing.ts';
 import { DELEGATION_RULES } from './missions/rules.ts';
 
 export const [SOPHIE, WILL, JULIA, ALEX, PAUL] = INITIAL_TEAM.employees.map(
@@ -39,6 +43,22 @@ export const settle = async () => {
   }
 };
 
+/** Contents in memory, which a test can damage. */
+export function createVaultMemory() {
+  const contents = new Map<string, Buffer>();
+  const vault: Vault = {
+    write: (id, content) => void contents.set(id, content),
+    read(id) {
+      const content = contents.get(id);
+      if (!content) throw new DamagedFileError();
+      return content;
+    },
+    remove: (id) => void contents.delete(id),
+    ids: () => [...contents.keys()],
+  };
+  return { contents, vault };
+}
+
 const opened: { stop: () => void }[] = [];
 afterEach(() => {
   for (const tasks of opened.splice(0)) tasks.stop();
@@ -50,6 +70,7 @@ export function openOffice({
   rules = DELEGATION_RULES,
   meetingRules = MEETING_RULES,
   paused = false,
+  kept = createVaultMemory(),
 } = {}) {
   const queue = createQueue({ stopMs: 20 });
   const requests: Request[] = [];
@@ -58,7 +79,13 @@ export function openOffice({
     onQueueChange: queue.onChange,
     generate: (job: AiJob) =>
       queue.run(
-        { ...job, lane: { id: 'test', limit: 1 } },
+        {
+          ...job,
+          lane: { id: 'test', limit: 1 },
+          onStart: () => {
+            job.onStart?.(TEST_ORIGIN);
+          },
+        },
         (_onWriting, signal) =>
           new Promise<AiResult>((resolve, reject) => {
             // Like the real one, which then never asks a provider.
@@ -72,8 +99,7 @@ export function openOffice({
                 resolve({
                   text,
                   complete,
-                  model: 'test:1',
-                  simulated: true,
+                  ...TEST_ORIGIN,
                 } as AiResult);
               },
             });
@@ -101,6 +127,12 @@ export function openOffice({
     team: roster.team,
     policy: { get: roster.grantsOf },
   });
+  const files = createFiles({ storage, vault: kept.vault, roster, live });
+  const reader = createReading({
+    files,
+    gateway,
+    mayUseMemories: (agentId, ids) => memories.mayUseAll(agentId, ids),
+  });
   const tasks = createTasks({
     storage,
     ai,
@@ -109,6 +141,7 @@ export function openOffice({
     rules,
     live,
     memories,
+    reader,
     isPaused: () => control.paused,
     onProblem: (problem) => problems.push(problem),
   });
@@ -164,8 +197,32 @@ export function openOffice({
         })),
       }),
     ).then(() => of(id).plan!);
+  let number = 0;
+  /** A file of the CEO. Its ID. */
+  const keep = (
+    text: string | Buffer,
+    area: FileArea = 'finance-documents',
+    { agentId = null as string | null, path = '' } = {},
+  ): string => {
+    const added = files.add(
+      {
+        id: randomUUID(),
+        path: path || `synthetic-${String(++number)}.txt`,
+        area,
+        agentId,
+        taskIds: [],
+      },
+      Buffer.from(text),
+    );
+    if (typeof added === 'string') throw new Error(added);
+    return added.id;
+  };
   return {
     storage,
+    kept,
+    files,
+    reader,
+    keep,
     roster,
     memories,
     tasks,

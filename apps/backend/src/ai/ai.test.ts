@@ -8,7 +8,11 @@ import {
 import type { AddressInfo } from 'node:net';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { AI_STATUS_PATH } from '@office/shared';
+import {
+  AI_STATUS_PATH,
+  type AiActivity,
+  type ModelChoice,
+} from '@office/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HOST } from '../config.ts';
 import { expectError, MOCK_SETTINGS, startTestOffice } from '../testing.ts';
@@ -20,6 +24,7 @@ import { readSettings } from './settings.ts';
 const MODEL = 'test-model:1b';
 const JOB: AiJob = {
   agentId: 'agent-01',
+  activity: 'conversation',
   messages: [{ role: 'user', content: 'private synthetic prompt' }],
 };
 
@@ -448,20 +453,38 @@ describe('choice of the model', () => {
       special: { provider: 'local', name: 'c:1' },
     },
     agents: { 'agent-02': 'small' },
+    activities: {
+      'agent-02': { plan: 'special' },
+      'agent-03': { plan: 'small' },
+    },
   });
-  const nameFor = (agentId: string, taskModel?: string) =>
-    chooseModel(settings, { agentId, ...(taskModel && { taskModel }) }).name;
+  const nameFor = (
+    agentId: string,
+    activity: AiActivity,
+    taskModel?: ModelChoice,
+  ) => chooseModel(settings, { agentId, activity, taskModel }).name;
 
-  it('goes from the task to the agent to the default', () => {
-    expect(nameFor('agent-01')).toBe('a:1');
-    expect(nameFor('agent-02')).toBe('b:1');
-    expect(nameFor('agent-02', 'special')).toBe('c:1');
+  it('goes from the task to the activity to the agent to the default', () => {
+    const task = { provider: 'local', model: 'd:1' };
+    expect(nameFor('agent-02', 'plan', task)).toBe('d:1');
+    expect(nameFor('agent-02', 'plan')).toBe('c:1');
+    expect(nameFor('agent-02', 'task')).toBe('b:1');
+    expect(nameFor('agent-01', 'plan')).toBe('a:1');
+    // An activity also counts without a model of the employee.
+    expect(nameFor('agent-03', 'plan')).toBe('b:1');
+    expect(nameFor('agent-03', 'report')).toBe('a:1');
   });
 
-  it('does not replace an unknown model by the default', () => {
-    for (const id of ['unknown', 'constructor']) {
-      expect(() => nameFor('agent-01', id)).toThrow('model_missing');
+  it('does not replace an unknown model by the next one', () => {
+    for (const provider of ['unknown', 'constructor']) {
+      expect(() =>
+        nameFor('agent-01', 'task', { provider, model: 'a:1' }),
+      ).toThrow('model_missing');
     }
+    const broken = { ...settings, agents: { 'agent-02': 'constructor' } };
+    expect(() =>
+      chooseModel(broken, { agentId: 'agent-02', activity: 'task' }),
+    ).toThrow('model_missing');
   });
 });
 

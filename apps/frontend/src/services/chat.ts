@@ -26,12 +26,17 @@ export type ChatFailure =
   /** It changed or was deleted meanwhile, for example in another window. */
   | 'outdated'
   | 'secret'
-  | 'storage_full';
+  | 'storage_full'
+  /** An attached file is not for this employee, or can't be used. */
+  | 'file_refused'
+  | 'file_unusable';
 
 const FAILURES: Partial<Record<ApiErrorCode, ChatFailure>> = {
   already_answering: 'already_answering',
   archived: 'archived',
   contains_secret: 'secret',
+  file_unusable: 'file_unusable',
+  no_access: 'file_refused',
   not_found: 'outdated',
   office_paused: 'paused',
   outdated: 'outdated',

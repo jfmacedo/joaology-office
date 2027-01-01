@@ -1,4 +1,8 @@
+import { INITIAL_RESPONSIBILITIES_PT } from '@office/shared';
 import type { Content } from './content.ts';
+
+/** The first ones. What the CEO has changed comes from the backend. */
+const own = (id: string) => INITIAL_RESPONSIBILITIES_PT[id] ?? [];
 
 export const ptBRContent: Content = {
   departments: {
@@ -36,62 +40,31 @@ export const ptBRContent: Content = {
     ceo: { role: 'CEO & Founder', responsibilities: [] },
     'agent-01': {
       role: 'Chefe de gabinete',
-      responsibilities: [
-        'Receber pedidos, planejar o trabalho e distribuir tarefas',
-        'Reunir os resultados de outros departamentos',
-        'Preparar resumos diários e semanais',
-        'Organizar lembretes e agendas locais',
-        'Preparar roteiros',
-      ],
+      responsibilities: own('agent-01'),
     },
     'agent-02': {
       role: 'Analista de finanças',
-      responsibilities: [
-        'Analisar arquivos CSV e contracheques fornecidos',
-        'Calcular com ferramentas determinísticas',
-        'Preparar orçamentos e relatórios financeiros',
-      ],
+      responsibilities: own('agent-02'),
     },
     'agent-03': {
       role: 'Especialista em apoio acadêmico',
-      responsibilities: [
-        'Planejar os estudos e acompanhar prazos',
-        'Preparar materiais de revisão e quizzes',
-        'Explicar temas acadêmicos',
-      ],
+      responsibilities: own('agent-03'),
     },
     'agent-04': {
       role: 'Especialista em TI e cibersegurança',
-      responsibilities: [
-        'Revisar códigos, logs e configurações autorizados',
-        'Avaliar os riscos das dependências',
-        'Propor medidas de mitigação',
-      ],
+      responsibilities: own('agent-04'),
     },
     'agent-05': {
       role: 'Analista de pesquisa',
-      responsibilities: [
-        'Comparar fontes acessíveis',
-        'Registrar a origem das informações',
-        'Propor conclusões e indicar suas limitações',
-      ],
+      responsibilities: own('agent-05'),
     },
     'agent-07': {
       role: 'Especialista em software e jogos',
-      responsibilities: [
-        'Implementar e revisar projetos aprovados',
-        'Escrever testes',
-        'Documentar o trabalho e propor mudanças',
-      ],
+      responsibilities: own('agent-07'),
     },
     'agent-08': {
       role: 'Especialista em idiomas e cultura',
-      responsibilities: [
-        'Ensinar inglês, francês, tcheco e espanhol',
-        'Corrigir textos e praticar conversação',
-        'Planejar vocabulário e revisão espaçada',
-        'Explicar o contexto cultural',
-      ],
+      responsibilities: own('agent-08'),
     },
   },
   rooms: {

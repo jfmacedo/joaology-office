@@ -11,6 +11,7 @@ import { use, useEffect, useState } from 'react';
 import { Dialog } from '../app/Dialog.tsx';
 import { SessionContext } from '../auth/useSession.ts';
 import { AnswerText } from '../chat/AnswerText.tsx';
+import { UsedFiles } from '../files/FilePicker.tsx';
 import { TaskFiles } from '../files/TaskFiles.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
@@ -42,7 +43,15 @@ type TaskExecution = TaskDetails['executions'][number];
 /** The latest text, and whether it is all of it. */
 function Result({ execution }: { execution: TaskExecution }) {
   const { t } = useI18n();
-  const { state, result = '', model, simulated, kind, report } = execution;
+  const {
+    state,
+    result = '',
+    model,
+    simulated,
+    kind,
+    report,
+    files,
+  } = execution;
   const title =
     kind !== 'report'
       ? t.tasks.result
@@ -60,6 +69,11 @@ function Result({ execution }: { execution: TaskExecution }) {
         {simulated && `${t.chat.simulated}. `}
         {t.chat.disclaimer}
       </p>
+      {files && (
+        <p className="secondary">
+          <UsedFiles files={files} />
+        </p>
+      )}
     </section>
   );
 }
@@ -74,6 +88,7 @@ function History({ executions }: { executions: readonly TaskExecution[] }) {
       <ol className="task-history">
         {executions.map((execution) => {
           const { attempt, agentId, state, startedAt, kind } = execution;
+          const { provider, model, simulated, files } = execution;
           const reason = taskProblemText(t, execution);
           return (
             <li key={attempt}>
@@ -88,6 +103,17 @@ function History({ executions }: { executions: readonly TaskExecution[] }) {
                   {format.shortDateTime(new Date(startedAt))}
                 </time>
               </span>
+              <span className="secondary">
+                {model && provider
+                  ? t.employee.models.usedBy(provider, model)
+                  : (model ?? t.employee.models.unknown)}
+                {simulated && ` · ${t.chat.simulated}`}
+              </span>
+              {files && (
+                <span className="secondary">
+                  <UsedFiles files={files} />
+                </span>
+              )}
               {reason && state !== 'interrupted' && <span>{reason}</span>}
             </li>
           );

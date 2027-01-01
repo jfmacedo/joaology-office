@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createRoster } from '../agents/roster.ts';
+import { createOldRoster } from '../testPermissions.ts';
 import { createMeetingStore } from '../meetings/meetingStore.ts';
 import { listCopies, restoreCopy } from './copies.ts';
 import { openDatabase, type Storage } from './database.ts';
@@ -50,7 +50,7 @@ const rowsOf = ({ database }: Storage) =>
 function makeOld() {
   const storage = openDatabase(folder, keys, OLD);
   const { database, cipher } = storage;
-  createRoster(storage);
+  createOldRoster(storage);
   const meeting = database.prepare(
     `INSERT INTO meetings (id, created_by, title, purpose, agenda, language,
        status, problem, turns, closing, version, created_at, updated_at,

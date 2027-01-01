@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createRoster } from '../agents/roster.ts';
+import { createOldRoster } from '../testPermissions.ts';
 import { createBackup } from '../backups/create.ts';
 import { prepareRestore, replaceData } from '../backups/restore.ts';
 import { createTaskStore } from '../tasks/taskStore.ts';
@@ -52,7 +53,7 @@ afterEach(() => {
 function makeOld(): void {
   const storage = openDatabase(folder, keys, OLD);
   const { database, cipher } = storage;
-  createRoster(storage);
+  createOldRoster(storage);
   STATES.forEach((state, index) => {
     const task = id(index + 1);
     database

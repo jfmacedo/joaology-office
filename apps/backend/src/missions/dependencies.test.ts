@@ -1,3 +1,4 @@
+import { TEST_ORIGIN } from '../testing.ts';
 import { randomUUID } from 'node:crypto';
 import {
   isTaskDetails,
@@ -20,6 +21,7 @@ import {
 import { canBeOrdered } from './dependencies.ts';
 import { shareable } from './messages.ts';
 import { DELEGATION_RULES } from './rules.ts';
+import { forbid as forbidStored } from '../testPermissions.ts';
 
 type Office = ReturnType<typeof openOffice>;
 
@@ -44,13 +46,9 @@ const restart = (office: Office, paused = false) => {
   office.tasks.stop();
   return openOffice({ storage: office.storage, paused });
 };
-const forbid = (office: Office, agentId: string, scope: string) =>
-  office.storage.database
-    .prepare(
-      `DELETE FROM agent_permissions
-       WHERE tool = 'task.create' AND agent_id = ? AND scope = ?`,
-    )
-    .run(agentId, scope);
+const forbid = (office: Office, agentId: string, scope: string) => {
+  forbidStored(office.storage, agentId, 'task.create', scope);
+};
 
 describe('an order', () => {
   it('exists only without circles, repetitions and unknown parts', () => {
@@ -417,8 +415,39 @@ describe('when permissions change after the plan was accepted', () => {
     await settle();
     forbid(office, SOPHIE, 'finance');
     await office.answer('Costs are 850 euros');
-    expect(partsOf(office, id)[1].problem).toBe('not_allowed');
+    // It isn't even kept, because Sophie may no longer give this work.
+    const [first, second] = partsOf(office, id);
+    expect(first.problem).toBe('not_allowed');
+    expect(second.problem).toBe('dependency');
+    // Every field, so that no text can hide in one. Searching for the number
+    // in all of it would also find it in a time or an ID.
+    expect(office.of(first.id).executions).toStrictEqual([
+      {
+        attempt: 1,
+        agentId: WILL,
+        state: 'cancelled',
+        startedAt: expect.any(Number) as number,
+        endedAt: expect.any(Number) as number,
+        problem: 'not_allowed',
+        // Who was asked is no secret, and also kept for this attempt.
+        ...TEST_ORIGIN,
+      },
+    ]);
+    expect(
+      office.storage.database
+        .prepare('SELECT result FROM task_executions WHERE task_id = ?')
+        .all(first.id),
+    ).toEqual([{ result: null }]);
+    // Nobody else was given it, and no later request or event holds it.
+    expect(office.of(second.id).executions).toEqual([]);
+    expect(count(office, 'agent_messages')).toBe(0);
     expect(office.requests).toHaveLength(2);
+    for (const event of office.events) {
+      if (event.type !== 'task') continue;
+      const { title, description } = event.task;
+      expect(`${title} ${description}`).not.toContain('850');
+      expect(event.task).not.toHaveProperty('result');
+    }
   });
 
   it('also counts for a text that was made from such a result', async () => {
@@ -427,7 +456,9 @@ describe('when permissions change after the plan was accepted', () => {
     await office.answer('Costs are 850 euros');
     forbid(office, SOPHIE, 'finance');
     await office.answer('A lesson about 850 euros');
-    expect(partsOf(office, id)[2].problem).toBe('not_allowed');
+    const [, second, third] = partsOf(office, id);
+    expect(second.problem).toBe('not_allowed');
+    expect(third.problem).toBe('dependency');
     expect(office.requests).toHaveLength(3);
   });
 
@@ -436,7 +467,12 @@ describe('when permissions change after the plan was accepted', () => {
     const { id } = office.add();
     const plan = await office.planFor(id, [[WILL, 'Budget']]);
     // Somebody else has the model, so the part waits in its queue.
-    void office.ai.generate({ agentId: ALEX, messages: [], maxTokens: 1 });
+    void office.ai.generate({
+      agentId: ALEX,
+      activity: 'task',
+      messages: [],
+      maxTokens: 1,
+    });
     await settle();
     office.tasks.acceptPlan(id, { planId: plan.id, parts: [0] });
     await settle();
@@ -657,7 +693,11 @@ describe('what goes from one employee to another', () => {
     const { id, memory } = await shared(office);
     office.memories.remove(memory.id);
     await office.answer('It is based on 900');
-    expect(partsOf(office, id)[1].problem).toBe('memory_revoked');
+    // Will himself may no longer use it, so his text isn't even kept.
+    const [first, second] = partsOf(office, id);
+    expect(first.problem).toBe('memory_revoked');
+    expect(second.problem).toBe('dependency');
+    expect(count(office, 'agent_messages')).toBe(0);
   });
 
   it('goes on if only its words were corrected', async () => {

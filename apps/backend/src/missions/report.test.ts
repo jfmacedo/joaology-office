@@ -14,6 +14,7 @@ import {
 } from '../testMission.ts';
 import { noteFor, reportRequest, shareRoom } from './report.ts';
 import { DELEGATION_RULES } from './rules.ts';
+import { forbid as forbidStored } from '../testPermissions.ts';
 
 type Office = ReturnType<typeof openOffice>;
 
@@ -122,7 +123,7 @@ describe('the final report', () => {
       database.exec(
         `INSERT INTO task_executions SELECT '${randomUUID()}', task_id,
            agent_id, 9, status, repeatable, started_at, ended_at, problem,
-           result, model, simulated, kind
+           result, model, simulated, kind, provider
          FROM task_executions WHERE kind = 'report'`,
       );
     }).toThrow(/UNIQUE/);
@@ -474,13 +475,9 @@ describe('a part that is divided again', () => {
 });
 
 describe('what may go into the report', () => {
-  const forbid = (office: Office, scope: string) =>
-    office.storage.database
-      .prepare(
-        `DELETE FROM agent_permissions
-         WHERE tool = 'task.create' AND agent_id = ? AND scope = ?`,
-      )
-      .run(SOPHIE, scope);
+  const forbid = (office: Office, scope: string) => {
+    forbidStored(office.storage, SOPHIE, 'task.create', scope);
+  };
 
   it('nothing of a department that is out of reach', async () => {
     const office = openOffice();
@@ -582,7 +579,12 @@ describe('what may go into the report', () => {
     const { id } = await office.divided(TWO);
     await office.answer('Costs are 850 euros');
     // Somebody else is first, so the report waits in the queue of the model.
-    void office.ai.generate({ agentId: ALEX, messages: [], maxTokens: 1 });
+    void office.ai.generate({
+      agentId: ALEX,
+      activity: 'task',
+      messages: [],
+      maxTokens: 1,
+    });
     office.requests.at(-1)!.answer('Bom dia');
     await settle();
     expect(office.of(id).task.state).toBe('queued');
@@ -602,7 +604,12 @@ describe('what may go into the report', () => {
     await office.answer('Bom dia');
     await office.answer('');
     // The model is busy, so there is time between the approval and the start.
-    void office.ai.generate({ agentId: ALEX, messages: [], maxTokens: 1 });
+    void office.ai.generate({
+      agentId: ALEX,
+      activity: 'task',
+      messages: [],
+      maxTokens: 1,
+    });
     combine(office, id, true);
     await settle();
     forbid(office, 'finance');

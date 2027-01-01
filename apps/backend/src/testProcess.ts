@@ -3,7 +3,7 @@
 // Keychain.
 import { tmpdir } from 'node:os';
 import { runOffice } from './run.ts';
-import { isInside } from './storage/dataDirectory.ts';
+import { isInside } from './storage/paths.ts';
 import { createKeyFile } from './testKeys.ts';
 
 const [port, origin, keys] = process.argv.slice(2);

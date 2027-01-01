@@ -146,7 +146,8 @@ export function createQueue({
       }
       const stopping = new AbortController();
       const cancel = () => {
-        stopping.abort(new AiError('cancelled'));
+        const why: unknown = signal?.reason;
+        stopping.abort(why instanceof AiError ? why : new AiError('cancelled'));
       };
       let late: ReturnType<typeof setTimeout> | undefined;
       signal?.addEventListener('abort', cancel, { once: true });

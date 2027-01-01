@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { INITIAL_TEAM } from '@office/shared';
+import { AI_ACTIVITIES, INITIAL_TEAM, type AiActivity } from '@office/shared';
 import { readLocalUrl } from './localUrl.ts';
 
 export type ProviderSettings =
@@ -22,6 +21,10 @@ export interface AiSettings {
   defaultModel: string;
   /** Agents that use another model than the default one. */
   agents: Readonly<Record<string, string>>;
+  /** Another model of one agent for one kind of work. Comes before `agents`. */
+  activities: Readonly<
+    Record<string, Readonly<Partial<Record<AiActivity, string>>>>
+  >;
 }
 
 /** One shared local model for all seven employees. */
@@ -31,6 +34,7 @@ export const DEFAULT_SETTINGS: AiSettings = {
   models: { standard: { provider: 'local', name: 'qwen3:4b-instruct' } },
   defaultModel: 'standard',
   agents: {},
+  activities: {},
 };
 
 /** So that a mistake cannot send any number of requests at once. */
@@ -40,6 +44,10 @@ const ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Such as qwen3:4b-instruct. The tag makes the choice exact. */
 const MODEL_NAME = /^[\w.-]+(\/[\w.-]+)*:[\w.-]+$/;
 const CLOUD_TAG = /[:-]cloud$/i;
+
+/** With its tag, and not one that runs in a cloud. */
+export const isModelName = (name: string) =>
+  name.length <= 200 && MODEL_NAME.test(name) && !CLOUD_TAG.test(name);
 
 function check(valid: boolean, problem: string): asserts valid {
   if (!valid) throw new Error(`AI settings: ${problem}`);
@@ -138,11 +146,20 @@ export function readSettings(value: unknown): AiSettings {
     return id;
   };
   const agents = readEntries(given.agents, 'agents', readModelId);
-  for (const id of Object.keys(agents)) {
-    check(
-      INITIAL_TEAM.employees.some((employee) => employee.id === id),
-      `agents.${id} is not an employee`,
-    );
+  const activities = readEntries(given.activities, 'activities', (own, place) =>
+    Object.fromEntries(
+      Object.entries(readObject(own, place, AI_ACTIVITIES)).map(
+        ([activity, id]) => [activity, readModelId(id, `${place}.${activity}`)],
+      ),
+    ),
+  );
+  for (const [place, entries] of Object.entries({ agents, activities })) {
+    for (const id of Object.keys(entries)) {
+      check(
+        INITIAL_TEAM.employees.some((employee) => employee.id === id),
+        `${place}.${id} is not an employee`,
+      );
+    }
   }
   return {
     enabled,
@@ -150,15 +167,16 @@ export function readSettings(value: unknown): AiSettings {
     models,
     defaultModel: readModelId(defaultModel, 'defaultModel'),
     agents,
+    activities,
   };
 }
 
 /** Without a file, the default settings apply. */
-export function loadSettings(file: string): AiSettings {
-  if (!existsSync(file)) return DEFAULT_SETTINGS;
+export function parseSettings(text: string | undefined): AiSettings {
+  if (text === undefined) return DEFAULT_SETTINGS;
   let value: unknown;
   try {
-    value = JSON.parse(readFileSync(file, 'utf8'));
+    value = JSON.parse(text);
   } catch {
     throw new Error('AI settings: the file is not valid JSON');
   }

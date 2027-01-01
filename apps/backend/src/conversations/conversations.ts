@@ -15,7 +15,14 @@ import {
 } from '../agents/instructions.ts';
 import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
-import { AiError, type AiMessage } from '../ai/provider.ts';
+import { withFiles, weightOf } from '../files/prompt.ts';
+import {
+  NO_FILES,
+  type FileProblem,
+  type Reading,
+  type ReadFile,
+} from '../files/reading.ts';
+import { AiError, type AiMessage, type Origin } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
 import type { Memories } from '../memories/memories.ts';
 import { withMemories } from '../memories/prompt.ts';
@@ -35,6 +42,8 @@ const ANSWER_TOKENS = 768;
  * Leaves room to answer.
  */
 const LONGEST_HISTORY = 6_000;
+/** The same with files, as `weightOf` counts it. */
+const LONGEST_WITH_FILES = 7_500;
 /**
  * What is kept when that is too much. Much less, because the model must read
  * everything again whenever the start changes, and otherwise only the end.
@@ -51,6 +60,9 @@ export type ConversationRefusal =
   | 'already_answering'
   | 'archived'
   | 'contains_secret'
+  /** An attached file is not for this employee, or can't be used. */
+  | 'no_access'
+  | 'file_unusable'
   | 'not_found'
   | 'outdated'
   | 'storage_full';
@@ -63,6 +75,26 @@ interface Active {
   controller: AbortController;
   /** The CEO has deleted the conversation meanwhile. */
   deleted: boolean;
+  /**
+   * Memories that the model has been given, also through earlier answers.
+   * Missing while it only waits for its turn.
+   */
+  used?: Used;
+}
+
+/** What the model knows, by its IDs. */
+interface Used {
+  memories: readonly string[];
+  files: readonly string[];
+}
+
+/** The message can't be answered with its files. */
+class Withheld extends Error {
+  readonly problem: FileProblem;
+  constructor(problem: FileProblem) {
+    super(problem);
+    this.problem = problem;
+  }
 }
 
 interface ConversationsOptions {
@@ -70,7 +102,9 @@ interface ConversationsOptions {
   ai: Pick<Ai, 'generate' | 'status'>;
   roster: Pick<Roster, 'find'>;
   live: Pick<Live, 'publish' | 'record'>;
-  memories?: Pick<Memories, 'recall' | 'stillValid'> | undefined;
+  memories?: Pick<Memories, 'recall' | 'stillValid' | 'mayUseAll'> | undefined;
+  /** Opens the files that the CEO has attached. None without it. */
+  reader?: Reading;
   now?: () => number;
   saveEvery?: number;
   onProblem?: ((problem: string) => void) | undefined;
@@ -79,7 +113,7 @@ interface ConversationsOptions {
 /** Only what a page may know. The rest is for the model. */
 function shown(turn: StoredTurn): ChatTurn {
   const { id, question, answer, state, createdAt } = turn;
-  const { memories, model, simulated } = turn;
+  const { memories, files, model, simulated } = turn;
   return {
     id,
     question,
@@ -87,6 +121,7 @@ function shown(turn: StoredTurn): ChatTurn {
     state,
     createdAt,
     ...(memories !== undefined && { memories }),
+    ...(files && { files }),
     ...(model !== undefined && { model }),
     ...(simulated !== undefined && { simulated }),
   };
@@ -119,6 +154,7 @@ export function createConversations({
   roster,
   live,
   memories,
+  reader = NO_FILES,
   now = Date.now,
   saveEvery = SAVE_EVERY,
   onProblem = () => {},
@@ -148,21 +184,27 @@ export function createConversations({
   function history(
     { id, agentId, context, readFrom }: StoredConversation,
     turn: StoredTurn,
-    replaced?: number,
+    /** The message as it is sent now, with its files. */
+    sent: string,
   ): { messages: AiMessage[]; readFrom: number } {
     let read = store
       .turnsFrom(id, readFrom)
-      .filter((one) => one.answer && one.id !== replaced)
+      .filter((one) => one.answer && one.id !== turn.id)
       .map((one) => ({ ...one, text: textOf(agentId, one) }));
-    const own = context.length + textOf(agentId, turn).length;
+    const withWords = turn.files !== undefined;
+    const own = context.length + (withWords ? weightOf(sent) : sent.length);
+    const longest = withWords ? LONGEST_WITH_FILES : LONGEST_HISTORY;
     const total = () =>
       read.reduce(
         (sum, { text, answer }) => sum + text.length + answer.length,
         0,
       );
     let from = readFrom;
-    if (total() + own > LONGEST_HISTORY) {
-      const kept = Math.max(KEPT_HISTORY - context.length, LEAST_HISTORY);
+    if (total() + own > longest) {
+      const kept = Math.max(
+        Math.min(KEPT_HISTORY - context.length, longest - own),
+        LEAST_HISTORY,
+      );
       while (total() > kept) read = read.slice(1);
       from = read[0]?.id ?? turn.id;
     }
@@ -172,6 +214,94 @@ export function createConversations({
         { role: 'user', content: text },
         { role: 'assistant', content: answer },
       ]),
+    };
+  }
+
+  /** Whether this employee may still know what has gone into an answer. */
+  const mayUse = (
+    agentId: string,
+    workId: string,
+    {
+      memories: ids,
+      files,
+    }: { memories: readonly string[] } & {
+      files: readonly (string | null)[];
+    },
+  ) =>
+    (ids.length === 0 || memories?.mayUseAll(agentId, ids) === true) &&
+    reader.mayReadAll({ agentId, workId }, files);
+
+  /**
+   * The memories and files behind what the employee would read. An answer can
+   * repeat them, and a later answer can repeat that one. So if only one of them was
+   * deleted or taken away, all earlier answers are out. Undefined then.
+   */
+  function usedIn(conversation: StoredConversation): Used | undefined {
+    const { id, agentId, cleanFrom } = conversation;
+    const { ids, lost } = store.usedSince(id, cleanFrom);
+    const files = store.filesSince(id, cleanFrom);
+    const kept = files.filter((one) => one !== null);
+    return !lost && mayUse(agentId, id, { memories: ids, files })
+      ? { memories: ids, files: kept }
+      : undefined;
+  }
+
+  /** Opens what the CEO has attached, as it may be read at this moment. */
+  function readFiles(
+    { id: workId, agentId, context }: StoredConversation,
+    { files = [], usual }: StoredTurn,
+    words: string,
+  ): readonly ReadFile[] {
+    const result = reader.read(
+      { agentId, workId },
+      files.map(({ id }) => id),
+      usual,
+      LONGEST_WITH_FILES - LEAST_HISTORY - context.length - weightOf(words),
+    );
+    if (typeof result === 'string') throw new Withheld(result);
+    return result;
+  }
+
+  /**
+   * Everything that the model gets, as it is allowed at this moment. If the
+   * earlier answers are out, the employee starts afresh with this message. The
+   * CEO still sees everything.
+   */
+  function requestFor(id: string, turn: StoredTurn) {
+    const conversation = store.find(id);
+    const employee = conversation && roster.find(conversation.agentId);
+    if (!employee) throw new AiError('failed');
+    const before = usedIn(conversation);
+    const from = before
+      ? conversation
+      : { ...conversation, readFrom: turn.id, cleanFrom: turn.id };
+    const given = memories?.stillValid(employee.id, turn.given) ?? [];
+    const words = textOf(employee.id, turn);
+    const files = readFiles(conversation, turn, words);
+    const sent = withFiles(words, files, turn.usual);
+    const { messages, readFrom } = history(from, turn, sent);
+    const all: AiMessage[] = [
+      {
+        role: 'system',
+        content: withProject(instructionsFor(employee), conversation.context),
+      },
+      ...messages,
+      { role: 'user', content: sent },
+    ];
+    return {
+      given,
+      files: files.map(({ id, version, shortened }) => ({
+        id,
+        version,
+        ...(shortened && { shortened }),
+      })),
+      readFrom,
+      cleanFrom: from.cleanFrom,
+      used: {
+        memories: [...(before?.memories ?? []), ...given.map(({ id }) => id)],
+        files: [...(before?.files ?? []), ...files.map(({ id }) => id)],
+      },
+      messages: all,
     };
   }
 
@@ -188,10 +318,13 @@ export function createConversations({
   async function answer(
     agentId: string,
     own: Active,
-    messages: readonly AiMessage[],
-    readFrom: number,
+    asked: StoredTurn,
+    readBefore: number,
   ): Promise<void> {
     const { conversationId, turn, controller } = own;
+    let readFrom = readBefore;
+    /** Why a file has ended it. */
+    let withheld: FileProblem | undefined;
     /** A deleted conversation says nothing more. */
     const report = (event: ChatEvent) => {
       if (!own.deleted) send(conversationId, event);
@@ -200,22 +333,46 @@ export function createConversations({
       turn.state = state;
       report({ type: 'turn', turn: { ...turn }, readFrom });
     };
+    /** Refuses to start rather than to use something that isn't allowed. */
+    const prepare = (origin?: Origin): readonly AiMessage[] | undefined => {
+      try {
+        const request = requestFor(conversationId, asked);
+        store.settle(conversationId, turn.id, request, origin);
+        own.used = request.used;
+        readFrom = request.readFrom;
+        delete turn.memories;
+        if (request.files.length > 0) turn.files = request.files;
+        const { length } = request.given;
+        if (length > 0) turn.memories = length;
+        change('reading');
+        return request.messages;
+      } catch (error) {
+        if (error instanceof Withheld) withheld = error.problem;
+        controller.abort(new AiError('failed'));
+        return undefined;
+      }
+    };
     let savedAt = now();
     let outcome: Omit<Outcome, 'answer' | 'state'> = {};
     change('waiting');
     try {
       const { complete, provider, model, simulated } = await ai.generate({
         agentId,
+        activity: 'conversation',
         conversationId,
-        messages,
+        // Put together when the model is asked, and not before.
+        messages: [],
         maxTokens: ANSWER_TOKENS,
         signal: controller.signal,
+        holdsFiles: () => (own.used?.files.length ?? 0) > 0,
         onQueued: () => {
           live.record(agentId, 'request-queued');
         },
-        onStart: () => {
+        onStart: (origin) => {
           live.record(agentId, 'request-started');
-          change('reading');
+          turn.model = origin.model;
+          turn.simulated = origin.simulated;
+          return prepare(origin);
         },
         onText: (text) => {
           const at = turn.answer.length;
@@ -232,10 +389,19 @@ export function createConversations({
       outcome = { provider, model, simulated };
       turn.state = complete ? 'complete' : 'cut_off';
       if (!turn.answer.trim()) turn.state = 'failed';
-      if (model) turn.model = model;
-      if (simulated) turn.simulated = true;
+      // Permissions of this moment count, and not those of the start.
+      if (own.used && !mayUse(agentId, conversationId, own.used)) {
+        turn.state = 'access_revoked';
+      }
     } catch (error) {
-      turn.state = error instanceof AiError ? error.problem : 'failed';
+      turn.state =
+        withheld ?? (error instanceof AiError ? error.problem : 'failed');
+      // Also for an answer that has failed.
+      if (error instanceof AiError && error.origin) {
+        outcome = error.origin;
+        turn.model = error.origin.model;
+        turn.simulated = error.origin.simulated;
+      }
       if (closing && turn.state === 'cancelled') turn.state = 'interrupted';
     }
     active.delete(agentId);
@@ -254,8 +420,13 @@ export function createConversations({
     changed();
     if (turn.state === 'complete' || turn.state === 'cut_off') {
       live.record(agentId, 'request-answered');
-    } else if (isAiProblem(turn.state)) {
-      if (turn.state === 'cancelled' || turn.state === 'paused') {
+    } else if (withheld) live.record(agentId, 'request-cancelled');
+    else if (isAiProblem(turn.state)) {
+      if (
+        turn.state === 'cancelled' ||
+        turn.state === 'paused' ||
+        turn.state === 'access_revoked'
+      ) {
         live.record(agentId, 'request-cancelled');
       } else live.record(agentId, 'request-failed', turn.state);
     }
@@ -359,7 +530,7 @@ export function createConversations({
      */
     ask(
       id: string,
-      { text: question, language, after }: NewMessage,
+      { text: question, language, after, files = [] }: NewMessage,
     ): { done: Promise<void> } | ConversationRefusal {
       const conversation = store.find(id);
       const employee = conversation && roster.find(conversation.agentId);
@@ -367,10 +538,19 @@ export function createConversations({
       // Only what the page can see too, so a damaged message blocks nothing.
       const unseen = store.nextTurn(id, after);
       // It was saved, and only the confirmation was lost.
-      if (unseen?.question === question) return { done: Promise.resolve() };
+      const isSame =
+        unseen?.question === question &&
+        JSON.stringify((unseen.files ?? []).map((one) => one.id)) ===
+          JSON.stringify(files);
+      if (isSame) return { done: Promise.resolve() };
       if (conversation.archivedAt !== null) return 'archived';
       if (active.has(employee.id)) return 'already_answering';
       if (unseen) return 'outdated';
+      const problem = reader.problemWith(
+        { agentId: employee.id, workId: id },
+        files,
+      );
+      if (problem) return problem === 'file_revoked' ? 'no_access' : problem;
       const last = store.turns(id, 1)[0];
       // Trying again replaces the attempt that had no answer.
       const replaces =
@@ -382,11 +562,13 @@ export function createConversations({
         employee,
         last?.usual ?? (first === 'pt-BR' ? 'pt' : 'en'),
       );
-      // What was given before is still there to read.
-      const before = store
-        .turnsFrom(id, conversation.readFrom)
-        .filter((one) => one.answer)
-        .flatMap(({ given }) => given);
+      // What was given before is still there to read, if it may be read.
+      const before = usedIn(conversation)
+        ? store
+            .turnsFrom(id, conversation.readFrom)
+            .filter((one) => one.answer)
+            .flatMap(({ given }) => given)
+        : [];
       const recalled = memories?.recall(employee.id, question, before) ?? [];
       const turn: StoredTurn = {
         // Higher than every earlier one, also after the clock was changed.
@@ -396,15 +578,12 @@ export function createConversations({
         state: 'waiting',
         createdAt: now(),
         ...(recalled.length > 0 && { memories: recalled.length }),
+        ...(files.length > 0 && { files: files.map((id) => ({ id })) }),
         sent: content,
         usual,
         given: recalled,
       };
-      const { messages: earlier, readFrom } = history(
-        conversation,
-        turn,
-        replaces,
-      );
+      const { readFrom } = conversation;
       store.addTurn(id, turn, {
         readFrom,
         ...(replaces !== undefined && { replaces }),
@@ -417,15 +596,7 @@ export function createConversations({
       };
       active.set(employee.id, own);
       changed();
-      const messages: AiMessage[] = [
-        {
-          role: 'system',
-          content: withProject(instructionsFor(employee), conversation.context),
-        },
-        ...earlier,
-        { role: 'user', content: textOf(employee.id, turn) },
-      ];
-      const done = answer(employee.id, own, messages, readFrom);
+      const done = answer(employee.id, own, turn, readFrom);
       working.add(done);
       void done.finally(() => working.delete(done));
       return { done };
@@ -466,6 +637,21 @@ export function createConversations({
 
     stop,
     stopAll,
+
+    /**
+     * After a memory or a file was taken away. What only waits is put together when it
+     * starts. An answer that is being written ends if it could know too much.
+     */
+    revalidate(): void {
+      for (const [agentId, { used, controller, conversationId }] of active) {
+        if (
+          used &&
+          !(roster.find(agentId) && mayUse(agentId, conversationId, used))
+        ) {
+          controller.abort(new AiError('access_revoked'));
+        }
+      }
+    },
 
     /** Only once this is certainly the only backend. */
     start() {

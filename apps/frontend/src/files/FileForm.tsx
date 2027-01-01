@@ -301,7 +301,7 @@ export function FileForm({ access, file, preset, onClose }: FileFormProps) {
           <strong>{t.files.readers}:</strong>{' '}
           <Readers file={{ area, agentId }} access={access} />
         </p>
-        <p className="secondary">{t.files.notReadYet}</p>
+        <p className="secondary">{t.files.readHelp}</p>
         <div role="alert" className="problem">
           {problem
             ? t.files.failures[problem]

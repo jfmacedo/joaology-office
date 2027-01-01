@@ -85,6 +85,10 @@ export const enGB = {
       secret:
         'This looks like a password or key. Remove it: employees must not get any.',
       storage_full: 'There are too many conversations. Delete some first.',
+      file_refused:
+        'This employee may not read an attached file now, or it was deleted. Remove it.',
+      file_unusable:
+        'An attached file is damaged, or nothing in it can be used. Remove it.',
     },
   },
 
@@ -190,6 +194,128 @@ export const enGB = {
     performance: 'Performance',
   },
 
+  /** What the CEO can change about an employee. */
+  employee: {
+    titleOf: (name: string) => `Settings of ${name}`,
+    action: 'Employee settings',
+    parts: 'Parts of the employee settings',
+    loading: 'Loading…',
+    saved: 'Saved.',
+    reload: 'Load again',
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable: 'The backend did not confirm this. Try again.',
+      outdated:
+        'This has changed meanwhile, so nothing was saved. Load it again.',
+      secret: 'This looks like a password or key, so it was not saved.',
+      invalid: 'This can’t be saved like this. Check the texts.',
+      not_confirmed:
+        'The permissions have changed meanwhile, so nothing was given. Load them again.',
+      model_unavailable:
+        'This model is not installed, or its provider does not answer. Nothing was changed.',
+      not_available: 'This is not possible at the moment. Nothing was changed.',
+    },
+    profile: {
+      title: 'Profile',
+      fixed: 'Name, role, department and appearance stay as they are.',
+      personality: 'Personality',
+      personalityHelp: 'How this employee writes, in a few words.',
+      english: 'Responsibilities in English',
+      portuguese: 'Responsibilities in Portuguese',
+      limits: (lines: string, characters: string) =>
+        `One on each line, at most ${lines} with ${characters} characters each.`,
+      languagesHelp:
+        'The AI reads the English ones. If one language is empty, the other one is used.',
+      language: 'Language of answers',
+      languages: {
+        auto: 'Same as my message',
+        'en-GB': 'English, if my message leaves it open',
+        'pt-BR': 'Portuguese, if my message leaves it open',
+      },
+      problems: {
+        many: 'There are too many lines.',
+        long: 'One of the lines is too long.',
+        together: 'All lines together are too long. Write them more briefly.',
+        twice: 'One line is there twice.',
+        none: 'At least one responsibility is needed.',
+      },
+      history: 'Profile history',
+      version: (number: string) => `Version ${number}`,
+      current: 'current',
+      restoredFrom: (number: string) => `brought back from version ${number}`,
+      restore: 'Bring back',
+      restoreHelp: 'This becomes a new version. The current one is kept.',
+      confirmRestore: 'Yes, bring back',
+    },
+    permissions: {
+      title: 'Permissions',
+      help: 'A change counts at once, also for work that is already running. Whatever is not allowed is denied.',
+      limits:
+        'Your private files, passwords and this page are out of reach for every employee. Running code is switched off for everybody.',
+      filesHelp:
+        'This only allows it. An employee reads a file when you attach it to a task or a message.',
+      notBuilt:
+        'The office can’t do this yet. It can be taken away, but not given back here for now.',
+      damaged:
+        'The stored permissions are damaged, so this employee has none. Choose them again and save.',
+      tools: {
+        'task.create': 'Give work to a department',
+        'file.read': 'Read files',
+        'file.delete': 'Delete files',
+        'code.edit': 'Change code',
+        'tests.run': 'Run tests',
+        'repository.publish': 'Publish code',
+        'web.research': 'Research on the internet',
+        'email.send': 'Send emails',
+      } as Readonly<Record<string, string>>,
+      scopes: {
+        'own-workspace': 'Own workspace',
+        'public-web': 'Public websites',
+        'external-email': 'People outside the office',
+      } as Readonly<Record<string, string>>,
+      levels: {
+        denied: 'Not allowed',
+        approval: 'Ask me each time',
+        allowed: 'Allowed',
+      },
+      review: 'Check and confirm…',
+      confirmTitle: (name: string) => `Give ${name} more permissions?`,
+      confirmHelp:
+        'This counts at once, and until you take it away. Only what is listed here is added.',
+      confirm: 'Yes, give these permissions',
+    },
+    models: {
+      title: 'AI model',
+      help: 'Only models that are already on this computer can be chosen. Nothing is downloaded, and no model is ever replaced by another one on its own.',
+      employee: 'Model of this employee',
+      officeDefault: 'Model for the whole office',
+      office: (model: string) => `Same as the office (${model})`,
+      byActivity: 'Another model for some work',
+      usual: (model: string) => `Same as usual (${model})`,
+      activities: {
+        conversation: 'Conversations',
+        task: 'Tasks',
+        plan: 'Dividing a task among the team',
+        report: 'Final reports',
+        meeting: 'Meetings',
+        memory: 'Suggesting memories',
+      },
+      order:
+        'The model of a single task comes first, then the one for the kind of work, then the one of the employee, then the one of the office. Requests that already wait keep theirs.',
+      forTask: 'AI model (optional)',
+      missing: (model: string) => `${model} (not installed)`,
+      notListed: 'The installed models can’t be listed at the moment.',
+      settingsProblems: {
+        damaged:
+          'The file with the AI settings has a mistake. Correct it and restart the office.',
+        changed_outside:
+          'The file with the AI settings was edited. Restart the office before you change something here.',
+      },
+      usedBy: (provider: string, model: string) => `${model} from ${provider}`,
+      unknown: 'AI model not recorded',
+    },
+  },
+
   chat: {
     views: 'Employee panel',
     profile: 'Profile',
@@ -231,13 +357,21 @@ export const enGB = {
     onTask: (name: string) =>
       `${name} is working on a task. You can write when it is finished.`,
     problems: {
+      access_revoked:
+        'Stopped, because something it used was taken away from this employee. Ask again.',
       busy: 'This employee is still busy with another request.',
       cancelled: 'Stopped.',
       cloud_model: 'This model runs in the cloud, which is not allowed.',
       disabled: 'AI is switched off in the settings file.',
       failed: 'The answer was interrupted or could not be read.',
+      local_only:
+        'Files may only be used with a model on this computer, so nothing was sent.',
       model_missing: 'The chosen AI model is not installed.',
       paused: 'Stopped by the emergency pause.',
+      file_revoked:
+        'Not answered, because an attached file was deleted or this employee may not read it any more.',
+      file_unusable:
+        'Not answered, because an attached file is damaged or nothing in it can be used.',
       timeout: 'The answer took too long and was stopped.',
       queue_full: 'Too many requests are waiting. Try again later.',
       too_long: 'This is too long for the model. Shorten your message.',
@@ -838,6 +972,8 @@ export const enGB = {
       choose: 'Plan with the team',
       chooseHelp:
         'The employee first suggests how to divide this among the team. Nothing starts before you accept the plan. Private memories are not used, because others read the texts.',
+      noFiles:
+        'A task with files can’t be planned with the team. Attach them to one of its parts instead.',
       title: 'Suggested plan',
       help: 'Remove the tick from parts that you don’t want. Accepted parts become tasks and start at once.',
       helpLinked:
@@ -902,6 +1038,8 @@ export const enGB = {
           'A finished text is based on a memory that was deleted or taken away from the employee who writes the report.',
         not_shared: 'A finished text looks like a secret, so it is not used.',
         unreadable: 'A finished text is damaged and can’t be read.',
+        file_revoked:
+          'A finished text is based on a file that was deleted, or that the employee who writes the report may not read.',
       },
     },
     /** Why it has stopped or waits. */
@@ -925,9 +1063,15 @@ export const enGB = {
       not_shared:
         'A result that this part needs looks like a secret, so it was not given to this employee.',
       unreadable: 'A result that this part needs is damaged and can’t be read.',
+      file_revoked:
+        'A file behind this task, or behind a result it needs, was deleted or is not for this employee. Edit the task, or change the permission or the area of the file.',
+      file_unusable:
+        'An attached file is damaged, or nothing in it can be used. Edit the task and choose another one.',
     },
     /** Why the backend didn't do it. */
     failures: {
+      model_unavailable:
+        'This model is not installed, or its provider does not answer. The task was not saved.',
       signed_out: 'Your session has ended. Sign in again.',
       unreachable: 'The backend did not confirm this. Try again.',
       outdated:
@@ -940,6 +1084,10 @@ export const enGB = {
       incomplete: 'Something is missing for the report. Close this and check.',
       closed:
         'The final report is being written or finished, so this part stays as it is.',
+      file_refused:
+        'This employee may not read an attached file, or it was deleted. Remove it or choose somebody else.',
+      file_unusable:
+        'An attached file is damaged, or nothing in it can be used. Remove it.',
     },
     attemptKinds: { text: 'text', plan: 'plan', report: 'final report' },
     attemptStates: {
@@ -1149,9 +1297,29 @@ export const enGB = {
     onlyYou: 'only you',
     youToo: 'you',
     withApproval: (name: string) => `${name} (only with your approval)`,
-    notReadYet:
-      'Employees can’t open files yet. This only sets who will be allowed to.',
-    notUsedYet: 'The employee can’t open these files yet.',
+    readHelp:
+      'They read a text file only when you attach it to a task or a message.',
+    belongsOnly: 'Only attached files are read. Attach them with “Edit”.',
+    /** Files that an employee reads for one task or message. */
+    attach: {
+      title: 'Files to read',
+      count: (count: string) => `Files to read (${count})`,
+      choose: 'Choose a file…',
+      add: 'Attach',
+      remove: (path: string) => `Don’t attach ${path}`,
+      chooseEmployee: 'Choose the employee first.',
+      none: (name: string) =>
+        `There is no text, Markdown, CSV or JSON file that ${name} may read.`,
+      help: (most: string, longest: string) =>
+        `Up to ${most} files and ${longest} characters in total, less for tables with many numbers. What is cut is marked. Lines that look like a secret are left out.`,
+      refused: (name: string) => `${name} may not read this now.`,
+      deleted: 'deleted file',
+      shortened: 'not complete',
+      indirect: 'through a colleague',
+      read: (names: string) => `Files read: ${names}.`,
+      unread: (names: string) => `Attached, not read: ${names}.`,
+      reads: (name: string) => `${name} reads for this task:`,
+    },
     hiddenFrom: (name: string) =>
       `${name} may not read all of these files, because of their area.`,
     keepResult: 'Save result as a file',
