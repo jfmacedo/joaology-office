@@ -1,0 +1,80 @@
+export const SESSION_PATH = '/api/session';
+export const SETUP_PATH = '/api/auth/setup';
+export const LOGIN_PATH = '/api/auth/login';
+export const LOGOUT_PATH = '/api/auth/logout';
+/** WebSocket for live events. */
+export const EVENTS_PATH = '/api/events';
+
+/** Sent with every change, to prove that it comes from the interface. */
+export const CSRF_HEADER = 'x-csrf-token';
+
+export const PASSWORD_LENGTH = { min: 12, max: 128 } as const;
+/** So that a password is not one repeated character. */
+const MIN_DIFFERENT_CHARACTERS = 5;
+
+export type SessionState =
+  | { status: 'setup_required' }
+  | { status: 'signed_out' }
+  | { status: 'signed_in'; csrfToken: string; expiresAt: number };
+
+export const API_ERRORS = [
+  'already_set_up',
+  'csrf_failed',
+  'forbidden_origin',
+  'internal_error',
+  'invalid_password',
+  'invalid_request',
+  'invalid_setup_code',
+  'not_authenticated',
+  'not_found',
+  'setup_required',
+  'too_many_attempts',
+  'weak_password',
+] as const;
+export type ApiErrorCode = (typeof API_ERRORS)[number];
+
+export interface ApiError {
+  error: ApiErrorCode;
+  /** Seconds to wait, for too many attempts. */
+  retryAfter?: number;
+}
+
+/** Whether a new password is long and varied enough. */
+export function isAcceptablePassword(password: string): boolean {
+  const characters = Array.from(password.normalize('NFKC'));
+  return (
+    characters.length >= PASSWORD_LENGTH.min &&
+    characters.length <= PASSWORD_LENGTH.max &&
+    new Set(characters).size >= MIN_DIFFERENT_CHARACTERS
+  );
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** Validates an untrusted response body before it is used. */
+export function isSessionState(value: unknown): value is SessionState {
+  if (!isObject(value)) return false;
+  switch (value.status) {
+    case 'setup_required':
+    case 'signed_out':
+      return true;
+    case 'signed_in':
+      return (
+        typeof value.csrfToken === 'string' &&
+        typeof value.expiresAt === 'number'
+      );
+    default:
+      return false;
+  }
+}
+
+/** Validates an untrusted error body before it is used. */
+export function isApiError(value: unknown): value is ApiError {
+  return (
+    isObject(value) &&
+    API_ERRORS.some((code) => code === value.error) &&
+    (value.retryAfter === undefined || typeof value.retryAfter === 'number')
+  );
+}

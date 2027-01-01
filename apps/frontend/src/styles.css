@@ -514,6 +514,57 @@ fieldset.card {
   margin: 0;
 }
 
+/* Sign in */
+
+.sign-in {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  height: 100dvh;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.sign-in-card {
+  display: grid;
+  gap: 1.25rem;
+  width: min(26rem, 100%);
+  padding: 1.75rem;
+}
+
+.sign-in form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.sign-in h1 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.sign-in form > label:not(.show-password) {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.primary {
+  justify-content: center;
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent-fill);
+}
+
+.problem {
+  font-size: 0.875rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--error);
+}
+
+.problem:empty,
+.sign-in [role='status']:empty {
+  display: none;
+}
+
 /* Settings */
 
 .settings {
@@ -558,7 +609,7 @@ fieldset.card {
   min-width: 0;
 }
 
-.brand-fields input[type='text'] {
+:is(.brand-fields, .sign-in) input:is([type='text'], [type='password']) {
   width: 100%;
   padding: 0.375rem 0.7rem;
   border: 1px solid var(--border);

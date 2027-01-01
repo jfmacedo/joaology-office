@@ -87,6 +87,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Notifications and activity panel | P09 B (S03-04) |
 | Portuguese, with the saved language | P10 A (S03-05), built |
 | Saved interface preferences, configurable branding, reduced movement, sound choices without playback | P10 B (S03-06, S03-07), built |
+| Sign-in page, sign-out in Settings | P11 A (S04-01), built |
 | Conversations, assigned model | P12 |
 | Basic approvals, real availability and activity | P13 |
 | Real tasks, task history, Files | P14 |

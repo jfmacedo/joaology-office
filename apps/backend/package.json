@@ -5,15 +5,18 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/index.ts",
-    "start": "node src/index.ts",
+    "dev": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning --watch src/index.ts",
+    "start": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/index.ts",
+    "reset-password": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/auth/resetPassword.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@office/shared": "0.0.0",
-    "express": "5.3.0"
+    "express": "5.3.0",
+    "ws": "8.23.4"
   },
   "devDependencies": {
-    "@types/express": "5.0.6"
+    "@types/express": "5.0.6",
+    "@types/ws": "8.18.2"
   }
 }

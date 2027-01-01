@@ -36,6 +36,37 @@ export const enGB = {
     unavailable: 'Backend unavailable',
   },
 
+  signIn: {
+    title: 'Sign in',
+    password: 'Password',
+    show: 'Show password',
+    submit: 'Sign in',
+    busy: 'Checking…',
+    unreachableHelp:
+      'Start the backend with npm run dev. This page continues by itself.',
+    setupTitle: 'Choose your password',
+    setupHelp:
+      'Only you, the CEO, can sign in. The terminal where the backend runs shows a one-time setup code.',
+    setupCode: 'Setup code from the terminal',
+    newPassword: 'New password',
+    repeatPassword: 'Repeat the password',
+    passwordRule: (length: string) =>
+      `At least ${length} characters. A phrase of several words works well.`,
+    different: 'The passwords are not the same.',
+    setupSubmit: 'Save and sign in',
+    wait: (minutes: string, one: boolean) =>
+      `Too many attempts. Try again in ${minutes} ${one ? 'minute' : 'minutes'}.`,
+    errors: {
+      invalid_password: 'The password is not correct.',
+      invalid_setup_code: 'The setup code is not correct.',
+      weak_password: 'This password is too short or too simple.',
+      forbidden_origin:
+        'The backend refused this address. Open http://127.0.0.1:5173.',
+      unreachable: 'The backend did not answer. Try again.',
+      other: 'Something went wrong. Try again.',
+    },
+  },
+
   indicators: {
     label: 'Company overview',
     team: 'Team',
@@ -119,6 +150,10 @@ export const enGB = {
     appearance: 'Appearance',
     dark: 'Dark',
     light: 'Light',
+    account: 'Account',
+    accountHelp:
+      'You are signed in for up to 12 hours. Signing out closes the office in this browser.',
+    signOut: 'Sign out',
     saved: 'All settings are saved in this browser only.',
     view: '3D view',
     accessibility: 'Accessibility',

@@ -1,0 +1,209 @@
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import {
+  INITIAL_TEAM,
+  isAcceptablePassword,
+  type ApiError,
+  type SessionState,
+} from '@office/shared';
+import { inTransaction } from '../storage/database.ts';
+import { createAttempts } from './attempts.ts';
+import { hashPassword, verifyPassword } from './password.ts';
+
+/** After this the CEO signs in again. */
+export const SESSION_LENGTH = 12 * 60 * 60_000;
+
+/** Without letters and digits that look alike. */
+const CODE_LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const CODE_LENGTH = 12;
+
+export interface Session {
+  id: string;
+  /** For the X-CSRF-Token header. Useless without the cookie. */
+  csrfToken: string;
+  expiresAt: number;
+}
+
+export type SignInResult =
+  { ok: true; token: string; session: Session } | ({ ok: false } & ApiError);
+
+export interface AuthOptions {
+  database: DatabaseSync;
+  /**
+   * Shows the owner the one-time code for choosing a password. It proves that
+   * the person at the browser can also see the terminal.
+   */
+  onSetupCode: (code: string) => void;
+  now?: () => number;
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+
+const digest = (text: string) => createHash('sha256').update(text).digest();
+
+function createSetupCode(): string {
+  const letters = Array.from(
+    { length: CODE_LENGTH },
+    () => CODE_LETTERS[randomInt(CODE_LETTERS.length)],
+  ).join('');
+  return letters.replaceAll(/(.{4})(?=.)/g, '$1-');
+}
+
+/** Letter case, spaces and dashes don't matter. */
+const plainCode = (code: string) => code.replaceAll(/[\s-]/g, '').toUpperCase();
+
+export function createAuth({
+  database,
+  onSetupCode,
+  now = Date.now,
+}: AuthOptions) {
+  const loginAttempts = createAttempts(now);
+  const setupAttempts = createAttempts(now);
+  const endListeners = new Set<(sessionId: string) => void>();
+  let setupCode: string | undefined;
+
+  const passwordHash = (): string | undefined => {
+    const row = database
+      .prepare('SELECT password_hash FROM users WHERE id = ?')
+      .get(INITIAL_TEAM.ceo.id);
+    return row && String(row.password_hash);
+  };
+
+  /** Also makes the setup code, once, when there is no password. */
+  const needsSetup = (): boolean => {
+    if (passwordHash() !== undefined) {
+      setupCode = undefined;
+      return false;
+    }
+    if (setupCode === undefined) {
+      setupCode = createSetupCode();
+      onSetupCode(setupCode);
+    }
+    return true;
+  };
+
+  const sessionOf = (token: string, id: string, expiresAt: number) => ({
+    id,
+    csrfToken: createHmac('sha256', token).update('csrf').digest('base64url'),
+    expiresAt,
+  });
+
+  /** Only a hash of the token is stored, so the database opens no session. */
+  const startSession = (): SignInResult => {
+    const token = randomBytes(32).toString('base64url');
+    const id = randomUUID();
+    const expiresAt = now() + SESSION_LENGTH;
+    database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now());
+    database
+      .prepare(
+        `INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        INITIAL_TEAM.ceo.id,
+        digest(token).toString('hex'),
+        now(),
+        expiresAt,
+      );
+    return { ok: true, token, session: sessionOf(token, id, expiresAt) };
+  };
+
+  const findSession = (token: string | undefined): Session | undefined => {
+    if (!token) return undefined;
+    const row = database
+      .prepare(
+        `SELECT id, expires_at FROM sessions
+         WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?`,
+      )
+      .get(digest(token).toString('hex'), now());
+    return row && sessionOf(token, String(row.id), Number(row.expires_at));
+  };
+
+  return {
+    needsSetup,
+    findSession,
+
+    state(token: string | undefined): SessionState {
+      const session = findSession(token);
+      if (session) {
+        const { csrfToken, expiresAt } = session;
+        return { status: 'signed_in', csrfToken, expiresAt };
+      }
+      return { status: needsSetup() ? 'setup_required' : 'signed_out' };
+    },
+
+    async setUp(code: string, password: string): Promise<SignInResult> {
+      if (!needsSetup() || setupCode === undefined) {
+        return { ok: false, error: 'already_set_up' };
+      }
+      const retryAfter = setupAttempts.start();
+      if (retryAfter > 0) {
+        return { ok: false, error: 'too_many_attempts', retryAfter };
+      }
+      const correct = timingSafeEqual(
+        digest(plainCode(code)),
+        digest(plainCode(setupCode)),
+      );
+      if (!correct) return { ok: false, error: 'invalid_setup_code' };
+      // The code was right, so this was no guess.
+      setupAttempts.succeeded();
+      if (!isAcceptablePassword(password)) {
+        return { ok: false, error: 'weak_password' };
+      }
+      const hash = await hashPassword(password);
+      return inTransaction(database, () => {
+        const { id, displayName } = INITIAL_TEAM.ceo;
+        const { changes } = database
+          .prepare(
+            `INSERT INTO users (id, display_name, password_hash, created_at)
+             VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+          )
+          .run(id, displayName, hash, now());
+        // Another setup was faster.
+        if (Number(changes) === 0) {
+          return { ok: false, error: 'already_set_up' } as const;
+        }
+        setupCode = undefined;
+        return startSession();
+      });
+    },
+
+    async signIn(password: string): Promise<SignInResult> {
+      const stored = passwordHash();
+      if (stored === undefined) return { ok: false, error: 'setup_required' };
+      const retryAfter = loginAttempts.start();
+      if (retryAfter > 0) {
+        return { ok: false, error: 'too_many_attempts', retryAfter };
+      }
+      if (!(await verifyPassword(password, stored))) {
+        return { ok: false, error: 'invalid_password' };
+      }
+      // It may have been reset while this one was checked.
+      if (passwordHash() !== stored) {
+        return { ok: false, error: 'invalid_password' };
+      }
+      loginAttempts.succeeded();
+      return startSession();
+    },
+
+    signOut({ id }: Session) {
+      database
+        .prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?')
+        .run(now(), id);
+      for (const listener of endListeners) listener(id);
+    },
+
+    /** Tells when the CEO signs out of a session. */
+    onSignOut(listener: (sessionId: string) => void) {
+      endListeners.add(listener);
+    },
+  };
+}
