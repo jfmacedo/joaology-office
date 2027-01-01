@@ -88,11 +88,12 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Portuguese, with the saved language | P10 A (S03-05), built |
 | Saved interface preferences, configurable branding, reduced movement, sound choices without playback | P10 B (S03-06, S03-07), built |
 | Sign-in page, sign-out in Settings | P11 A (S04-01), built |
-| Conversations, assigned model | P12 |
+| Conversations, assigned model | P12. The provider behind them was built in P11 B |
 | Basic approvals, real availability and activity | P13 |
 | Real tasks, task history, Files | P14 |
 | Meetings | P17 |
 | Build Mode | P21 |
 | Recruitment | P22 |
 | Calendar (local schedules), Reports, system indicators | P23 |
-| CEO Dashboard, employee performance, operating costs, camera follow | Not in the roadmap, see [OD-15](../roadmap/OPEN_DECISIONS.md#od-15-interface-parts-without-a-work-item) |
+| CEO Dashboard, employee performance, camera follow | Not in the roadmap, see [OD-15](../roadmap/OPEN_DECISIONS.md#od-15-interface-parts-without-a-work-item) |
+| Operating costs | Removed from the requirements, see [OD-16](../roadmap/OPEN_DECISIONS.md#od-16-ai-providers-subscriptions-and-costs) |

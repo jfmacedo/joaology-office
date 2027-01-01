@@ -80,7 +80,6 @@ export const ptBR: Messages = {
     approvals: 'Aprovações',
     aiUsage: 'Uso de IA',
     system: 'Sistema',
-    costs: 'Custos',
   },
 
   panels: {

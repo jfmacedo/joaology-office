@@ -79,7 +79,6 @@ export const enGB = {
     approvals: 'Approvals',
     aiUsage: 'AI usage',
     system: 'System',
-    costs: 'Costs',
   },
 
   panels: {

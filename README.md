@@ -2,7 +2,7 @@
 
 > A local-first, personal AI agency that represents specialised AI agents as human employees in an interactive 3D office.
 
-**Status: early foundation.** There is an application frame with navigation, dark and light themes, an employee directory with profiles, a Focus Mode, a task board with demo data, notifications and an activity feed, in English and Brazilian Portuguese, a 3D preview of the furnished office with camera controls, and a backend with a password sign-in for the CEO. A permission gateway decides what agents may ask for, but no tool can run yet. Navigation entries marked as planned do nothing yet. The CEO and the seven employees stand in the office as 3D characters that can be selected. The CEO can be moved with WASD, the arrow keys or a click on the floor, and finds the way around walls, furniture and people. The characters are animated, but the employees stay in place, and there are no agent or AI features. An animation demo previews sitting, typing and conversation. It does not show real activity. The activity feed lists only real system events, such as losing the backend. Demo tasks and demo notifications are invented and labelled. The sections on vision, team, principles and technology describe intended design.
+**Status: early foundation.** There is an application frame with navigation, dark and light themes, an employee directory with profiles, a Focus Mode, a task board with demo data, notifications and an activity feed, in English and Brazilian Portuguese, a 3D preview of the furnished office with camera controls, and a backend with a password sign-in for the CEO and a connection to an optional local AI model. A permission gateway decides what agents may ask for, but no tool can run yet. Navigation entries marked as planned do nothing yet. The CEO and the seven employees stand in the office as 3D characters that can be selected. The CEO can be moved with WASD, the arrow keys or a click on the floor, and finds the way around walls, furniture and people. The characters are animated, but the employees stay in place, and nobody can chat with them yet. An animation demo previews sitting, typing and conversation. It does not show real activity. The activity feed lists only real system events, such as losing the backend. Demo tasks and demo notifications are invented and labelled. The sections on vision, team, principles and technology describe intended design.
 
 "Joaology Office" is a working name. Branding is planned to be configurable.
 
@@ -26,7 +26,7 @@ All seven are fictional AI employees. João Macedo, CEO & Founder, is the human 
 
 ## Design principles
 
-- **Local-first:** local AI inference, with no mandatory paid services and no silent cloud fallback.
+- **Local-first:** local AI inference, with no mandatory paid services and no silent cloud fallback. Services billed separately need the owner's explicit approval.
 - **Human oversight:** sensitive actions require explicit owner approval.
 - **Deny by default:** permissions are enforced by the backend, never by trusting model output.
 - **Honest status:** demo and mock behaviour is clearly labelled and never presented as real work.
@@ -34,7 +34,7 @@ All seven are fictional AI employees. João Macedo, CEO & Founder, is the human 
 
 ## Planned technology
 
-TypeScript monorepo with React, Vite and React Three Fiber on the frontend, and Node.js, Express and SQLite on the backend. Local models are accessed through a provider adapter. Exact versions and the model will be chosen after compatibility testing on the target Intel Mac.
+TypeScript monorepo with React, Vite and React Three Fiber on the frontend, and Node.js, Express and SQLite on the backend. AI models are reached through configurable providers. The first one is Ollama, with `qwen3:4b-instruct` as the provisional local model. Each agent or task can use another model.
 
 ## Documentation
 
@@ -58,12 +58,15 @@ Requires Node.js 22.18 or later and npm. Run from the repository root:
 | `npm run lint` | Lint the code |
 | `npm run typecheck` | Check types in every package |
 | `npm test` | Run the automated tests |
+| `npm run test:ai` | Ask the real local model, with Ollama running. Not part of the ordinary tests |
 | `npm run build` | Build the frontend |
 | `npm run build:characters` | Sculpt the 3D characters again after changing `scripts/characters` |
 
 The code is split into `apps/frontend`, `apps/backend` and `packages/shared`. Node.js runs the backend TypeScript directly, so it has no build step. Both development servers listen on loopback only.
 
 The first time, the page asks for a setup code. The backend prints it in the terminal, and it works until a password is chosen. The database is in `~/Library/Application Support/joaology-office/database`. Set `OFFICE_DATA_DIR` in a `.env` file to use another folder outside this repository, as in [`.env.example`](.env.example).
+
+Local AI is optional. It needs [Ollama](https://ollama.com) on `127.0.0.1:11434` with the model installed. See [AI models](docs/architecture/ARCHITECTURE.md#ai-models) for the settings.
 
 GitHub Actions runs the same checks, plus a secret scan of the Git history, on pull requests and pushes to `main`. It doesn't run local AI or 3D benchmarks.
 

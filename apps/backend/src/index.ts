@@ -1,9 +1,23 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { createAi } from './ai/ai.ts';
+import { DEFAULT_SETTINGS, loadSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
 import { HOST, PORT, TRUSTED_ORIGINS } from './config.ts';
 import { createOfficeServer } from './server.ts';
 import { openDatabase } from './storage/database.ts';
-import { openDatabaseFolder } from './storage/dataDirectory.ts';
+import { aiSettingsFile, openDatabaseFolder } from './storage/dataDirectory.ts';
+
+/** A mistake in the file switches the AI off, and never the office. */
+function openAi() {
+  try {
+    return createAi(loadSettings(aiSettingsFile()));
+  } catch (error) {
+    console.error(
+      `AI switched off. ${error instanceof Error ? error.message : 'unknown error'}`,
+    );
+    return createAi({ ...DEFAULT_SETTINGS, enabled: false });
+  }
+}
 
 function start(database: DatabaseSync) {
   const auth = createAuth({
@@ -16,6 +30,7 @@ function start(database: DatabaseSync) {
   });
   const office = createOfficeServer({
     auth,
+    ai: openAi(),
     trustedOrigins: TRUSTED_ORIGINS,
   });
   const { server } = office;

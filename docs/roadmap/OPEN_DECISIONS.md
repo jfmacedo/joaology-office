@@ -11,7 +11,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-05 | Secret scanning has no work item | P02 checkpoint C | Resolved |
 | OD-06 | Network target test runs before the feature exists | P20 checkpoint B | Open |
 | OD-07 | Whether Alex may edit code | P11 checkpoint A | Resolved |
-| OD-08 | Tested models make language mistakes | P11 checkpoint B | Open |
+| OD-08 | Tested models make language mistakes | P11 checkpoint B | Provisional model chosen; language comparison open |
 | OD-09 | Approved floor plan and team of seven | P04 checkpoint A | Resolved |
 | OD-10 | Who takes over Mia's work | P06 checkpoint A | Resolved |
 | OD-11 | No space for the planned garden | S09-10 | Resolved |
@@ -19,6 +19,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-13 | Character style differs from low-poly | P06 checkpoint B | Resolved |
 | OD-14 | Collisions are built, not only validated | P08 checkpoint B | Resolved |
 | OD-15 | Interface parts without a work item | P14 checkpoint B | Open |
+| OD-16 | AI providers, subscriptions and costs | P11 checkpoint B | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -68,6 +69,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Finding:** in the [hardware benchmark](../architecture/HARDWARE_BENCHMARK.md), `qwen3:4b-instruct` called correct French an error, and `qwen3:1.7b` mistranslated Czech and Spanish. Charlotte is required to correct and explain language (FR21 to FR23).
 - **Options:** test other free models of similar size, accept the limits and label Charlotte's answers as possibly wrong, or reduce the languages offered.
 - **Recommendation:** use `qwen3:4b-instruct` provisionally, and compare one or two other models on a larger language test in P11 B, after approval of the downloads. Keep a visible accuracy warning whichever model is chosen.
+- **Outcome so far:** P11 B uses `qwen3:4b-instruct`, already installed, as the provisional model for everyone. The download of another model for comparison has not been approved. The candidate is `granite4.2:3b` (2.24 GB, Apache 2.0), whose published languages include Portuguese, Czech, French and Spanish.
+- **Still needed:** the accuracy warning in the chat (P12), and a decision about the comparison before Charlotte is used for real lessons.
 
 ## OD-09: Approved floor plan and team of seven
 
@@ -115,6 +118,25 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Conflict:** the approved [interface direction](../design/INTERFACE_DIRECTION.md) includes a CEO Dashboard, employee performance, operating costs and a camera that follows someone. The specification has an Analytics module (M10), but no roadmap item builds any of these.
 - **Options:** add them to existing checkpoints, add new work items, or leave them out of version 1.0.
 - **Recommendation:** start the CEO Dashboard after P14 checkpoint B, when real tasks and execution history exist, and decide the others at the same time. Until then it is shown as planned.
+- **Update:** on 30 December 2026 the owner removed cost dashboards from the requirements ([OD-16](#od-16-ai-providers-subscriptions-and-costs)). Operating costs are no longer part of this decision.
+
+## OD-16: AI providers, subscriptions and costs
+
+- **Decision:** on 30 December 2026 the owner removed mandatory financial management of the AI: budgets per agent, daily and monthly spending limits, cost dashboards, and stopping work because of a budget. The baseline never required them in detail, so no work item is removed.
+- **Kept:** configurable providers, a model per agent and per task, later model upgrades, secure sign-in, and local AI, which stays optional.
+- **Future cloud providers:** first look at official, supported sign-in methods and at what the owner's ChatGPT and Claude subscriptions include. Only then consider services billed separately. None is activated without the owner's explicit approval, and never as an automatic replacement for local AI (BR09 and BR23 stay valid).
+- **Not affected:** technical limits, such as one generation at a time, the length of an answer and the time limit. They protect the computer. Will's own work with budgets is also unchanged.
+- **Interface:** the "Costs" indicator, an empty placeholder, was removed. The owner approved this small change to the frozen design on the same day.
+
+What the official pages said on 30 December 2026. Check them again before building anything:
+
+| Service | Can this app use the subscription? | Source |
+|---|---|---|
+| Claude, sign-in with the plan | No. Apps must use API access from the Claude Console, not the login of a Claude plan | [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) |
+| Claude, included API credits | Yes, on Max ($100 a month), Ultra ($200) and Team. Not on Free, Pro or Enterprise. The owner claims them. When they run out, requests stop, unless the owner has bought credits or turned on auto-reload | [API credits for plans](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) |
+| ChatGPT | Possibly. "Sign in with ChatGPT" offers plan usage to open-source and locally hosted apps. It is a preview, and the pages read did not name the eligible plans or say how it is billed | [Token sharing](https://developers.openai.com/siwc/token-sharing-open-source) |
+
+A cloud provider would also send prompts outside this computer, so it needs its own privacy decision and an update of the threat model.
 
 ## Requests for later interface checkpoints
 

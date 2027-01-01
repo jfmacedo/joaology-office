@@ -17,6 +17,7 @@
     "dev:backend": "npm run dev --workspace @office/backend",
     "dev:frontend": "npm run dev --workspace @office/frontend",
     "reset-password": "npm run reset-password --workspace @office/backend",
+    "test:ai": "npm run test:ai --workspace @office/backend",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

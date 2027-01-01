@@ -1,11 +1,11 @@
 # Architecture
 
-**Status:** planned design. Only the workspace skeleton, the application frame with its navigation, a 3D preview of the furnished office with its characters, the team's profile data, the CEO's sign-in and the permission gateway exist.
+**Status:** planned design. Only the workspace skeleton, the application frame with its navigation, a 3D preview of the furnished office with its characters, the team's profile data, the CEO's sign-in, the permission gateway and the connection to a local AI model exist.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 7 to 9.
 
 ## Overview
 
-Joaology Office is planned as a modular monolith in a TypeScript monorepo, used through a local browser. The backend is the source of truth, and the 3D office only displays the state it reports. There are no microservices, paid hosting or paid APIs.
+Joaology Office is planned as a modular monolith in a TypeScript monorepo, used through a local browser. The backend is the source of truth, and the 3D office only displays the state it reports. There are no microservices, and no paid hosting or paid APIs are required.
 
 ```mermaid
 flowchart TD
@@ -35,7 +35,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Local API | Node.js, Express | Validated REST, sessions, origin and CSRF checks | P11 |
 | Event stream | Authenticated WebSocket | Safe live events and resynchronisation after reconnect | P11 (handshake), P13 (events) |
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
-| Model provider | Local adapter; Ollama is a candidate | Local text generation with no cloud fallback | P11 |
+| Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
 | Queue | Single worker | One model generation at a time | P12 |
 | Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 |
 | Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
@@ -89,7 +89,53 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `GET /api/session` | Setup needed, signed out, or signed in with the CSRF token |
 | `POST /api/auth/setup` | Choose the password, with the code from the terminal |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Sign in and out |
+| `GET /api/ai` | Whether the AI is ready, disabled or has a problem |
 | `/api/events` | WebSocket for live events |
+
+## AI models
+
+The code is in `apps/backend/src/ai`. Agents have no chat yet: that is P12.
+
+- **One way in:** `ai.ts` chooses the model, runs one generation at a time, and ends it after 5 minutes or when it is cancelled. A second request gets `busy` until the queue exists.
+- **Providers:** `provider.ts` describes what every provider must do. `ollama.ts` runs real local models. `mock.ts` gives invented answers for tests, and every one is labelled.
+- **Local only:** the address must be `127.0.0.1` or `[::1]`, without anything else in it. Redirects are refused. So are Ollama's cloud models, by their name, their entry in the list of models and their answers.
+- **No replacement:** a problem is reported as `disabled`, `unavailable`, `model_missing`, `cloud_model`, `too_long`, `busy`, `timeout`, `cancelled` or `failed`. No other model or provider is tried.
+- **Limits:** 4,096 tokens for the prompt and answer together, and 1,024 for the answer. A prompt that is too long is an error and is never shortened silently.
+- **Untrusted answers:** they are only text. Using a tool still needs the [gateway](#security-gateway), where no tool is enabled.
+- **Privacy:** prompts and answers are neither stored nor logged.
+- **Office and Ollama are separate programs.** The backend never starts or stops Ollama, and the office works without it.
+
+### Choosing models
+
+Without a settings file, all seven employees share `qwen3:4b-instruct`. To change that, create `ai-settings.json` in the private data folder and restart the backend. Missing parts keep their default:
+
+```json
+{
+  "enabled": true,
+  "providers": {
+    "local": { "type": "ollama", "url": "http://127.0.0.1:11434" }
+  },
+  "models": {
+    "standard": { "provider": "local", "name": "qwen3:4b-instruct" },
+    "small": { "provider": "local", "name": "qwen3:1.7b" }
+  },
+  "defaultModel": "standard",
+  "agents": { "agent-01": "small" }
+}
+```
+
+- **Order:** a model chosen for one task comes first, then the agent's, then the default. Choosing one for a task is ready in the backend, and gets its place in the interface with real tasks.
+- **Upgrade:** install the new model in Ollama, then change its name here. No agent has to change.
+- **Mistakes** in the file switch the AI off, and the terminal says why. The office still starts.
+- **No secrets:** unknown entries are refused, so an API key cannot be put in this file.
+
+### Adding Claude or OpenAI later
+
+Neither is built, and the settings refuse both today. The provider interface fits them: on 30 December 2026, two throwaway adapters in the style of Claude's Messages API and OpenAI's Responses API worked with it against an invented local server. No real service was contacted.
+
+- **Stays the same:** agents, the choice of model per agent and task, one generation at a time, cancelling, the time limit and the gateway.
+- **Has to be added:** an adapter with a fixed official address, its type and model names in `settings.ts`, protected storage for the credentials, and problems such as a refused sign-in, a usage limit or a declined answer.
+- **Has to be decided first:** the owner's approval, the sign-in method and what may leave this computer, as in [OD-16](../roadmap/OPEN_DECISIONS.md#od-16-ai-providers-subscriptions-and-costs).
 
 ## Security gateway
 
@@ -264,4 +310,4 @@ These are proposed values, to be validated by tests.
 
 ## Not yet decided
 
-The database driver, final model, isolation mechanism and performance targets depend on tests in later prompts. First measurements are in the [hardware benchmark](HARDWARE_BENCHMARK.md). The Architecture Decision Records listed in the roadmap have not been written yet.
+The final model, isolation mechanism and performance targets depend on tests in later prompts. First measurements are in the [hardware benchmark](HARDWARE_BENCHMARK.md). The Architecture Decision Records listed in the roadmap have not been written yet.

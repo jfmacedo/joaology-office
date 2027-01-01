@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
+  AI_STATUS_PATH,
   CSRF_HEADER,
   HEALTH_PATH,
   LOGIN_PATH,
@@ -17,6 +18,7 @@ import express, {
   type Request,
   type Response,
 } from 'express';
+import type { Ai } from '../ai/ai.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
 import {
   hasLocalHost,
@@ -109,12 +111,13 @@ const handleError: ErrorRequestHandler = (
 
 export interface AppOptions {
   auth: Auth;
+  ai: Pick<Ai, 'status'>;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
 }
 
 /** Creates the API without starting it. */
-export function createApp({ auth, trustedOrigins }: AppOptions): Express {
+export function createApp({ auth, ai, trustedOrigins }: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
 
@@ -206,6 +209,10 @@ export function createApp({ auth, trustedOrigins }: AppOptions): Express {
     response.clearCookie(SESSION_COOKIE, COOKIE);
     const body: SessionState = { status: 'signed_out' };
     response.json(body);
+  });
+
+  app.get(AI_STATUS_PATH, async (_request, response) => {
+    response.json(await ai.status());
   });
 
   app.use((_request, response) => {

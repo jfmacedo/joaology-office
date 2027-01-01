@@ -8,6 +8,7 @@
     "dev": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning --watch src/index.ts",
     "start": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/index.ts",
     "reset-password": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/auth/resetPassword.ts",
+    "test:ai": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/ai/smokeTest.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

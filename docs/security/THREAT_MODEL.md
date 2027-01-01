@@ -1,6 +1,6 @@
 # Threat model
 
-**Status:** mostly planned controls. The repository ignore rules, the CI secret scan, sign-in with session protection (T09) and the permission gateway (part of T01 and T02) exist so far. This is not a claim that the software is secure or certified.
+**Status:** mostly planned controls. The repository ignore rules, the CI secret scan, sign-in with session protection (T09), the permission gateway (part of T01 and T02) and the limits of the local AI connection exist so far. This is not a claim that the software is secure or certified.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 9 and 10.
 
 ## Scope
@@ -53,6 +53,15 @@ Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 | T09 | Every request must name this computer as host, which stops DNS rebinding. Changes also need a trusted origin and the session's CSRF token. The WebSocket needs host, origin and session. |
 | T01, T02 | The [gateway](../architecture/ARCHITECTURE.md#security-gateway) decides about tools in code. No tool is enabled yet. |
 
+## Controls built in P11 B
+
+| Risk | Control |
+|---|---|
+| T06 | The AI address can only be `127.0.0.1` or `[::1]`. Redirects are refused, and so are models that Ollama would run in its cloud. |
+| T08 | The AI settings refuse unknown entries, so they cannot hold a key. Prompts, answers and the text of errors are never logged. |
+| T10 | One generation at a time, at most 1,024 tokens and 5 minutes. Cancelling stops the model. |
+| T01 | Answers are only text. Only the gateway can turn one into an action, and no tool is enabled. |
+
 **Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. Approvals can be required but not given until P13. Gateway decisions are not recorded yet.
 
 ## Residual risks
@@ -63,6 +72,7 @@ These remain even if every planned control works:
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - Incorrect or invented model output.
+- Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.
 - Implementation errors and weaknesses in code isolation.
 - Compromised external services, once connectors are enabled.
