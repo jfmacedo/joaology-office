@@ -88,6 +88,7 @@ describe('migrations', () => {
       'agent_permissions',
       'agent_profiles',
       'agents',
+      'ai_requests',
       'credentials',
       'departments',
       'encryption',

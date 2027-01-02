@@ -129,6 +129,7 @@ export const enGB = {
     taskHistory: 'Task history',
     scheduleMeeting: 'Schedule meeting',
     locate: 'Locate employee',
+    stopFollowing: 'Stop following',
     performance: 'Performance',
   },
 
@@ -267,7 +268,7 @@ export const enGB = {
   },
 
   team: {
-    note: 'Profiles only. To talk to an employee, select one in the Office View. Live availability is not implemented yet.',
+    note: 'Profiles only. To talk to an employee, select one in the Office View. Who is free now is shown there too.',
     rooms: 'Rooms',
     room: 'Room',
     usedBy: 'Used by',
@@ -348,6 +349,9 @@ export const enGB = {
     unreachable: "João can't walk there. Click a free place on the floor.",
     charactersFailed:
       'The characters could not be loaded. Reload the page to try again.',
+    following: (name: string) => `The camera follows ${name}.`,
+    deskIn: (name: string, room: string) => `${name}’s desk: ${room}`,
+    stopFollowing: 'Stop (Esc)',
     exitFocusMode: 'Exit Focus Mode (Esc)',
     unavailable: '3D view unavailable',
     /** The link stands between the two parts of the sentence. */
@@ -401,7 +405,7 @@ export const enGB = {
       'click a free place on the floor. By keyboard, click the 3D view or reach it with Tab, then hold W, A, S, D or the arrow keys. Up is always away from you, whichever way the view is turned. João walks around walls, furniture and people.',
     camera: 'Camera, by keyboard:',
     cameraText:
-      'Shift + arrows to move, Q and E to rotate, plus and minus to zoom, and Home to reset.',
+      'Shift + arrows to move, Q and E to rotate, plus and minus to zoom, and Home to reset. Any of them stops following an employee, and so does Escape.',
     mouse: 'Mouse:',
     mouseText:
       'drag to move the camera, right-drag to rotate, scroll to zoom, and click a person to select them.',
@@ -693,6 +697,39 @@ export const enGB = {
       bad_name:
         'This name can’t be used. Avoid : % \\ and a dot at the start or end.',
     },
+  },
+
+  /** Counted by the backend, from what is stored. */
+  figures: {
+    now: 'Now',
+    results: 'Results',
+    byEmployee: 'By employee',
+    period: 'Period',
+    periods: {
+      today: 'Today',
+      week: 'Last 7 days',
+      month: 'Last 30 days',
+      all: 'All time',
+    },
+    completed: 'Completed tasks',
+    failed: 'Failed tasks',
+    cancelled: 'Cancelled tasks',
+    workingTime: 'AI working time',
+    taskRequests: 'AI requests for tasks',
+    chatRequests: 'AI requests in conversations',
+    characters: 'Characters written',
+    meaning:
+      'A task counts on the day it ended, and a request on the day it began. Working time is the time the AI needed. Movement in the 3D office never counts.',
+    unanswered: (count: string) =>
+      `AI requests without a complete answer: ${count}.`,
+    unknown: (count: string) =>
+      `AI requests whose time or text is unknown, and missing from the sums: ${count}.`,
+    simulated: (count: string) =>
+      `Invented test answers included here: ${count}.`,
+    notKnown: 'The backend did not answer, so nothing is known now.',
+    performanceOf: (name: string) => `Performance of ${name}`,
+    usageHelp: (requests: string, characters: string) =>
+      `Requests to the AI today: ${requests}. Characters written: ${characters}`,
   },
 
   /** Invented examples, by the ID of the demo task. */

@@ -1,11 +1,17 @@
 import type { IconName } from './Icon.tsx';
 
 /** Pages that exist. Everything else in the navigation is only planned. */
-export const PAGES = ['office', 'tasks', 'team', 'files', 'settings'] as const;
+export const PAGES = [
+  'office',
+  'dashboard',
+  'tasks',
+  'team',
+  'files',
+  'settings',
+] as const;
 export type PageId = (typeof PAGES)[number];
 
 type PlannedId =
-  | 'dashboard'
   | 'conversations'
   | 'meetings'
   | 'calendar'
@@ -20,7 +26,7 @@ export type NavigationItem = { icon: IconName } & (
 
 export const NAVIGATION: readonly NavigationItem[] = [
   { id: 'office', icon: 'office' },
-  { id: 'dashboard', icon: 'chart', planned: true },
+  { id: 'dashboard', icon: 'chart' },
   { id: 'team', icon: 'people' },
   { id: 'tasks', icon: 'check-box' },
   { id: 'conversations', icon: 'chat', planned: true },

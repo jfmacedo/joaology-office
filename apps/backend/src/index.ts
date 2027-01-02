@@ -54,6 +54,9 @@ function start(storage: Storage, folder: string) {
     onFileProblem: (problem) => {
       console.error(`Files: ${problem}`);
     },
+    onFigureProblem: (problem) => {
+      console.error(`Figures: ${problem}`);
+    },
     ai: openAi(),
     pauseStore: createPauseFile(pauseFile()),
     trustedOrigins: TRUSTED_ORIGINS,

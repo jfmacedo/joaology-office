@@ -21,6 +21,9 @@ export const TASK_STATES = [
 ] as const;
 export type TaskState = (typeof TASK_STATES)[number];
 
+export const isFinished = (state: TaskState) =>
+  state === 'completed' || state === 'failed' || state === 'cancelled';
+
 export const PRIORITIES = ['high', 'medium', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 

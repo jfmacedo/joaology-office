@@ -151,7 +151,11 @@ describe('real tasks', () => {
       }),
     ),
     profile: renderToStaticMarkup(
-      createElement(EmployeeProfile, { selectedId: 'agent-01' }),
+      createElement(EmployeeProfile, {
+        selectedId: 'agent-01',
+        followed: false,
+        onFollow: () => {},
+      }),
     ),
     indicators: renderToStaticMarkup(createElement(Indicators)),
   });
@@ -171,8 +175,6 @@ describe('real tasks', () => {
     expect(profile).toContain('Plan &lt;the&gt; week');
     expect(profile).toMatch(/(Completed: Done one|Failed: Failed one)/);
     expect(indicators).toMatch(/In progress<\/dt><dd>1</);
-    // The failed one doesn't count.
-    expect(indicators).toMatch(/Completed<\/dt><dd>1</);
   });
 
   it('are not counted while they may be out of date', async () => {

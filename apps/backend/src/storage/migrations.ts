@@ -98,6 +98,63 @@ function encryptProfiles(database: DatabaseSync, cipher: Cipher): void {
 }
 
 /**
+ * What the AI was asked: who, when and how much, but never what. Earlier
+ * attempts at tasks are carried over. How much a stopped one had written was
+ * not kept, so that stays unknown.
+ */
+function recordAiRequests(database: DatabaseSync, cipher: Cipher): void {
+  database.exec(`
+    CREATE TABLE ai_requests (
+      id TEXT PRIMARY KEY CHECK (length(id) = 36),
+      agent_id TEXT NOT NULL REFERENCES agents (id),
+      purpose TEXT NOT NULL CHECK (purpose IN ('task', 'conversation')),
+      status TEXT NOT NULL CHECK (status IN
+        ('running', 'completed', 'failed', 'cancelled', 'interrupted')),
+      started_at INTEGER NOT NULL,
+      -- Unknown if the backend stopped meanwhile.
+      ended_at INTEGER CHECK (ended_at >= started_at),
+      characters INTEGER CHECK (characters >= 0),
+      simulated INTEGER CHECK (simulated IN (0, 1)),
+      CHECK ((status IN ('running', 'interrupted')) = (ended_at IS NULL))
+    ) STRICT;
+
+    CREATE INDEX ai_requests_by_start ON ai_requests (started_at);
+
+    -- When it was completed, failed or cancelled. Editing it afterwards
+    -- changes updated_at, but not this.
+    ALTER TABLE tasks ADD COLUMN ended_at INTEGER;
+
+    UPDATE tasks SET ended_at = coalesce(
+      (SELECT ended_at FROM task_executions
+       WHERE task_id = tasks.id AND status = tasks.status
+       ORDER BY attempt DESC LIMIT 1),
+      updated_at)
+    WHERE status IN ('completed', 'failed', 'cancelled');
+  `);
+  const lengthOf = ({ id, result }: Record<string, unknown>) => {
+    if (result === null) return null;
+    try {
+      return cipher.open(resultPlace(String(id)), result).length;
+    } catch {
+      // A damaged result must not keep the whole office closed.
+      return null;
+    }
+  };
+  const add = database.prepare(`
+    INSERT INTO ai_requests
+    SELECT id, agent_id, 'task', status, started_at,
+      CASE WHEN status <> 'interrupted' THEN max(started_at, ended_at) END,
+      ?, simulated
+    FROM task_executions WHERE id = ?`);
+  // With the AI switched off, nothing was asked.
+  const asked = database.prepare(
+    `SELECT id, result FROM task_executions
+     WHERE problem IS NULL OR problem <> 'disabled'`,
+  );
+  for (const row of asked.all()) add.run(lengthOf(row), String(row.id));
+}
+
+/**
  * Changes to the database, in order. Never edit one that has been released:
  * add another at the end.
  */
@@ -256,4 +313,6 @@ export const MIGRATIONS: readonly Migration[] = [
 
   CREATE INDEX task_files_by_file ON task_files (file_id);
   `,
+  // Figures (P14).
+  recordAiRequests,
 ];

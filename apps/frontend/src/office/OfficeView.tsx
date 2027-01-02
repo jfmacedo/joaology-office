@@ -16,6 +16,7 @@ import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
+import { deskOf } from './desk.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import {
   movementInput,
@@ -25,7 +26,7 @@ import {
 } from './movementKeys.ts';
 import type { AnimationState } from './people/animation/states.ts';
 import type { MoveHandler } from './people/CeoMovement.tsx';
-import { actionForKey } from './cameraActions.ts';
+import { actionForKey, type CameraAction } from './cameraActions.ts';
 import { ViewportToolbar } from './ViewportToolbar.tsx';
 import { isWebGLAvailable } from './webgl.ts';
 
@@ -63,6 +64,10 @@ interface OfficeViewProps {
   backdrop: string;
   selectedId: string | null;
   onSelect: (personId: string | null) => void;
+  /** The employee whom the camera follows, who is also selected. */
+  followedId: string | null;
+  /** The owner wants to move the camera again. */
+  onFollowEnd: () => void;
   focusMode: boolean;
   onFocusModeChange: (focusMode: boolean) => void;
 }
@@ -73,10 +78,13 @@ export const OfficeView = memo(function OfficeView({
   backdrop,
   selectedId,
   onSelect,
+  followedId,
+  onFollowEnd,
   focusMode,
   onFocusModeChange,
 }: OfficeViewProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const desk = followedId ? deskOf(followedId, locale) : undefined;
   const [available, setAvailable] = useState(() => isWebGLAvailable());
   useEffect(() => {
     if (!available) eventStore.reportViewFailure();
@@ -95,6 +103,7 @@ export const OfficeView = memo(function OfficeView({
   const [charactersFailed, setCharactersFailed] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   const viewportRef = useRef<HTMLElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useFullscreen(viewportRef);
   const actionRef = useRef<CameraActionHandler>(null);
   const moveRef = useRef<MoveHandler>(null);
@@ -119,17 +128,18 @@ export const OfficeView = memo(function OfficeView({
     setFullscreen(false);
   }, [active, stopMovement, setFullscreen]);
   useEffect(() => {
-    if (!focusMode) return;
+    if (!active || (!focusMode && !followedId)) return;
     const leave = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        onFocusModeChange(false);
-      }
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // One step at a time.
+      if (followedId) onFollowEnd();
+      else onFocusModeChange(false);
     };
     window.addEventListener('keydown', leave);
     return () => {
       window.removeEventListener('keydown', leave);
     };
-  }, [focusMode, onFocusModeChange]);
+  }, [active, focusMode, onFocusModeChange, followedId, onFollowEnd]);
   const handleDestination = useCallback((reachable: boolean) => {
     setUnreachable(!reachable);
   }, []);
@@ -152,6 +162,7 @@ export const OfficeView = memo(function OfficeView({
           {t.view.unavailableHelp}{' '}
           <a href={hrefOf('team')}>{t.view.teamLink}</a> {t.view.teamLinkHelp}
         </p>
+        {desk && <p>{t.view.deskIn(desk.name, desk.room)}</p>}
         <button
           type="button"
           onClick={() => {
@@ -164,18 +175,23 @@ export const OfficeView = memo(function OfficeView({
     );
   }
 
+  const moveCamera = (action: CameraAction) => {
+    onFollowEnd();
+    actionRef.current?.(action);
+  };
   const handleKeyDown = (event: KeyboardEvent) => {
     const moves = pressKey(heldKeysRef.current, event);
     updateMovement();
     const action = actionForKey(event);
     if (!moves && !action) return;
     event.preventDefault();
-    if (action) actionRef.current?.(action);
+    if (action) moveCamera(action);
   };
 
   return (
     <section ref={viewportRef} className="viewport" aria-label={t.view.label}>
       <div
+        ref={canvasRef}
         className="office-canvas"
         role="application"
         aria-label={t.view.canvas}
@@ -201,6 +217,8 @@ export const OfficeView = memo(function OfficeView({
             demo={demo}
             lively={lively}
             onSelect={onSelect}
+            followedId={followedId}
+            onFollowEnd={onFollowEnd}
             onDestination={handleDestination}
             onCharactersFailure={handleCharactersFailure}
             onFailure={handleFailure}
@@ -215,6 +233,28 @@ export const OfficeView = memo(function OfficeView({
           {t.view.charactersFailed}
         </p>
       )}
+      <div className="follow-notice">
+        <p role="status">
+          {desk && (
+            <>
+              <strong>{t.view.following(desk.name)}</strong>{' '}
+              {t.view.deskIn(desk.name, desk.room)}
+            </>
+          )}
+        </p>
+        {desk && (
+          <button
+            type="button"
+            onClick={() => {
+              onFollowEnd();
+              // This button is gone then, and the focus must stay somewhere.
+              canvasRef.current?.focus();
+            }}
+          >
+            {t.view.stopFollowing}
+          </button>
+        )}
+      </div>
       {focusMode && (
         <button
           type="button"
@@ -228,9 +268,7 @@ export const OfficeView = memo(function OfficeView({
         </button>
       )}
       <ViewportToolbar
-        onAction={(action) => {
-          actionRef.current?.(action);
-        }}
+        onAction={moveCamera}
         quality={quality}
         onQualityChange={setQuality}
         demo={demo}

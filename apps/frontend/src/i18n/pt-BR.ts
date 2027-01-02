@@ -130,6 +130,7 @@ export const ptBR: Messages = {
     taskHistory: 'Histórico de tarefas',
     scheduleMeeting: 'Agendar reunião',
     locate: 'Localizar funcionário',
+    stopFollowing: 'Parar de seguir',
     performance: 'Desempenho',
   },
 
@@ -265,7 +266,7 @@ export const ptBR: Messages = {
   },
 
   team: {
-    note: 'Apenas perfis. Para conversar com um funcionário, selecione-o na visualização do escritório. A disponibilidade em tempo real ainda não existe.',
+    note: 'Apenas perfis. Para conversar com um funcionário, selecione-o na visualização do escritório. Lá também aparece quem está livre agora.',
     rooms: 'Salas',
     room: 'Sala',
     usedBy: 'Usada por',
@@ -347,6 +348,9 @@ export const ptBR: Messages = {
       'João não consegue chegar até lá. Clique em um lugar livre no chão.',
     charactersFailed:
       'Não foi possível carregar os personagens. Recarregue a página para tentar novamente.',
+    following: (name) => `A câmera segue ${name}.`,
+    deskIn: (name, room) => `Mesa de ${name}: ${room}`,
+    stopFollowing: 'Parar (Esc)',
     exitFocusMode: 'Sair do modo foco (Esc)',
     unavailable: 'Visualização 3D indisponível',
     unavailableHelp:
@@ -398,7 +402,7 @@ export const ptBR: Messages = {
       'clique em um lugar livre no chão. Pelo teclado, clique na visualização 3D ou chegue a ela com Tab e mantenha pressionadas as teclas W, A, S, D ou as setas. Para cima é sempre para longe de você, seja qual for a rotação da visualização. João desvia de paredes, móveis e pessoas.',
     camera: 'Câmera, pelo teclado:',
     cameraText:
-      'Shift + setas para mover, Q e E para girar, mais e menos para o zoom e Home para restaurar.',
+      'Shift + setas para mover, Q e E para girar, mais e menos para o zoom e Home para restaurar. Qualquer um deles para de seguir um funcionário, e Esc também.',
     mouse: 'Mouse:',
     mouseText:
       'arraste para mover a câmera, arraste com o botão direito para girar, use a roda para o zoom e clique em uma pessoa para selecioná-la.',
@@ -679,6 +683,37 @@ export const ptBR: Messages = {
       bad_name:
         'Este nome não pode ser usado. Evite : % \\ e um ponto no começo ou no fim.',
     },
+  },
+
+  figures: {
+    now: 'Agora',
+    results: 'Resultados',
+    byEmployee: 'Por funcionário',
+    period: 'Período',
+    periods: {
+      today: 'Hoje',
+      week: 'Últimos 7 dias',
+      month: 'Últimos 30 dias',
+      all: 'Desde o início',
+    },
+    completed: 'Tarefas concluídas',
+    failed: 'Tarefas com falha',
+    cancelled: 'Tarefas canceladas',
+    workingTime: 'Tempo de trabalho da IA',
+    taskRequests: 'Pedidos à IA em tarefas',
+    chatRequests: 'Pedidos à IA em conversas',
+    characters: 'Caracteres escritos',
+    meaning:
+      'Uma tarefa conta no dia em que terminou, e um pedido no dia em que começou. O tempo de trabalho é o tempo de que a IA precisou. O movimento no escritório 3D nunca conta.',
+    unanswered: (count) => `Pedidos à IA sem resposta completa: ${count}.`,
+    unknown: (count) =>
+      `Pedidos à IA com tempo ou texto desconhecido, que faltam nas somas: ${count}.`,
+    simulated: (count) =>
+      `Respostas de teste inventadas incluídas aqui: ${count}.`,
+    notKnown: 'O backend não respondeu, então nada é conhecido agora.',
+    performanceOf: (name) => `Desempenho de ${name}`,
+    usageHelp: (requests, characters) =>
+      `Pedidos à IA hoje: ${requests}. Caracteres escritos: ${characters}`,
   },
 
   demoTasks: {

@@ -92,7 +92,13 @@ describe('directory', () => {
 
 describe('profile', () => {
   const render = (selectedId: string | null) =>
-    renderToStaticMarkup(createElement(EmployeeProfile, { selectedId }));
+    renderToStaticMarkup(
+      createElement(EmployeeProfile, {
+        selectedId,
+        followed: false,
+        onFollow: () => {},
+      }),
+    );
 
   it('says what to do when nobody is selected', () => {
     expect(render(null)).toContain('Select someone');
@@ -128,6 +134,8 @@ describe('profile', () => {
         'Assign task',
         'Task history',
         'Files',
+        'Performance',
+        'Locate employee',
       ]);
     },
   );

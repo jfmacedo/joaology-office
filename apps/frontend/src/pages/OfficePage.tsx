@@ -1,5 +1,5 @@
 import { INITIAL_TEAM } from '@office/shared';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Indicators } from '../app/Indicators.tsx';
 import { SidePanel } from '../app/SidePanel.tsx';
 import { ActivityPanel } from '../events/ActivityPanel.tsx';
@@ -31,23 +31,40 @@ export function OfficePage({
   const [selectedId, setSelectedId] = useState<string | null>(
     INITIAL_TEAM.ceo.id,
   );
+  /** The camera follows this employee, who is always the selected one. */
+  const [followedId, setFollowedId] = useState<string | null>(null);
+  const select = useCallback((personId: string | null) => {
+    setSelectedId(personId);
+    setFollowedId((followed) => (followed === personId ? followed : null));
+  }, []);
+  const stopFollowing = useCallback(() => {
+    setFollowedId(null);
+  }, []);
   const selected = findPerson(selectedId, locale);
   return (
     <div className="page office-page" data-active={active}>
       <SidePanel id="directory" side="left">
-        <EmployeeDirectory selectedId={selectedId} onSelect={setSelectedId} />
+        <EmployeeDirectory selectedId={selectedId} onSelect={select} />
       </SidePanel>
       <Indicators />
       <OfficeView
         active={active}
         backdrop={backdrop}
         selectedId={selectedId}
-        onSelect={setSelectedId}
+        onSelect={select}
+        followedId={followedId}
+        onFollowEnd={stopFollowing}
         focusMode={focusMode}
         onFocusModeChange={onFocusModeChange}
       />
       <SidePanel id="profile" side="right">
-        <EmployeeProfile selectedId={selectedId} />
+        <EmployeeProfile
+          selectedId={selectedId}
+          followed={followedId !== null}
+          onFollow={(follow) => {
+            setFollowedId(follow ? selectedId : null);
+          }}
+        />
       </SidePanel>
       <ActivityPanel />
       <p className="visually-hidden" role="status">

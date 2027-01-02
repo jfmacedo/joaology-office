@@ -129,6 +129,11 @@ describe('formats', () => {
     expect(british.number(1234.5)).toBe('1,234.5');
     expect(brazilian.number(1234.5)).toBe('1.234,5');
     expect(brazilian.percent(50)).toBe('50%');
+    expect(british.duration(0)).toBe('0 secs');
+    expect(british.duration(59_600)).toBe('1 min');
+    expect(british.duration(200_000)).toBe('3 mins 20 secs');
+    expect(british.duration(7_205_000)).toBe('2 hrs');
+    expect(brazilian.duration(3_900_000)).toBe('1 h 5 min');
     expect(british.time(date)).toBe('21:05:09');
     expect(brazilian.time(date)).toBe('21:05:09');
     expect(british.dateTime(date)).toContain('30 December 2026');

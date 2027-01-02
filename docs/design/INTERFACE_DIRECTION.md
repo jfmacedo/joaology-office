@@ -27,7 +27,7 @@ It decides the arrangement, colours and general look of the interface. It does n
 | Right panel | Profile of the selected person |
 | Bottom panel | Activity feed with filters |
 
-There are three modes: **Workspace** (everything above), **Focus** (the office, essential controls and a clear exit) and a future **CEO Dashboard**.
+There are three modes: **Workspace** (everything above), **Focus** (the office, essential controls and a clear exit) and the **CEO Dashboard**, a page with the figures in place of the office.
 
 The navigation will hold Office View, CEO Dashboard, Team, Task Manager, Conversations, Meetings, Calendar, Recruitment, Files, Reports, Build Mode and Settings.
 
@@ -97,10 +97,11 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Availability, and real states in the 3D office | P13 B (S04-09), built |
 | Real tasks with their results and history, in the Task Manager and the profile; *In progress* and *Completed* | P14 C (S05-03, S05-04), built |
 | Files page, files of a task and of an employee | P14 D (S05-05), built. Memories in P15 A |
-| CEO Dashboard, employee performance, "AI usage", locate and follow an employee | P14 E |
+| CEO Dashboard, employee performance, "AI usage", locate and follow an employee | P14 E (S05-11 to S05-13), built |
 | Conversations page with saved conversations, search | P15 C |
 | Meetings | P17 |
 | Employee editor, AI models per employee and task | P18 C |
+| Files that employees read | P18 D |
 | Security Center, in Settings | P19 B |
 | Build Mode | P21 |
 | Recruitment: candidates with CV and portrait, interviews and tests, hiring, custom employees, office expansion | P22 |

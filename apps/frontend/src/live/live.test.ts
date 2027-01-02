@@ -235,7 +235,11 @@ describe('the queue in the interface', () => {
       onSelect: () => {},
     });
     const profile = (selectedId: string) =>
-      createElement(EmployeeProfile, { selectedId });
+      createElement(EmployeeProfile, {
+        selectedId,
+        followed: false,
+        onFollow: () => {},
+      });
     const [, , , fourth] = INITIAL_TEAM.employees;
     // Not known without a connection.
     expect(render(directory)).not.toContain('work-status');

@@ -144,6 +144,15 @@ This changes one control of P12 A: tasks go on when no page is open or the CEO h
 | T01, T02 | No employee can open a file, because `file.read` is off. Who may read one later follows only from the stored permissions, and new files are for the CEO only. A model can't add, change or delete a file. |
 | T13 | A content is only sent as something to save, never as a page. The interface shows text as text. A changed or swapped content is not opened. |
 
+## Controls built in P14 E
+
+| Risk | Control |
+|---|---|
+| T08 | A request to the AI is stored with employee, purpose, times, state and length, never with words. Errors in counting are reported without content. |
+| T09 | Figures need the session. The only input is a time, and anything else in the address is refused. |
+| T10 | Counting is done by the database with an index, and the page asks once at a time. It can't stop or change an answer. |
+| T01, T02 | Employees and models can't write figures. No permission, tool or approval changed. |
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -161,6 +170,7 @@ These remain even if every planned control works:
 - The check of a file notices mistakes and simple disguises. It is no virus scanner, so a harmful PDF or Office document can be kept. It is as dangerous as before once it is saved and opened in another program.
 - A program in the owner's account could exchange the folder between a check and its use. It could read the files anyway.
 - The number, size and dates of files, their area and their employee stay readable. A deleted file can remain on the disk in encrypted form.
+- When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures, and P20 decides about deleting it.
 - A file that was saved to the computer is no longer protected by the office.
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.

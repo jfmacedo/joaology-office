@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { Ai } from './ai/ai.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
+import { createFigures } from './figures/figures.ts';
 import { createFiles } from './files/files.ts';
 import type { Vault } from './files/vault.ts';
 import { createConversations } from './conversations/conversations.ts';
@@ -29,13 +30,27 @@ export interface OfficeOptions
   /** Something stored is not used or not saved, and why. */
   onTaskProblem?: (problem: string) => void;
   onFileProblem?: (problem: string) => void;
+  onFigureProblem?: (problem: string) => void;
   /** Milliseconds for which the end of a request is shown. */
   showOutcome?: number;
 }
 
 /** The API and its live events, without starting them. */
 export function createOfficeServer(options: OfficeOptions) {
-  const { ai, auth, pauseStore, roster, storage } = options;
+  const { auth, pauseStore, roster, storage } = options;
+  const figures = createFigures({
+    storage,
+    roster,
+    onChange: () => {
+      live.publish({ type: 'figures' });
+    },
+    onProblem: options.onFigureProblem,
+  });
+  // The only way to the AI from here on, so every request is counted.
+  const ai = {
+    ...options.ai,
+    generate: figures.measure(options.ai.generate),
+  };
   const live = createLive(() => ({
     control: control.state(),
     queue: ai.queue(),
@@ -107,7 +122,15 @@ export function createOfficeServer(options: OfficeOptions) {
     presence.clear();
   });
   const server = createServer(
-    createApp({ ...options, conversations, tasks, files, control, approvals }),
+    createApp({
+      ...options,
+      conversations,
+      tasks,
+      files,
+      figures,
+      control,
+      approvals,
+    }),
   );
   const events = attachEvents(server, {
     ...options,
@@ -118,6 +141,7 @@ export function createOfficeServer(options: OfficeOptions) {
   // Not before: listening proves that no other backend is running.
   server.once('listening', () => {
     files.start();
+    figures.start();
     tasks.start();
   });
   return {
@@ -126,6 +150,7 @@ export function createOfficeServer(options: OfficeOptions) {
       // Otherwise the backend would run until the last answer is written.
       conversations.stopAll();
       tasks.stop();
+      figures.stop();
       events.close();
       server.close();
       server.closeIdleConnections();

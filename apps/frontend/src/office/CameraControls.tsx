@@ -19,6 +19,7 @@ export type CameraActionHandler = (action: CameraAction) => void;
 
 interface CameraControlsProps {
   actionRef: RefObject<CameraActionHandler | null>;
+  controlsRef: RefObject<MapControls | null>;
   reducedMotion: boolean;
 }
 
@@ -37,6 +38,7 @@ function setBase(controls: MapControls, base: number) {
 /** Mouse and touch input use MapControls; keys and buttons use actionRef. */
 export function CameraControls({
   actionRef,
+  controlsRef,
   reducedMotion,
 }: CameraControlsProps) {
   const camera = useThree((state) => state.camera) as OrthographicCamera;
@@ -45,7 +47,6 @@ export function CameraControls({
   const base = useThree((state) =>
     baseZoom(state.size.width, state.size.height),
   );
-  const controlsRef = useRef<MapControls>(null);
   const baseRef = useRef(base);
 
   useEffect(() => {
@@ -70,13 +71,13 @@ export function CameraControls({
       controls.removeEventListener('change', onChange);
       controls.dispose();
     };
-  }, [actionRef, camera, element, invalidate]);
+  }, [actionRef, controlsRef, camera, element, invalidate]);
 
   useEffect(() => {
     if (controlsRef.current) {
       controlsRef.current.enableDamping = !reducedMotion;
     }
-  }, [reducedMotion, camera, element]);
+  }, [controlsRef, reducedMotion, camera, element]);
 
   useEffect(() => {
     if (!controlsRef.current || baseRef.current === base) return;
@@ -84,7 +85,7 @@ export function CameraControls({
     setBase(controlsRef.current, base);
     baseRef.current = base;
     invalidate();
-  }, [base, camera, invalidate]);
+  }, [controlsRef, base, camera, invalidate]);
 
   // Continues damping. Frames are only drawn while something changes.
   useFrame(() => {

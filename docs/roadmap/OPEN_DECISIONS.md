@@ -23,6 +23,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-17 | Where the encryption key is kept | P14 checkpoint B | Resolved |
 | OD-18 | What image generation is used for | P24 checkpoint C | Open |
 | OD-19 | Scope of recruitment | P22 checkpoint A | Resolved |
+| OD-20 | When employees may read files | P18 checkpoint D | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -193,6 +194,16 @@ A cloud provider would also send prompts outside this computer, so it needs its 
 - **Rules:** candidates are invented and labelled as such. Assessments use only the answers, never name, look or background, and are shown as an AI opinion. Only the CEO hires.
 - **Limit:** candidates can be generated with the local model before P24, but its texts and assessments are weaker ([OD-08](#od-08-tested-models-make-language-mistakes)).
 
+## OD-20: When employees may read files
+
+- **Question:** P14 D keeps files and knows who may read each area, but `file.read` is switched off. No work item says when it is switched on.
+- **Decision:** on 30 December 2026 the owner approved switching it on only after the improved permissions and path checks of P18 checkpoint A.
+- **Where it is built:** the new work item S07-13, as the new checkpoint P18 D. It comes last in P18, so the CEO can already see and change permissions in the employee editor (P18 C).
+- **Until then** no name or content of a file reaches a model, and the interface says so.
+- **Rules:** every read goes through the security gateway, with the stored permissions of that moment. Reading is all it allows: an employee can't change, delete, run or send a file. What a file says is untrusted and never gives a permission. The CEO sees which files were read for a task.
+- **Areas that need approval each time**, such as security logs for Sophie, stay closed until approved operations can be carried out (P19 A).
+- **Cloud models:** a file would leave this computer. That needs its own privacy decision in P24, so P18 D works with local models only.
+
 ## Requests for later interface checkpoints
 
 The owner asked for these on 29 December 2026. They are not discrepancies. The suggested places follow the roadmap and are confirmed when each checkpoint starts.
@@ -201,7 +212,7 @@ The owner asked for these on 29 December 2026. They are not discrepancies. The s
 |---|---|---|
 | Optional floating employee names | P09 (S03-02), with the setting in P10 (S03-06) | Done in P09 A2. The choice is saved since P10 B |
 | Subtle selection indicator below the selected character | P09 (S03-02) | Done in P09 A2 |
-| Employee activity and status indicators | P13 (live agent states) | Not started. They must show real backend states, or be labelled as demo |
+| Employee activity and status indicators | P13 (live agent states) | Done in P13 B, from real backend states |
 
 ## Other pending choices
 

@@ -108,6 +108,39 @@ function zoom(camera: OrthographicCamera, base: number, factor: number): void {
   camera.updateProjectionMatrix();
 }
 
+/** How close the camera gets to somebody it follows, unless it is closer. */
+export const FOLLOW_ZOOM_FACTOR = 2.8;
+/** Per second. Higher is quicker. */
+const FOLLOW_PACE = 5;
+/** Metres from which the rest of the way is no longer visible. */
+const ARRIVED = 0.005;
+
+/**
+ * Brings the camera closer to a place, and keeps the tilt and the rotation.
+ * Returns whether it is still on its way.
+ */
+export function followPlace(
+  camera: OrthographicCamera,
+  target: Vector3,
+  goal: { x: number; z: number; zoom: number },
+  /** Undefined for being there at once. */
+  seconds?: number,
+): boolean {
+  const left = { x: goal.x - target.x, z: goal.z - target.z };
+  const zoomLeft = goal.zoom / camera.zoom;
+  const arrived =
+    seconds === undefined ||
+    (Math.hypot(left.x, left.z) < ARRIVED && Math.abs(zoomLeft - 1) < 0.001);
+  const part = arrived ? 1 : 1 - Math.exp(-FOLLOW_PACE * seconds);
+  for (const point of [target, camera.position]) {
+    point.x += left.x * part;
+    point.z += left.z * part;
+  }
+  camera.zoom *= zoomLeft ** part;
+  camera.updateProjectionMatrix();
+  return !arrived;
+}
+
 export function applyCameraAction(
   action: CameraAction,
   camera: OrthographicCamera,

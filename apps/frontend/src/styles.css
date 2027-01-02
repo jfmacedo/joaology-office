@@ -902,6 +902,33 @@ td {
   background: var(--panel);
 }
 
+.follow-notice {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--panel);
+  font-size: 0.875rem;
+}
+
+/* Stays in the page, so that screen readers notice the change. */
+.follow-notice:not(:has(button)) {
+  visibility: hidden;
+}
+
+/* Below what is already in the corners. */
+.viewport-alert ~ .follow-notice,
+.app[data-focus-mode='true'] .follow-notice {
+  top: 3.75rem;
+}
+
 .app[data-focus-mode='true']
   :is(.top-bar, .sidebar, .side-panel, .indicators, .activity-panel) {
   display: none;
@@ -1625,6 +1652,70 @@ time {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* CEO Dashboard and performance */
+
+.dashboard-part {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.dashboard-part h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.6rem;
+}
+
+.tiles > .card {
+  display: grid;
+  gap: 0.35rem;
+  align-content: space-between;
+  padding: 0.75rem 0.85rem;
+}
+
+.tiles dt {
+  display: flex;
+  gap: 0.45rem;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.tiles .icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--accent);
+}
+
+.tiles dd {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.figure-notes {
+  font-size: 0.8125rem;
+}
+
+.figure-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure-table thead th {
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+.figure-table tbody th {
+  min-width: 6rem;
 }
 
 /* Files */

@@ -1,6 +1,6 @@
 # Joaology Office — Compact Claude Code Prompts (25)
 
-**Version 2.1 — compact implementation workflow, revised on 30 December 2026.** This replaces the separate prompt messages, not the approved technical specification or underlying roadmap. All 97 original work items and the 12 added in version 2.1 are mapped below. The owner's decisions behind the changes are OD-02, OD-15, OD-16 and OD-19 in OPEN_DECISIONS.md. No code has been implemented. Optional features remain conditional.
+**Version 2.1 — compact implementation workflow, revised on 30 December 2026.** This replaces the separate prompt messages, not the approved technical specification or underlying roadmap. All 97 original work items and the 13 added since version 2.1 are mapped below. The owner's decisions behind the changes are OD-02, OD-15, OD-16, OD-19 and OD-20 in OPEN_DECISIONS.md. No code has been implemented. Optional features remain conditional.
 
 ## Use this file
 
@@ -34,7 +34,7 @@
 | P15 | Memory, backups and conversations | S05-06, S05-07, S05-09, S05-10, S05-14, S05-15 | 4 |
 | P16 | Agent orchestration and communication | S06-01–S06-04 | 2 |
 | P17 | Meetings and mission results | S06-05–S06-08 | 2 |
-| P18 | Resource permissions, isolation and employee settings | S07-01–S07-04, S07-11, S07-12 | 3 |
+| P18 | Resource permissions, isolation and employee settings | S07-01–S07-04, S07-11–S07-13 | 4 |
 | P19 | Approvals and Security Center | S07-05–S07-07 | 2 |
 | P20 | Privacy and security verification | S07-08–S07-10 | 2 |
 | P21 | Office customisation | S08-01–S08-04 | 2 |
@@ -42,7 +42,7 @@
 | P23 | Automation and learning | S09-01–S09-07 | 3 |
 | P24 | AI providers, atmosphere and optional integrations | S09-08–S09-18 | 6 |
 | P25 | Release preparation | S10-01–S10-08 | 3 |
-| **Total** | **25 prompts** | **109 work items** | **64** |
+| **Total** | **25 prompts** | **110 work items** | **65** |
 
 ## P01 — Project foundation
 
@@ -395,7 +395,7 @@ Checkpoint C — feat: implement tasks and execution recovery
 
 Checkpoint D — feat: implement scoped workspace import and output export
 - S05-05: implement scoped workspace import and output export. Checks: Scoped workspace imports and exports, path validation; traversal, symlink, size and grant negative cases. Stored content is protected with the encryption of checkpoint B.
-- Built, see [Files](../architecture/ARCHITECTURE.md#files). Employees can't open files yet: `file.read` stays off until the owner decides when to switch it on, not before the checks of P18 A.
+- Built, see [Files](../architecture/ARCHITECTURE.md#files). Employees can't open files yet: `file.read` stays off until P18 D (OD-20).
 - Proposed owner commit: feat: implement scoped workspace import and output export
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -403,6 +403,7 @@ Checkpoint E — feat: add CEO dashboard and employee performance
 - S05-11: add CEO Dashboard with real figures. Checks: Dashboard mode and page from stored tasks and executions, in the approved design; the AI usage indicator counts requests and generated text; figures match the database, unknown values stay unknown; no costs, budgets or spending limits
 - S05-12: add employee performance. Checks: Completed, failed and cancelled tasks and working times per employee, by period; no invented scores; decorative activity never counted
 - S05-13: locate and follow an employee. Checks: Locate from the profile, follow with the camera, end with Escape or any camera control; keyboard, reduced movement and missing 3D view
+- Built, see [Figures](../architecture/ARCHITECTURE.md#figures) and [3D view](../architecture/ARCHITECTURE.md#3d-view).
 - Proposed owner commit: feat: add CEO dashboard and employee performance
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -500,7 +501,7 @@ After the last checkpoint, summarise the prompt's completion and remaining limit
 ## P18 — Resource permissions, isolation and employee settings
 
 **Branch:** `feat/p18-resource-permissions-and-isolation`  
-**Roadmap coverage:** S07-01–S07-04, S07-11, S07-12  
+**Roadmap coverage:** S07-01–S07-04, S07-11–S07-13  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
 Copy this block into Claude Code:
@@ -524,6 +525,11 @@ Checkpoint C — feat: manage employee profiles and AI models
 - S07-11: add the employee editor. Checks: Edit personality, responsibilities, language and permissions; the interface reads employees from the database, with English and Portuguese texts; outdated and invalid changes refused; earlier versions kept
 - S07-12: add AI model settings. Checks: Choose provider and model per employee and task type, and replace a model with a newer one, without editing a file; unavailable models refused; no credentials shown; no automatic change of provider
 - Proposed owner commit: feat: manage employee profiles and AI models
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint D — feat: let employees read permitted files
+- S07-13: let employees read permitted files. Checks: Only after checkpoint A (OD-20); every read through the gateway with the permissions of that moment, for tasks and conversations; other areas, withdrawn permissions and damaged files refused; areas that need approval stay closed until P19 A; instructions inside a file give no permission; limits for size and kinds; the CEO sees which files were read; local models only until the privacy decision of P24; the emergency pause stops it
+- Proposed owner commit: feat: let employees read permitted files
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.

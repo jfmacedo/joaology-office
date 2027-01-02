@@ -144,6 +144,8 @@ export type LiveEvent =
   | { type: 'task'; task: Task }
   /** The list of files has to be loaded again. */
   | { type: 'files' }
+  /** The figures of the AI have to be loaded again. */
+  | { type: 'figures' }
   | { type: 'chat'; agentId: string; event: ChatEvent };
 
 type Unknown = Record<string, unknown>;
@@ -223,6 +225,7 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
     case 'task':
       return isTask(value.task);
     case 'files':
+    case 'figures':
       return true;
     case 'chat':
       return typeof value.agentId === 'string' && isChatEvent(value.event);

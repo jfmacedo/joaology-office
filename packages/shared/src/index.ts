@@ -57,6 +57,16 @@ export {
   type ResultFile,
 } from './files.ts';
 export {
+  FIGURE_KEYS,
+  FIGURES_PATH,
+  isFigures,
+  totalOf,
+  type EmployeeFigures,
+  type FigureKey,
+  type Figures,
+  type Totals,
+} from './figures.ts';
+export {
   HEALTH_PATH,
   isHealthResponse,
   type HealthResponse,
@@ -119,6 +129,7 @@ export {
   canCancel,
   canEdit,
   canStart,
+  isFinished,
   isOverdue,
   isTask,
   isTaskDetails,

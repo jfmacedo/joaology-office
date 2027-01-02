@@ -4,6 +4,7 @@ import {
   AI_STATUS_PATH,
   CHAT_PATH,
   CSRF_HEADER,
+  FIGURES_PATH,
   FILES_PATH,
   HEALTH_PATH,
   LOGIN_PATH,
@@ -25,6 +26,7 @@ import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
 import type { Conversations } from '../conversations/conversations.ts';
+import type { FigureCounter } from '../figures/figures.ts';
 import type { Files } from '../files/files.ts';
 import type { Tasks } from '../tasks/tasks.ts';
 import {
@@ -35,6 +37,7 @@ import {
 } from '../security/requests.ts';
 import { createAgentRoutes } from './agents.ts';
 import { createChatRoutes } from './conversations.ts';
+import { createFigureRoutes } from './figures.ts';
 import { createFileRoutes } from './files.ts';
 import { fail, readTexts } from './http.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
@@ -84,6 +87,7 @@ export interface AppOptions extends Supervision {
   roster: Roster;
   tasks: Tasks;
   files: Files;
+  figures: Pick<FigureCounter, 'since'>;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
 }
@@ -96,6 +100,7 @@ export function createApp({
   roster,
   tasks,
   files,
+  figures,
   control,
   approvals,
   trustedOrigins,
@@ -207,6 +212,7 @@ export function createApp({
   app.use(AGENTS_PATH, createAgentRoutes(roster));
   app.use(TASKS_PATH, createTaskRoutes(tasks));
   app.use(FILES_PATH, createFileRoutes(files));
+  app.use(FIGURES_PATH, createFigureRoutes(figures));
   app.use(
     CHAT_PATH,
     createChatRoutes(conversations, roster, () => control.state().paused),

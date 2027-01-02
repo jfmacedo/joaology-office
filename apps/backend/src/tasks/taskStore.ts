@@ -4,6 +4,7 @@ import {
   canEdit,
   canStart,
   INITIAL_TEAM,
+  isFinished,
   isTask,
   isTaskDetails,
   type ChatLanguage,
@@ -107,7 +108,7 @@ export function createTaskStore(
   const updateState = database.prepare(
     `UPDATE tasks SET status = ?, problem = ?,
        queued_at = coalesce(?, queued_at), version = version + 1,
-       updated_at = ?
+       updated_at = ?, ended_at = ?
      WHERE id = ? AND status = ?`,
   );
   const addExecution = database.prepare(
@@ -180,11 +181,13 @@ export function createTaskStore(
     queuedAt?: number,
   ): void {
     if (!canBecome(from, to)) throw new Error(`No way from ${from} to ${to}`);
+    const at = now();
     const { changes } = updateState.run(
       to,
       problem ?? null,
       queuedAt ?? null,
-      now(),
+      at,
+      isFinished(to) ? at : null,
       id,
       from,
     );

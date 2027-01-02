@@ -50,7 +50,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 
 The approved look and the delivery of each part are in the [interface direction](../design/INTERFACE_DIRECTION.md). The frame is in `apps/frontend/src/app` and the pages in `apps/frontend/src/pages`.
 
-- **Pages:** Office View, Task Manager, Team and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
+- **Pages:** Office View, CEO Dashboard, Task Manager, Team, Files and Settings. The current page is in the address (`#/team`), so Back and bookmarks work without a routing library. Unknown addresses open the office.
 - **Planned entries** in the navigation, and the search field are visible but do nothing. They can become links only when their page is added to `navigation.ts`.
 - **Team page:** everyone's profile and all rooms as text. It works without WebGL, and the 3D fallback links to it.
 - **3D view on other pages:** it stays loaded but draws nothing, so João keeps his position. A walk to a clicked place waits and then goes on. Held movement keys are forgotten.
@@ -59,15 +59,16 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, filled with the CEO's real [tasks](#tasks). `taskStore.ts` keeps them as the backend reports them, and the higher version of a task always wins. Labelled demo tasks can be shown in their place, never together with real ones, and count nowhere. Without a connection the last known tasks stay, with a note that they may be out of date.
-- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, and *Files* opens the files that belong to them. Meetings, locating and performance are marked as planned.
+- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, and *Files* opens the files that belong to them. *Performance* shows the employee's [figures](#figures), and *Locate employee* lets the [camera](#3d-view) follow. Meetings are marked as planned.
 - **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. Answers become text, bold text or code, never HTML, links or pictures.
 - **Queue:** `src/live` holds the queue as the backend reports it. A line above the activity feed lists everyone in order, with a way to cancel. Without a connection nothing is shown, because nothing is known.
-- **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* count tasks: those that run now, and those with a complete result.
+- **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* count tasks: those that run now, and all with a complete result.
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
 - **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.
 - **Focus Mode:** hides everything except the 3D view and its toolbar. A button or Escape ends it, and so does opening another page or losing the 3D view.
 - **Supervision:** `src/supervision` holds the pause button in the top bar, the list of approvals and the dialog that confirms sensitive steps. Pausing works with one click, because it is always safe. Resuming and approving ask first. The state shown is always the one that the backend reports. Focus Mode hides the button, like the rest of the top bar.
-- **Indicators:** everything except *AI usage* is real. That one shows an em dash until P14 E.
+- **Indicators:** all are real. *AI usage* is the number of requests to the AI today, and its description adds the characters written. What isn't known has an em dash.
+- **CEO Dashboard:** the third mode, as a page of its own. It shows what is going on now and the [figures](#figures) of a period, for everyone together and for each employee. The 3D office is not drawn meanwhile.
 - **Backend status:** checked 10 seconds after each answer. No answer within 5 seconds counts as unavailable.
 - **Themes:** the colours are variables in `styles.css`, and tests check their contrast. The theme also sets the empty space around the 3D office, never the office itself. The brand can change the accent colours.
 - **Languages:** English (`en-GB`, the default) and Brazilian Portuguese (`pt-BR`), without a library. Interface texts are in `src/i18n/en-GB.ts` and `pt-BR.ts`. A missing key fails the type check, and tests find empty or untranslated texts. Components read them with `useI18n`, which also formats numbers, dates and times.
@@ -87,7 +88,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. See [Database](#database).
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
-- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
+- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. For new figures it only says that there are some. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
 
 | Route | Purpose |
@@ -115,6 +116,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `GET /api/files/:fileId/content` | The content, only as something to save |
 | `PATCH /api/files/:fileId` | Change name, folder, area, employee or tasks, with the `version` that was seen |
 | `DELETE /api/files/:fileId` | Delete it for good |
+| `GET /api/figures?since=` | The figures of every employee since a time, in milliseconds since 1970. 0 means from the beginning |
 | `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running |
 | `POST /api/control/pause` | Emergency pause |
 | `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409 |
@@ -135,6 +137,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `agent_permissions` | Which tool each employee may ask for, for which scope, and whether the CEO must approve |
 | `tasks` | What the CEO asked for: texts, employee, priority, deadline, state and version |
 | `task_executions` | Every attempt to carry out a task, with its state, times, problem code, result and model |
+| `ai_requests` | Every request to the AI: employee, whether for a task or a conversation, times, state and length. Never a word of it |
 | `files` | What is known about each file: name, area, employee, kind, size, origin and version |
 | `task_files` | Which files belong to which tasks, as input or as output |
 | `encryption` | Which key belongs to this database |
@@ -330,7 +333,7 @@ Every file is in one area. The areas are the scopes of `file.read` in the [permi
 
 - **From the stored permissions:** if one is taken away, the interface and the checks follow at once.
 - **Belonging:** a file can only be given to an employee who may read it, or to a task of such an employee. It can always be moved to a stricter area.
-- **No employee opens files yet.** `file.read` is switched off in the gateway like every tool, and no name or content of a file reaches a model. The interface says so.
+- **No employee opens files yet.** `file.read` is switched off in the gateway like every tool until P18 D ([OD-20](../roadmap/OPEN_DECISIONS.md#od-20-when-employees-may-read-files)), and no name or content of a file reaches a model. The interface says so.
 
 ### Results and later generated files
 
@@ -343,6 +346,20 @@ Later pictures, reports and other documents of an AI use the same way: origin `g
 An entry is `storing` until its content is complete, and `deleting` until it is gone. At the next start both are removed. Contents that the database doesn't know are reported and left alone, because they can belong to a newer database when an older copy was put back.
 
 There is no bin. Files are not in the copies made before an upgrade, and P15 B must include the folder `files` in backups, together with `office-keys.json`.
+
+## Figures
+
+Built in P14 E, in `figures` of the backend and of the interface.
+
+- **Counted by the backend** in the database, never by the interface. `figures.measure` is around `ai.generate`, so it counts every provider in the same way, also later ones.
+- **A request** counts when the model starts with it. One that only waited in the queue is not counted. It belongs to the period in which it began.
+- **Saved for a request:** who, for a task or a conversation, when it started and ended, how it ended, how many characters were written and whether it was invented for a test. Conversations themselves stay in memory only.
+- **A task** counts once, in the state it has now, on the day it ended. A failed task that is started again no longer counts as failed. A completed or failed one counts for the employee who worked on it, also if it was given to somebody else afterwards.
+- **Unknown stays unknown:** if the backend was stopped by force, the time and length of that request are missing from the sums, and the interface says for how many. Earlier attempts were taken over when the database was upgraded, with the same rule. Earlier conversations were never saved, so they are missing.
+- **Characters, not tokens:** providers count tokens differently, characters are the same for all.
+- **Counting never stops work.** If it fails, the answer still arrives, and the terminal shows a problem without any content.
+- **Periods** start at midnight on this computer: today, 7 days, 30 days or everything. The page asks again when the day changes.
+- **No scores, costs or budgets.** Movement and the animation demo in the 3D office are never counted.
 
 ## Supervision
 
@@ -377,6 +394,7 @@ The policy follows section 9.2 of the specification, with these differences:
 - The 3D code loads separately, and only if WebGL 2 is available. If it is missing, or the graphics context is lost, the page shows a fallback with a retry button and everything else keeps working.
 - Frames are drawn only when something changes, which leaves the processor free for local AI. Idle movement is drawn at about 30 frames per second, and can be turned off.
 - Pan, tilt and zoom are limited. Reduced-motion settings turn off eased camera movement.
+- **Following an employee:** the profile's *Locate employee* brings the camera closer and keeps the employee in the middle, also while walking. Rotation and tilt stay. It ends with Escape, the button in the view, any other camera control, or choosing somebody else. With reduced movement the camera is there at once. Without the 3D view, a text says in which room the desk is.
 - Camera keys are Shift + arrows, Q, E, plus, minus and Home. Plain arrows and WASD are reserved for the CEO avatar (P07).
 - Drei is part of the approved stack but is not installed yet, because the camera controls included with Three.js are enough so far.
 

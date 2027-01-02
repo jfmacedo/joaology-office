@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../app/Icon.tsx';
 import { AiInUse, ChatPanel } from '../chat/ChatPanel.tsx';
 import { useChat } from '../chat/useChat.ts';
 import type { Messages } from '../i18n/en-GB.ts';
+import { PerformanceDialog } from '../figures/PerformanceDialog.tsx';
 import { openFiles } from '../files/fileStore.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useAgentStatus, useQueue, workOf } from '../live/liveStore.ts';
@@ -21,11 +22,7 @@ const ACTIVITY: readonly Item[] = [
   ['document', 'recentActivity'],
 ];
 
-const PLANNED_ACTIONS: readonly Item[] = [
-  ['camera', 'scheduleMeeting'],
-  ['target', 'locate'],
-  ['chart', 'performance'],
-];
+const PLANNED_ACTIONS: readonly Item[] = [['camera', 'scheduleMeeting']];
 
 function Unknown() {
   const { t } = useI18n();
@@ -126,11 +123,23 @@ function RecentTask({ personId }: { personId: string }) {
   return last ? `${t.tasks.states[last.state]}: ${last.title}` : t.tasks.none;
 }
 
-export function EmployeeProfile({ selectedId }: { selectedId: string | null }) {
+interface EmployeeProfileProps {
+  selectedId: string | null;
+  /** The camera follows this person. */
+  followed: boolean;
+  onFollow: (follow: boolean) => void;
+}
+
+export function EmployeeProfile({
+  selectedId,
+  followed,
+  onFollow,
+}: EmployeeProfileProps) {
   const { t, locale } = useI18n();
   const person = findPerson(selectedId, locale);
   /** Stays the same when another employee is selected. */
   const [view, setView] = useState<'profile' | 'chat'>('profile');
+  const [performance, setPerformance] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const chat = useChat(person && !person.isCeo ? person.id : undefined);
   if (!person) {
@@ -275,6 +284,26 @@ export function EmployeeProfile({ selectedId }: { selectedId: string | null }) {
                 <Icon name="folder" />
                 <span>{t.files.title}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPerformance(true);
+                }}
+              >
+                <Icon name="chart" />
+                <span>{t.profile.performance}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onFollow(!followed);
+                }}
+              >
+                <Icon name="target" />
+                <span>
+                  {followed ? t.profile.stopFollowing : t.profile.locate}
+                </span>
+              </button>
               {PLANNED_ACTIONS.map(([icon, id]) => (
                 <button
                   key={id}
@@ -291,6 +320,14 @@ export function EmployeeProfile({ selectedId }: { selectedId: string | null }) {
               ))}
             </div>
           </section>
+          {performance && (
+            <PerformanceDialog
+              person={person}
+              onClose={() => {
+                setPerformance(false);
+              }}
+            />
+          )}
         </>
       )}
     </article>

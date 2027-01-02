@@ -7,6 +7,7 @@ import {
   PAN_LIMIT_Z,
   applyCameraAction,
   baseZoom,
+  followPlace,
   limitPan,
   resetCamera,
   resizeZoom,
@@ -30,6 +31,26 @@ describe('camera', () => {
     camera = new OrthographicCamera();
     target = new Vector3(5, 0, 5);
     resetCamera(camera, target, BASE);
+  });
+
+  it('follows a place without turning, and arrives', () => {
+    applyCameraAction('rotate-left', camera, target, BASE);
+    const before = offset();
+    const goal = { x: -12, z: 7, zoom: BASE * 3 };
+    let frames = 0;
+    while (followPlace(camera, target, goal, 1 / 60)) frames++;
+    expect(frames).toBeGreaterThan(20);
+    expect(frames).toBeLessThan(180);
+    expect(target.toArray()).toEqual([-12, 0, 7]);
+    expect(camera.zoom).toBeCloseTo(BASE * 3);
+    expect(offset().distanceTo(before)).toBeLessThan(1e-6);
+  });
+
+  it('is there at once with reduced movement', () => {
+    const goal = { x: 3, z: -4, zoom: BASE * 2 };
+    expect(followPlace(camera, target, goal)).toBe(false);
+    expect(target.toArray()).toEqual([3, 0, -4]);
+    expect(camera.zoom).toBeCloseTo(BASE * 2);
   });
 
   it('starts centred with equal isometric axes', () => {
