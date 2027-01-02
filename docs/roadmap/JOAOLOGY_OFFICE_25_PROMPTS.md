@@ -1,6 +1,6 @@
 # Joaology Office — Compact Claude Code Prompts (25)
 
-**Version 2.0 — compact implementation workflow.** This replaces the 97 separate prompt messages, not the approved technical specification or underlying roadmap. All 97 original work items are mapped below. No code has been implemented. Optional features remain conditional.
+**Version 2.1 — compact implementation workflow, revised on 30 December 2026.** This replaces the separate prompt messages, not the approved technical specification or underlying roadmap. All 97 original work items and the 12 added in version 2.1 are mapped below. The owner's decisions behind the changes are OD-02, OD-15, OD-16 and OD-19 in OPEN_DECISIONS.md. No code has been implemented. Optional features remain conditional.
 
 ## Use this file
 
@@ -9,7 +9,7 @@
 3. After each checkpoint, review changed files, run the listed checks and relevant defined scripts, inspect `git status`, `git diff` and untracked files. Stage only reviewed paths, inspect `git diff --cached`, and commit manually with the proposed message if the work is actually complete.
 4. In the SAME Claude conversation, say `Checkpoint approved and committed. Continue Pxx checkpoint B only.` (replace the ID and letter); do not paste a new independent full prompt. For subsequent checkpoints use the next letter. If starting a new session, state both prompt and checkpoint and ask Claude to inspect current Git state.
 5. After the last checkpoint, push the branch, review the PR, merge and start the next prompt. For P01 checkpoint A, initialise and commit main first, then create the branch for checkpoint B. If a checkpoint contains multiple unrelated changes, split into smaller real commits if needed. No artificial/empty commits. Conditional unavailable features may be deferred with reasons; do not pretend they work.
-6. No paid services, secret access, large downloads, arbitrary shell, destructive actions or publication without the owner's permission. Follow all SRS and CLAUDE.md rules. Use synthetic data. Missing prerequisites block dependent work. The core runtime is free local AI, not Claude API.
+6. No paid services, secret access, large downloads, arbitrary shell, destructive actions or publication without the owner's permission. Follow all SRS and CLAUDE.md rules. Use synthetic data. Missing prerequisites block dependent work. The app must stay usable with free local AI alone. The Claude and OpenAI integrations of P24 are part of version 1.0, but nothing billed separately is activated without the owner's explicit approval.
 
 **Checks:** use only scripts that exist (commonly `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` after foundation). Actual hardware/inference checks on the target Mac; report observed results or blockers, never invent them. Documentation-only checkpoints use manual review. Preserve all security gates and milestones from the approved roadmap.
 
@@ -30,19 +30,19 @@
 | P11 | Secure local AI foundation | S04-01–S04-04 | 2 |
 | P12 | Agent chat and queue | S04-05–S04-07 | 2 |
 | P13 | Live agent states and supervision | S04-08–S04-09 | 2 |
-| P14 | Persistence and task engine | S05-01–S05-05 | 3 |
-| P15 | Memory and backups | S05-06–S05-10 | 3 |
+| P14 | Persistence, encryption and task engine | S05-01–S05-05, S05-08, S05-11–S05-13 | 5 |
+| P15 | Memory, backups and conversations | S05-06, S05-07, S05-09, S05-10, S05-14, S05-15 | 4 |
 | P16 | Agent orchestration and communication | S06-01–S06-04 | 2 |
 | P17 | Meetings and mission results | S06-05–S06-08 | 2 |
-| P18 | Resource permissions and isolation | S07-01–S07-04 | 2 |
+| P18 | Resource permissions, isolation and employee settings | S07-01–S07-04, S07-11, S07-12 | 3 |
 | P19 | Approvals and Security Center | S07-05–S07-07 | 2 |
 | P20 | Privacy and security verification | S07-08–S07-10 | 2 |
 | P21 | Office customisation | S08-01–S08-04 | 2 |
-| P22 | Hiring and office expansion | S08-05–S08-08 | 2 |
+| P22 | Recruitment and office expansion | S08-05–S08-10 | 5 |
 | P23 | Automation and learning | S09-01–S09-07 | 3 |
-| P24 | Atmosphere and optional integrations | S09-08–S09-15 | 3 |
+| P24 | AI providers, atmosphere and optional integrations | S09-08–S09-18 | 6 |
 | P25 | Release preparation | S10-01–S10-08 | 3 |
-| **Total** | **25 prompts** | **97 work items** | **54** |
+| **Total** | **25 prompts** | **109 work items** | **64** |
 
 ## P01 — Project foundation
 
@@ -364,16 +364,16 @@ Checkpoint B — feat: synchronize runtime states with 3D interface
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
 ```
 
-## P14 — Persistence and task engine
+## P14 — Persistence, encryption and task engine
 
 **Branch:** `feat/p14-persistence-and-task-engine`  
-**Roadmap coverage:** S05-01–S05-05  
+**Roadmap coverage:** S05-01–S05-05, S05-08, S05-11–S05-13  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
 Copy this block into Claude Code:
 
 ```text
-Implement P14: Persistence and task engine for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+Implement P14: Persistence, encryption and task engine for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
 Checkpoint A — feat: initialize SQLite and persist agent profiles
 - S05-01: initialize SQLite and versioned migrations. Checks: Private SQLite with compatible driver, migrations and transactions; test fresh/repeat migration and temp DB.
@@ -381,30 +381,42 @@ Checkpoint A — feat: initialize SQLite and persist agent profiles
 - Proposed owner commit: feat: initialize SQLite and persist agent profiles
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint B — feat: implement tasks and execution recovery
+Checkpoint B — feat: protect sensitive stored data and credentials
+- S05-08: protect sensitive stored data and credentials. Checks: Authenticated encryption of sensitive fields, with the key outside the database (OD-17 is decided first); encrypt existing employee texts in one all-or-nothing migration; protect the copy made before a migration, and replace older unprotected copies only with the owner's approval; storage for provider credentials, empty until P24; test tampering, wrong or missing key, an interrupted migration, restart, and that no protected text can be found in the raw database, WAL, copy or logs
+- Proposed owner commit: feat: protect sensitive stored data and credentials
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: implement tasks and execution recovery
 - S05-03: implement task creation assignment and deadlines. Checks: Create/assign/list/cancel tasks, priorities and deadlines; valid/invalid transitions and board refresh.
-- S05-04: persist execution history and queue recovery. Checks: Persistent execution attempts and queue recovery; interrupted task never marked successful; no unsafe retry.
+- S05-04: persist execution history and queue recovery. Checks: Persistent execution attempts and queue recovery; interrupted task never marked successful; no unsafe retry. Task text, results and errors are stored encrypted from the first version.
 - Proposed owner commit: feat: implement tasks and execution recovery
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint C — feat: implement scoped workspace import and output export
-- S05-05: implement scoped workspace import and output export. Checks: Scoped workspace imports and exports, path validation; traversal, symlink, size and grant negative cases.
+Checkpoint D — feat: implement scoped workspace import and output export
+- S05-05: implement scoped workspace import and output export. Checks: Scoped workspace imports and exports, path validation; traversal, symlink, size and grant negative cases. Stored content is protected with the encryption of checkpoint B.
 - Proposed owner commit: feat: implement scoped workspace import and output export
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint E — feat: add CEO dashboard and employee performance
+- S05-11: add CEO Dashboard with real figures. Checks: Dashboard mode and page from stored tasks and executions, in the approved design; the AI usage indicator counts requests and generated text; figures match the database, unknown values stay unknown; no costs, budgets or spending limits
+- S05-12: add employee performance. Checks: Completed, failed and cancelled tasks and working times per employee, by period; no invented scores; decorative activity never counted
+- S05-13: locate and follow an employee. Checks: Locate from the profile, follow with the camera, end with Escape or any camera control; keyboard, reduced movement and missing 3D view
+- Proposed owner commit: feat: add CEO dashboard and employee performance
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
 ```
 
-## P15 — Memory and backups
+## P15 — Memory, backups and conversations
 
 **Branch:** `feat/p15-memory-and-backups`  
-**Roadmap coverage:** S05-06–S05-10  
+**Roadmap coverage:** S05-06, S05-07, S05-09, S05-10, S05-14, S05-15  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
 Copy this block into Claude Code:
 
 ```text
-Implement P15: Memory and backups for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+Implement P15: Memory, backups and conversations for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
 Checkpoint A — feat: implement private and shared agent memory
 - S05-06: implement private agent memory with provenance. Checks: Private relevant summary memory with provenance; owner review/delete; other agent access denied.
@@ -412,14 +424,19 @@ Checkpoint A — feat: implement private and shared agent memory
 - Proposed owner commit: feat: implement private and shared agent memory
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint B — feat: protect sensitive data and add backup restore
-- S05-08: protect sensitive stored data and credentials. Checks: Protect sensitive fields with authenticated encryption and secure key management; test tamper/wrong key; no plaintext credential in logs.
-- S05-09: add protected local backup and restore. Checks: Local backup/export and verified restore into temporary location; corrupt backup rejected, no silent overwrite.
-- Proposed owner commit: feat: protect sensitive data and add backup restore
+Checkpoint B — feat: add protected local backup and restore
+- S05-09: add protected local backup and restore. Checks: Encrypted local backup/export and verified restore into temporary location, also with a recovery key on a system without the original key; corrupt backup rejected, no silent overwrite
+- Proposed owner commit: feat: add protected local backup and restore
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint C — test: validate restart and persistence workflows
-- S05-10: validate restart and persistence workflows. Checks: Restart/reconnect tests covering task/profile/memory state, duplicate IDs and restore fixtures.
+Checkpoint C — feat: save conversations and add search
+- S05-14: save conversations and add the Conversations page. Checks: Messages stored encrypted; continue after a restart, delete one or all; every employee's conversations stay separate; keep the approved conversation panel
+- S05-15: implement search in the top bar. Checks: Search people, tasks, conversations and files on the backend; only signed in; protected content is not copied into an unprotected index; keyboard use and empty results
+- Proposed owner commit: feat: save conversations and add search
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint D — test: validate restart and persistence workflows
+- S05-10: validate restart and persistence workflows. Checks: Restart/reconnect tests covering task/profile/memory/conversation state, duplicate IDs and restore fixtures.
 - Proposed owner commit: test: validate restart and persistence workflows
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -478,19 +495,19 @@ Checkpoint B — feat: consolidate and test multi-agent workflows
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
 ```
 
-## P18 — Resource permissions and isolation
+## P18 — Resource permissions, isolation and employee settings
 
 **Branch:** `feat/p18-resource-permissions-and-isolation`  
-**Roadmap coverage:** S07-01–S07-04  
+**Roadmap coverage:** S07-01–S07-04, S07-11, S07-12  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
 Copy this block into Claude Code:
 
 ```text
-Implement P18: Resource permissions and isolation for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+Implement P18: Resource permissions, isolation and employee settings for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
 Checkpoint A — feat: harden resource permissions and workspace validation
-- S07-01: expand resource-scoped permission management. Checks: Owner-only resource grant/revoke with role matrix; deny self-escalation and revoked access.
+- S07-01: expand resource-scoped permission management. Checks: Owner-only resource grant/revoke with role matrix; deny self-escalation and revoked access. Allow owner grants to employees who are not in the initial matrix, within limits that no grant can exceed.
 - S07-02: harden workspace path validation. Checks: Canonical scoped paths and link escape checks for files and exports; negative tests and residual race risk.
 - Proposed owner commit: feat: harden resource permissions and workspace validation
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
@@ -499,6 +516,12 @@ Checkpoint B — feat: add and verify isolated execution capability
 - S07-03: add isolated runner capability behind disabled default. Checks: Disabled-by-default typed isolation interface for Alex/Daniel; fail closed if no compatible containment; no arbitrary shell.
 - S07-04: validate execution containment and fail-closed behavior. Checks: Harmless private fixture, resource limits and unexpected network tests in verified isolated environment; keep disabled if it fails.
 - Proposed owner commit: feat: add and verify isolated execution capability
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: manage employee profiles and AI models
+- S07-11: add the employee editor. Checks: Edit personality, responsibilities, language and permissions; the interface reads employees from the database, with English and Portuguese texts; outdated and invalid changes refused; earlier versions kept
+- S07-12: add AI model settings. Checks: Choose provider and model per employee and task type, and replace a model with a newer one, without editing a file; unavailable models refused; no credentials shown; no automatic change of provider
+- Proposed owner commit: feat: manage employee profiles and AI models
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
@@ -580,27 +603,41 @@ Checkpoint B — feat: validate and persist office customizations
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
 ```
 
-## P22 — Hiring and office expansion
+## P22 — Recruitment and office expansion
 
-**Branch:** `feat/p22-hiring-and-office-expansion`  
-**Roadmap coverage:** S08-05–S08-08  
+**Branch:** `feat/p22-recruitment-and-office-expansion`  
+**Roadmap coverage:** S08-05–S08-10  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
 Copy this block into Claude Code:
 
 ```text
-Implement P22: Hiring and office expansion for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+Implement P22: Recruitment and office expansion for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
-Checkpoint A — feat: implement recruitment and custom agent creation
-- S08-05: implement fictional recruitment candidates. Checks: Fictional CV candidates, selection and role preview; no real credentials/charges or automatic tools.
-- S08-06: implement custom agent creation. Checks: Owner-only custom hire, explicit grants, stable ID and workstation; invalid role/duplicate tests.
-- Proposed owner commit: feat: implement recruitment and custom agent creation
+Checkpoint A — feat: add original characters for new employees
+- S08-09: add original characters and portraits for candidates. Checks: Original 3D characters in the approved style from combinable parts, each combination unique; portrait rendered from the same character, so both always match; the eight existing characters unchanged; measured frame rate and asset licences
+- Proposed owner commit: feat: add original characters for new employees
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint B — feat: expand departments and shared spaces
-- S08-07: implement department and office expansion. Checks: Add department/office geometry with bounds and routes; reject overlaps and preserve existing staff.
+Checkpoint B — feat: generate fictional recruitment candidates
+- S08-05: generate fictional candidates and CVs. Checks: The configured AI writes profile and CV as validated data for a role the owner describes, in English or Portuguese; clearly labelled fictional; no real people, employers or contact details; invalid output refused, cancelling and AI unavailable; a candidate has no tools, permissions or memory
+- Proposed owner commit: feat: generate fictional recruitment candidates
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: add interviews and competency tests
+- S08-10: implement interviews and role-specific competency tests. Checks: Interview through the existing queue; tests per role with visible criteria; assessment marked as an AI opinion and based only on the answers, never on name, look or background; candidates compared side by side; results saved; a score never hires or rejects anyone
+- Proposed owner commit: feat: add interviews and competency tests
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint D — feat: expand departments and shared spaces
+- S08-07: implement department and office expansion. Checks: Add department/office geometry with bounds and routes; reject overlaps and preserve existing staff. New rooms add workstations for hiring.
 - S08-08: refine cafeteria reception and game room. Checks: Refine coffee, reception and game room using original props; decorative activity never counted as work.
 - Proposed owner commit: feat: expand departments and shared spaces
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint E — feat: implement hiring and custom employees
+- S08-06: implement hiring and custom employee creation. Checks: Hire a candidate or create an employee from scratch; the CEO confirms the exact name, role, department, workstation, responsibilities, permissions and AI model; all saved together or not at all; agents can't hire; no permissions by default; duplicate, invalid role and occupied workstation refused; without a free workstation, offer the office expansion and keep the candidate; the new employee appears in the directory and 3D office, and is still there after a restart
+- Proposed owner commit: feat: implement hiring and custom employees
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
@@ -639,18 +676,33 @@ Checkpoint C — feat: visualize live AI Core and agent activity
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.
 ```
 
-## P24 — Atmosphere and optional integrations
+## P24 — AI providers, atmosphere and optional integrations
 
-**Branch:** `feat/p24-atmosphere-and-optional-integrations`  
-**Roadmap coverage:** S09-08–S09-15  
+**Branch:** `feat/p24-ai-providers-and-integrations`  
+**Roadmap coverage:** S09-08–S09-18  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
 Copy this block into Claude Code:
 
 ```text
-Implement P24: Atmosphere and optional integrations for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
+Implement P24: AI providers, atmosphere and optional integrations for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
-Checkpoint A — feat: add lighting sound seasonal events and notifications
+Checkpoint A — feat: add Claude as an AI provider
+- S09-16: integrate Claude. Checks: Common base for remote providers and the Claude adapter; check the official authentication and billing pages again first; fixed official address, credentials only in protected storage; off until the owner switches it on; show what leaves this computer; provider and model per employee and task; streaming, cancelling, limits, declined answers and revoked sign-in tested against a local imitation; no switch between providers without the owner; one real request only with the owner's explicit approval
+- Proposed owner commit: feat: add Claude as an AI provider
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint B — feat: add OpenAI as an AI provider
+- S09-17: integrate OpenAI. Checks: The same checks as Claude, with OpenAI's own official sign-in methods; both providers and Ollama usable side by side by different employees; one real request only with the owner's explicit approval
+- Proposed owner commit: feat: add OpenAI as an AI provider
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: add image generation with OpenAI
+- S09-18: implement image generation. Checks: Uses decided in OD-18 first; chosen as a separate model; the CEO confirms each request; type and size of the result checked, stored privately with its origin and labelled as AI-generated; approved characters and portraits never replaced; refusals and cancelling; tested against a local imitation, one real image only with the owner's explicit approval
+- Proposed owner commit: feat: add image generation with OpenAI
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint D — feat: add lighting sound seasonal events and notifications
 - S09-08: implement real-time day and night lighting. Checks: Local day/night lighting and override; fake-clock timezone boundaries and quality.
 - S09-09: add original ambient sound controls. Checks: Original/licensed ambient effects; mute/volume persistence, permission and no autoplay.
 - S09-10: add seasonal decorations and outdoor environment. Checks: Christmas/Halloween/New Year/St Patrick events and garden; override and fake-date/path tests.
@@ -658,12 +710,12 @@ Checkpoint A — feat: add lighting sound seasonal events and notifications
 - Proposed owner commit: feat: add lighting sound seasonal events and notifications
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint B — feat: add restricted public research adapter
+Checkpoint E — feat: add restricted public research adapter
 - S09-12: add restricted public research adapter. Checks: Restricted public web adapter, allowlist, SSRF redirect/private-target blocks, size/rate limits and provenance; keep disabled if free authorised access unavailable.
 - Proposed owner commit: feat: add restricted public research adapter
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint C — feat: add optional authorised external connectors
+Checkpoint F — feat: add optional authorised external connectors
 - S09-13: add optional GitHub connector. Checks: Optional GitHub official scoped read-only integration first, exact approvals for writes; mock revoked tokens/denial; no live publication; verify zero cost.
 - S09-14: add optional calendar connector. Checks: Optional calendar official access, scoped read and approved mutations; mock permission/idempotency and revocation tests.
 - S09-15: add optional Gmail connector. Checks: Optional Gmail official scoped read, drafts preferred, exact approval for send/delete; mock tests only, no real send; disable if unavailable.
@@ -700,7 +752,7 @@ Checkpoint B — docs: prepare installation architecture security and credits
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 Checkpoint C — release: prepare Joaology Office v1.0.0
-- S10-08: prepare Joaology Office v1.0.0. Checks: Prepare v1.0 checklist/metadata; verify clean build, real smoke, critical tests and all known limitations; owner publishes manually.
+- S10-08: prepare Joaology Office v1.0.0. Checks: Prepare v1.0 checklist/metadata; verify clean build, real smoke, Claude, OpenAI and image generation as described in the final release gate, critical tests and all known limitations; owner publishes manually.
 - Proposed owner commit: release: prepare Joaology Office v1.0.0
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -709,3 +761,5 @@ After the last checkpoint, summarise the prompt's completion and remaining limit
 
 ## Final release gate
 All critical security and real-local inference checks must pass or affected features remain disabled. Confirm clean installation, asset licences, synthetic demos, privacy review and actual evidence before owner manually tags and publishes.
+
+The Claude, OpenAI and image generation integrations are required for version 1.0. Each needs one successful real request, made with the owner's explicit approval. Without it the integration is labelled as not verified, and the owner decides whether to release. A clean installation must still work with free local AI alone.

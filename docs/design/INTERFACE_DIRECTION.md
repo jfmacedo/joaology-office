@@ -1,6 +1,6 @@
 # Interface direction
 
-**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. P09 A1, A2 and B are built, followed by a visual polish. This document does not bring any roadmap item forward.
+**Status:** the owner approved the visual direction and the split of P09 on 30 December 2026. P09 A1, A2 and B are built, followed by a visual polish. The owner approved the places of the remaining modules on the same day, without changing the design.
 **Source:** the owner's dark interface mockup and P09 brief. The picture is not in this repository.
 
 ## Aim
@@ -62,7 +62,10 @@ Shapes are rounded, with thin borders, outlined icons and restrained shadows. Av
 - **Selection is shared.** The directory, the 3D view and the profile always show the same person. Only the CEO can be moved.
 - **Works without 3D.** Navigation, directory and profiles must work without WebGL.
 - **Keyboard and focus.** Everything is reachable by keyboard with a visible focus mark. Keys pressed in panels never move the CEO.
-- **Portraits** are rendered from the approved character models, never drawn or generated anew.
+- **Portraits** are rendered from the approved character models, never drawn or generated anew. Candidates follow the same rule: their portrait comes from their own 3D character.
+- **Fictional candidates** are labelled as invented, and an assessment is shown as an AI opinion.
+- **The dashboard** shows only stored facts. It has no costs, budgets, spending limits or invented scores.
+- **Cloud AI is visible.** Wherever an employee uses a provider outside this computer, the interface says so.
 - **Performance.** The office must stay as smooth on the target Mac as in the [hardware benchmark](../architecture/HARDWARE_BENCHMARK.md).
 
 ## Optional refinements
@@ -92,10 +95,15 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Queue for several requests: marks in the directory, a line above the activity feed, current activity in the profile, number of employees working | P12 B (S04-07), built |
 | Emergency pause in the top bar, approvals in the notifications, their indicators | P13 A (S04-08), built |
 | Availability, and real states in the 3D office | P13 B (S04-09), built |
-| Real tasks, task history, Files | P14 |
+| Real tasks, task history | P14 C |
+| Files, with the Knowledge Center | P14 D, memories in P15 A |
+| CEO Dashboard, employee performance, "AI usage", locate and follow an employee | P14 E |
+| Conversations page with saved conversations, search | P15 C |
 | Meetings | P17 |
+| Employee editor, AI models per employee and task | P18 C |
+| Security Center, in Settings | P19 B |
 | Build Mode | P21 |
-| Recruitment | P22 |
-| Calendar (local schedules), Reports, system indicators | P23 |
-| CEO Dashboard, employee performance, camera follow | Not in the roadmap, see [OD-15](../roadmap/OPEN_DECISIONS.md#od-15-interface-parts-without-a-work-item) |
+| Recruitment: candidates with CV and portrait, interviews and tests, hiring, custom employees, office expansion | P22 |
+| Calendar (local schedules, with the Automation Center), Reports, system indicators | P23 |
+| Connection of Claude and OpenAI, in Settings; generated images | P24 A to C |
 | Operating costs | Removed from the requirements, see [OD-16](../roadmap/OPEN_DECISIONS.md#od-16-ai-providers-subscriptions-and-costs) |

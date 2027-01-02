@@ -1,19 +1,30 @@
 # Joaology Office — Development Roadmap and Portfolio Guide
 
-**Version:** 1.0 planning baseline  
+**Version:** 1.1, planning baseline with the owner's decisions of 30 December 2026  
 **Companion:** JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md  
 **Date:** 28 December 2026  
 **Status:** Approved approach; proposed work items, not implementation history.
 
-## Compact workflow note (v2.0)
+## Changes in version 1.1
 
-The 97 original IDs below are retained for traceability. Use JOAOLOGY_OFFICE_25_PROMPTS.md for the active 25-prompt / 54 planned-checkpoint workflow. The compact grouping changes delivery granularity only; all requirements, dependencies, security gates and milestones still apply. The owner performs manual commits after each checkpoint. The following original workflow remains historical reference wherever it says one prompt per work item.
+The owner approved these on 30 December 2026. The reasons are in OPEN_DECISIONS.md, and the order of work is in JOAOLOGY_OFFICE_25_PROMPTS.md. IDs name work items and don't show the order.
+
+- **Encryption first (OD-02):** S05-08 comes before S05-03, so tasks, files, memories and conversations are protected from the start.
+- **Interface parts without a work item (OD-15):** S05-11 to S05-15, S07-11 and S07-12 are new.
+- **Recruitment (OD-19):** S08-09 and S08-10 are new. S08-05 and S08-06 cover more.
+- **AI providers (OD-16):** S09-16 to S09-18 are new and required for version 1.0. Ollama stays as an optional local provider.
+
+No work item was removed.
+
+## Compact workflow note (v2.1)
+
+The 97 original IDs below are retained for traceability, and 12 were added. Use JOAOLOGY_OFFICE_25_PROMPTS.md for the active 25-prompt / 64 planned-checkpoint workflow. The compact grouping changes delivery granularity only; all requirements, dependencies, security gates and milestones still apply. The owner performs manual commits after each checkpoint. The following original workflow remains historical reference wherever it says one prompt per work item.
 
 ## 1. Workflow
 
 The owner develops the application with Claude Code, one small coherent work item per prompt. Before implementation, create or select a GitHub Issue, identify dependencies and acceptance tests, and branch from the latest main. Ask Claude to modify only the required files, run relevant checks and describe changes, risks, and proposed commit message. Review all diffs and tests manually. Commit and push yourself, then open a PR and merge after review. Do not invent dates, squash away necessary history for the sole purpose of aesthetics, or create artificial empty commits.
 
-The roadmap below includes 97 suggested atomic work items. They are a planning inventory, not a required commit quota. Split or combine only when technically justified. A failing test or incomplete dependency blocks the next dependent work item.
+The roadmap below includes 109 suggested atomic work items. They are a planning inventory, not a required commit quota. Split or combine only when technically justified. A failing test or incomplete dependency blocks the next dependent work item.
 
 ## 2. Branch and commit policy
 
@@ -137,8 +148,15 @@ This security foundation starts before real tools or private data. Advanced Secu
 | S05-08 | feat: protect sensitive stored data and credentials |
 | S05-09 | feat: add protected local backup and restore |
 | S05-10 | test: validate restart and persistence workflows |
+| S05-11 | feat: add CEO dashboard with real figures |
+| S05-12 | feat: add employee performance |
+| S05-13 | feat: locate and follow employees in the office |
+| S05-14 | feat: save conversations and add conversations page |
+| S05-15 | feat: implement search across the office |
 
-**Gate:** data survives restart; encrypted sensitive fields validated before accepting sensitive real inputs; unauthorised resource access fails. Confirm backup recovery using fixtures. Do not describe SQLite as fully encrypted by default.
+**Order:** S05-08 follows S05-02, before anything else is stored.
+
+**Gate:** data survives restart; encrypted sensitive fields validated before tasks, files, memories or conversations are stored, including existing data, migration copies and backups; unauthorised resource access fails. Confirm backup recovery using fixtures. Do not describe SQLite as fully encrypted by default.
 
 ## 9. Sprint 6 — Multi-agent collaboration (v0.6)
 
@@ -169,6 +187,8 @@ This security foundation starts before real tools or private data. Advanced Secu
 | S07-08 | feat: implement privacy export correction and deletion |
 | S07-09 | feat: expand emergency stop and cancellation recovery |
 | S07-10 | test: validate security regression suite |
+| S07-11 | feat: add employee editor |
+| S07-12 | feat: add AI model settings per employee and task |
 
 **Gate:** pass security scenarios in SRS or document unresolved failure and disable affected capability. Verify isolation before enabling code execution and network controls before web retrieval. The CEO is the only permission administrator. Confirm 90-day log retention and 60-minute approval expiration, with exact action binding.
 
@@ -180,12 +200,14 @@ This security foundation starts before real tools or private data. Advanced Secu
 | S08-02 | feat: implement build mode placement and rotation |
 | S08-03 | feat: validate layout collisions and accessible routes |
 | S08-04 | feat: persist office customizations |
-| S08-05 | feat: implement fictional recruitment candidates |
-| S08-06 | feat: implement custom agent creation |
+| S08-05 | feat: generate fictional recruitment candidates |
+| S08-06 | feat: implement hiring and custom employees |
 | S08-07 | feat: implement department and office expansion |
 | S08-08 | feat: refine cafeteria reception and game room |
+| S08-09 | feat: add original characters for new employees |
+| S08-10 | feat: add interviews and competency tests |
 
-**Gate:** decoration survives reload; mandatory paths remain accessible; hiring creates validated agent and scope configuration rather than paid model enrolment. Existing agents remain stable.
+**Gate:** decoration survives reload; mandatory paths remain accessible; hiring needs the CEO's confirmation and a free workstation, and creates validated agent and scope configuration rather than paid model enrolment. Candidates are fictional, and test results never decide on their own. Existing agents remain stable.
 
 ## 12. Sprint 9 — Automation and refinement (v0.9)
 
@@ -206,8 +228,11 @@ This security foundation starts before real tools or private data. Advanced Secu
 | S09-13 | feat: add optional GitHub connector |
 | S09-14 | feat: add optional calendar connector |
 | S09-15 | feat: add optional Gmail connector |
+| S09-16 | feat: add Claude as an AI provider |
+| S09-17 | feat: add OpenAI as an AI provider |
+| S09-18 | feat: add image generation with OpenAI |
 
-**Gate:** scheduler has reliable occurrence IDs and missed execution review. Reports use real stored data. Test notification permissions; conditional integrations need official free authorised access and scoped credentials, otherwise keep disabled and document reasons. Voice stays post-1.0 unless a separately approved free local solution is verified. Public research is not guaranteed, and inaccessible sources must be labelled.
+**Gate:** scheduler has reliable occurrence IDs and missed execution review. Reports use real stored data. Test notification permissions; conditional integrations need official free authorised access and scoped credentials, otherwise keep disabled and document reasons. S09-16 to S09-18 are not conditional: they are built and tested for version 1.0, but stay switched off until the owner approves the sign-in method, any separate billing and what leaves the computer. Voice stays post-1.0 unless a separately approved free local solution is verified. Public research is not guaranteed, and inaccessible sources must be labelled.
 
 ## 13. Sprint 10 — Release (v1.0)
 
@@ -222,7 +247,7 @@ This security foundation starts before real tools or private data. Advanced Secu
 | S10-07 | docs: prepare credits and release changelog |
 | S10-08 | release: prepare Joaology Office v1.0.0 |
 
-**Gate:** clean clone + documented free install, real local-model smoke test, all critical security checks, synthetic demo, backup restore, English/Portuguese UI, reviewed asset licences and no leaked credentials. Publish only verified capabilities. Conditional features may be omitted or disabled with clear release notes.
+**Gate:** clean clone + documented free install, real local-model smoke test, Claude, OpenAI and image generation each verified by one real request approved by the owner, all critical security checks, synthetic demo, backup restore, English/Portuguese UI, reviewed asset licences and no leaked credentials. Publish only verified capabilities. Conditional features may be omitted or disabled with clear release notes. The AI providers are not conditional.
 
 ## 14. Definition of done for any work item
 

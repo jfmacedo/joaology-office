@@ -36,8 +36,10 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Event stream | Authenticated WebSocket | Safe live events and resynchronisation after reconnect | P11 (handshake), P12 (queue, chat, activity), P13 (pause, approvals, 3D states) |
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
 | Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
-| Queue | Lanes in backend memory | One local generation at a time | P12, saved in P14 |
-| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 B (tasks) |
+| Queue | Lanes in backend memory | One local generation at a time | P12, saved in P14 C |
+| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P15 C (conversations) |
+| Encryption | Undecided, see [OD-17](../roadmap/OPEN_DECISIONS.md#od-17-where-the-encryption-key-is-kept) | Protects sensitive fields, credentials, copies and backups | P14 B |
+| Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
 | Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
 | Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
@@ -55,11 +57,11 @@ The approved look and the delivery of each part are in the [interface direction]
 - **One selection:** the Office page holds who is selected, for the directory, the 3D view and the profile. It starts with the CEO, and only the owner changes it afterwards. A click on the floor or on empty space clears it.
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
-- **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14.
+- **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14 C.
 - **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. Tasks show an em dash, and all actions except the conversation are marked as planned.
 - **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. Answers become text, bold text or code, never HTML, links or pictures.
 - **Queue:** `src/live` holds the queue as the backend reports it. A line above the activity feed lists everyone in order, with a way to cancel. Without a connection nothing is shown, because nothing is known.
-- **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* are about tasks and stay empty until P14.
+- **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* are about tasks and stay empty until P14 C.
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
 - **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.
 - **Focus Mode:** hides everything except the 3D view and its toolbar. A button or Escape ends it, and so does opening another page or losing the 3D view.
@@ -125,6 +127,14 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 - **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
 - **Later tables**, such as tasks, conversations and memories, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
 
+### Planned: encryption
+
+Not built yet. It comes in P14 B, before tasks, files, memories or conversations are stored ([OD-02](../roadmap/OPEN_DECISIONS.md#od-02-encryption-is-delivered-after-document-import-and-memory)).
+
+- **Protected:** free text such as personalities, tasks, results, messages and memories, and later the credentials of AI providers. IDs, states and dates stay readable for the database.
+- **Existing data** is encrypted by a migration that happens completely or not at all. Leftovers of the old text in the database file are removed, and copies made before a migration are protected too.
+- **Without the right key,** or after tampering, nothing is shown or overwritten, and the reason is reported.
+
 ### Stored employees
 
 `agents/roster.ts` is the only code that reads and writes them.
@@ -161,7 +171,7 @@ The code is in `apps/backend/src/ai`. [Conversations](#conversations) use it.
 - **Emergency pause:** stops every request at once and refuses new ones with `paused`, whichever provider they use. Nothing starts again by itself.
 - **Closed pages:** requests go on while a page reloads. If no page is open for 30 seconds, all are cancelled.
 - **Several at once, later:** another provider gets a lane of its own, as wide as `parallel` in its settings (1 to 4, and 1 by default). Its requests don't wait for the local ones. Today only the mock for tests can use this.
-- **Memory only:** a restart of the backend forgets the queue, like the conversations. Saving it is S05-04 in P14.
+- **Memory only:** a restart of the backend forgets the queue, like the conversations. Saving it is S05-04 in P14 C.
 - **Why live events:** a browser opens at most six connections of this kind to one address. Seven answers, each with its own open request, would block everything else, including Stop.
 
 ### Choosing models
@@ -188,12 +198,14 @@ Without a settings file, all seven employees share `qwen3:4b-instruct`. To chang
 - **Mistakes** in the file switch the AI off, and the terminal says why. The office still starts.
 - **No secrets:** unknown entries are refused, so an API key cannot be put in this file.
 
-### Adding Claude or OpenAI later
+### Adding Claude and OpenAI
+
+Both are required for version 1.0 and planned for P24 A to C, with OpenAI image generation. Ollama stays as an optional local provider.
 
 Neither is built, and the settings refuse both today. The provider interface fits them: on 30 December 2026, two throwaway adapters in the style of Claude's Messages API and OpenAI's Responses API worked with it against an invented local server. No real service was contacted.
 
 - **Stays the same:** agents, the choice of model per agent and task, the queue, cancelling, the time limit and the gateway.
-- **Has to be added:** an adapter with a fixed official address, its type and model names in `settings.ts`, protected storage for the credentials, its `parallel` setting, and problems such as a refused sign-in, a usage limit or a declined answer.
+- **Has to be added:** an adapter with a fixed official address, its type and model names in `settings.ts`, protected storage for the credentials, its `parallel` setting, and problems such as a refused sign-in, a usage limit or a declined answer. Image generation needs its own kind of request, because the interface so far only returns text.
 - **Has to be decided first:** the owner's approval, the sign-in method and what may leave this computer, as in [OD-16](../roadmap/OPEN_DECISIONS.md#od-16-ai-providers-subscriptions-and-costs).
 
 ## Conversations
@@ -205,7 +217,7 @@ Neither is built, and the settings refuse both today. The provider interface fit
 - **Languages:** the answer follows the CEO's message, not the interface. A message without a clear language, such as "ok", keeps the one used before. The interface language counts only for the first message, unless the employee has a preferred language. Charlotte also teaches English, French, Czech and Spanish, listed as `teaches` in the team data, and explains in the CEO's English or Portuguese.
 - **No powers:** instructions are only words. An answer is shown and never reaches the gateway.
 - **Separate:** each employee sees only the own conversation.
-- **Memory only:** conversations end at sign-out or when the backend stops. Saving them needs a decision about encryption first (OD-02, P14).
+- **Memory only:** conversations end at sign-out or when the backend stops. They are saved from P15 C on, encrypted.
 - **Length:** at most 4,000 characters for a message and 768 tokens for an answer. When the history passes 6,000 characters, only about the last 2,000 are kept for the model, and a line in the chat shows where it still reads.
 - **Stopping:** the stop button, deleting the conversation, signing out, and keeping every page closed for 30 seconds all stop the model.
 
@@ -278,7 +290,7 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - **IDs** never change and do not contain names. Employees use the specification's numbers, so A02 is `agent-02`, whatever the display name. `agent-06` belonged to Mia and stays unused.
 - **Links:** an employee refers to a department and a workstation. A room refers to its department, so the floor plan contains no names.
 - **Workstations** are in `apps/frontend/src/office/workstations.ts`, with a seat that matches the furniture and a free place to stand. There are 14: four each in Research and Development, and one in each of the other departments and the CEO office. Six are free, three in each of the two larger rooms.
-- **Growth:** IDs are plain text rather than a fixed list, so employees and departments can be added as data. `findTeamProblems` reports repeated IDs, shared workstations, unknown departments and incomplete profiles. Hiring itself comes in P22.
+- **Growth:** IDs are plain text rather than a fixed list, so employees and departments can be added as data. `findTeamProblems` reports repeated IDs, shared workstations, unknown departments and incomplete profiles. Hiring itself comes in P22, and needs three things first: a free workstation, a character of its own, and permissions that the owner may grant beyond the initial matrix (P18 A).
 - **No permissions:** profiles only describe people. Instructions, models, tools and access are added later (S04-05, S05-02) and enforced by the backend.
 
 ## Characters

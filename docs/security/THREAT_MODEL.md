@@ -31,7 +31,7 @@ SEC identifiers refer to the test scenarios in section 10 of the specification. 
 | T05 | Command injection or dangerous code | Typed arguments, no shell interpolation, isolated runner that fails closed | SEC14 | P18 |
 | T06 | Requests to internal or unsafe network targets (SSRF) | Destination allowlist, private address blocking, redirect revalidation | SEC13 | P24 |
 | T07 | Approval replay or substitution | Exact parameter digest, single use, 60-minute expiry, session binding | SEC02, SEC09 | P13, P19 |
-| T08 | Credential exposure | Protected storage, no secrets in prompts or logs, scanning of staged changes | SEC06, SEC10 | P02 (CI scan), P15 |
+| T08 | Credential exposure | Protected storage, no secrets in prompts or logs, scanning of staged changes | SEC06, SEC10 | P02 (CI scan), P14 B, P24 |
 | T09 | Session abuse or CSRF | Password hashing, rate limits, protected cookie, origin checks, authenticated WebSocket | SEC11 | P11 |
 | T10 | Resource exhaustion | Bounded queue, context, retries and time; emergency stop | SEC07, SEC08 | P12, P13, P20 |
 | T11 | Compromised dependency or unlicensed asset | Lockfiles, dependency review, asset licence manifest | Manual review | P02, P05, P25 |
