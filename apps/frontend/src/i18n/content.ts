@@ -1,5 +1,6 @@
 import { INITIAL_TEAM, type Team } from '@office/shared';
-import type { Room } from '../office/layout.ts';
+import { factsOf } from '@office/shared/office/furniture.ts';
+import type { Room } from '@office/shared/office/layout.ts';
 import type { Locale } from './locales.ts';
 import { ptBRContent } from './pt-BR.content.ts';
 
@@ -8,6 +9,8 @@ export interface Content {
   departments: Record<string, { name: string; description: string }>;
   people: Record<string, { role: string; responsibilities: readonly string[] }>;
   rooms: Record<string, string>;
+  /** By asset. */
+  furniture: Record<string, string>;
 }
 
 /** English is the original in the team data and the floor plan. */
@@ -36,3 +39,6 @@ export function teamIn(locale: Locale): Team {
 export function roomName({ id, name }: Room, locale: Locale): string {
   return CONTENT[locale]?.rooms[id] ?? name;
 }
+
+export const furnitureName = (asset: string, locale: Locale): string =>
+  CONTENT[locale]?.furniture[asset] ?? factsOf(asset).name;

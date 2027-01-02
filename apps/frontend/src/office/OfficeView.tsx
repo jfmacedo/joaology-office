@@ -15,6 +15,9 @@ import { useFullscreen } from '../hooks/useFullscreen.ts';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
+import { buildActionFor } from './buildMode/buildKeys.ts';
+import type { NudgeHandler } from './buildMode/BuildScene.tsx';
+import { buildStore } from './buildMode/buildStore.ts';
 import type { CameraActionHandler } from './CameraControls.tsx';
 import { deskOf } from './desk.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
@@ -71,6 +74,31 @@ interface OfficeViewProps {
   onFollowEnd: () => void;
   focusMode: boolean;
   onFocusModeChange: (focusMode: boolean) => void;
+  /** In Build Mode, keys and clicks belong to the furniture. */
+  building: boolean;
+}
+
+/** Returns whether the key has a meaning in Build Mode. */
+function buildWith(event: KeyboardEvent, nudge: NudgeHandler | null): boolean {
+  const action = buildActionFor(event);
+  switch (action?.kind) {
+    case undefined:
+      return false;
+    case 'move':
+      nudge?.(action.right, action.forward);
+      break;
+    case 'rotate':
+      if (!event.repeat) buildStore.rotate();
+      break;
+    case 'fine':
+      if (!event.repeat) buildStore.setFine(!buildStore.get().fine);
+      break;
+    case 'hold-or-place':
+      if (event.repeat) break;
+      if (buildStore.get().held) buildStore.place();
+      else buildStore.lift();
+  }
+  return true;
 }
 
 /** Drawn again only for its own changes, not while panels are resized. */
@@ -83,6 +111,7 @@ export const OfficeView = memo(function OfficeView({
   onFollowEnd,
   focusMode,
   onFocusModeChange,
+  building,
 }: OfficeViewProps) {
   const { t, locale } = useI18n();
   const desk = followedId ? deskOf(followedId, locale) : undefined;
@@ -109,6 +138,7 @@ export const OfficeView = memo(function OfficeView({
   const actionRef = useRef<CameraActionHandler>(null);
   const moveRef = useRef<MoveHandler>(null);
   const seatRef = useRef<SeatHandler>(null);
+  const nudgeRef = useRef<NudgeHandler>(null);
   const [seated, setSeated] = useState(false);
   const heldKeysRef = useRef<HeldKeys>(new Map());
   const updateMovement = useCallback(() => {
@@ -126,10 +156,10 @@ export const OfficeView = memo(function OfficeView({
     };
   }, [stopMovement]);
   useEffect(() => {
-    if (active) return;
+    if (active && !building) return;
     stopMovement();
     setFullscreen(false);
-  }, [active, stopMovement, setFullscreen]);
+  }, [active, building, stopMovement, setFullscreen]);
   useEffect(() => {
     if (!active || (!focusMode && !followedId)) return;
     const leave = (event: globalThis.KeyboardEvent) => {
@@ -183,7 +213,9 @@ export const OfficeView = memo(function OfficeView({
     actionRef.current?.(action);
   };
   const handleKeyDown = (event: KeyboardEvent) => {
-    const moves = pressKey(heldKeysRef.current, event);
+    const moves = building
+      ? buildWith(event, nudgeRef.current)
+      : pressKey(heldKeysRef.current, event);
     updateMovement();
     const action = actionForKey(event);
     if (!moves && !action) return;
@@ -227,10 +259,12 @@ export const OfficeView = memo(function OfficeView({
             onDestination={handleDestination}
             onCharactersFailure={handleCharactersFailure}
             onFailure={handleFailure}
+            building={building}
+            nudgeRef={nudgeRef}
           />
         </ErrorBoundary>
         <div className="walk-notice" role="status">
-          {unreachable && <span>{t.view.unreachable}</span>}
+          {unreachable && !building && <span>{t.view.unreachable}</span>}
         </div>
       </div>
       {charactersFailed && (
@@ -260,12 +294,14 @@ export const OfficeView = memo(function OfficeView({
           </button>
         )}
       </div>
-      <MeetingNotice
-        seated={seated}
-        onSeat={(seat) => {
-          seatRef.current?.(seat);
-        }}
-      />
+      {!building && (
+        <MeetingNotice
+          seated={seated}
+          onSeat={(seat) => {
+            seatRef.current?.(seat);
+          }}
+        />
+      )}
       {focusMode && (
         <button
           type="button"
@@ -291,6 +327,7 @@ export const OfficeView = memo(function OfficeView({
           document.fullscreenEnabled ? [fullscreen, setFullscreen] : undefined
         }
         focusMode={[focusMode, onFocusModeChange]}
+        building={building}
       />
     </section>
   );

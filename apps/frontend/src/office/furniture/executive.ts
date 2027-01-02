@@ -1,4 +1,5 @@
-import type { Asset } from './common.ts';
+import type { AssetId } from '@office/shared/office/furniture.ts';
+import type { Drawing } from './common.ts';
 import { seatShell, shelfFrame, tubChair, wheelBase } from './common.ts';
 import {
   ACCENT,
@@ -118,8 +119,6 @@ const planter = (width: number, body: string): Part[] => [
 export const EXECUTIVE = {
   // CEO office
   'executive-desk': {
-    name: 'Walnut executive desk',
-    footprint: { width: 2.4, depth: 1.1 },
     parts: [
       ...executiveDesk(P.walnut, [
         // A plain all-in-one computer.
@@ -137,15 +136,9 @@ export const EXECUTIVE = {
     ],
   },
   'executive-chair': {
-    name: 'Brown leather executive chair',
-    footprint: { width: 0.75, depth: 0.75 },
-    seat: true,
     parts: highBackChair(P.leather, P.leatherDark, P.walnutDark),
   },
   'visitor-chair': {
-    name: 'Cream visitor chair with brass frame',
-    footprint: { width: 0.64, depth: 0.64 },
-    seat: true,
     parts: [
       ...[-0.27, 0.27].flatMap((x) => [
         box([x, 0, 0], [0.03, 0.03, 0.56], P.brass, 0),
@@ -159,8 +152,6 @@ export const EXECUTIVE = {
     ],
   },
   'lit-bookcase': {
-    name: 'Walnut bookcase with warm lighting',
-    footprint: { width: 0.95, depth: 0.4 },
     parts: [
       box([0, 0, -0.16], [0.95, 2.36, 0.04], P.walnut, 0),
       ...[-0.45, 0.45].map((x) =>
@@ -185,8 +176,6 @@ export const EXECUTIVE = {
     ],
   },
   'dublin-panorama': {
-    name: 'Framed panorama inspired by Dublin',
-    footprint: null,
     parts: [
       box([0, 0, 0.03], [2.15, 0.96, 0.05], P.charcoal, 0),
       ...[-0.55, 0.55].flatMap((x) => [
@@ -196,8 +185,6 @@ export const EXECUTIVE = {
     ],
   },
   'marble-table': {
-    name: 'Round marble-style coffee table',
-    footprint: { width: 1, depth: 1 },
     parts: [
       cylinder([0, 0.02, 0], 0.4, 0.03, P.brass, 0),
       cylinder([0, 0.05, 0], 0.36, 0.005, P.sand, 0),
@@ -243,8 +230,6 @@ export const EXECUTIVE = {
     ],
   },
   'arc-lamp': {
-    name: 'Brass arc lamp',
-    footprint: { width: 0.45, depth: 0.45 },
     overhang: 1.2,
     parts: [
       cylinder([0, 0, 0], 0.21, 0.05, P.charcoal, 0),
@@ -271,8 +256,6 @@ export const EXECUTIVE = {
     ],
   },
   'plant-gold': {
-    name: 'Large plant in a brass planter',
-    footprint: { width: 0.55, depth: 0.55 },
     overhang: 0.5,
     parts: [
       cylinder([0, 0, 0], 0.25, 0.46, P.brass, 0.02),
@@ -283,8 +266,6 @@ export const EXECUTIVE = {
 
   // Finance
   'finance-desk': {
-    name: 'Green executive desk with two monitors',
-    footprint: { width: 2.4, depth: 1.1 },
     parts: [
       ...executiveDesk(P.forest, [
         ...monitor([-0.36, 0.78, -0.18], 0.64, 0.12, '#4fae80'),
@@ -296,14 +277,9 @@ export const EXECUTIVE = {
     ],
   },
   'finance-chair': {
-    name: 'Dark green executive chair',
-    footprint: { width: 0.75, depth: 0.75 },
-    seat: true,
     parts: highBackChair(P.forest, '#193b2b', P.brass),
   },
   'oval-table': {
-    name: 'Oval walnut meeting table',
-    footprint: { width: 1.9, depth: 1 },
     parts: [
       ...[-0.45, 0.45].flatMap((x) => [
         cylinder([x, 0, 0], 0.24, 0.03, P.brass, 0),
@@ -316,17 +292,12 @@ export const EXECUTIVE = {
     ],
   },
   'dining-chair': {
-    name: 'Upholstered chair with brass legs',
-    footprint: { width: 0.56, depth: 0.56 },
-    seat: true,
     parts: [
       ...fourLegs(0.42, 0.42, 0.42, P.brass, 0.016),
       ...seatShell(ACCENT),
     ],
   },
   credenza: {
-    name: 'Long credenza with lit base',
-    footprint: { width: 2.8, depth: 0.45 },
     overhang: 0.2,
     parts: [
       box([0, 0, -0.02], [2.6, 0.08, 0.34], P.walnutDark, 0),
@@ -357,8 +328,6 @@ export const EXECUTIVE = {
     ],
   },
   'slat-panel': {
-    name: 'Wooden slats with warm light',
-    footprint: null,
     parts: [
       box([0, 0, 0.015], [1, 2.36, 0.03], P.walnutDark, 0),
       ...repeat(10, (i) => [
@@ -374,8 +343,6 @@ export const EXECUTIVE = {
 
   // Boardroom
   'conference-table': {
-    name: 'Ivory conference table for twelve',
-    footprint: { width: 5.5, depth: 1.6 },
     parts: [
       ...[-1.6, 1.6].flatMap((x) => [
         box([x, 0, 0], [0.9, 0.04, 0.9], P.charcoal, 0),
@@ -419,9 +386,6 @@ export const EXECUTIVE = {
     ],
   },
   'meeting-chair': {
-    name: 'Upholstered conference chair',
-    footprint: { width: 0.6, depth: 0.6 },
-    seat: true,
     parts: [
       ...wheelBase,
       box([0, 0.42, 0.03], [0.52, 0.1, 0.48], ACCENT, 0.045),
@@ -438,8 +402,6 @@ export const EXECUTIVE = {
     ],
   },
   'planter-dark': {
-    name: 'Long charcoal planter',
-    footprint: { width: 2.4, depth: 0.5 },
     overhang: 0.35,
     parts: [
       ...planter(2.4, P.charcoal),
@@ -460,8 +422,6 @@ export const EXECUTIVE = {
     ],
   },
   'planter-box': {
-    name: 'Long wooden planter with soft light',
-    footprint: { width: 2.4, depth: 0.5 },
     overhang: 0.3,
     parts: [
       ...planter(2.4, P.oak),
@@ -482,14 +442,9 @@ export const EXECUTIVE = {
     ],
   },
   armchair: {
-    name: 'Round armchair',
-    footprint: { width: 0.9, depth: 0.9 },
-    seat: true,
     parts: tubChair(P.walnut),
   },
   'low-bookshelf': {
-    name: 'Low bookshelf',
-    footprint: { width: 1.8, depth: 0.4 },
     overhang: 0.2,
     parts: [
       ...shelfFrame(1.8, 0.84, 2),
@@ -501,8 +456,6 @@ export const EXECUTIVE = {
     ],
   },
   'plant-tall': {
-    name: 'Tall leafy plant',
-    footprint: { width: 0.5, depth: 0.5 },
     overhang: 0.45,
     parts: [
       cylinder([0, 0, 0], 0.22, 0.42, P.stone, 0.03),
@@ -511,8 +464,6 @@ export const EXECUTIVE = {
     ],
   },
   'plant-bush': {
-    name: 'Broad-leaved plant',
-    footprint: { width: 0.6, depth: 0.6 },
     overhang: 0.35,
     parts: [
       cylinder([0, 0, 0], 0.25, 0.34, ACCENT, 0.03),
@@ -523,10 +474,7 @@ export const EXECUTIVE = {
     ],
   },
   'tree-bench': {
-    name: 'Indoor tree with round upholstered seating',
-    footprint: { width: 2.2, depth: 2.2 },
     overhang: 0.35,
-    seat: true,
     parts: [
       cylinder([0, 0, 0], 1, 0.32, P.oak, 0),
       ...repeat(44, (i) => {
@@ -615,4 +563,4 @@ export const EXECUTIVE = {
       }),
     ],
   },
-} as const satisfies Record<string, Asset>;
+} as const satisfies Partial<Record<AssetId, Drawing>>;

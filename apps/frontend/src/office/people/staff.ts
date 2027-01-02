@@ -1,16 +1,12 @@
 // Where the employees are and which movement they show, from the states that
 // the backend reports. Kept free of Three.js and React, so it can be tested.
 
+import { BODY_RADIUS } from '@office/shared/office/floor.ts';
 import type { AgentState, AgentStates, MeetingRole } from '@office/shared';
-import { MEETING_SEATS } from '../meetingSeats.ts';
+import { MEETING_SEATS } from '@office/shared/office/meetingSeats.ts';
 import type { Point } from '../movement.ts';
-import {
-  BODY_RADIUS,
-  canStandAt,
-  OFFICE_SPACE,
-  planRoute,
-} from '../walkable.ts';
-import type { StandingPlace } from '../workstations.ts';
+import { canStandAt, OFFICE_SPACE, planRoute } from '../walkable.ts';
+import type { StandingPlace } from '@office/shared/office/workstations.ts';
 import { isSeated, type AnimationState } from './animation/states.ts';
 import { AVATARS, type Avatar } from './avatars.ts';
 import {

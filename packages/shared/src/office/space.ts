@@ -1,7 +1,7 @@
 // What can be walked on, and moving within it. Kept free of Three.js, the
 // camera and the drawing, so hidden or lowered walls still block the way.
 
-import type { Rect } from '../layout.ts';
+import type { Rect } from './layout.ts';
 
 /** A position on the floor, in office coordinates. */
 export interface FloorPoint {

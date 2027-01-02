@@ -3,7 +3,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import type { OrthographicCamera } from 'three';
 import type { MapControls } from 'three/addons/controls/MapControls.js';
 import { baseZoom, FOLLOW_ZOOM_FACTOR, followPlace } from './camera.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 import type { Staff } from './people/staff.ts';
 
 /** A press that moved further than this, in pixels, moves the camera. */

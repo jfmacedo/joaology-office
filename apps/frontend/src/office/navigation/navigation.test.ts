@@ -1,8 +1,16 @@
+import { BODY_RADIUS, EDGE_MARGIN } from '@office/shared/office/floor.ts';
 import { describe, expect, it } from 'vitest';
-import { placedFootprint, PLACEMENTS } from '../furniture/placements.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH, ROOMS, type Entrance } from '../layout.ts';
 import {
-  EDGE_MARGIN,
+  placedFootprint,
+  PLACEMENTS,
+} from '@office/shared/office/placements.ts';
+import {
+  OFFICE_DEPTH,
+  OFFICE_WIDTH,
+  ROOMS,
+  type Entrance,
+} from '@office/shared/office/layout.ts';
+import {
   followRoute,
   walk,
   WALK_SPEED,
@@ -11,17 +19,21 @@ import {
 } from '../movement.ts';
 import { AVATARS } from '../people/avatars.ts';
 import {
-  BODY_RADIUS,
   canStandAt,
   isRouteClear,
   moveInOffice,
   OFFICE_SPACE,
   planRoute,
 } from '../walkable.ts';
-import { buildDoorways, footprint, WALLS, type WallRun } from '../walls.ts';
-import { Pathfinder } from './pathfinder.ts';
-import { distanceToRect, Space } from './space.ts';
-import { NAVIGATION_TARGETS } from './targets.ts';
+import {
+  buildDoorways,
+  footprint,
+  WALLS,
+  type WallRun,
+} from '@office/shared/office/walls.ts';
+import { Pathfinder } from '@office/shared/office/pathfinder.ts';
+import { distanceToRect, Space } from '@office/shared/office/space.ts';
+import { NAVIGATION_TARGETS } from '@office/shared/office/targets.ts';
 
 const NORTH = { x: 0, z: -1 };
 const FORWARD = { right: 0, forward: 1 };

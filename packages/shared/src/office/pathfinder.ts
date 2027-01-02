@@ -1,4 +1,4 @@
-import type { Rect } from '../layout.ts';
+import type { Rect } from './layout.ts';
 import { distanceToRect, type FloorPoint, type Space } from './space.ts';
 
 /** Metres between neighbouring grid points. */
@@ -66,6 +66,13 @@ class Queue {
     priorities[i] = priority;
     return first;
   }
+}
+
+export interface Reachable {
+  /** Whether somebody can walk to exactly this point. */
+  includes(point: FloorPoint): boolean;
+  /** Whether somebody can come this close to an area, in metres. */
+  touches(area: Rect, distance: number): boolean;
 }
 
 /**
@@ -145,6 +152,68 @@ export class Pathfinder {
     return {
       x: (index % this.#columns) * CELL,
       z: Math.floor(index / this.#columns) * CELL,
+    };
+  }
+
+  /** Whether two neighbouring grid points, both free, have a free way between. */
+  #isOpen(
+    from: number,
+    to: number,
+    clearance: Float32Array,
+    mover?: string,
+  ): boolean {
+    return (
+      Math.min(clearance[from]!, clearance[to]!) >=
+        this.#space.radius + GRID_SLACK ||
+      this.#space.isClear(this.#pointAt(from), this.#pointAt(to), mover)
+    );
+  }
+
+  /**
+   * Everywhere a person can walk to from a place, found in one pass. Searching
+   * a route to each place would take many times as long.
+   */
+  reachableFrom(start: FloorPoint): Reachable {
+    const clearance = this.#clearance;
+    const needed = this.#space.radius - TOLERANCE;
+    const reached = new Uint8Array(clearance.length);
+    const queue = this.#around(start);
+    for (const index of queue) reached[index] = 1;
+    while (queue.length > 0) {
+      const index = queue.pop()!;
+      // The outermost grid points are never free, so neighbours always exist.
+      for (const step of [1, -1, this.#columns, -this.#columns]) {
+        const next = index + step;
+        if (reached[next] || clearance[next]! < needed) continue;
+        if (!this.#isOpen(index, next, clearance)) continue;
+        reached[next] = 1;
+        queue.push(next);
+      }
+    }
+    return {
+      includes: (point) =>
+        this.#space.isFree(point) &&
+        this.#around(point).some((index) => reached[index]),
+      touches: (area, distance) => {
+        const toColumn = Math.floor((area.x + area.width + distance) / CELL);
+        const toRow = Math.floor((area.z + area.depth + distance) / CELL);
+        for (
+          let row = Math.ceil((area.z - distance) / CELL);
+          row <= toRow;
+          row++
+        ) {
+          for (
+            let column = Math.ceil((area.x - distance) / CELL);
+            column <= toColumn;
+            column++
+          ) {
+            if (!reached[row * this.#columns + column]) continue;
+            const point = { x: column * CELL, z: row * CELL };
+            if (distanceToRect(point, area) <= distance) return true;
+          }
+        }
+        return false;
+      },
     };
   }
 
@@ -243,12 +312,7 @@ export class Pathfinder {
       const go = (step: number, length: number) => {
         const next = index + step;
         if (this.#doneIn[next] === search) return;
-        if (
-          Math.min(clearance[next]!, clearance[index]!) < radius + GRID_SLACK &&
-          !this.#space.isClear(this.#pointAt(index), this.#pointAt(next), mover)
-        ) {
-          return;
-        }
+        if (!this.#isOpen(index, next, clearance, mover)) return;
         const tight = 1 - Math.min(clearance[next]! / COMFORT, 1);
         const cost = length * (1 + TIGHT_COST * tight);
         reach(next, this.#cost[index]! + cost, index);

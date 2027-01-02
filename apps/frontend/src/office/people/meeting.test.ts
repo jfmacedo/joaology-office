@@ -6,7 +6,10 @@ import {
   type MeetingRole,
 } from '@office/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { freeSeats, MEETING_SEATS } from '../meetingSeats.ts';
+import {
+  freeSeats,
+  MEETING_SEATS,
+} from '@office/shared/office/meetingSeats.ts';
 import type { Point } from '../movement.ts';
 import { canStandAt } from '../walkable.ts';
 import type { AnimationState } from './animation/states.ts';

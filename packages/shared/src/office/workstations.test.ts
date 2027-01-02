@@ -1,6 +1,6 @@
-import { INITIAL_TEAM } from '@office/shared';
+import { INITIAL_TEAM } from '../initialTeam.ts';
 import { describe, expect, it } from 'vitest';
-import { PLACEMENTS, placedFootprint } from './furniture/placements.ts';
+import { PLACEMENTS, placedFootprint } from './placements.ts';
 import { ROOMS, type Rect } from './layout.ts';
 import { WALLS, footprint } from './walls.ts';
 import { WORKSTATIONS } from './workstations.ts';

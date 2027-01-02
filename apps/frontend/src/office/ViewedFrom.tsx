@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef, type ReactNode } from 'react';
 import { Vector3, type Group } from 'three';
-import type { Side } from './layout.ts';
+import type { Side } from '@office/shared/office/layout.ts';
 
 /** Whether the camera looks at the office from a side. */
 export function looksFrom(side: Side, direction: Vector3): boolean {

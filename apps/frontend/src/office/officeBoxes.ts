@@ -9,7 +9,7 @@ import {
   type Rect,
   type Room,
   type Side,
-} from './layout.ts';
+} from '@office/shared/office/layout.ts';
 import {
   OPPOSITE,
   WALLS,
@@ -21,7 +21,7 @@ import {
   roomBeside,
   sidesOf,
   type WallRun,
-} from './walls.ts';
+} from '@office/shared/office/walls.ts';
 
 /** One coloured box. Every part of the building is made from these. */
 export interface Box {

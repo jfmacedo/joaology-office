@@ -1109,7 +1109,7 @@ The first permissions, in `policy.ts`, follow section 9.2 of the specification, 
 
 ## Office layout
 
-The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor with 15 rooms. `apps/frontend/src/office/layout.ts` holds it as data, and automated tests compare it with the approved measurements. Rooms, entrances and routes must not change without the owner's approval.
+The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor with 15 rooms. `packages/shared/src/office/layout.ts` holds it as data, and automated tests compare it with the approved measurements. Rooms, entrances and routes must not change without the owner's approval.
 
 | Rows, north to south | Depth | Rooms, west to east (width) |
 |---|---|---|
@@ -1132,6 +1132,33 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - There is no separate garden. Greenery is inside the Collaboration lounge ([OD-11](../roadmap/OPEN_DECISIONS.md#od-11-no-space-for-the-planned-garden)).
 - The Team page lists the same rooms as text and works without WebGL.
 
+## Placement rules
+
+`packages/shared/src/office/rules.ts` decides whether a layout of the office is allowed. It was built in P21 A ([OD-29](../roadmap/OPEN_DECISIONS.md#od-29-build-mode)) for [Build Mode](#build-mode). Changed layouts can't be saved so far.
+
+- **One place:** floor plan, walls, furniture sizes, the approved arrangement, workstations and route search are in `packages/shared/src/office`, without Three.js. The browser and the backend can therefore check the same things. The shapes and colours stay in the frontend, and the compiler checks that both list the same assets.
+- **Import:** `@office/shared/office/<file>.ts`, so that a page loads only the parts it uses.
+- **Rules:** each item is inside one room and overlaps neither walls nor other items. 1.2 m behind every entrance and 1.4 m along the marked routes stay free. Every seat, workstation and meeting point can be reached from the main entrance with a body of 0.30 m radius. Overlapping rugs are only a warning, because the approved office has one such pair.
+- **Without people:** employees come and go, so the check ignores where they stand.
+- **Fixed furniture:** 96 of the 315 items can't be changed, and `fixedReason` says why. Workstations are recognised by their seat and keyboard, not by a list of furniture, so a workstation configured in P22 is protected too.
+- **Data from outside:** `isLayout` accepts only known fields, available assets, whole centimetres, quarter turns and at most 450 items. The rules are checked after it.
+- **Larger offices:** the rules take the plan as a parameter. A test adds a room with a workstation outside today's building and checks it with the same rules.
+- **Cost:** about 15 ms for the whole office in Node.js on the target Mac. One pass from the entrance finds everything that can be reached.
+
+## Build Mode
+
+The code is in `apps/frontend/src/office/buildMode`. Built in P21 B ([OD-29](../roadmap/OPEN_DECISIONS.md#od-29-build-mode)): select, move, rotate, undo, redo and discard. Adding, removing and saving come in P21 C and D.
+
+- **The draft** is in `buildStore.ts`, only in the browser's memory, and the panel says so. It stays when the page changes, and ends with a reload or signing out. The browser asks before a reload. Discarding returns the earlier layout itself, not a copy.
+- **Saved and draft are separate:** Office View always draws the saved office. In both pages, people and their ways use the saved office, so someone can walk through a moved item in Build Mode.
+- **Checks while moving:** `checkItem` tests everything except whether places can be reached, and runs at each step. The complete check of [Placement rules](#placement-rules) follows after a pause of 120 ms, and always before an item is placed.
+- **Preview:** the held item is see-through, with a green frame, or a red one with a cross. The panel gives the reason in words. Room labels are hidden meanwhile.
+- **Clicking:** furniture is drawn as a few joined pieces, so `pick.ts` looks for the clicked item among the shapes of the single assets. Clicks go through people and walls.
+- **Keyboard:** the panel lists the furniture of each room. Arrow keys, R, Enter and G work only while the 3D view has the focus. Undo, redo and Escape work on the whole page, except in text fields and dialogs.
+- **Fixed furniture** can be selected, and the panel says why it stays.
+- **Meanwhile,** the CEO doesn't walk, and nobody can be selected. Employee states and the emergency pause stay visible.
+- **Cost, measured on 2 January 2027** on the target Mac (Intel UHD 630, 1280 × 900, Chrome without a window, default quality): a moving preview stays at 60 frames per second. Picking up or placing an item builds the furniture again, and one frame takes about 60 to 80 ms. Graphics memory is the same after 45 changes. Full measurements come in P21 E.
+
 ## Team
 
 `packages/shared/src/initialTeam.ts` holds the approved team, so the frontend and backend can use the same data.
@@ -1139,7 +1166,7 @@ The owner approved the floor plan on 29 December 2026: a single 39 × 31 m floor
 - **CEO:** a separate type from employees. Code that hands out work takes employees, so the CEO cannot be included by mistake.
 - **IDs** never change and do not contain names. Employees use the specification's numbers, so A02 is `agent-02`, whatever the display name. `agent-06` belonged to Mia and stays unused.
 - **Links:** an employee refers to a department and a workstation. A room refers to its department, so the floor plan contains no names.
-- **Workstations** are in `apps/frontend/src/office/workstations.ts`, with a seat that matches the furniture and a free place to stand. There are 14: four each in Research and Development, and one in each of the other departments and the CEO office. Six are free, three in each of the two larger rooms.
+- **Workstations** are in `packages/shared/src/office/workstations.ts`, with a seat that matches the furniture and a free place to stand. There are 14: four each in Research and Development, and one in each of the other departments and the CEO office. Six are free, three in each of the two larger rooms.
 - **Growth:** IDs are plain text rather than a fixed list, so employees and departments can be added as data. `findTeamProblems` reports repeated IDs, shared workstations, unknown departments and incomplete profiles. Hiring itself comes in P22, and needs three things first: a free workstation, a character of its own, and permissions, which the CEO can give to anyone since P18 A. A new employee starts with none.
 - **No permissions:** profiles only describe people. Instructions, models, tools and access are added later (S04-05, S05-02) and enforced by the backend.
 
@@ -1189,7 +1216,7 @@ The code is in `apps/frontend/src/office/furniture`.
 
 ## Navigation
 
-The code is in `apps/frontend/src/office/navigation`, and `walkable.ts` applies it to this office. It needs neither Three.js nor any new dependency.
+The code is in `packages/shared/src/office`, and `apps/frontend/src/office/walkable.ts` applies it to the office in the browser. It needs neither Three.js nor any new dependency.
 
 - **Obstacles:** the rectangles under all walls, glass fronts, windows and blocking furniture, taken from the same plan that is drawn, and a circle for each person. Glass blocks the way like any other wall. Nothing depends on the camera, so walls hidden or lowered in the view still block.
 - **Body size:** a circle of 0.30 m radius. Standing, 97% of every body is within 0.26 m of its middle, and elbows reach 0.33 m. Two people stay 0.60 m apart. Everyone also stays 0.45 m inside the edges of the floor.

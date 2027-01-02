@@ -27,6 +27,8 @@ export interface ViewportToolbarProps {
   /** Undefined if the browser doesn't allow it. */
   fullscreen: Toggle | undefined;
   focusMode: Toggle;
+  /** Explains furniture instead, and leaves out what would hide its panel. */
+  building: boolean;
 }
 
 type PopoverId = 'pan' | 'options' | 'help';
@@ -80,6 +82,7 @@ export function ViewportToolbar({
   lively,
   fullscreen,
   focusMode,
+  building,
 }: ViewportToolbarProps) {
   const { t, format } = useI18n();
   const [open, setOpen] = useState<PopoverId | null>(null);
@@ -271,23 +274,29 @@ export function ViewportToolbar({
         // Also describes the 3D view to screen readers while it is closed.
         <div id="view-help">
           <p>
-            <strong>{t.help.move}</strong> {t.help.moveText}
+            <strong>{building ? t.build.helpKeys : t.help.move}</strong>{' '}
+            {building ? t.build.helpKeysText : t.help.moveText}
           </p>
           <p>
             <strong>{t.help.camera}</strong> {t.help.cameraText}
           </p>
           <p>
-            <strong>{t.help.mouse}</strong> {t.help.mouseText}
+            <strong>{t.help.mouse}</strong>{' '}
+            {building ? t.build.helpMouseText : t.help.mouseText}
           </p>
         </div>,
       )}
-      <span className="divider" />
-      {fullscreen
-        ? toggle('fullscreen', t.toolbar.fullscreen, fullscreen)
-        : button('fullscreen', t.toolbar.noFullscreen, () => undefined, {
-            'aria-disabled': true,
-          })}
-      {toggle('target', t.toolbar.focusMode, focusMode)}
+      {!building && (
+        <>
+          <span className="divider" />
+          {fullscreen
+            ? toggle('fullscreen', t.toolbar.fullscreen, fullscreen)
+            : button('fullscreen', t.toolbar.noFullscreen, () => undefined, {
+                'aria-disabled': true,
+              })}
+          {toggle('target', t.toolbar.focusMode, focusMode)}
+        </>
+      )}
       {tooltip}
     </div>
   );

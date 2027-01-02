@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Detail } from '../furniture/geometry.ts';
 import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
 import { WALK_SPEED, type Walker } from '../movement.ts';
-import type { StandingPlace } from '../workstations.ts';
+import type { StandingPlace } from '@office/shared/office/workstations.ts';
 import { Animator } from './animation/animator.ts';
 import { currentState } from './animation/states.ts';
 import { AVATARS, type Avatar } from './avatars.ts';

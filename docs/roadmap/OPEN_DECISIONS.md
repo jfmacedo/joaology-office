@@ -492,6 +492,39 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Checked in P20 F:** see [Security acceptance of P20](../security/P20_ACCEPTANCE.md). 13 scenarios passed for what exists today, and SEC13 in part. Only tests, documents, the CI workflow and the command for SEC10 changed.
 - **Chosen in P20 F, for the owner to review:** the command downloads nothing itself. CI runs it too, so that the real scanner is tried with an invented key each time.
 
+## OD-29: Build Mode
+
+**Conflicts found before P21:**
+
+- The plan had two checkpoints for P21 and another branch name. The owner asked for smaller checkpoints.
+- The server has to check layouts, but the floor plan, the furniture sizes and the rules were only in the frontend.
+- The specification lists the tables `office_rooms` and `office_objects`. Versions are simpler with one complete layout per save.
+
+**Decided by the owner on 2 January 2027, with the plan of P21:**
+
+1. **Five checkpoints,** A to E, on the branch `feat/p21-build-mode`.
+2. **The floor plan and the placement rules move to `packages/shared`,** so that browser and backend use the same ones.
+3. **Some furniture stays fixed:** the desks and chairs of workstations, the conference table with its chairs, everything on walls, screens, signs, the decoration of the AI Core, and furniture with something on top. The other 219 of the 315 items can be changed.
+4. **Each save is one encrypted, complete layout,** and the newest 20 are kept. This replaces the two tables of the specification.
+5. **Click to select and click to place.** Dragging keeps moving the camera.
+6. **The grid is 0.25 m,** with a fine step of 0.05 m and quarter turns.
+7. **Only existing furniture and the existing interface style.** New are the panel, the grid and the preview.
+8. **At most 450 items and about 400,000 triangles,** to be confirmed by measurement in checkpoint E.
+
+**Rules for all five:**
+
+- All furniture is free: no currencies, purchases or locked items.
+- The approved design, the employees' behaviour, workstations, meetings and navigation stay as they are.
+- English and Brazilian Portuguese, on an Intel Mac with 16 GB. 60 FPS is a target that is measured, not a promise.
+- New rooms and configurable workstations come in P22. P21 only prepares for them.
+
+**Left out on purpose:** moving whole workstations, wall items, free angles, choosing colours, changing rooms or walls, and new furniture designs.
+
+- **Built in P21 A:** see [Placement rules](../architecture/ARCHITECTURE.md#placement-rules). No visible change, and without a change of the database.
+- **Chosen in P21 A, for the owner to review:** 70 of the 110 assets can be placed. The other 40 belong to a wall, to other furniture or to one place. The string lights are among them, because they hang between fixed points.
+- **Built in P21 B:** see [Build Mode](../architecture/ARCHITECTURE.md#build-mode). Without a change of the database or the backend.
+- **Chosen in P21 B, for the owner to review:** the draft stays when the page changes, so leaving Build Mode asks nothing. Only a reload or closing the page asks. Signing out ends the draft without a question.
+
 ## Requests for later interface checkpoints
 
 The owner asked for these on 29 December 2026. They are not discrepancies. The suggested places follow the roadmap and are confirmed when each checkpoint starts.

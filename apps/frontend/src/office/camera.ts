@@ -6,7 +6,7 @@ import {
   type Vector3Like,
 } from 'three';
 import type { CameraAction } from './cameraActions.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 
 /** Metres that must fit across and down the view to show the whole office. */
 const VIEW_WIDTH = 53;

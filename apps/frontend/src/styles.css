@@ -1030,6 +1030,63 @@ td {
   border-radius: 0;
 }
 
+/* Build Mode: its own panel. The others keep their state meanwhile. */
+
+.office-page[data-building='true'] > .side-panel:not(.build-panel) {
+  display: none;
+}
+
+.build-panel {
+  width: 20rem;
+  font-size: 0.875rem;
+}
+
+.build-panel .panel-body {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+
+.build-note {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--warning);
+}
+
+.build-choice {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.build-choice select {
+  width: 100%;
+}
+
+.build-panel button:is(:disabled, [aria-disabled='true']) {
+  border-color: var(--border);
+  color: var(--text-secondary);
+  background: none;
+  cursor: default;
+}
+
+.room-labels[data-covering='true'] {
+  visibility: hidden;
+}
+
+.build-item {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.build-status {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.build-status p:has(.level) {
+  display: flex;
+  gap: 0.4rem;
+}
+
 /* Side panels */
 
 .side-panel {

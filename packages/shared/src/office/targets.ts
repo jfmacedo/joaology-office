@@ -1,8 +1,8 @@
 // Where people can be sent. A foundation for later checkpoints: nothing sends
 // anybody anywhere yet.
 
-import { ROOMS } from '../layout.ts';
-import { WORKSTATIONS, type StandingPlace } from '../workstations.ts';
+import { ROOMS } from './layout.ts';
+import { WORKSTATIONS, type StandingPlace } from './workstations.ts';
 
 export interface NavigationTarget {
   /** Stable ID: that of the workstation or of the room. */

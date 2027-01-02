@@ -6,12 +6,12 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
 } from 'three';
-import type { Side } from './layout.ts';
+import type { Side } from '@office/shared/office/layout.ts';
 import { DRAW_ORDER } from './materials.ts';
 import { WALL_HEIGHT } from './officeBoxes.ts';
 import { drawStreet, STREET } from './street.ts';
 import { ViewedFrom } from './ViewedFrom.tsx';
-import { OPPOSITE, WALLS } from './walls.ts';
+import { OPPOSITE, WALLS } from '@office/shared/office/walls.ts';
 
 const SIDES: readonly Side[] = ['north', 'south', 'east', 'west'];
 

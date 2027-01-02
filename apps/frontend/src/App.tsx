@@ -5,6 +5,7 @@ import { SessionContext, useSession } from './auth/useSession.ts';
 import { Sidebar } from './app/Sidebar.tsx';
 import { TopBar } from './app/TopBar.tsx';
 import { usePage } from './app/usePage.ts';
+import { buildStore } from './office/buildMode/buildStore.ts';
 import { backupStore } from './backups/backupStore.ts';
 import { chatStore } from './chat/chatStore.ts';
 import { usePreference } from './config/usePreference.ts';
@@ -85,6 +86,8 @@ function Office() {
   );
   // Other pages need the navigation, and leaving ends Focus Mode.
   if (focusMode && page !== 'office') setFocusMode(false);
+  /** Both show the same 3D view. */
+  const inOffice = page === 'office' || page === 'build';
   const mainRef = useRef<HTMLElement>(null);
   const shownRef = useRef(page);
 
@@ -103,6 +106,7 @@ function Office() {
       figureStore.reset();
       backupStore.reset();
       securityStore.reset();
+      buildStore.reset();
     },
     [],
   );
@@ -134,14 +138,15 @@ function Office() {
         {/* Stays in place while hidden, so João keeps his position and the 3D
             view doesn't load again. */}
         <OfficePage
-          active={page === 'office'}
+          active={inOffice}
+          building={page === 'build'}
           selectedId={selectedId}
           onSelect={setSelectedId}
           backdrop={BACKDROP[theme]}
           focusMode={focusMode}
           onFocusModeChange={setFocusMode}
         />
-        {page !== 'office' && (
+        {!inOffice && (
           <div className="page" data-active="true">
             {page === 'dashboard' && <DashboardPage />}
             {page === 'tasks' && <TasksPage />}

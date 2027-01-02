@@ -1,8 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Indicators } from '../app/Indicators.tsx';
 import { SidePanel } from '../app/SidePanel.tsx';
 import { ActivityPanel } from '../events/ActivityPanel.tsx';
 import { useI18n } from '../i18n/I18n.ts';
+import { BuildPanel } from '../office/buildMode/BuildPanel.tsx';
+import { buildStore, hasChanges } from '../office/buildMode/buildStore.ts';
 import { OfficeView } from '../office/OfficeView.tsx';
 import { EmployeeDirectory } from '../people/EmployeeDirectory.tsx';
 import { EmployeeProfile } from '../people/EmployeeProfile.tsx';
@@ -10,6 +12,8 @@ import { findPerson } from '../people/roster.ts';
 
 interface OfficePageProps {
   active: boolean;
+  /** Build Mode: the same office, with its own panel. */
+  building: boolean;
   selectedId: string | null;
   onSelect: (personId: string | null) => void;
   backdrop: string;
@@ -18,12 +22,26 @@ interface OfficePageProps {
   onFocusModeChange: (focusMode: boolean) => void;
 }
 
+/** The browser asks before a reload or a closed tab loses the draft. */
+function useUnsavedWarning() {
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (hasChanges(buildStore.get())) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, []);
+}
+
 /**
  * One selection for the directory, the 3D view and the profile. Only the owner
  * changes it.
  */
 export function OfficePage({
   active,
+  building,
   selectedId,
   onSelect,
   backdrop,
@@ -34,6 +52,7 @@ export function OfficePage({
   /** The camera follows this employee, who is always the selected one. */
   const [followed, setFollowedId] = useState<string | null>(null);
   const followedId = followed === selectedId ? followed : null;
+  if (building && followed) setFollowedId(null);
   const select = useCallback(
     (personId: string | null) => {
       onSelect(personId);
@@ -45,8 +64,17 @@ export function OfficePage({
     setFollowedId(null);
   }, []);
   const selected = findPerson(selectedId, locale);
+  useUnsavedWarning();
+  useEffect(() => {
+    // The draft stays, but nothing is left hanging over the floor.
+    if (!building) buildStore.cancel();
+  }, [building]);
   return (
-    <div className="page office-page" data-active={active}>
+    <div
+      className="page office-page"
+      data-active={active}
+      data-building={building}
+    >
       <SidePanel id="directory" side="left">
         <EmployeeDirectory selectedId={selectedId} onSelect={select} />
       </SidePanel>
@@ -54,13 +82,15 @@ export function OfficePage({
       <OfficeView
         active={active}
         backdrop={backdrop}
-        selectedId={selectedId}
+        selectedId={building ? null : selectedId}
         onSelect={select}
         followedId={followedId}
         onFollowEnd={stopFollowing}
         focusMode={focusMode}
         onFocusModeChange={onFocusModeChange}
+        building={building}
       />
+      {building && <BuildPanel />}
       <SidePanel id="profile" side="right">
         <EmployeeProfile
           selectedId={selectedId}

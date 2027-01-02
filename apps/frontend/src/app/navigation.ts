@@ -3,6 +3,7 @@ import type { IconName } from './Icon.tsx';
 /** Pages that exist. Everything else in the navigation is only planned. */
 export const PAGES = [
   'office',
+  'build',
   'dashboard',
   'tasks',
   'conversations',
@@ -14,7 +15,7 @@ export const PAGES = [
 ] as const;
 export type PageId = (typeof PAGES)[number];
 
-type PlannedId = 'calendar' | 'recruitment' | 'reports' | 'build';
+type PlannedId = 'calendar' | 'recruitment' | 'reports';
 
 /** The names are translated, by the same IDs. */
 export type NavigationItem = { icon: IconName } & (
@@ -32,7 +33,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { id: 'recruitment', icon: 'person-plus', planned: true },
   { id: 'files', icon: 'folder' },
   { id: 'reports', icon: 'document', planned: true },
-  { id: 'build', icon: 'cube', planned: true },
+  { id: 'build', icon: 'cube' },
   { id: 'security', icon: 'shield-check' },
   { id: 'settings', icon: 'gear' },
 ];

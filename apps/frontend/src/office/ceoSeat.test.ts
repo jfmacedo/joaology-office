@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CeoSeat } from './ceoSeat.ts';
-import { freeSeats } from './meetingSeats.ts';
+import { freeSeats } from '@office/shared/office/meetingSeats.ts';
 import type { Walker } from './movement.ts';
 import { AVATARS } from './people/avatars.ts';
 import { between } from './people/trips.ts';

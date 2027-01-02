@@ -1,4 +1,4 @@
-import { PLACEMENTS } from './furniture/placements.ts';
+import { PLACEMENTS } from './placements.ts';
 import type { StandingPlace } from './workstations.ts';
 
 const ROOM = 'meetings';

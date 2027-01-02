@@ -1,31 +1,15 @@
-import { placedFootprint, PLACEMENTS } from './furniture/placements.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
-import { EDGE_MARGIN, type Point } from './movement.ts';
-import { Pathfinder } from './navigation/pathfinder.ts';
-import { Space } from './navigation/space.ts';
+import { furnishedSpace } from '@office/shared/office/floor.ts';
+import { Pathfinder } from '@office/shared/office/pathfinder.ts';
+import { PLACEMENTS } from '@office/shared/office/placements.ts';
+import { OFFICE_PLAN } from '@office/shared/office/rules.ts';
+import type { Point } from './movement.ts';
 import { AVATARS } from './people/avatars.ts';
-import { footprint, WALLS } from './walls.ts';
-
-/**
- * Space everyone needs around the middle of the body, in metres. Standing, 97%
- * of every body is within 0.26 m, and elbows reach 0.33 m.
- */
-export const BODY_RADIUS = 0.3;
 
 /**
  * The real office: all walls, including glass, and all furniture. The
  * employees' standing places stay reserved while they are at their desks.
  */
-export const OFFICE_SPACE = new Space({
-  width: OFFICE_WIDTH,
-  depth: OFFICE_DEPTH,
-  margin: EDGE_MARGIN,
-  radius: BODY_RADIUS,
-  areas: [
-    ...WALLS.map((run) => footprint(run)),
-    ...PLACEMENTS.flatMap((item) => placedFootprint(item) ?? []),
-  ],
-});
+export const OFFICE_SPACE = furnishedSpace(OFFICE_PLAN, PLACEMENTS);
 for (const { personId, place, controlledByOwner } of AVATARS) {
   if (!controlledByOwner) OFFICE_SPACE.setPerson(personId, place);
 }

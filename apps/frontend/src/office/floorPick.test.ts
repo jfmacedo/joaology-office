@@ -11,7 +11,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { applyCameraAction, limitPan, resetCamera } from './camera.ts';
 import { floorPoint, coveringPoint } from './floorPick.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH } from './layout.ts';
+import { OFFICE_DEPTH, OFFICE_WIDTH } from '@office/shared/office/layout.ts';
 
 /** Looks at an office position after some camera actions, as a click would. */
 function aimAt(x: number, z: number, steps = 0): Raycaster {

@@ -37,12 +37,12 @@
 | P18 | Resource permissions, isolation and employee settings | S07-01–S07-04, S07-11–S07-13 | 4 |
 | P19 | Approvals, audit and Security Center | S07-05–S07-07 | 6 |
 | P20 | Privacy, data protection and security recovery | S07-08–S07-10 | 6 |
-| P21 | Office customisation | S08-01–S08-04 | 2 |
+| P21 | Office customisation | S08-01–S08-04 | 5 |
 | P22 | Recruitment and office expansion | S08-05–S08-10 | 5 |
 | P23 | Automation and learning | S09-01–S09-07 | 3 |
 | P24 | AI providers, atmosphere and optional integrations | S09-08–S09-18 | 6 |
 | P25 | Release preparation | S10-01–S10-08 | 3 |
-| **Total** | **25 prompts** | **112 work items** | **74** |
+| **Total** | **25 prompts** | **112 work items** | **77** |
 
 ## P01 — Project foundation
 
@@ -662,7 +662,7 @@ After the last checkpoint, summarise the prompt's completion and remaining limit
 
 ## P21 — Office customisation
 
-**Branch:** `feat/p21-office-customisation`  
+**Branch:** `feat/p21-build-mode`  
 **Roadmap coverage:** S08-01–S08-04  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
@@ -671,16 +671,33 @@ Copy this block into Claude Code:
 ```text
 Implement P21: Office customisation for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
-Checkpoint A — feat: implement free furniture catalogue and build mode
-- S08-01: implement free furniture catalogue. Checks: Free furniture catalogue with asset ID/footprint/licence; check duplicates and missing assets.
-- S08-02: implement build mode placement and rotation. Checks: Build preview, snap, rotate, move/delete; distinguish preview and saved state.
-- Proposed owner commit: feat: implement free furniture catalogue and build mode
+The owner approved five checkpoints, see OD-29 in OPEN_DECISIONS.md.
+
+Checkpoint A — refactor: share office plan and placement rules
+- S08-03, first part: one set of rules for browser and backend. Checks: the approved office passes and is drawn the same; blocked doorway, closed-off workstation, unknown or duplicate items, invalid numbers; a plan with a new room
+- Built, see [Placement rules](../architecture/ARCHITECTURE.md#placement-rules). No visible change, and without a change of the database.
+- Proposed owner commit: refactor: share office plan and placement rules
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint B — feat: validate and persist office customizations
-- S08-03: validate layout collisions and accessible routes. Checks: Validate collision, blocked doorway and reachability server-side; valid and invalid placement tests.
-- S08-04: persist office customizations. Checks: Persist layout/objects/revisions in SQLite; reload and conflicting revision tests.
-- Proposed owner commit: feat: validate and persist office customizations
+Checkpoint B — feat: add build mode with placement preview
+- S08-02: select, move and rotate, with grid, preview, undo, redo and discard. Checks: preview and saved state are told apart; discarding returns exactly the earlier layout; fixed items say why; keyboard
+- Built, see [Build Mode](../architecture/ARCHITECTURE.md#build-mode). Changes can't be saved before checkpoint D.
+- Proposed owner commit: feat: add build mode with placement preview
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: add free furniture catalogue
+- S08-01, and the rest of S08-02: catalogue, add, duplicate, remove, and a list for use without 3D. Checks: asset ID, footprint, licence and both languages for every asset; duplicates and missing assets; no prices, currencies or locks
+- Proposed owner commit: feat: add free furniture catalogue
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint D — feat: persist office layouts
+- S08-04, and the rest of S08-03: save and restore, checked by the backend, with database version 22. Checks: reload, restart, backup, outdated save, interrupted save, damaged data, employees who walk or meet while the office changes
+- Proposed owner commit: feat: persist office layouts
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint E — test: validate build mode
+- S08-01–S08-04 together: the whole workflow in both languages, and performance measured on the target Mac. 60 FPS is a target, not a promise
+- Proposed owner commit: test: validate build mode
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.

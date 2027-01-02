@@ -2,12 +2,12 @@
 // the team without the 3D code.
 
 import { INITIAL_TEAM, type Team } from '@office/shared';
-import { ROOMS } from '../layout.ts';
+import { ROOMS } from '@office/shared/office/layout.ts';
 import {
   WORKSTATIONS,
   type StandingPlace,
   type Workstation,
-} from '../workstations.ts';
+} from '@office/shared/office/workstations.ts';
 import { TYPING_REACH } from './animation/states.ts';
 
 export interface Avatar {

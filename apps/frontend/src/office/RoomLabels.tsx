@@ -3,7 +3,11 @@ import type { RefObject } from 'react';
 import { Vector3 } from 'three';
 import { roomName } from '../i18n/content.ts';
 import { useI18n } from '../i18n/I18n.ts';
-import { OFFICE_DEPTH, OFFICE_WIDTH, ROOMS } from './layout.ts';
+import {
+  OFFICE_DEPTH,
+  OFFICE_WIDTH,
+  ROOMS,
+} from '@office/shared/office/layout.ts';
 
 /** Below this many pixels per metre the labels would cover the office. */
 const MIN_LABEL_ZOOM = 12;
@@ -24,10 +28,21 @@ interface LabelsProps {
 
 /** Page elements over the canvas. Hidden from screen readers, which can use
  * the office directory instead. */
-export function RoomLabels({ labelsRef }: LabelsProps) {
+export function RoomLabels({
+  labelsRef,
+  covering,
+}: LabelsProps & {
+  /** They would cover what the CEO is placing. */
+  covering: boolean;
+}) {
   const { locale } = useI18n();
   return (
-    <div ref={labelsRef} className="room-labels" aria-hidden="true">
+    <div
+      ref={labelsRef}
+      className="room-labels"
+      data-covering={covering}
+      aria-hidden="true"
+    >
       {ROOMS.map((room) => (
         <span key={room.id}>
           <i style={{ background: room.accent }} />

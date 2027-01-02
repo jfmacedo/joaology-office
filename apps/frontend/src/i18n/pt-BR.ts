@@ -1328,6 +1328,60 @@ export const ptBR: Messages = {
     },
   },
 
+  build: {
+    notSaved:
+      'Salvar chega em uma etapa posterior. Suas alterações ficam até você recarregar a página ou sair da conta. A visão do escritório e os funcionários continuam usando o escritório salvo.',
+    undo: 'Desfazer',
+    redo: 'Refazer',
+    discard: 'Descartar alterações',
+    discardTitle: 'Descartar todas as alterações?',
+    discardText:
+      'Os móveis voltam ao escritório salvo. Isso não pode ser desfeito.',
+    discardConfirm: 'Sim, descartar',
+    fine: 'Grade fina: 5 cm em vez de 25 cm (G)',
+    room: 'Sala',
+    item: 'Móvel',
+    none: 'Nada selecionado',
+    fixedName: (name) => `${name} (fixo)`,
+    position: (x, z) =>
+      `Centro: ${x} m da parede oeste, ${z} m da parede norte`,
+    move: 'Mover',
+    rotate: 'Girar (R)',
+    place: 'Colocar',
+    start: 'Clique em um móvel ou escolha-o na lista.',
+    ready: 'Pressione Enter ou use Mover e depois escolha um novo lugar.',
+    fits: 'Cabe aqui. Clique ou pressione Enter para colocar.',
+    checking: 'Livre até agora. Verificando se tudo continua acessível…',
+    fixed: {
+      installed: 'É fixo: pertence a este lugar do prédio.',
+      support: 'É fixo, porque há outro objeto em cima.',
+      workstation:
+        'É fixo, porque pertence à estação de trabalho de um funcionário ou à sua.',
+      meeting: 'É fixo, porque as reuniões usam esta mesa e suas cadeiras.',
+    },
+    rules: {
+      'too-many-items': 'Não há espaço no escritório para mais móveis.',
+      'repeated-id': 'Este móvel já existe.',
+      'unknown-room': 'Esta sala não existe.',
+      'outside-room': 'O móvel precisa ficar inteiramente dentro de uma sala.',
+      'touches-wall': 'Há uma parede no caminho.',
+      'blocks-entrance': 'Bloquearia uma entrada.',
+      'blocks-route': 'Bloquearia uma rota marcada.',
+      overlaps: (name) => `Há algo no caminho: ${name}.`,
+      'rugs-overlap': (name) =>
+        `Fica sobre outro tapete: ${name}. Isso é permitido.`,
+      'seat-unreachable': (name) =>
+        `Ninguém mais conseguiria chegar a este assento: ${name}.`,
+      ownSeat: 'Ninguém conseguiria chegar a este assento aqui.',
+      workstation: (room) => `Fecharia uma estação de trabalho: ${room}.`,
+      meetingPoint: (room) => `Fecharia um lugar para ficar em pé: ${room}.`,
+    },
+    helpKeys: 'Móveis, pelo teclado:',
+    helpKeysText:
+      'escolha na lista do painel e depois clique na visualização 3D ou chegue a ela com Tab. As setas movem, R gira, Enter coloca e Esc devolve ao lugar. G muda a grade. Ctrl ou Cmd + Z desfaz, e com Shift refaz.',
+    helpMouseText:
+      'clique em um móvel, escolha Mover e clique no novo lugar. Arraste para mover a câmera, arraste com o botão direito para girá-la e use a roda para o zoom.',
+  },
   view: {
     label: 'Prévia do escritório em 3D',
     canvas: 'Visualização 3D',
