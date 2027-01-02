@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import type { Ai } from './ai/ai.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
+import { createFiles } from './files/files.ts';
+import type { Vault } from './files/vault.ts';
 import { createConversations } from './conversations/conversations.ts';
 import { createLive } from './live/live.ts';
 import { createPresence } from './live/presence.ts';
@@ -22,8 +24,11 @@ export interface OfficeOptions
   >;
   pauseStore: PauseStore;
   storage: Storage;
+  /** The contents of the files. */
+  vault: Vault;
   /** Something stored is not used or not saved, and why. */
   onTaskProblem?: (problem: string) => void;
+  onFileProblem?: (problem: string) => void;
   /** Milliseconds for which the end of a request is shown. */
   showOutcome?: number;
 }
@@ -70,6 +75,13 @@ export function createOfficeServer(options: OfficeOptions) {
     isPaused: () => control.state().paused,
     onProblem: options.onTaskProblem,
   });
+  const files = createFiles({
+    storage,
+    vault: options.vault,
+    roster,
+    live,
+    onProblem: options.onFileProblem,
+  });
   const presence = createPresence({
     hasQueuedTask: tasks.hasQueued,
     queue: ai.queue,
@@ -95,7 +107,7 @@ export function createOfficeServer(options: OfficeOptions) {
     presence.clear();
   });
   const server = createServer(
-    createApp({ ...options, conversations, tasks, control, approvals }),
+    createApp({ ...options, conversations, tasks, files, control, approvals }),
   );
   const events = attachEvents(server, {
     ...options,
@@ -105,6 +117,7 @@ export function createOfficeServer(options: OfficeOptions) {
   });
   // Not before: listening proves that no other backend is running.
   server.once('listening', () => {
+    files.start();
     tasks.start();
   });
   return {

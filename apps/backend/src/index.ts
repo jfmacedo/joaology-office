@@ -2,12 +2,14 @@ import { createRoster } from './agents/roster.ts';
 import { createAi } from './ai/ai.ts';
 import { DEFAULT_SETTINGS, loadSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
+import { createVault } from './files/vault.ts';
 import { HOST, PORT, TRUSTED_ORIGINS } from './config.ts';
 import { createOfficeServer } from './server.ts';
 import { openDatabase, type Storage } from './storage/database.ts';
 import {
   aiSettingsFile,
   openDatabaseFolder,
+  openFilesFolder,
   pauseFile,
 } from './storage/dataDirectory.ts';
 import { createKeychain } from './storage/keychain.ts';
@@ -45,8 +47,12 @@ function start(storage: Storage, folder: string) {
     auth,
     roster,
     storage,
+    vault: createVault(openFilesFolder(), storage.cipher),
     onTaskProblem: (problem) => {
       console.error(`Tasks: ${problem}`);
+    },
+    onFileProblem: (problem) => {
+      console.error(`Files: ${problem}`);
     },
     ai: openAi(),
     pauseStore: createPauseFile(pauseFile()),

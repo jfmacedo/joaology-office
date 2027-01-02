@@ -9,6 +9,7 @@ import { use, useEffect, useState } from 'react';
 import { Dialog } from '../app/Dialog.tsx';
 import { SessionContext } from '../auth/useSession.ts';
 import { AnswerText } from '../chat/AnswerText.tsx';
+import { TaskFiles } from '../files/TaskFiles.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl } from '../live/liveStore.ts';
 import { findPerson } from '../people/roster.ts';
@@ -138,6 +139,12 @@ export function TaskDetail({ task, onEdit, onClose }: TaskDetailProps) {
         {reason && <p className="chat-note">{reason}</p>}
         {description && <p className="task-text">{description}</p>}
         {withResult && <Result execution={withResult} />}
+        <TaskFiles
+          key={withResult?.attempt}
+          task={task}
+          execution={withResult}
+          onLeave={onClose}
+        />
         {executions && executions.length > 0 && (
           <History executions={executions} />
         )}

@@ -24,6 +24,13 @@ export const resultPlace = (executionId: string) => [
   'result',
 ];
 
+/** The same for a file. Its content is not in the database. */
+export const filePlace = (fileId: string, column: 'path' | 'checksum') => [
+  'files',
+  fileId,
+  column,
+];
+
 /** Encrypts the texts of the profiles. Keys and languages stay readable. */
 function encryptProfiles(database: DatabaseSync, cipher: Cipher): void {
   database.exec(`
@@ -214,5 +221,39 @@ export const MIGRATIONS: readonly Migration[] = [
     ON task_executions (task_id) WHERE status = 'running';
   CREATE UNIQUE INDEX one_execution_per_agent
     ON task_executions (agent_id) WHERE status = 'running';
+  `,
+  // Files (P14). Only what is known about them: each content is an encrypted
+  // file of its own. The state says what a crash has left unfinished. The areas
+  // are checked in the code, because later employees can bring new ones.
+  `
+  CREATE TABLE files (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    created_by TEXT NOT NULL,
+    agent_id TEXT REFERENCES agents (id),
+    area TEXT NOT NULL CHECK (length(area) BETWEEN 1 AND 40),
+    path BLOB NOT NULL CHECK (length(path) > 29),
+    type TEXT NOT NULL,
+    size INTEGER NOT NULL CHECK (size > 0),
+    checksum BLOB NOT NULL CHECK (length(checksum) > 29),
+    origin TEXT NOT NULL CHECK (origin IN ('uploaded', 'generated')),
+    -- The attempt that has made it, if it was one.
+    execution_id TEXT REFERENCES task_executions (id),
+    state TEXT NOT NULL CHECK (state IN ('storing', 'stored', 'deleting')),
+    version INTEGER NOT NULL CHECK (version > 0),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    CHECK (area <> 'own-workspace' OR agent_id IS NOT NULL),
+    CHECK (area <> 'ceo-private' OR agent_id IS NULL),
+    CHECK (origin = 'generated' OR execution_id IS NULL)
+  ) STRICT;
+
+  CREATE TABLE task_files (
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    file_id TEXT NOT NULL REFERENCES files (id) ON DELETE CASCADE,
+    relation TEXT NOT NULL CHECK (relation IN ('input', 'output')),
+    PRIMARY KEY (task_id, file_id)
+  ) STRICT;
+
+  CREATE INDEX task_files_by_file ON task_files (file_id);
   `,
 ];

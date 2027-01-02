@@ -2,6 +2,7 @@ import { use, useEffect } from 'react';
 import { SessionContext } from '../auth/useSession.ts';
 import { chatStore } from '../chat/chatStore.ts';
 import { eventStore } from '../events/eventStore.ts';
+import { fileStore } from '../files/fileStore.ts';
 import { watchLive } from '../services/live.ts';
 import { taskStore } from '../tasks/taskStore.ts';
 import { liveStore } from './liveStore.ts';
@@ -25,6 +26,7 @@ export function useLive() {
             // Changes may have been missed.
             chatStore.reload();
             void taskStore.load();
+            void fileStore.load();
             break;
           case 'queue':
             liveStore.set({ queue: event.queue });
@@ -44,6 +46,9 @@ export function useLive() {
           case 'task':
             taskStore.apply(event.task);
             break;
+          case 'files':
+            void fileStore.load();
+            break;
           case 'chat':
             chatStore.apply(event.agentId, event.event);
         }
@@ -51,6 +56,7 @@ export function useLive() {
       onLost: () => {
         liveStore.reset();
         taskStore.disconnect();
+        fileStore.disconnect();
         // It also closes when the session has ended.
         void refresh();
       },
@@ -59,6 +65,7 @@ export function useLive() {
       stop();
       liveStore.reset();
       taskStore.disconnect();
+      fileStore.disconnect();
     };
   }, [refresh]);
 }

@@ -1,6 +1,10 @@
-// Helpers for tests. Everything is synthetic and kept in memory.
+// Helpers for tests. Everything is synthetic. Only files are written to disk, in a
+// temporary folder.
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { CSRF_HEADER, SETUP_PATH, type SessionState } from '@office/shared';
 import { expect } from 'vitest';
 import { createRoster } from './agents/roster.ts';
@@ -8,6 +12,7 @@ import { createAi } from './ai/ai.ts';
 import { readSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
 import { HOST } from './config.ts';
+import { createVault } from './files/vault.ts';
 import { createOfficeServer, type OfficeOptions } from './server.ts';
 import { createPauseMemory } from './supervision/pauseFile.ts';
 import { createCipher, createKey } from './storage/cipher.ts';
@@ -42,6 +47,7 @@ export async function startTestOffice({
   >
 > = {}) {
   const { database } = storage;
+  const filesFolder = mkdtempSync(join(tmpdir(), 'office-test-'));
   const clock = { now: Date.UTC(2030, 0, 1) };
   const codes: string[] = [];
   const auth = createAuth({
@@ -54,6 +60,7 @@ export async function startTestOffice({
     auth,
     roster,
     storage,
+    vault: createVault(filesFolder, storage.cipher),
     ai,
     trustedOrigins: [ORIGIN],
     checkInterval,
@@ -84,6 +91,7 @@ export async function startTestOffice({
     auth,
     roster,
     database,
+    filesFolder,
     clock,
     codes,
     port,
@@ -104,6 +112,7 @@ export async function startTestOffice({
       office.server.closeAllConnections();
       await closed;
       database.close();
+      rmSync(filesFolder, { recursive: true });
     },
   };
 }

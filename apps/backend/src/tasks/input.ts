@@ -9,6 +9,10 @@ import {
 } from '@office/shared';
 import { line } from '../security/tools.ts';
 
+/** An ID that a page has chosen. */
+export const isId = (value: unknown): value is string =>
+  typeof value === 'string' && ID.test(value);
+
 const ID = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
 /** The end of the year 2100, so that a wrong unit is noticed. */
 const LATEST_DEADLINE = Date.UTC(2101, 0, 1);
@@ -59,7 +63,7 @@ function readContent(
   return content;
 }
 
-const asObject = (value: unknown) =>
+export const asObject = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
@@ -70,8 +74,7 @@ export function readNewTask(value: unknown): NewTask | undefined {
   const content = readContent(others);
   const spoken = CHAT_LANGUAGES.find((one) => one === language);
   if (
-    typeof id !== 'string' ||
-    !ID.test(id) ||
+    !isId(id) ||
     !spoken ||
     typeof start !== 'boolean' ||
     !content ||

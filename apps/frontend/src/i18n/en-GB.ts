@@ -435,6 +435,7 @@ export const enGB = {
       conversation: 'Conversation',
       meeting: 'Meeting',
       approval: 'Approval',
+      file: 'File',
       system: 'System',
     },
     levels: {
@@ -495,6 +496,13 @@ export const enGB = {
       `The backend was restarted. ${name} writes ${task} once more`,
     'task-interrupted': (name: string, task: string) =>
       `The backend was restarted. ${task} (${name}) waits for you`,
+  },
+
+  /** What the CEO did with a file. */
+  fileEvents: {
+    'file-added': (file: string) => `You added ${file}`,
+    'file-changed': (file: string) => `You changed the details of ${file}`,
+    'file-deleted': (file: string) => `You deleted ${file}`,
   },
 
   notifications: {
@@ -606,6 +614,84 @@ export const enGB = {
       high: 'High priority',
       medium: 'Medium priority',
       low: 'Low priority',
+    },
+  },
+
+  files: {
+    title: 'Files',
+    noneTitle: 'No files yet.',
+    noneText:
+      'Add the first ones with “Add files”. They are kept encrypted on this computer.',
+    search: 'Search',
+    add: 'Add files',
+    addNow: 'Add',
+    adding: 'Adding…',
+    edit: 'Edit details',
+    save: 'Save to computer',
+    remove: 'Delete file',
+    removeHelp: 'The file is deleted for good. This cannot be undone.',
+    choose: 'Choose files',
+    kinds: (size: string) =>
+      `Text, CSV, JSON, PDF, Word, Excel, PowerPoint and pictures, up to ${size} each.`,
+    name: 'Name',
+    area: 'Area',
+    allAreas: 'All areas',
+    belongsTo: 'Belongs to',
+    you: 'You',
+    nobody: 'Nobody in particular',
+    folder: 'Folder',
+    folderOptional: 'Folder (optional)',
+    tasks: 'Tasks',
+    tasksOptional: 'Tasks (optional)',
+    size: 'Size',
+    addedAt: 'Added',
+    origin: 'Origin',
+    addedByYou: 'Added by you',
+    byAi: 'Made by an AI.',
+    byAiShort: 'AI',
+    readers: 'May be read by',
+    onlyYou: 'only you',
+    youToo: 'you',
+    withApproval: (name: string) => `${name} (only with your approval)`,
+    notReadYet:
+      'Employees can’t open files yet. This only sets who will be allowed to.',
+    notUsedYet: 'The employee can’t open these files yet.',
+    hiddenFrom: (name: string) =>
+      `${name} may not read all of these files, because of their area.`,
+    keepResult: 'Save result as a file',
+    preview: 'Content of the file',
+    loading: 'Loading…',
+    noPreview: 'This file can’t be shown here. Save it to open it.',
+    onlyStart: 'Only the beginning is shown. Save the file to see all of it.',
+    shown: (shown: string, all: string) => `${shown} of ${all} files`,
+    unnamed: 'a file',
+    someFailed: 'Some files were not added.',
+    areas: {
+      'ceo-private': 'Only me',
+      'own-workspace': 'Workspace of one employee',
+      'approved-summaries': 'Approved summaries',
+      'finance-documents': 'Finance documents',
+      'academic-documents': 'Academic documents',
+      'language-records': 'Language learning',
+      'research-documents': 'Research documents',
+      'project-code': 'Project files',
+      'security-logs': 'Security logs',
+    },
+    /** Why it was not done. */
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable: 'The backend did not confirm this. Try again.',
+      outdated: 'The file has changed meanwhile. Close this and check it.',
+      damaged:
+        'The stored file is missing or was changed outside the office, so it is not opened.',
+      name_taken: 'Another file in this place has the same name.',
+      no_access: 'This employee may not read files in this area.',
+      storage_full: 'There is no room for more files. Delete some first.',
+      too_large: 'This file is too large.',
+      unsupported:
+        'This kind of file can’t be kept, or its content doesn’t match its name.',
+      bad_name:
+        'This name can’t be used. Avoid : % \\ and a dot at the start or end.',
     },
   },
 

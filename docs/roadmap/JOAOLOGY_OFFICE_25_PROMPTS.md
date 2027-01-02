@@ -395,6 +395,7 @@ Checkpoint C — feat: implement tasks and execution recovery
 
 Checkpoint D — feat: implement scoped workspace import and output export
 - S05-05: implement scoped workspace import and output export. Checks: Scoped workspace imports and exports, path validation; traversal, symlink, size and grant negative cases. Stored content is protected with the encryption of checkpoint B.
+- Built, see [Files](../architecture/ARCHITECTURE.md#files). Employees can't open files yet: `file.read` stays off until the owner decides when to switch it on, not before the checks of P18 A.
 - Proposed owner commit: feat: implement scoped workspace import and output export
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

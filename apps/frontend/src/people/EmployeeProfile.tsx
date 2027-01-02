@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../app/Icon.tsx';
 import { AiInUse, ChatPanel } from '../chat/ChatPanel.tsx';
 import { useChat } from '../chat/useChat.ts';
 import type { Messages } from '../i18n/en-GB.ts';
+import { openFiles } from '../files/fileStore.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useAgentStatus, useQueue, workOf } from '../live/liveStore.ts';
 import { StateLabel, useStateText } from '../live/WorkStatus.tsx';
@@ -264,6 +265,15 @@ export function EmployeeProfile({ selectedId }: { selectedId: string | null }) {
               >
                 <Icon name="document" />
                 <span>{t.profile.taskHistory}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openFiles({ agentId: person.id });
+                }}
+              >
+                <Icon name="folder" />
+                <span>{t.files.title}</span>
               </button>
               {PLANNED_ACTIONS.map(([icon, id]) => (
                 <button

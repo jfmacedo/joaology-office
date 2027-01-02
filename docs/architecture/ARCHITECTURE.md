@@ -37,7 +37,8 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
 | Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
 | Queue | Lanes in backend memory | One local generation at a time | P12, with saved tasks in front of it since P14 C |
-| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P15 C (conversations) |
+| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P14 D (what is known about files), P15 C (conversations) |
+| Files | One encrypted file for each content, in a private folder | The CEO's documents and pictures, and kept results | P14 D |
 | Encryption | AES-256-GCM, key in the macOS Keychain | Protects sensitive fields, credentials, copies and backups | P14 B |
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
 | Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
@@ -58,7 +59,7 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, filled with the CEO's real [tasks](#tasks). `taskStore.ts` keeps them as the backend reports them, and the higher version of a task always wins. Labelled demo tasks can be shown in their place, never together with real ones, and count nowhere. Without a connection the last known tasks stay, with a note that they may be out of date.
-- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee. Meetings, locating and performance are marked as planned.
+- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, and *Files* opens the files that belong to them. Meetings, locating and performance are marked as planned.
 - **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. Answers become text, bold text or code, never HTML, links or pictures.
 - **Queue:** `src/live` holds the queue as the backend reports it. A line above the activity feed lists everyone in order, with a way to cancel. Without a connection nothing is shown, because nothing is known.
 - **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* count tasks: those that run now, and those with a complete result.
@@ -86,7 +87,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. See [Database](#database).
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
-- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task.
+- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
 
 | Route | Purpose |
@@ -108,6 +109,12 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `PATCH /api/tasks/:taskId` | Change the texts, employee, priority or deadline, with the `version` that was seen. Refused with 409 while it runs, when it is completed, or if it has changed since |
 | `POST /api/tasks/:taskId/start` | Start it, also again, with the `version` that was seen |
 | `POST /api/tasks/:taskId/cancel` | Cancel it, waiting or running |
+| `GET /api/files` | What is known about all files, and which employees may read each area |
+| `POST /api/files` | Add a file. The body is its content, and the header `x-file-details` holds the rest. Sending it twice adds one |
+| `POST /api/files/from-task` | Keep the text of one attempt as a file |
+| `GET /api/files/:fileId/content` | The content, only as something to save |
+| `PATCH /api/files/:fileId` | Change name, folder, area, employee or tasks, with the `version` that was seen |
+| `DELETE /api/files/:fileId` | Delete it for good |
 | `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running |
 | `POST /api/control/pause` | Emergency pause |
 | `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409 |
@@ -128,6 +135,8 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `agent_permissions` | Which tool each employee may ask for, for which scope, and whether the CEO must approve |
 | `tasks` | What the CEO asked for: texts, employee, priority, deadline, state and version |
 | `task_executions` | Every attempt to carry out a task, with its state, times, problem code, result and model |
+| `files` | What is known about each file: name, area, employee, kind, size, origin and version |
+| `task_files` | Which files belong to which tasks, as input or as output |
 | `encryption` | Which key belongs to this database |
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
@@ -142,7 +151,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
 - **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
-- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the copies made before an upgrade, and `credentials`. Messages and memories follow with the checkpoints that store them.
+- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the copies made before an upgrade, and `credentials`. Messages and memories follow with the checkpoints that store them.
 - **Readable:** names, roles, IDs, permissions, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
 
 | Key | Where it is |
@@ -295,6 +304,45 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 An interrupted attempt is never counted as completed, and what it had written so far is dropped. A normal end of the backend is treated like a crash. A result that can't be saved also counts as interrupted.
 
 The [emergency pause](#supervision) puts running and queued tasks into `waiting_input`. Resuming starts none of them.
+
+## Files
+
+Built in P14 D, in `files` of the backend and of the interface.
+
+- **Contents** are in the folder `files` of the private data folder, outside the source tree. Each is encrypted for its own ID, so two that were swapped are noticed. The ID is random and is the only name on the disk.
+- **Names and folders are labels** in the database. They are never part of a real path, so no name can lead out of the folder. They still have to be plain relative paths, because the tool `file.read` will ask for them.
+- **Opening** refuses links, files with a second name elsewhere, another size and changed content. If the folder itself is replaced while the office runs, nothing is read or written.
+- **Kinds:** text, Markdown, CSV, JSON, PDF, Word, Excel, PowerPoint, PNG, JPEG, WebP and GIF. The content must match the ending. Programs, HTML, SVG and Office files with macros are refused.
+- **Nothing is run or sent.** The interface shows text and pictures itself and saves everything else to the computer. There is no upload to other services.
+
+### Who may read a file
+
+Every file is in one area. The areas are the scopes of `file.read` in the [permissions](#security-gateway), so there is one set of rules and not two.
+
+| Area | Who may read it, besides the CEO |
+|---|---|
+| Only me | Nobody. This is chosen first |
+| Workspace of one employee | Only that employee |
+| Finance, academic, language and research documents | Will, Julia, Charlotte, Paul |
+| Project files | Alex and Daniel |
+| Approved summaries | Sophie |
+| Security logs | Alex, and Sophie with approval each time |
+
+- **From the stored permissions:** if one is taken away, the interface and the checks follow at once.
+- **Belonging:** a file can only be given to an employee who may read it, or to a task of such an employee. It can always be moved to a stricter area.
+- **No employee opens files yet.** `file.read` is switched off in the gateway like every tool, and no name or content of a file reaches a model. The interface says so.
+
+### Results and later generated files
+
+*Save result as a file* keeps the text of an attempt as Markdown, in the workspace of the employee who wrote it. Only the CEO can do that. The file points to its attempt, so the model, whether the text is complete and whether it was invented for a test stay known.
+
+Later pictures, reports and other documents of an AI use the same way: origin `generated`, the attempt that made them, and the relation `output` to the task. They need no other table. The Reports page (P23) and generated images (P24 C) build on it.
+
+### After a crash
+
+An entry is `storing` until its content is complete, and `deleting` until it is gone. At the next start both are removed. Contents that the database doesn't know are reported and left alone, because they can belong to a newer database when an older copy was put back.
+
+There is no bin. Files are not in the copies made before an upgrade, and P15 B must include the folder `files` in backups, together with `office-keys.json`.
 
 ## Supervision
 
@@ -500,6 +548,8 @@ These are proposed values, to be validated by tests.
 | Model or tool steps per execution | 12 |
 | Retries, for transient and idempotent failures only | 1. Today only a text interrupted by a restart |
 | Open tasks | 200 |
+| One file, all files together | 25 MB, 2 GB |
+| Number of files | 1,000 |
 | Title and description of a task | 120 and 4,000 characters |
 | Meeting turns | 6 |
 

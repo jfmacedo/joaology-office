@@ -21,11 +21,18 @@ export const API_ERRORS = [
   'already_answering',
   'already_set_up',
   'csrf_failed',
+  /** Its content was changed outside the office, or is missing. */
+  'file_damaged',
+  'file_too_large',
   'forbidden_origin',
   'internal_error',
   'invalid_password',
   'invalid_request',
   'invalid_setup_code',
+  /** Another file in the same area has this name. */
+  'name_taken',
+  /** This employee may not read the file. */
+  'no_access',
   'not_authenticated',
   'not_found',
   /** All AI work is stopped until the CEO resumes it. */
@@ -33,9 +40,13 @@ export const API_ERRORS = [
   /** It was already decided, has expired or was replaced. */
   'outdated',
   'setup_required',
+  /** No room for more files. */
+  'storage_full',
   'too_many_attempts',
   /** Finish or cancel some first. */
   'too_many_tasks',
+  /** Not a kind of file that can be kept, or not what its name says. */
+  'unsupported_file',
   'weak_password',
 ] as const;
 export type ApiErrorCode = (typeof API_ERRORS)[number];

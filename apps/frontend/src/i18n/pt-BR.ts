@@ -432,6 +432,7 @@ export const ptBR: Messages = {
       conversation: 'Conversa',
       meeting: 'Reunião',
       approval: 'Aprovação',
+      file: 'Arquivo',
       system: 'Sistema',
     },
     levels: {
@@ -482,6 +483,12 @@ export const ptBR: Messages = {
       `O backend foi reiniciado. ${name} escreve ${task} mais uma vez`,
     'task-interrupted': (name, task) =>
       `O backend foi reiniciado. Espera por você: ${task} (${name})`,
+  },
+
+  fileEvents: {
+    'file-added': (file) => `Você adicionou ${file}`,
+    'file-changed': (file) => `Você mudou os dados de ${file}`,
+    'file-deleted': (file) => `Você excluiu ${file}`,
   },
 
   notifications: {
@@ -593,6 +600,84 @@ export const ptBR: Messages = {
       high: 'Prioridade alta',
       medium: 'Prioridade média',
       low: 'Prioridade baixa',
+    },
+  },
+
+  files: {
+    title: 'Arquivos',
+    noneTitle: 'Ainda não há arquivos.',
+    noneText:
+      'Adicione os primeiros com “Adicionar arquivos”. Eles ficam criptografados neste computador.',
+    search: 'Pesquisar',
+    add: 'Adicionar arquivos',
+    addNow: 'Adicionar',
+    adding: 'Adicionando…',
+    edit: 'Editar dados',
+    save: 'Salvar no computador',
+    remove: 'Excluir arquivo',
+    removeHelp:
+      'O arquivo é excluído definitivamente. Isso não pode ser desfeito.',
+    choose: 'Escolher arquivos',
+    kinds: (size) =>
+      `Texto, CSV, JSON, PDF, Word, Excel, PowerPoint e imagens, até ${size} cada.`,
+    name: 'Nome',
+    area: 'Área',
+    allAreas: 'Todas as áreas',
+    belongsTo: 'Pertence a',
+    you: 'Você',
+    nobody: 'Ninguém em especial',
+    folder: 'Pasta',
+    folderOptional: 'Pasta (opcional)',
+    tasks: 'Tarefas',
+    tasksOptional: 'Tarefas (opcional)',
+    size: 'Tamanho',
+    addedAt: 'Adicionado',
+    origin: 'Origem',
+    addedByYou: 'Adicionado por você',
+    byAi: 'Feito por uma IA.',
+    byAiShort: 'IA',
+    readers: 'Pode ser lido por',
+    onlyYou: 'só você',
+    youToo: 'você',
+    withApproval: (name) => `${name} (só com a sua aprovação)`,
+    notReadYet:
+      'Os funcionários ainda não conseguem abrir arquivos. Isto só define quem terá permissão.',
+    notUsedYet: 'O funcionário ainda não consegue abrir estes arquivos.',
+    hiddenFrom: (name) =>
+      `${name} não pode ler todos estes arquivos, por causa da área deles.`,
+    keepResult: 'Salvar resultado como arquivo',
+    preview: 'Conteúdo do arquivo',
+    loading: 'Carregando…',
+    noPreview: 'Este arquivo não pode ser mostrado aqui. Salve-o para abri-lo.',
+    onlyStart: 'Só o começo é mostrado. Salve o arquivo para ver tudo.',
+    shown: (shown, all) => `${shown} de ${all} arquivos`,
+    unnamed: 'um arquivo',
+    someFailed: 'Alguns arquivos não foram adicionados.',
+    areas: {
+      'ceo-private': 'Só eu',
+      'own-workspace': 'Espaço de um funcionário',
+      'approved-summaries': 'Resumos aprovados',
+      'finance-documents': 'Documentos financeiros',
+      'academic-documents': 'Documentos acadêmicos',
+      'language-records': 'Aprendizado de idiomas',
+      'research-documents': 'Documentos de pesquisa',
+      'project-code': 'Arquivos de projeto',
+      'security-logs': 'Registros de segurança',
+    },
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'O backend não confirmou isto. Tente novamente.',
+      outdated: 'O arquivo mudou nesse meio-tempo. Feche isto e verifique.',
+      damaged:
+        'O arquivo guardado não existe mais ou foi alterado fora do escritório, por isso não é aberto.',
+      name_taken: 'Outro arquivo neste lugar tem o mesmo nome.',
+      no_access: 'Este funcionário não pode ler arquivos desta área.',
+      storage_full: 'Não há espaço para mais arquivos. Exclua alguns primeiro.',
+      too_large: 'Este arquivo é grande demais.',
+      unsupported:
+        'Este tipo de arquivo não pode ser guardado, ou o conteúdo não corresponde ao nome.',
+      bad_name:
+        'Este nome não pode ser usado. Evite : % \\ e um ponto no começo ou no fim.',
     },
   },
 

@@ -4,6 +4,8 @@ export interface Format {
   number: (value: number) => string;
   /** 50 becomes 50%. */
   percent: (value: number) => string;
+  /** Bytes in a readable unit, such as 2.5 MB. */
+  size: (bytes: number) => string;
   /** Hours, minutes and seconds. */
   time: (date: Date) => string;
   dateTime: (date: Date) => string;
@@ -15,6 +17,19 @@ export interface Format {
 export function createFormat(locale: Locale, timeZone?: string): Format {
   const number = new Intl.NumberFormat(locale);
   const percent = new Intl.NumberFormat(locale, { style: 'percent' });
+  const sizeIn = (unit: string) =>
+    new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit,
+      maximumFractionDigits: 1,
+    });
+  const bytes = new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: 'byte',
+    unitDisplay: 'long',
+  });
+  const kilobytes = sizeIn('kilobyte');
+  const megabytes = sizeIn('megabyte');
   const time = new Intl.DateTimeFormat(locale, {
     timeStyle: 'medium',
     timeZone,
@@ -32,6 +47,12 @@ export function createFormat(locale: Locale, timeZone?: string): Format {
   return {
     number: (value) => number.format(value),
     percent: (value) => percent.format(value / 100),
+    size: (value) => {
+      if (value < 1024) return bytes.format(value);
+      return value < 1024 ** 2
+        ? kilobytes.format(value / 1024)
+        : megabytes.format(value / 1024 ** 2);
+    },
     time: (date) => time.format(date),
     dateTime: (date) => dateTime.format(date),
     shortDateTime: (date) => shortDateTime.format(date),

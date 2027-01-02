@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   AiProblem,
   ApprovalEvent,
+  FileEvent,
   TaskEvent,
   TaskProblem,
 } from '@office/shared';
@@ -11,7 +12,7 @@ import type { BackendState } from '../services/health.ts';
 
 /** Why something appears in the activity feed. The filters use the same words. */
 export type ActivityKind =
-  'task' | 'conversation' | 'meeting' | 'approval' | 'system';
+  'task' | 'conversation' | 'meeting' | 'approval' | 'file' | 'system';
 
 export type Level = 'info' | 'success' | 'warning' | 'error';
 
@@ -33,6 +34,9 @@ const LEVELS: Record<Activity['event'], Level> = {
   'task-held': 'warning',
   'task-recovered': 'info',
   'task-interrupted': 'warning',
+  'file-added': 'success',
+  'file-changed': 'info',
+  'file-deleted': 'info',
   'approval-requested': 'warning',
   'approval-approved': 'success',
   'approval-denied': 'info',
@@ -55,6 +59,8 @@ interface Entry {
 /** Something that really happened. Demo content must never be added here. */
 export type ActivityEntry =
   | (Entry & { event: EventId; agentId?: undefined })
+  /** What the CEO did with a file. Its name is only with the file itself. */
+  | (Entry & { event: FileEvent; fileId: string; agentId?: undefined })
   /** What an employee did, and why it failed. */
   | (Entry & { event: AgentEvent; agentId: string; problem?: AiProblem })
   /** What happened to a task. Its title is only with the task itself. */
@@ -100,6 +106,10 @@ const EXAMPLES: readonly Pick<Notice, 'key' | 'level' | 'event'>[] = [
 function entryOf(reported: Activity, id: number): ActivityEntry {
   const { at } = reported;
   const base = { id, at, level: LEVELS[reported.event], count: 1 };
+  if ('fileId' in reported) {
+    const { event, fileId } = reported;
+    return { ...base, kind: 'file', event, fileId };
+  }
   if (!('agentId' in reported)) {
     return { ...base, kind: 'system', event: reported.event };
   }

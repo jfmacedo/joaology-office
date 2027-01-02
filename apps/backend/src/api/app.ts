@@ -4,6 +4,7 @@ import {
   AI_STATUS_PATH,
   CHAT_PATH,
   CSRF_HEADER,
+  FILES_PATH,
   HEALTH_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
@@ -24,6 +25,7 @@ import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
 import type { Conversations } from '../conversations/conversations.ts';
+import type { Files } from '../files/files.ts';
 import type { Tasks } from '../tasks/tasks.ts';
 import {
   hasLocalHost,
@@ -33,6 +35,7 @@ import {
 } from '../security/requests.ts';
 import { createAgentRoutes } from './agents.ts';
 import { createChatRoutes } from './conversations.ts';
+import { createFileRoutes } from './files.ts';
 import { fail, readTexts } from './http.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
 import { createTaskRoutes } from './tasks.ts';
@@ -80,6 +83,7 @@ export interface AppOptions extends Supervision {
   conversations: Conversations;
   roster: Roster;
   tasks: Tasks;
+  files: Files;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
 }
@@ -91,6 +95,7 @@ export function createApp({
   conversations,
   roster,
   tasks,
+  files,
   control,
   approvals,
   trustedOrigins,
@@ -201,6 +206,7 @@ export function createApp({
   app.use(createSupervisionRoutes({ control, approvals }));
   app.use(AGENTS_PATH, createAgentRoutes(roster));
   app.use(TASKS_PATH, createTaskRoutes(tasks));
+  app.use(FILES_PATH, createFileRoutes(files));
   app.use(
     CHAT_PATH,
     createChatRoutes(conversations, roster, () => control.state().paused),

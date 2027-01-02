@@ -5,6 +5,7 @@ import type {
   AiProblem,
   ApprovalActivity,
   ControlActivity,
+  FileActivity,
   LiveEvent,
   TaskActivity,
 } from '@office/shared';
@@ -39,6 +40,7 @@ export function createLive(state: () => LiveState) {
     happened:
       | New<AgentActivity>
       | New<TaskActivity>
+      | New<FileActivity>
       | New<ApprovalActivity>
       | New<ControlActivity>,
   ) => {

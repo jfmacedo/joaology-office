@@ -10,8 +10,10 @@ import { useLive } from './live/useLive.ts';
 import { I18N, I18nContext, useI18n } from './i18n/I18n.ts';
 import { OfficePage } from './pages/OfficePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
+import { FilesPage } from './pages/FilesPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 import { TeamPage } from './pages/TeamPage.tsx';
+import { fileStore } from './files/fileStore.ts';
 import { taskStore } from './tasks/taskStore.ts';
 import { BACKDROP } from './theme.ts';
 
@@ -70,11 +72,12 @@ function Office() {
 
   useLive();
 
-  // Conversations and tasks must not stay in the page after signing out.
+  // Conversations, tasks and files must not stay in the page after signing out.
   useEffect(
     () => () => {
       chatStore.reset();
       taskStore.reset();
+      fileStore.reset();
     },
     [],
   );
@@ -114,6 +117,7 @@ function Office() {
         {page !== 'office' && (
           <div className="page" data-active="true">
             {page === 'tasks' && <TasksPage />}
+            {page === 'files' && <FilesPage />}
             {page === 'team' && <TeamPage />}
             {page === 'settings' && <SettingsPage />}
           </div>

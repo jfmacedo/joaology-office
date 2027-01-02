@@ -54,6 +54,13 @@ export const TASK_EVENTS = [
 ] as const;
 export type TaskEvent = (typeof TASK_EVENTS)[number];
 
+export const FILE_EVENTS = [
+  'file-added',
+  'file-changed',
+  'file-deleted',
+] as const;
+export type FileEvent = (typeof FILE_EVENTS)[number];
+
 export const APPROVAL_EVENTS = [
   'approval-requested',
   'approval-approved',
@@ -91,6 +98,12 @@ export interface TaskActivity extends Happened {
   problem?: TaskProblem;
 }
 
+/** Without its name. A page that may know it has the file. */
+export interface FileActivity extends Happened {
+  fileId: string;
+  event: FileEvent;
+}
+
 /** Without the details of the operation. */
 export interface ApprovalActivity extends Happened {
   agentId: string;
@@ -105,7 +118,11 @@ export interface ControlActivity extends Happened {
 }
 
 export type Activity =
-  AgentActivity | TaskActivity | ApprovalActivity | ControlActivity;
+  | AgentActivity
+  | TaskActivity
+  | FileActivity
+  | ApprovalActivity
+  | ControlActivity;
 
 /** One message of the WebSocket. The first one is the snapshot. */
 export type LiveEvent =
@@ -125,6 +142,8 @@ export type LiveEvent =
   | { type: 'activity'; activity: Activity }
   /** A new task, or one that has changed. */
   | { type: 'task'; task: Task }
+  /** The list of files has to be loaded again. */
+  | { type: 'files' }
   | { type: 'chat'; agentId: string; event: ChatEvent };
 
 type Unknown = Record<string, unknown>;
@@ -156,6 +175,9 @@ function isActivity(value: unknown): value is Activity {
   }
   const { event } = value;
   if (CONTROL_EVENTS.some((one) => one === event)) return true;
+  if (FILE_EVENTS.some((one) => one === event)) {
+    return typeof value.fileId === 'string';
+  }
   if (typeof value.agentId !== 'string') return false;
   if (APPROVAL_EVENTS.some((one) => one === event)) {
     return typeof value.test === 'boolean';
@@ -200,6 +222,8 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
       return isActivity(value.activity);
     case 'task':
       return isTask(value.task);
+    case 'files':
+      return true;
     case 'chat':
       return typeof value.agentId === 'string' && isChatEvent(value.event);
     default:

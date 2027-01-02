@@ -96,7 +96,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Emergency pause in the top bar, approvals in the notifications, their indicators | P13 A (S04-08), built |
 | Availability, and real states in the 3D office | P13 B (S04-09), built |
 | Real tasks with their results and history, in the Task Manager and the profile; *In progress* and *Completed* | P14 C (S05-03, S05-04), built |
-| Files, with the Knowledge Center | P14 D, memories in P15 A |
+| Files page, files of a task and of an employee | P14 D (S05-05), built. Memories in P15 A |
 | CEO Dashboard, employee performance, "AI usage", locate and follow an employee | P14 E |
 | Conversations page with saved conversations, search | P15 C |
 | Meetings | P17 |

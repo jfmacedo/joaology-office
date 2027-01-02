@@ -114,7 +114,7 @@ describe('profile', () => {
         ([, value = '']) => value.replaceAll(/<[^>]+>/g, ''),
       );
       expect(new Set(values)).toEqual(new Set(['—Not available yet']));
-      // The two views, the conversation and the tasks work. The rest is only planned.
+      // The two views, the conversation, the tasks and the files work. The rest is only planned.
       const works = [...markup.matchAll(/<button(.*?)<\/button>/g)]
         .map(([, button = '']) => button)
         .filter((button) => !button.includes('aria-disabled="true"'))
@@ -127,6 +127,7 @@ describe('profile', () => {
         'Start conversation',
         'Assign task',
         'Task history',
+        'Files',
       ]);
     },
   );

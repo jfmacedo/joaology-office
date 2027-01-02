@@ -91,8 +91,10 @@ describe('migrations', () => {
       'credentials',
       'departments',
       'encryption',
+      'files',
       'sessions',
       'task_executions',
+      'task_files',
       'tasks',
       'users',
     ]);

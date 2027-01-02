@@ -1,4 +1,5 @@
 // What agents may ask for. This only describes the tools: none can run yet.
+import { isSafePath } from '@office/shared';
 
 type Check = (text: string) => boolean;
 
@@ -8,8 +9,6 @@ interface Tool {
   /** The boundary that a grant must cover. */
   scope: (parameters: Readonly<Record<string, string>>) => string;
 }
-
-const LONGEST_PATH = 300;
 
 /** One line without invisible characters, for names, titles and addresses. */
 export const line =
@@ -23,20 +22,6 @@ const body =
     text.length <= longest && !text.includes('\0');
 
 const id: Check = (text) => /^[a-z\d]+(?:-[a-z\d]+)*$/.test(text);
-
-/**
- * A plain relative path. Hidden files are refused too, because they often hold
- * settings and secrets. Links are checked when files are really opened.
- */
-export const isSafePath: Check = (path) =>
-  path.length <= LONGEST_PATH &&
-  path === path.normalize('NFC') &&
-  !/[\p{C}\\:%]/u.test(path) &&
-  path
-    .split('/')
-    .every(
-      (part) => part !== '' && part === part.trim() && !/^[.~]|\.$/.test(part),
-    );
 
 const fixed = (scope: string) => () => scope;
 

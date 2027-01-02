@@ -92,7 +92,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Every control needs the CEO's session, a trusted origin and the CSRF token. Resuming and approving need a confirmation. |
 | T08 | The activity says who asked and what was decided, never the details. |
 
-**Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 A, and all tools stay off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
+**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 A, and all tools stay off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
 
 ## Controls built in P13 B
 
@@ -133,6 +133,17 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 
 This changes one control of P12 A: tasks go on when no page is open or the CEO has signed out, because their results are saved. Conversations still stop.
 
+## Controls built in P14 D
+
+| Risk | Control |
+|---|---|
+| T04 | A real path is only the private folder and a random ID. Names with `..`, hidden parts, backslashes, invisible characters or more than 300 characters are refused. Links, second names and replaced folders are not followed. |
+| T04 | Only listed kinds, checked by ending and content, at most 25 MB each and 2 GB together. The session is checked before a content is received. |
+| T08 | Contents, names, folders and checksums are encrypted. The activity and the terminal never name a file. |
+| T09 | Reading needs the session, and every change also a trusted origin and the CSRF token. |
+| T01, T02 | No employee can open a file, because `file.read` is off. Who may read one later follows only from the stored permissions, and new files are for the CEO only. A model can't add, change or delete a file. |
+| T13 | A content is only sent as something to save, never as a page. The interface shows text as text. A changed or swapped content is not opened. |
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -147,6 +158,10 @@ These remain even if every planned control works:
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.
 - Incorrect or invented model output. *Completed* means that the text is complete, not that it is right.
+- The check of a file notices mistakes and simple disguises. It is no virus scanner, so a harmful PDF or Office document can be kept. It is as dangerous as before once it is saved and opened in another program.
+- A program in the owner's account could exchange the folder between a check and its use. It could read the files anyway.
+- The number, size and dates of files, their area and their employee stay readable. A deleted file can remain on the disk in encrypted form.
+- A file that was saved to the computer is no longer protected by the office.
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.

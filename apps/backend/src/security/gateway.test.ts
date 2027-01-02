@@ -1,4 +1,4 @@
-import { INITIAL_TEAM } from '@office/shared';
+import { INITIAL_TEAM, isSafePath } from '@office/shared';
 import { describe, expect, it } from 'vitest';
 import {
   createGateway,
@@ -7,13 +7,7 @@ import {
   type Decision,
 } from './gateway.ts';
 import { INITIAL_POLICY } from './policy.ts';
-import {
-  FORBIDDEN_TOOLS,
-  isSafePath,
-  isToolName,
-  TOOLS,
-  type ToolName,
-} from './tools.ts';
+import { FORBIDDEN_TOOLS, isToolName, TOOLS, type ToolName } from './tools.ts';
 
 const ALL_TOOLS = new Set(Object.keys(TOOLS) as ToolName[]);
 /** Every tool switched on, to test the policy itself. */
