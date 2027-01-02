@@ -87,7 +87,7 @@ export function createKeychain(
   };
 }
 
-/** For tests. The keys are gone when it is. */
+/** For tests, and to try a recovery key. The keys are gone when it is. */
 export function createKeyMemory(): KeyStore & { keys: Map<string, Buffer> } {
   const keys = new Map<string, Buffer>();
   return {

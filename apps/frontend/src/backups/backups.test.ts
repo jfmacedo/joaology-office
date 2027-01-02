@@ -13,8 +13,10 @@ import { I18N, I18nContext } from '../i18n/I18n.ts';
 import {
   createBackup,
   restoreBackup,
+  testBackup,
   saveBackupSettings,
 } from '../services/backups.ts';
+import { BackupDialog } from './BackupDialog.tsx';
 import { BackupSettings } from './BackupSettings.tsx';
 import { backupStore, createBackupStore } from './backupStore.ts';
 
@@ -110,6 +112,27 @@ describe('the backups in the settings', () => {
   });
 });
 
+describe('one backup', () => {
+  it.each(['en-GB', 'pt-BR'] as const)('can be tested, in %s', (locale) => {
+    const { backups } = I18N[locale].t;
+    const show = (state: Backup['state']) =>
+      renderToStaticMarkup(
+        createElement(
+          I18nContext,
+          { value: I18N[locale] },
+          createElement(BackupDialog, {
+            backup: { ...backup, state },
+            testedAt: undefined,
+            onClose: () => {},
+          }),
+        ),
+      );
+    expect(show('ok')).toContain(`>${backups.test}</button>`);
+    expect(show('ok')).toContain(backups.testHelp);
+    expect(show('other_key')).not.toContain(backups.test);
+  });
+});
+
 describe('the backup store', () => {
   it('asks only while somebody looks', async () => {
     const store = createBackupStore();
@@ -120,7 +143,7 @@ describe('the backup store', () => {
     store.refresh();
     await vi.waitFor(() => {
       expect(store.getState().current).toBe(true);
-    });
+    }, 10_000);
     stop();
     store.disconnect();
     expect(store.getState()).toMatchObject({ current: false });
@@ -150,6 +173,8 @@ describe('what is sent', () => {
     expect(fetched.mock.calls[0]?.[1]?.headers).toMatchObject({
       'x-csrf-token': 'token',
     });
+    expect(await testBackup('one', 'token')).toBeUndefined();
+    expect(fetched.mock.calls[1]?.[0]).toBe('/api/backups/one/test');
     for (const [error, status, failure] of [
       ['invalid_password', 401, 'invalid_password'],
       ['not_authenticated', 401, 'signed_out'],

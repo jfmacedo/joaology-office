@@ -561,7 +561,7 @@ describe('the emergency pause', () => {
 });
 
 describe('after a restart', () => {
-  it('goes on with waiting tasks, and repeats an interrupted text once', async () => {
+  it('goes on with waiting tasks, and never repeats an interrupted one', async () => {
     const before = openOffice();
     const running = before.add();
     const queued = before.add({ assigneeId: WILL });
@@ -573,58 +573,22 @@ describe('after a restart', () => {
 
     const after = openOffice(storage);
     expect(after.of(running.id).task).toMatchObject({
-      state: 'queued',
-      problem: 'interrupted',
-    });
-    expect(after.attempts(running.id)).toEqual(['interrupted']);
-    expect(after.happened()).toEqual(['task-recovered']);
-    await settle();
-    // It was first, and keeps its place.
-    expect(after.ai.requests[0]!.job.taskId).toBe(running.id);
-    after.ai.requests[0]!.answer('Done');
-    await settle();
-    after.ai.requests[1]!.answer('Done');
-    await settle();
-    expect(after.attempts(running.id)).toEqual(['completed', 'interrupted']);
-    expect(after.attempts(queued.id)).toEqual(['completed']);
-    expect(after.stateOf(draft.id)).toBe('draft');
-    expect(after.ai.requests).toHaveLength(2);
-  });
-
-  it('asks the CEO after the second interruption', async () => {
-    const first = openOffice();
-    const { id } = first.add();
-    await settle();
-    const second = openOffice(crash(first));
-    await settle();
-    expect(second.stateOf(id)).toBe('running');
-    const third = openOffice(crash(second));
-    await settle();
-    expect(third.of(id).task).toMatchObject({
       state: 'waiting_input',
       problem: 'interrupted',
     });
-    expect(third.happened()).toEqual(['task-interrupted']);
-    expect(third.ai.requests).toHaveLength(0);
-    third.tasks.enqueue(id, third.of(id).task.version);
+    expect(after.attempts(running.id)).toEqual(['interrupted']);
+    expect(after.happened()).toEqual(['task-interrupted']);
     await settle();
-    expect(third.attempts(id)).toEqual([
-      'running',
-      'interrupted',
-      'interrupted',
-    ]);
-  });
-
-  it('never repeats work that may have had an effect outside', async () => {
-    const before = openOffice();
-    const { id } = before.add();
+    expect(after.ai.requests[0]!.job.taskId).toBe(queued.id);
+    after.ai.requests[0]!.answer('Done');
     await settle();
-    const storage = crash(before);
-    storage.database.exec('UPDATE task_executions SET repeatable = 0');
-    const after = openOffice(storage);
+    expect(after.attempts(queued.id)).toEqual(['completed']);
+    expect(after.stateOf(draft.id)).toBe('draft');
+    expect(after.ai.requests).toHaveLength(1);
+    // Only the CEO starts it again.
+    after.tasks.enqueue(running.id, after.of(running.id).task.version);
     await settle();
-    expect(after.stateOf(id)).toBe('waiting_input');
-    expect(after.ai.requests).toHaveLength(0);
+    expect(after.attempts(running.id)).toEqual(['running', 'interrupted']);
   });
 
   it('starts nothing while the office is paused', async () => {

@@ -34,8 +34,14 @@ import {
   type Manifest,
 } from './format.ts';
 import { createRecords } from './records.ts';
-import { keepAudit, prepareRestore, replaceData } from './restore.ts';
-import { expired, isDue } from './retention.ts';
+import {
+  keepAudit,
+  prepareRestore,
+  removeTests,
+  replaceData,
+  testRestore,
+} from './restore.ts';
+import { expired, isDue, olderThan } from './retention.ts';
 
 /** How often it is checked whether a backup is due. */
 const CHECK_EVERY = 10 * 60_000;
@@ -77,6 +83,9 @@ interface BackupsOptions extends BackupPlace {
   onProblem?: (problem: string) => void;
   now?: () => number;
 }
+
+/** One that the rule of the CEO about old backups would delete. */
+export type OldBackup = Pick<Backup, 'id' | 'createdAt' | 'kind'>;
 
 interface Found {
   root: string;
@@ -147,7 +156,7 @@ export function createBackups({
     const damaged = new Set<number>();
     for (const { type, problem, backupAt } of records.history().reverse()) {
       if (backupAt === undefined) continue;
-      if (type === 'verified') damaged.delete(backupAt);
+      if (type === 'verified' || type === 'tested') damaged.delete(backupAt);
       if (type === 'verify-failed' && problem === 'damaged') {
         damaged.add(backupAt);
       }
@@ -259,6 +268,53 @@ export function createBackups({
       if (root === local) {
         note({ type: 'expired', kind: 'automatic', backupAt: createdAt });
       }
+      audit.record({ type: 'backup-deleted', backupId: name });
+    }
+  }
+
+  /** The complete ones in one place, and which of them are too old. */
+  async function tooOld(root: string, before: number) {
+    const complete = (await readAll(root)).flatMap(({ name, state, header }) =>
+      state === 'ok' && header
+        ? [{ id: name, createdAt: header.createdAt, kind: header.kind }]
+        : [],
+    );
+    return { complete, old: olderThan<OldBackup>(complete, before) };
+  }
+
+  const placesNow = async () => {
+    const root = await external();
+    return root === undefined ? [local] : [local, root];
+  };
+
+  /**
+   * Before the first one goes, the newest one is read completely. If that
+   * can't be used, all the others stay.
+   */
+  async function removeOlderIn(
+    root: string,
+    before: number,
+    isStopped: () => boolean,
+  ): Promise<void> {
+    const { complete, old } = await tooOld(root, before);
+    if (old.length === 0) return;
+    const newest = complete.toSorted(
+      (one, other) => other.createdAt - one.createdAt,
+    )[0]!;
+    try {
+      await verifyBackup(join(root, newest.id), cipher);
+    } catch (error) {
+      const reason = problemOf(error);
+      const { id, kind, createdAt: backupAt } = newest;
+      note({ type: 'verify-failed', problem: reason, kind, backupAt });
+      audit.record({ type: 'backup-refused', backupId: id, reason });
+      return;
+    }
+    for (const { id, kind, createdAt: backupAt } of old) {
+      if (isStopped()) return;
+      await deleteBackup(root, id);
+      if (root === local) note({ type: 'expired', kind, backupAt });
+      audit.record({ type: 'backup-deleted', backupId: id });
     }
   }
 
@@ -364,6 +420,39 @@ export function createBackups({
     });
   };
 
+  /** Looks at a backup in every place where it is, and notes the result. */
+  async function examine(
+    name: string,
+    kind: 'verify' | 'test',
+    success: 'verified' | 'tested',
+    look: (path: string) => Promise<unknown>,
+  ): Promise<ApiErrorCode | undefined> {
+    const places = await placesOf(name);
+    if (places.length === 0) return 'not_found';
+    const [{ header }] = places as [Found];
+    const about = {
+      ...(header && { kind: header.kind, backupAt: header.createdAt }),
+    };
+    const begun = start(kind, async () => {
+      try {
+        for (const { root } of places) await look(join(root, name));
+        note({ type: success, ...about });
+      } catch (error) {
+        const reason = problemOf(error);
+        note({ type: 'verify-failed', problem: reason, ...about });
+        audit.record({ type: 'backup-refused', backupId: name, reason });
+        throw error;
+      }
+    });
+    if (!begun) return 'backup_busy';
+    try {
+      await begun;
+      return undefined;
+    } catch (error) {
+      return REFUSALS[problemOf(error)] ?? 'internal_error';
+    }
+  }
+
   return {
     async overview(): Promise<BackupOverview> {
       const chosen = records.destination();
@@ -423,33 +512,17 @@ export function createBackups({
       return undefined;
     },
 
-    async verify(name: string): Promise<ApiErrorCode | undefined> {
-      const places = await placesOf(name);
-      if (places.length === 0) return 'not_found';
-      const [{ header }] = places as [Found];
-      const about = {
-        ...(header && { kind: header.kind, backupAt: header.createdAt }),
-      };
-      const begun = start('verify', async () => {
-        try {
-          for (const { root } of places) {
-            await verifyBackup(join(root, name), cipher);
-          }
-          note({ type: 'verified', ...about });
-        } catch (error) {
-          const reason = problemOf(error);
-          note({ type: 'verify-failed', problem: reason, ...about });
-          audit.record({ type: 'backup-refused', backupId: name, reason });
-          throw error;
-        }
-      });
-      if (!begun) return 'backup_busy';
-      try {
-        await begun;
-        return undefined;
-      } catch (error) {
-        return REFUSALS[problemOf(error)] ?? 'internal_error';
-      }
+    /** Reads everything again and compares it. */
+    verify: (name: string) =>
+      examine(name, 'verify', 'verified', (path) => verifyBackup(path, cipher)),
+
+    /** Restores it in a folder of its own, and changes nothing. */
+    async test(name: string): Promise<ApiErrorCode | undefined> {
+      const problem = await examine(name, 'test', 'tested', (path) =>
+        testRestore({ base, path, store, now: now() }),
+      );
+      if (!problem) audit.record({ type: 'backup-tested', backupId: name });
+      return problem;
     },
 
     async remove(name: string): Promise<ApiErrorCode | undefined> {
@@ -547,6 +620,31 @@ export function createBackups({
       return undefined;
     },
 
+    /** Something else that must never meet a backup or a restore. */
+    exclusively: <Result>(work: () => Promise<Result>) =>
+      start('cleanup', work),
+
+    /** What the rule about old backups would delete now, everywhere. */
+    async olderThan(before: number): Promise<OldBackup[]> {
+      const found = new Map<string, OldBackup>();
+      // Without a rule, no disk has to be read.
+      for (const root of before > 0 ? await placesNow() : []) {
+        for (const one of (await tooOld(root, before)).old) {
+          found.set(one.id, one);
+        }
+      }
+      return [...found.values()].toSorted(
+        (one, other) => other.createdAt - one.createdAt,
+      );
+    },
+
+    /** Only inside `exclusively`. Stops before the next one if it has to. */
+    async removeOlder(before: number, isStopped: () => boolean): Promise<void> {
+      for (const root of before > 0 ? await placesNow() : []) {
+        await removeOlderIn(root, before, isStopped);
+      }
+    },
+
     /** Only once this is certainly the only backend. */
     start() {
       if (outcome) live.add({ event: outcome });
@@ -558,6 +656,7 @@ export function createBackups({
         records.removeUnfinished();
         await removeUnfinished(local);
         await rm(join(base, STAGING), { recursive: true, force: true });
+        await removeTests(base);
       };
       void clear().catch(() => {
         onProblem('An interrupted backup could not be cleared away');

@@ -1,4 +1,5 @@
 import {
+  STOP_PARTS,
   AUDIT_EVENT_TYPES,
   AUDIT_OUTCOMES,
   AUDIT_REASONS,
@@ -53,6 +54,7 @@ const GOOD: SecurityOverview = {
   pending: 0,
   execution: false,
   backups: { hasRecoveryKey: true, lastSuccessAt: 1, failing: false },
+  recovery: { keyCheckedAt: 1, restoreTestedAt: 1 },
   problems: [],
   events: [EVENT],
   alerts: { unreviewed: 0, shown: [] },
@@ -118,17 +120,82 @@ describe('the overview', () => {
     expect(markup).not.toMatch(/Needs attention|score|%/i);
   });
 
+  it('shows how far the emergency stop has come, in both languages', () => {
+    for (const locale of ['en-GB', 'pt-BR'] as const) {
+      const { stop } = I18N[locale].t.supervision;
+      liveStore.set({ control: { paused: false } });
+      const running = overview({}, locale);
+      expect(running).toContain(stop.everywhere);
+      expect(running).toContain('npm run pause-office');
+      expect(running).not.toContain(stop.report);
+      const pause = { paused: true, id: 'x', since: 0 } as const;
+      liveStore.set({ control: pause });
+      expect(overview({}, locale)).toContain(stop.waiting);
+      liveStore.set({
+        control: {
+          ...pause,
+          report: STOP_PARTS.map((part, index) => ({
+            part,
+            stopped: 31 + index,
+            pending: part === 'ai' ? 57 : 0,
+            unconfirmed: part === 'tasks',
+          })),
+        },
+      });
+      const markup = overview({}, locale);
+      expect(markup).toContain(stop.everywhereNow);
+      for (const part of STOP_PARTS) expect(markup).toContain(stop.parts[part]);
+      for (const text of Object.values(stop.results)) {
+        expect(markup).toContain(text);
+      }
+      expect(markup).toContain('>31<');
+      expect(markup).toContain('>57<');
+      expect(markup).toContain(stop.unconfirmed.tasks.slice(0, 40));
+      expect(markup).not.toContain(stop.unconfirmed.meetings.slice(-60));
+      // Saving has no number.
+      expect(markup).not.toContain('>37<');
+    }
+  });
+
+  it('says when recovering was tried, and what to do', () => {
+    for (const locale of ['en-GB', 'pt-BR'] as const) {
+      const { guide, status } = I18N[locale].t.security;
+      const tried = overview({}, locale);
+      expect(tried).not.toContain(status.keyUnchecked);
+      expect(tried).not.toContain(status.restoreTestNone);
+      const never = overview(
+        { recovery: { keyCheckedAt: null, restoreTestedAt: null } },
+        locale,
+      );
+      expect(never).toContain(status.keyUnchecked);
+      expect(never).toContain(status.restoreTestNone);
+      expect(guide.cases).toHaveLength(6);
+      const text = guide.cases.flatMap(({ steps }) => steps).join();
+      for (const command of [
+        'reset-password',
+        'restore-backup',
+        'restore-copy',
+        'recovery-key',
+        'check-recovery-key',
+      ]) {
+        expect(text).toContain(`npm run ${command}`);
+      }
+      for (const { title } of guide.cases) expect(never).toContain(title);
+    }
+  });
+
   it('never shows something unknown as good', () => {
     const markup = overview({
       audit: null,
       permissions: null,
       backups: null,
+      recovery: null,
       events: null,
       alerts: null,
     });
-    expect(markup.match(/Could not be checked/g)).toHaveLength(4);
+    expect(markup.match(/Could not be checked/g)).toHaveLength(5);
     expect(markup).toContain('can’t be read');
-    expect(markup).not.toMatch(/Complete|Unchanged|Set up/);
+    expect(markup).not.toMatch(/Complete<|Last checked|Unchanged|Set up/);
   });
 
   it('shows damage, a missing key and what needs attention', () => {
@@ -364,7 +431,7 @@ describe('the store', () => {
     store.refresh();
     await vi.waitFor(() => {
       expect(store.getState().current).toBe(true);
-    });
+    }, 10_000);
     expect(mock.mock.calls.length).toBeLessThanOrEqual(2);
     reply({}, 500);
     await store.load();

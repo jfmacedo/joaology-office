@@ -102,6 +102,8 @@ export const ptBR: Messages = {
   },
 
   signIn: {
+    forgotten:
+      'Esqueceu sua senha? Em um terminal na pasta do projeto, execute:',
     title: 'Entrar',
     password: 'Senha',
     show: 'Mostrar senha',
@@ -337,7 +339,7 @@ export const ptBR: Messages = {
     conversation: 'Conversa',
     list: (name) => `Conversa com ${name}`,
     empty: (name) => `Escreva para ${name} para começar uma conversa.`,
-    kept: 'As mensagens ficam salvas e criptografadas neste computador até você as excluir.',
+    kept: 'As mensagens ficam salvas e criptografadas neste computador até você as excluir, ou até passarem da idade que você permite em Privacidade.',
     earlier: 'Mostrar mensagens anteriores',
     elsewhere: (name) =>
       `${name} está respondendo em outra conversa. Você pode escrever quando terminar.`,
@@ -429,6 +431,52 @@ export const ptBR: Messages = {
     resumeHelp:
       'Os funcionários podem responder de novo. Os pedidos interrompidos não recomeçam sozinhos.',
     confirmResume: 'Sim, retomar',
+    unconfirmed: 'Não é certo que tudo parou. Veja em Segurança.',
+    stop: {
+      title: 'Parada de emergência',
+      help: 'A pausa interrompe tudo isto de uma vez. Os backups continuam, porque só acrescentam algo. O que já terminou não é desfeito.',
+      everywhere: 'Pausar e sair em todos os lugares…',
+      everywhereNow: 'Sair em todos os lugares…',
+      everywhereTitle: 'Pausar e sair em todos os lugares?',
+      everywhereHelp:
+        'Tudo para, e a sessão termina em todos os navegadores, também neste. Para continuar, entre com sua senha e retome o escritório.',
+      confirmEverywhere: 'Sim, pausar e sair',
+      terminal:
+        'Se esta página não responder, execute isto no seu próprio terminal, na pasta do projeto:',
+      report: 'O que a pausa interrompeu',
+      waiting: 'Tudo está recebendo a ordem de parar…',
+      columns: ['O quê', 'Resultado', 'Encerrados', 'Ainda terminando'],
+      parts: {
+        ai: 'Pedidos à IA',
+        deletion: 'Exclusão automática',
+        approvals: 'Aprovações',
+        tasks: 'Tarefas',
+        meetings: 'Reuniões',
+        sessions: 'Sessões',
+        state: 'Mantida após reiniciar',
+      },
+      results: {
+        stopped: 'Parado',
+        saved: 'Salva',
+        pending: 'Ainda terminando',
+        unconfirmed: 'Não confirmado',
+      },
+      unconfirmed: {
+        ai: 'O modelo não terminou a tempo, então talvez ainda esteja trabalhando. A resposta dele não é usada. Para ter certeza, feche o Ollama.',
+        deletion:
+          'Uma exclusão não terminou normalmente. Veja no registro de auditoria o que foi excluído.',
+        approvals:
+          'Isto ainda não pôde ser salvo e será tentado de novo. Até lá, nenhuma aprovação pode ser usada.',
+        tasks:
+          'Isto ainda não pôde ser salvo e será tentado de novo. Até lá, nenhuma tarefa começa, e o escritório não pode ser retomado.',
+        meetings:
+          'Isto ainda não pôde ser salvo e será tentado de novo. Até lá, nenhuma reunião continua, e o escritório não pode ser retomado.',
+        sessions:
+          'Isto ainda não pôde ser salvo e será tentado de novo. Até lá, nenhuma sessão está aberta.',
+        state:
+          'A pausa não pôde ser salva e será tentado de novo. Não reinicie o escritório até isso ser resolvido. O disco está cheio?',
+      },
+    },
     approvals: 'Pedidos que aguardam sua aprovação',
     waiting: (count) => `Pedidos que aguardam sua aprovação: ${count}`,
     bell: (approvals, unread) =>
@@ -467,6 +515,8 @@ export const ptBR: Messages = {
         'O backend não confirmou isto. Verifique o status e tente novamente.',
       outdated: 'Isto mudou nesse meio-tempo. Verifique de novo.',
       paused: 'O escritório está pausado.',
+      unconfirmed:
+        'O escritório continua pausado, porque ainda não pôde salvar que tudo parou. Tente de novo em um momento.',
     },
   },
 
@@ -478,6 +528,7 @@ export const ptBR: Messages = {
       approvals: 'Aprovações',
       log: 'Registro de auditoria',
       alerts: 'Alertas',
+      privacy: 'Privacidade',
     },
     loading: 'Carregando…',
     checkedAt: (time) => `Verificado às ${time}`,
@@ -528,9 +579,16 @@ export const ptBR: Messages = {
       recovery: 'Chave de recuperação',
       recoveryYes: 'Configurada',
       recoveryNo: 'Faltando',
-      recoveryYesHelp:
-        'O escritório não tem como saber se você ainda a tem. Guarde-a em um lugar seguro.',
       recoveryNoHelp: 'Sem ela, tudo abre somente neste Mac.',
+      keyChecked: (time) => `Última verificação bem-sucedida: ${time}`,
+      keyUnchecked:
+        'Não verificada nos últimos 90 dias. No seu próprio terminal, execute: npm run check-recovery-key',
+      restoreTest: 'Último teste de restauração bem-sucedido',
+      restoreTestNone: 'Nenhum nos últimos 90 dias',
+      restoreTestNoneHelp:
+        'Em Configurações, abra um backup e escolha “Testar restauração”.',
+      restoreTestHelp:
+        'Um backup foi restaurado por completo em uma pasta própria, que depois foi excluída.',
       backup: 'Último backup bem-sucedido',
       backupNone: 'Nenhum ainda',
       backupFailing: 'A última tentativa falhou.',
@@ -539,6 +597,69 @@ export const ptBR: Messages = {
       title: 'Eventos de segurança recentes',
       showAll: 'Abrir o registro de auditoria',
       none: 'Nenhuma entrada ainda.',
+    },
+    guide: {
+      title: 'Se algo der errado',
+      help: 'Os comandos são para o seu próprio terminal, na pasta do projeto. Nunca digite sua chave de recuperação em uma página da web, em um chat ou em um e-mail. O mesmo guia está em docs/RECOVERY.md, em inglês, para quando o escritório não iniciar.',
+      cases: [
+        {
+          title: 'Tudo precisa parar agora',
+          steps: [
+            'Clique em “Pausar” no alto. Se outra pessoa puder estar conectada, escolha “Pausar e sair em todos os lugares” acima.',
+            'Se a página não responder, execute: npm run pause-office. Não precisa de senha, e diz se o escritório confirmou.',
+            'Se isso não for confirmado, pressione Control-C no terminal em que o escritório roda. Ele continua pausado quando iniciar de novo.',
+            'Veja o que foi interrompido antes de retomar. Nada recomeça sozinho.',
+          ],
+        },
+        {
+          title: 'Esqueci minha senha',
+          steps: [
+            'Execute: npm run reset-password. Todos os dados ficam, e todas as sessões são encerradas.',
+            'Abra o escritório. Ele pede um código de configuração, que está no terminal em que o escritório roda.',
+            'Escolha uma nova senha.',
+          ],
+        },
+        {
+          title:
+            'O escritório não inicia, porque o banco de dados está danificado',
+          steps: [
+            'Pare o escritório. Não exclua nada na pasta de dados dele.',
+            'Execute: npm run restore-backup, e escolha o backup mais novo. Ele é verificado por completo antes de substituir qualquer coisa.',
+            'Dados que não podem ser abertos ficam guardados em uma pasta “replaced-…”.',
+            'Inicie o escritório e entre com a senha da época do backup.',
+          ],
+        },
+        {
+          title: 'Uma atualização do escritório falhou',
+          steps: [
+            'Pare o escritório e leia a mensagem no terminal. Uma atualização que falha é desfeita, então seus dados estão como antes.',
+            'Se o disco estiver cheio, libere espaço e inicie de novo.',
+            'Senão, volte para a versão anterior do programa e inicie essa versão.',
+            'Se a atualização terminou, mas você quer voltar: execute npm run restore-copy com o escritório parado e depois inicie a versão anterior. O que você fez desde a atualização vai faltar.',
+          ],
+        },
+        {
+          title: 'Perdi minha chave de recuperação',
+          steps: [
+            'Enquanto o escritório ainda inicia neste Mac, nada está perdido. Execute: npm run recovery-key. Ele pede sua senha e cria uma nova chave.',
+            'Depois, faça um novo backup em Configurações. Em outro Mac, os backups anteriores ainda precisam da chave anterior.',
+            'Execute: npm run check-recovery-key.',
+            'Se a chave do app Chaves também estiver perdida, ninguém mais pode abrir os dados, nem os backups.',
+          ],
+        },
+        {
+          title: 'Tenho um Mac novo',
+          steps: [
+            'No Mac antigo: execute npm run check-recovery-key, faça um novo backup e teste-o em Configurações.',
+            'Copie a pasta do backup para um disco externo. Leve a chave de recuperação separada, não no mesmo disco.',
+            'No Mac novo: instale o escritório, mas ainda não o inicie. Execute: npm run restore-backup, e informe o caminho dessa pasta e sua chave de recuperação.',
+            'Inicie o escritório e entre com a senha da época do backup. Os modelos de IA não fazem parte do backup, então instale-os de novo.',
+            'Compare suas tarefas, seus arquivos e suas memórias antes de excluir algo no Mac antigo. A partir daí, use só um dos dois.',
+          ],
+        },
+      ],
+      afterwards:
+        'Depois de cada restauração, a exclusão automática fica desligada até você ligar de novo em Privacidade, e o registro de auditoria continua.',
     },
     approvals: {
       waiting: 'Aguardando você',
@@ -602,6 +723,207 @@ export const ptBR: Messages = {
       markAll: 'Marcar todos os mostrados como revisados',
       marked: 'Marcado como revisado.',
     },
+    privacy: {
+      title: 'O que o escritório guarda',
+      help: 'Tudo fica neste Mac. Dados criptografados não podem ser lidos sem a chave que está nas suas Chaves do macOS. Números, horários e ligações entre as entradas continuam legíveis, porque o escritório precisa deles.',
+      amount: 'Quantidade',
+      oldest: 'Entrada mais antiga',
+      users: 'Quem pode usar',
+      encrypted: 'Criptografado',
+      change: 'Corrigir',
+      remove: 'Excluir',
+      open: 'Abrir',
+      kinds: {
+        conversations: {
+          name: 'Conversas',
+          users:
+            'Você e o funcionário com quem conversou. O que ele escreveu pode vir de memórias e arquivos.',
+          encrypted:
+            'Títulos, contexto e todas as mensagens. Não com quem você conversou nem quando.',
+          change:
+            'O título e o contexto. Mensagens enviadas só podem ser excluídas com a conversa.',
+          remove: 'Em Conversas, uma de cada vez.',
+        },
+        tasks: {
+          name: 'Tarefas e missões',
+          users:
+            'Você e o funcionário da tarefa. Em uma missão, os colegas recebem os resultados de que precisam.',
+          encrypted:
+            'Títulos, descrições, planos e resultados. Não quem, quando e a situação.',
+          change:
+            'Tarefas que não estão em andamento, concluídas ou divididas. Os resultados ficam como estão.',
+          remove:
+            'Em Tarefas, uma missão sempre inteira. Resultados que você salvou ficam para você, se não os excluir também.',
+        },
+        meetings: {
+          name: 'Reuniões',
+          users:
+            'Você e os participantes. Tarefas criadas a partir da ata a utilizam.',
+          encrypted:
+            'Título, objetivo, pauta, o que foi dito e a ata. Não quem nem quando.',
+          change: 'Reuniões que ainda não começaram.',
+          remove:
+            'Em Reuniões, uma de cada vez, com as tarefas criadas a partir dela.',
+        },
+        memories: {
+          name: 'Memórias',
+          users: 'Você e os funcionários que você escolheu para cada memória.',
+          encrypted: 'O texto. Não quem pode usá-la nem quando foi criada.',
+          change: 'O texto, o tipo e quem pode usá-la.',
+          remove: 'Em Memórias, uma de cada vez.',
+        },
+        files: {
+          name: 'Arquivos',
+          users:
+            'Você e os funcionários com permissão para a área. Áreas protegidas precisam da sua aprovação a cada vez.',
+          encrypted: 'Nome, pasta e conteúdo. Não o tamanho, o tipo e a área.',
+          change:
+            'Nome, pasta e área. Para outro conteúdo, adicione um novo arquivo.',
+          remove: 'Em Arquivos, um de cada vez.',
+        },
+        employees: {
+          name: 'Funcionários e permissões',
+          users: 'Você. Cada funcionário recebe o próprio perfil.',
+          encrypted:
+            'Personalidade, responsabilidades e permissões. Não nomes, cargos e departamentos.',
+          change:
+            'Perfil e permissões. Versões anteriores ficam até você excluí-las.',
+          remove:
+            'Versões anteriores de um perfil, em Equipe. Funcionários e permissões não podem ser excluídos, mas permissões podem ser retiradas.',
+        },
+        approvals: {
+          name: 'Pedidos de aprovação',
+          users: 'Só você.',
+          encrypted:
+            'Os detalhes, que são apagados quando um pedido termina. Não quem, o tipo e quando.',
+          change: 'Não é possível, para que o registro seja confiável.',
+          remove:
+            'Sozinho, 90 dias depois de o pedido terminar, ou com a sua tarefa.',
+        },
+        audit: {
+          name: 'Registro de auditoria',
+          users: 'Só você.',
+          encrypted: 'Tudo, exceto o número e o horário de uma entrada.',
+          change: 'Não é possível, para que o registro seja confiável.',
+          remove: 'Sozinho, depois de 90 dias.',
+        },
+        activity: {
+          name: 'Pedidos à IA',
+          users: 'Só você, como números no painel.',
+          encrypted:
+            'Nada. Contém quem, quando, para quê, qual modelo e a duração, e nenhum texto.',
+          change: 'Não é possível.',
+          remove:
+            'Só pela idade, com a exclusão automática abaixo. Também fica depois que você exclui uma conversa, tarefa ou reunião.',
+        },
+        settings: {
+          name: 'Seu nome e configurações',
+          users: 'Só você.',
+          encrypted: 'As configurações e o seu logotipo. Não o seu nome.',
+          change: 'Em Configurações.',
+          remove:
+            'As configurações podem ser redefinidas. Isso não muda a sua senha.',
+        },
+      },
+      deletion: {
+        title: 'O que significa excluir',
+        places: [
+          [
+            'No escritório',
+            'O que você exclui some do escritório na hora e não pode ser recuperado. O escritório pergunta antes. Nada é excluído sozinho, exceto entradas de auditoria e pedidos encerrados depois de 90 dias, backups automáticos antigos e o que você escolher em “Exclusão automática”.',
+          ],
+          [
+            'Nos backups',
+            'Backups anteriores ainda contêm isso, criptografado. Some quando esses backups são excluídos, em Configurações. Restaurar um deles traz tudo de volta.',
+          ],
+          [
+            'Nas cópias de atualização',
+            'Antes de cada atualização, o escritório guardou uma cópia criptografada do banco de dados. Essas cópias ainda podem conter isso. Você pode excluir as mais antigas abaixo. Pelo menos as duas mais novas ficam.',
+          ],
+          [
+            'Fora do escritório',
+            'Arquivos que você salvou, exportações, o Time Machine e cópias em outros discos estão fora do alcance do escritório. Você mesmo precisa excluí-los.',
+          ],
+        ],
+      },
+      retention: {
+        title: 'Exclusão automática',
+        help: 'Exclui dados antigos sozinha, quando passam da idade que você escolher. Fica desligada até você ligar. Você sempre vê antes o que seria excluído na hora.',
+        on: 'Ligada. Dados antigos são excluídos enquanto o escritório funciona.',
+        off: 'Desligada. Nada daqui é excluído sozinho.',
+        kinds: {
+          conversations: 'Conversas sem mensagem nova',
+          work: 'Tarefas, missões e reuniões encerradas',
+          activity: 'Registros de pedidos à IA',
+          backups: 'Backups de todos os tipos, também os feitos por você',
+        },
+        keep: 'Manter',
+        days: (days) => `Excluir depois de ${days} dias`,
+        protects: [
+          'Trabalho em rascunho, em espera ou em andamento nunca é excluído, nem a missão ou reunião a que ele pertence.',
+          'Memórias e arquivos ficam. Uma tarefa, missão ou reunião com um resultado salvo também fica. Você mesmo pode excluí-la.',
+          'Os três backups completos mais novos sempre ficam. Antes de excluir os mais antigos, o mais novo é verificado.',
+          'Trabalho e registros excluídos somem dos números do painel, também em “Desde o início”.',
+          'Depois de uma restauração, fica desligada até você ligar de novo. O mesmo acontece se o escritório não foi usado por mais de 30 dias ou se o relógio estava errado.',
+        ],
+        check: 'Ver o que seria excluído…',
+        turnOff: 'Desligar',
+        dialogTitle: 'Ligar a exclusão automática?',
+        dialogIntro:
+          'Tudo o que está listado aqui é excluído na hora. Depois disso, o que passar da idade é excluído sem perguntar. Isso não pode ser desfeito.',
+        nothing: 'Hoje nada passou da idade.',
+        conversations: 'Conversas',
+        activity: (count) => `Registros de pedidos à IA: ${count}.`,
+        kept: (count) =>
+          `Passaram da idade, mas ficam por causa de um resultado salvo: ${count}.`,
+        remain:
+          'Backups mais novos e cópias de atualização ainda podem conter estes dados, criptografados. Restaurar um deles traz tudo de volta.',
+        confirm: 'Excluir e ligar',
+      },
+      copies: {
+        title: 'Cópias de antes das atualizações',
+        help: 'Só você pode excluí-las, nunca o escritório sozinho. Pelo menos as duas mais novas que podem ser abertas ficam, para que você possa voltar. Bancos de dados guardados à parte pelo terminal não são tocados.',
+        check: 'Ver cópias mais antigas…',
+        dialogTitle: 'Excluir as cópias mais antigas?',
+        dialogIntro:
+          'Com estas cópias você pode voltar a uma versão anterior do escritório. Depois, isso só é possível com as que ficam.',
+        old: 'Estas seriam excluídas',
+        kept: 'Estas ficam',
+        none: 'Não há cópia mais antiga para excluir.',
+        unreadable: (count) =>
+          `Cópias que não podem ser abertas e não são tocadas: ${count}.`,
+        confirm: 'Excluir as mais antigas',
+        deleted: 'As cópias mais antigas foram excluídas.',
+      },
+      exportTitle: 'Exportar seus dados',
+      exportHelp:
+        'Você recebe um arquivo JSON que abre em qualquer editor de texto. Os arquivos são apenas listados nele. Salve o conteúdo deles um por um em Arquivos.',
+      never:
+        'Nunca são incluídos: sua senha, sessões, chaves, dados de acesso a outros serviços e detalhes de pedidos abertos. O escritório não guarda cópia. O registro de auditoria anota apenas quais tipos foram exportados e quantas entradas.',
+      choose: 'O que exportar',
+      chooseAll: 'Escolher tudo',
+      warningTitle: 'O arquivo não é criptografado.',
+      warning:
+        'Qualquer pessoa que o receba pode ler suas conversas, memórias e resultados privados. Guarde-o em um lugar seguro, não o coloque em uma pasta enviada para a internet e exclua-o quando não precisar mais.',
+      save: 'Salvar arquivo sem criptografia',
+      preparing: 'Preparando o seu arquivo…',
+      saved:
+        'O arquivo foi entregue ao seu navegador. Todos os textos puderam ser lidos.',
+      savedDamaged: (count) =>
+        `O arquivo foi entregue ao seu navegador. Textos que não puderam ser lidos: ${count}. Eles estão vazios e listados em “damaged” no arquivo.`,
+      failures: {
+        signed_out: 'Sua sessão terminou. Entre de novo.',
+        unreachable: 'O backend não respondeu. Tente de novo.',
+        not_saved: 'Não funcionou, então nada foi exportado. Tente de novo.',
+        invalid_password: 'Essa não é a sua senha.',
+        too_many_attempts:
+          'Tentativas demais. Espere um minuto e tente de novo.',
+      },
+      settingsTitle: 'Privacidade',
+      settingsHelp:
+        'Veja o que o escritório guarda, como corrigir ou excluir, e salve uma cópia legível.',
+      settingsOpen: 'Abrir privacidade',
+    },
     severities: {
       critical: 'Crítico',
       warning: 'Aviso',
@@ -654,6 +976,7 @@ export const ptBR: Messages = {
       'password-reset': 'A senha foi redefinida no terminal',
       'signed-in': 'Entrada na sessão',
       'signed-out': 'Saída da sessão',
+      'signed-out-everywhere': 'Todas as sessões encerradas',
       'sign-in-refused': 'Entrada recusada',
       'password-refused': 'Senha recusada',
       'request-refused': 'Pedido ao escritório recusado',
@@ -675,16 +998,26 @@ export const ptBR: Messages = {
       'approvals-damaged': 'Pedidos foram alterados por fora',
       'clock-set-back': 'O relógio foi atrasado',
       'office-paused': 'Pausa de emergência',
+      'office-paused-in-terminal': 'Pausa de emergência no terminal',
+      'stop-unconfirmed': 'A pausa não pôde confirmar que tudo parou',
       'office-resumed': 'Escritório retomado',
       'backup-created': 'Backup feito',
       'backup-failed': 'Backup falhou',
       'backup-refused': 'Um backup não pode ser usado',
       'backup-deleted': 'Backup excluído',
+      'backup-tested': 'Backup restaurado para teste',
       'backup-restored': 'Backup restaurado',
       'restore-failed': 'Restauração falhou',
       'copy-restored': 'Uma cópia anterior foi restaurada no terminal',
       'recovery-key-changed': 'Nova chave de recuperação no terminal',
+      'recovery-key-checked': 'Chave de recuperação verificada no terminal',
+      'recovery-key-refused': 'Chave de recuperação errada no terminal',
       'keychain-renewed': 'Nova entrada nas Chaves no terminal',
+      'data-exported': 'Dados foram exportados',
+      'data-deleted': 'Dados foram excluídos definitivamente',
+      'retention-enabled': 'A exclusão automática foi ligada',
+      'retention-disabled': 'A exclusão automática foi desligada',
+      'copies-deleted': 'Cópias de atualização antigas foram excluídas',
     },
     reasons: {
       access_revoked: 'Uma permissão foi retirada',
@@ -735,6 +1068,7 @@ export const ptBR: Messages = {
       changes: (added, removed) =>
         `Adicionadas: ${added} · Retiradas: ${removed}`,
       test: 'Teste',
+      automatic: 'Pela idade',
       project: 'Código do projeto',
     },
   },
@@ -857,8 +1191,10 @@ export const ptBR: Messages = {
     create: 'Fazer backup agora',
     jobs: {
       backup: 'Um backup está sendo feito…',
+      test: 'Um backup está sendo restaurado para teste…',
       verify: 'Um backup está sendo verificado…',
       restore: 'Um backup está sendo restaurado…',
+      cleanup: 'Dados antigos estão sendo verificados…',
     },
     automatic: 'Fazer backups automaticamente enquanto o escritório funciona',
     frequency: 'Frequência',
@@ -870,7 +1206,7 @@ export const ptBR: Messages = {
     keepDaily: 'Backups diários a manter',
     keepWeekly: 'Backups semanais a manter',
     keepHelp:
-      'Conta o backup automático mais recente de cada dia e de cada semana. Os mais antigos são excluídos sozinhos. Os que você mesmo faz nunca são excluídos automaticamente.',
+      'Conta o backup automático mais recente de cada dia e de cada semana. Os mais antigos são excluídos sozinhos. Os que você mesmo faz ficam até você excluí-los, a não ser que você ligue a exclusão automática de backups antigos em Privacidade.',
     destination: 'Segunda cópia nesta pasta (opcional)',
     destinationHelp:
       'Por exemplo, em um disco externo. No Finder, selecione a pasta e pressione Option-Command-C para copiar o caminho. Pastas enviadas por um serviço on-line são recusadas.',
@@ -917,6 +1253,15 @@ export const ptBR: Messages = {
         : `${text} arquivos já estavam danificados quando este backup foi feito.`,
     checking: 'Verificando tudo. Isto pode levar um minuto…',
     complete: 'Este backup está completo e sem danos.',
+    tested:
+      'O teste deu certo. Este backup pode ser restaurado. Nada no escritório foi alterado.',
+    test: 'Testar restauração',
+    testHelp:
+      '“Testar restauração” restaura este backup em uma pasta própria, verifica tudo e exclui essa pasta de novo. O escritório fica como está.',
+    testedAt: (time) => `Você testou este backup com sucesso: ${time}.`,
+    notTested:
+      'Este backup ainda não foi testado. Volte e escolha “Testar restauração” antes.',
+    back: 'Voltar',
     verify: 'Verificar',
     remove: 'Excluir backup',
     deleteHelp:
@@ -929,6 +1274,8 @@ export const ptBR: Messages = {
       'O escritório reinicia. Você entra com a senha da época do backup.',
     restoreTasks:
       'As conversas voltam a ser as do backup. As tarefas que esperavam na época só começam quando você as iniciar.',
+    restoreAfter:
+      'Depois disso, a exclusão automática fica desligada até você ligar de novo. O registro de auditoria continua.',
     password: 'Sua senha atual',
     confirmRestore: 'Substituir tudo',
     restarting:
@@ -941,6 +1288,7 @@ export const ptBR: Messages = {
       'copy-failed': (backup: string) =>
         `Não copiado para a segunda pasta: ${backup}.`,
       verified: (backup: string) => `Verificado, sem danos: ${backup}`,
+      tested: (backup) => `Restaurado para teste: ${backup}`,
       'verify-failed': (backup: string) => `A verificação falhou: ${backup}.`,
       deleted: (backup: string) => `Você excluiu: ${backup}`,
       expired: (backup: string) => `Antigo excluído: ${backup}`,
@@ -1130,8 +1478,6 @@ export const ptBR: Messages = {
     'task-failed': (name, task) => `${name} não conseguiu concluir ${task}.`,
     'task-cancelled': (name, task) => `Você cancelou ${task} (${name})`,
     'task-held': (name, task) => `A pausa interrompeu ${task} (${name})`,
-    'task-recovered': (name, task) =>
-      `O backend foi reiniciado. ${name} escreve ${task} mais uma vez`,
     'task-interrupted': (name, task) =>
       `O backend foi reiniciado. Espera por você: ${task} (${name})`,
     'task-planned': (name, task) => `${name} sugere um plano para ${task}`,
@@ -1201,6 +1547,7 @@ export const ptBR: Messages = {
   },
 
   tasks: {
+    showOlder: 'Mostrar tarefas encerradas mais antigas',
     demoTitle: 'Dados de demonstração.',
     demoText:
       'Estas tarefas são inventadas. Ninguém está trabalhando nelas, e elas não são contadas em nenhum outro lugar.',
@@ -1321,8 +1668,6 @@ export const ptBR: Messages = {
       paused: 'Interrompida pela pausa de emergência. Inicie quando quiser.',
       interrupted:
         'O backend parou durante esta tarefa. Verifique antes de iniciar de novo.',
-      repeated:
-        'O backend parou durante esta tarefa, então ela é escrita mais uma vez.',
       cut_off:
         'O resultado atingiu o limite de tamanho. Peça menos ou divida a tarefa.',
       too_long: 'Isto é longo demais para o modelo. Encurte a descrição.',
@@ -1408,7 +1753,55 @@ export const ptBR: Messages = {
     },
   },
 
+  deletion: {
+    open: 'Excluir…',
+    title: (name) => `Excluir “${name}” definitivamente?`,
+    allVersions: 'Excluir todas as versões anteriores…',
+    onlyMission:
+      'Esta tarefa faz parte de uma missão. Ela só pode ser excluída com a missão inteira.',
+    forGood:
+      'Tudo o que está listado aqui é excluído junto do escritório. Isso não pode ser desfeito.',
+    tasks: 'Tarefas',
+    meetings: 'Reuniões',
+    files: 'Resultados salvos',
+    unreadable: 'Este nome não pode ser lido',
+    versions: (numbers) =>
+      `Versões anteriores do perfil: ${numbers}. A versão atual fica.`,
+    approvals: (count) =>
+      `Pedidos de aprovação encerrados que também são excluídos: ${count}.`,
+    memories: (count) =>
+      `Memórias destas tarefas que ficam: ${count}. Quem pode usá-las não muda. Só a ligação com a tarefa some.`,
+    backups:
+      'Backups anteriores e cópias de atualização ainda podem conter estes dados, criptografados. Restaurar um deles traz tudo de volta.',
+    outside:
+      'Arquivos que você salvou fora do escritório e exportações não são excluídos. O registro de auditoria anota que tipo de dado foi excluído e quanto, sem nomes nem textos.',
+    deleteFiles: 'Excluir também os resultados salvos',
+    filesStay:
+      'Eles ficam em Arquivos como “Só eu”. Os funcionários não podem mais usá-los, mesmo que você os tenha compartilhado.',
+    filesGo:
+      'Eles são excluídos definitivamente, também onde outro trabalho os utiliza.',
+    running:
+      'Algo aqui ainda está em andamento ou na fila. Cancele primeiro e depois verifique de novo.',
+    again: 'Verificar de novo',
+    confirm: 'Excluir definitivamente',
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre de novo.',
+      unreachable:
+        'O backend não respondeu. Verifique de novo para saber se foi excluído.',
+      not_saved: 'Não funcionou, então nada foi excluído. Tente de novo.',
+      invalid_password: 'Essa não é a sua senha. Nada foi excluído.',
+      too_many_attempts: 'Tentativas demais. Espere um minuto e tente de novo.',
+      outdated:
+        'Algo mudou, então nada foi excluído. Veja primeiro a nova lista.',
+      running: 'Algo está em andamento de novo, então nada foi excluído.',
+      busy: 'Um backup ou uma verificação ainda está em andamento, então nada foi excluído. Tente de novo daqui a pouco.',
+      paused:
+        'O escritório está pausado, então nada foi excluído nem ativado. Retome primeiro.',
+      gone: 'Isto não existe mais ou não pode ser excluído sozinho.',
+    },
+  },
   meetings: {
+    showOlder: 'Mostrar reuniões encerradas mais antigas',
     noneTitle: 'Ainda não há reuniões.',
     noneText:
       'Prepare a primeira com “Nova reunião” ou pergunte a um funcionário, em uma tarefa, se uma reunião ajudaria.',
@@ -1695,8 +2088,8 @@ export const ptBR: Messages = {
     withheld: 'Algo ficou de fora porque parecia um segredo.',
     reviewNow: 'Revisar agora',
     used: (count, one) => `Recebeu ${count} ${one ? 'memória' : 'memórias'}`,
-    suggestedBy: (name, model, fromTask) =>
-      `Sugerida por ${name} com ${model}, a partir de uma ${fromTask ? 'tarefa' : 'conversa'}.`,
+    suggestedBy: (name, model, source) =>
+      `Sugerida por ${name} com ${model}, a partir de uma ${{ task: 'tarefa', deleted: 'tarefa que foi excluída', conversation: 'conversa' }[source]}.`,
     edited: 'Você mudou o texto.',
     automatic: 'Salva automaticamente.',
     shown: (shown, all) => `${shown} de ${all} memórias`,

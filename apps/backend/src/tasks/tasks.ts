@@ -940,13 +940,19 @@ export function createTasks({
     if (active?.taskId === taskId) active.controller.abort();
   };
 
-  /** Never throws, because nothing may delay the emergency pause. */
-  function hold(): void {
-    if (!open) return;
+  /**
+   * Never throws, because nothing may delay the emergency pause. Returns how
+   * many it has stopped, or undefined if that could not be saved.
+   */
+  function hold(): number | undefined {
+    if (!open) return undefined;
     try {
-      for (const task of store.hold()) report(task, 'task-held');
+      const held = store.hold();
+      for (const task of held) report(task, 'task-held');
+      return held.length;
     } catch {
       onProblem('The tasks could not be saved as paused');
+      return undefined;
     }
   }
 
@@ -963,6 +969,7 @@ export function createTasks({
 
   return {
     list: () => store.list(),
+    page: (before?: string) => store.page(before),
     details(id: string): TaskDetails | undefined {
       const details = store.details(id);
       if (!details || !combinationOf(details.task, details.parts ?? [])) {
@@ -1206,20 +1213,22 @@ export function createTasks({
     /**
      * Puts right what the last end has left, and then goes on. Only once this
      * is certainly the only backend, or a second one would repeat the tasks
-     * of the first.
+     * of the first. Returns how many wait because of a pause, or undefined if
+     * they could not be read.
      */
-    start() {
-      if (open) return;
+    start(): number | undefined {
+      if (open) return 0;
       try {
         const recovered = store.recover(isPaused());
         open = true;
         for (const { task, event } of recovered) report(task, event);
+        plan();
+        return recovered.filter(({ event }) => event === 'task-held').length;
       } catch {
         // The rest of the office works without them.
         onProblem('They could not be recovered, so none is started');
-        return;
+        return undefined;
       }
-      plan();
     },
 
     /** Tasks that run now count as interrupted, and are found by `start`. */

@@ -63,7 +63,7 @@ export function createRecords(base: string, now: () => number) {
     /** Removes half-written records of a backend that was stopped. */
     removeUnfinished() {
       for (const name of readdirSync(base)) {
-        if (/^(backup-[a-z]+|restore)\.json\.\d+\.tmp$/.test(name)) {
+        if (/^(backup-[a-z]+|restore|retention)\.json\.\d+\.tmp$/.test(name)) {
           rmSync(join(base, name), { force: true });
         }
       }

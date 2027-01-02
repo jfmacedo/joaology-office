@@ -347,5 +347,8 @@ describe('profile form', () => {
     expect(markup).toContain('brought back from version 1');
     expect(markup).not.toContain('<img');
     expect(markup.match(/Bring back: Version/g)).toHaveLength(2);
+    // The present one always stays.
+    expect(markup.match(/Delete… Version/g)).toHaveLength(2);
+    expect(markup).toContain('Delete all earlier versions…');
   });
 });

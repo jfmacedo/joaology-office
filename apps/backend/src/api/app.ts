@@ -15,6 +15,8 @@ import {
   MEETINGS_PATH,
   MEMORIES_PATH,
   PASSWORD_PATH,
+  PAUSE_EVERYWHERE_PATH,
+  PRIVACY_PATH,
   QUEUE_CANCEL_PATH,
   SEARCH_PATH,
   SECURITY_PATH,
@@ -42,6 +44,10 @@ import type { FigureCounter } from '../figures/figures.ts';
 import type { Files } from '../files/files.ts';
 import type { Meetings } from '../meetings/meetings.ts';
 import type { Memories } from '../memories/memories.ts';
+import type { Deletion } from '../privacy/deletion.ts';
+import type { Privacy } from '../privacy/privacy.ts';
+import type { Retention } from '../privacy/retention.ts';
+import type { UpgradeCopies } from '../privacy/upgradeCopies.ts';
 import type { Search } from '../search/search.ts';
 import type { SecurityCenter } from '../securityCenter/securityCenter.ts';
 import type { Storage } from '../storage/database.ts';
@@ -62,6 +68,7 @@ import { fail, readTexts } from './http.ts';
 import { createInterfaceSettingsRoutes } from './interfaceSettings.ts';
 import { createMeetingRoutes } from './meetings.ts';
 import { createMemoryRoutes } from './memories.ts';
+import { createPrivacyRoutes } from './privacy.ts';
 import { createSearchRoutes } from './search.ts';
 import { createSecurityRoutes } from './security.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
@@ -122,8 +129,12 @@ export interface AppOptions extends Supervision {
   meetings: Meetings;
   search: Search;
   security: SecurityCenter;
+  privacy: Privacy;
+  deletion: Deletion;
   /** Missing where there is no folder for them. */
   backups?: Backups | undefined;
+  /** Missing without backups too. */
+  cleanup?: { retention: Retention; copies: UpgradeCopies } | undefined;
   storage: Storage;
   figures: Pick<FigureCounter, 'since'>;
   /** Pages that may use the API. */
@@ -144,7 +155,10 @@ export function createApp({
   meetings,
   search,
   security,
+  privacy,
+  deletion,
   backups,
+  cleanup,
   storage,
   figures,
   control,
@@ -264,6 +278,14 @@ export function createApp({
     audit.record({ type: 'signed-out' });
   });
 
+  // Without the password, because it only makes everything safer.
+  app.post(PAUSE_EVERYWHERE_PATH, (_request, response) => {
+    control.pause({ signOut: true });
+    response.clearCookie(SESSION_COOKIE, COOKIE);
+    const body: SessionState = { status: 'signed_out' };
+    response.json(body);
+  });
+
   app.post(PASSWORD_PATH, async (request, response) => {
     const texts = readTexts(request, ['password', 'newPassword']);
     if (!texts) {
@@ -301,6 +323,15 @@ export function createApp({
     response.status(204).end();
   });
 
+  const confirmation = {
+    async confirm(password: string) {
+      const refused = await auth.confirm(password);
+      if (refused) recordWrong('password-refused', refused);
+      return refused;
+    },
+    isOpen: auth.isOpen,
+  };
+
   app.use(createSupervisionRoutes({ control, approvals }));
   app.use(AGENTS_PATH, createAgentRoutes(roster));
   app.use(AI_SETTINGS_PATH, createAiSettingsRoutes(models));
@@ -308,17 +339,7 @@ export function createApp({
   app.use(MEETINGS_PATH, createMeetingRoutes(meetings));
   app.use(FILES_PATH, createFileRoutes(files));
   app.use(MEMORIES_PATH, createMemoryRoutes(memories));
-  if (backups)
-    app.use(
-      BACKUPS_PATH,
-      createBackupRoutes(backups, {
-        async confirm(password) {
-          const refused = await auth.confirm(password);
-          if (refused) recordWrong('password-refused', refused);
-          return refused;
-        },
-      }),
-    );
+  if (backups) app.use(BACKUPS_PATH, createBackupRoutes(backups, confirmation));
   app.use(INTERFACE_SETTINGS_PATH, createInterfaceSettingsRoutes(storage));
   app.use(FIGURES_PATH, createFigureRoutes(figures));
   app.use(
@@ -327,6 +348,10 @@ export function createApp({
   );
   app.use(SEARCH_PATH, createSearchRoutes(search));
   app.use(SECURITY_PATH, createSecurityRoutes(security));
+  app.use(
+    PRIVACY_PATH,
+    createPrivacyRoutes(privacy, deletion, confirmation, cleanup),
+  );
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

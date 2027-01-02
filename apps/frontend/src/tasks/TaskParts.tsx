@@ -8,7 +8,6 @@ import { problemOf } from '../live/WorkStatus.tsx';
 export function taskProblemText(
   t: Messages,
   {
-    state,
     problem,
     plan,
   }: {
@@ -22,13 +21,9 @@ export function taskProblemText(
   // A divided task can't be changed any more, so other advice helps.
   const own = plan === 'accepted' && reportProblemText(t, problem);
   if (own) return own;
-  if (problem === 'interrupted') {
-    return state === 'queued' || state === 'running'
-      ? t.tasks.problems.repeated
-      : t.tasks.problems.interrupted;
-  }
   if (
     problem === 'paused' ||
+    problem === 'interrupted' ||
     problem === 'cut_off' ||
     problem === 'too_long' ||
     problem === 'invalid_plan' ||

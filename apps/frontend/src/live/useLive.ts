@@ -64,6 +64,10 @@ export function useLive() {
           case 'meeting':
             meetingStore.apply(event.meeting);
             break;
+          case 'deleted':
+            taskStore.remove(event.taskIds);
+            meetingStore.remove(event.meetingIds);
+            break;
           case 'files':
             void fileStore.load();
             break;

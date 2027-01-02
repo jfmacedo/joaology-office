@@ -6,6 +6,7 @@ import {
   type ProfileVersion,
 } from '@office/shared';
 import { useState } from 'react';
+import { DeletionDialog } from '../deletion/DeletionDialog.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import {
   changeProfile,
@@ -200,8 +201,10 @@ export function ProfileFields({
         </div>
       </form>
       <History
+        agentId={agentId}
         versions={versions}
         busy={busy}
+        onDeleted={onChanged}
         onRestore={(from) => {
           void save(
             (token) =>
@@ -216,17 +219,23 @@ export function ProfileFields({
 
 /** Every earlier profile. Bringing one back keeps the present one too. */
 function History({
+  agentId,
   versions,
   busy,
   onRestore,
+  onDeleted,
 }: {
+  agentId: string;
   versions: readonly ProfileVersion[];
   busy: boolean;
   onRestore: (version: number) => void;
+  onDeleted: () => void;
 }) {
   const { t, format } = useI18n();
   const texts = t.employee.profile;
   const [asking, setAsking] = useState<number>();
+  /** One earlier version, or null for all of them. */
+  const [deleting, setDeleting] = useState<number | null>();
   return (
     <details>
       <summary>
@@ -287,20 +296,58 @@ function History({
                     </button>
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    aria-label={`${texts.restore}: ${name}`}
-                    onClick={() => {
-                      setAsking(version);
-                    }}
-                  >
-                    {texts.restore}
-                  </button>
+                  <span className="button-row">
+                    <button
+                      type="button"
+                      aria-label={`${texts.restore}: ${name}`}
+                      onClick={() => {
+                        setAsking(version);
+                      }}
+                    >
+                      {texts.restore}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${t.deletion.open} ${name}`}
+                      onClick={() => {
+                        setDeleting(version);
+                      }}
+                    >
+                      {t.deletion.open}
+                    </button>
+                  </span>
                 ))}
             </li>
           );
         })}
       </ol>
+      {versions.length > 1 && (
+        <button
+          type="button"
+          onClick={() => {
+            setDeleting(null);
+          }}
+        >
+          {t.deletion.allVersions}
+        </button>
+      )}
+      {deleting !== undefined && (
+        <DeletionDialog
+          title={
+            deleting === null
+              ? t.deletion.allVersions
+              : t.deletion.title(texts.version(format.number(deleting)))
+          }
+          target={{ type: 'profile', agentId, version: deleting }}
+          onClose={() => {
+            setDeleting(undefined);
+          }}
+          onDeleted={() => {
+            setDeleting(undefined);
+            onDeleted();
+          }}
+        />
+      )}
     </details>
   );
 }

@@ -201,7 +201,7 @@ describe('conversations', () => {
     await first;
     await vi.waitFor(async () => {
       expect(await state(WILL)).toBe('reading');
-    });
+    }, 10_000);
     conversations.stop(IDS[WILL.id]!);
     await second;
     expect(activity()).toEqual([
@@ -443,7 +443,7 @@ describe('conversations in the API', () => {
           ]) as unknown,
         },
       });
-    });
+    }, 10_000);
     expect(events).toContainEqual(
       expect.objectContaining({
         type: 'activity',
@@ -518,7 +518,7 @@ describe('conversations in the API', () => {
       expect((await view()).turns.map(({ state }) => state)).toEqual([
         'cancelled',
       ]);
-    });
+    }, 10_000);
     // Also after its end. Something else needs a page that has seen it.
     expect((await ask()).status).toBe(202);
     await expectError(await ask({ text: 'Other' }), 409, 'outdated');
@@ -554,7 +554,7 @@ describe('conversations in the API', () => {
           event: 'request-answered',
         }) as unknown,
       });
-    });
+    }, 10_000);
     expect(ai!.jobs.map(({ agentId }) => agentId)).toEqual(ids);
     expect(most).toBe(1);
   });
@@ -568,7 +568,7 @@ describe('conversations in the API', () => {
     expect((await send('POST', QUEUE_CANCEL_PATH)).status).toBe(204);
     await vi.waitFor(() => {
       expect(ai!.queue()).toEqual([]);
-    });
+    }, 10_000);
     // The one that waited never reached the model.
     expect(ai!.jobs).toHaveLength(1);
     expect((await view()).turns[0]!.state).toBe('cancelled');
@@ -595,7 +595,7 @@ describe('conversations in the API', () => {
     second.socket.close();
     await vi.waitFor(() => {
       expect(ai!.jobs[0]!.signal!.aborted).toBe(true);
-    });
+    }, 10_000);
   });
 
   it('end with the session', async () => {

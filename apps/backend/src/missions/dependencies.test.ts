@@ -323,7 +323,11 @@ describe('after a restart, a chain', () => {
     await before.answer('One');
     // The second one is running now.
     const after = restart(before);
+    await settle();
+    expect(after.requests).toHaveLength(0);
+    start(after, partsOf(after, id)[1].id);
     await after.answer('Two');
+    start(after, partsOf(after, id)[2].id);
     await after.answer('Three');
     expect(states(after.of(id).parts)).toEqual(Array(3).fill('completed'));
     // With the final report, which comes next.

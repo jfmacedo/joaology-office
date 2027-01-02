@@ -242,6 +242,29 @@ describe('a database that is already in use', () => {
     ]);
   });
 
+  it.each(MIGRATIONS.slice(1).map((_, index) => index + 1))(
+    'is upgraded from version %i without a loss',
+    (from) => {
+      const old = openDatabase(folder, MIGRATIONS.slice(0, from));
+      old.exec(`
+        INSERT INTO users VALUES ('ceo', 'Synthetic', 'hash', 1);
+        INSERT INTO sessions VALUES ('s1', 'ceo', 'token', 1, 2, NULL);
+      `);
+      const before = content(old);
+      old.close();
+      const database = openDatabase(folder);
+      const rows = (sql: string) => database.prepare(sql).all();
+      expect(version(database)).toBe(MIGRATIONS.length);
+      expect(content(database)).toEqual(before);
+      expect(rows('PRAGMA integrity_check')).toEqual([
+        { integrity_check: 'ok' },
+      ]);
+      expect(rows('PRAGMA foreign_key_check')).toEqual([]);
+      database.close();
+      expect(copies()).toEqual([`office-version-${String(from)}.db.encrypted`]);
+    },
+  );
+
   it('is not touched if it is damaged', () => {
     writeFileSync(join(folder, 'office.db'), 'not a database '.repeat(100));
     expect(() => openDatabase(folder)).toThrow();

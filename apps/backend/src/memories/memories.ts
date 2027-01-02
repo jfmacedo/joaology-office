@@ -131,7 +131,9 @@ export function createMemories({
     `INSERT INTO memories (id, created_by, owner_agent_id, everyone, kind,
        content, origin, suggested_by, source, task_id, model, simulated,
        edited, version, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
+       -- It can have been deleted since the suggestion.
+       (SELECT id FROM tasks WHERE id = ?), ?, ?, ?, 1, ?, ?)`,
   );
   const update = database.prepare(
     `UPDATE memories SET owner_agent_id = ?, everyone = ?, kind = ?,

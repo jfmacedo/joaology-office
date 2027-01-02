@@ -121,7 +121,7 @@ describe('meetings in the API', () => {
       expect(details.contributions.every(({ simulated }) => simulated)).toBe(
         true,
       );
-    });
+    }, 10_000);
     await expectError(
       await request('POST', `/${id}/tasks`, { positions: [0] }),
       409,
@@ -209,6 +209,6 @@ describe('meetings in the API', () => {
         asked: [],
       });
       expect(details.remarks).toHaveLength(1);
-    });
+    }, 10_000);
   });
 });

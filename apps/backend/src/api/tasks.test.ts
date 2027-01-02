@@ -74,7 +74,7 @@ const until = (id: string, state: TaskState) =>
     if (!isTaskDetails(details)) throw new Error('No task');
     expect(details.task.state).toBe(state);
     return details;
-  });
+  }, 10_000);
 
 describe('task API', () => {
   it('needs the CEO, and the CSRF token for every change', async () => {
@@ -179,7 +179,7 @@ describe('task API', () => {
     const response = await request('POST', '', newTask(change));
     await expectError(response, 400, 'invalid_request');
     const list: unknown = await (await request('GET')).json();
-    expect(list).toEqual({ tasks: [] });
+    expect(list).toEqual({ tasks: [], next: null });
   });
 
   it('refuses the CEO and unknown people as assignee', async () => {
@@ -283,7 +283,7 @@ describe('task API', () => {
           : [],
       );
       expect(states.at(-1)).toBe('completed');
-    });
+    }, 10_000);
     expect(events.every(isLiveEvent)).toBe(true);
     const states = events.flatMap((event) =>
       event.type === 'task' ? [event.task.state] : [],

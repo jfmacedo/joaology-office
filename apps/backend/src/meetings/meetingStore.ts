@@ -18,6 +18,7 @@ import {
   type MeetingState,
   type Minutes,
   type MeetingLimits,
+  type MeetingList,
   type NewMeeting,
   type NewRemark,
   type Remark,
@@ -32,7 +33,7 @@ import {
 import type { UsedMemory } from '../tasks/taskStore.ts';
 import type { MinutesContent } from './readAnswer.ts';
 
-/** Ended meetings that are listed. Older ones stay stored. */
+/** Ended meetings on one page. Older ones are on the next. */
 const MOST_ENDED = 200;
 const ENDED = "('completed', 'cancelled')";
 
@@ -132,6 +133,15 @@ export function createMeetingStore(
     ended: database.prepare(
       `${MEETINGS} WHERE status IN ${ENDED}
        ORDER BY ended_at DESC, rowid DESC LIMIT ${String(MOST_ENDED)}`,
+    ),
+    endedBefore: database.prepare(
+      `${MEETINGS} WHERE status IN ${ENDED} AND (ended_at, rowid) <
+         (SELECT ended_at, rowid FROM meetings WHERE id = ?)
+       ORDER BY ended_at DESC, rowid DESC LIMIT ${String(MOST_ENDED)}`,
+    ),
+    hasOlder: database.prepare(
+      `SELECT 1 FROM meetings WHERE status IN ${ENDED} AND (ended_at, rowid) <
+         (SELECT ended_at, rowid FROM meetings WHERE id = ?) LIMIT 1`,
     ),
     running: database.prepare(
       `${MEETINGS} WHERE status = 'running' ORDER BY started_at, rowid`,
@@ -528,10 +538,21 @@ export function createMeetingStore(
     contributions,
     remarks,
 
-    list: (): Meeting[] => [
-      ...readAll(select.open.all()),
-      ...readAll(select.ended.all()),
-    ],
+    /** The first page also has every meeting that has not ended. */
+    page(before?: string): Pick<MeetingList, 'meetings' | 'next'> {
+      const open = before === undefined ? select.open.all() : [];
+      const rows =
+        before === undefined
+          ? select.ended.all()
+          : select.endedBefore.all(before);
+      // From the row, because the last meeting can be damaged.
+      const last = rows.at(-1)?.id;
+      return {
+        meetings: readAll([...open, ...rows]),
+        next:
+          typeof last === 'string' && select.hasOlder.get(last) ? last : null,
+      };
+    },
     running: (): Meeting[] => readAll(select.running.all()),
 
     details(id: string): MeetingDetails | undefined {

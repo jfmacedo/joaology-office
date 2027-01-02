@@ -19,6 +19,7 @@ const KINDS: Record<AuditEventType, readonly [AuditCategory, AuditOutcome]> = {
   'password-reset': ['access', 'done'],
   'signed-in': ['access', 'done'],
   'signed-out': ['access', 'done'],
+  'signed-out-everywhere': ['access', 'done'],
   'sign-in-refused': ['access', 'refused'],
   'password-refused': ['access', 'refused'],
   'request-refused': ['access', 'refused'],
@@ -40,16 +41,26 @@ const KINDS: Record<AuditEventType, readonly [AuditCategory, AuditOutcome]> = {
   'approvals-damaged': ['approvals', 'problem'],
   'clock-set-back': ['approvals', 'problem'],
   'office-paused': ['office', 'done'],
+  'office-paused-in-terminal': ['office', 'done'],
+  'stop-unconfirmed': ['office', 'problem'],
   'office-resumed': ['office', 'done'],
   'backup-created': ['backups', 'done'],
   'backup-failed': ['backups', 'failed'],
   'backup-refused': ['backups', 'refused'],
   'backup-deleted': ['backups', 'done'],
+  'backup-tested': ['backups', 'done'],
   'backup-restored': ['backups', 'done'],
   'restore-failed': ['backups', 'failed'],
   'copy-restored': ['backups', 'done'],
   'recovery-key-changed': ['backups', 'done'],
+  'recovery-key-checked': ['backups', 'done'],
+  'recovery-key-refused': ['backups', 'refused'],
   'keychain-renewed': ['backups', 'done'],
+  'data-exported': ['access', 'done'],
+  'data-deleted': ['access', 'done'],
+  'retention-enabled': ['access', 'done'],
+  'retention-disabled': ['access', 'done'],
+  'copies-deleted': ['backups', 'done'],
 };
 
 function outcomeOf(event: AuditEvent): AuditOutcome {
@@ -81,6 +92,7 @@ export function severityOf(event: AuditEvent): Severity | undefined {
       return 'critical';
     case 'audit-interrupted':
     case 'clock-set-back':
+    case 'stop-unconfirmed':
     case 'backup-failed':
     case 'backup-refused':
     case 'restore-failed':
@@ -93,11 +105,18 @@ export function severityOf(event: AuditEvent): Severity | undefined {
       return event.reason === 'not_authenticated' ? undefined : 'warning';
     case 'tool-refused':
       return NEVER.includes(event.reason) ? 'warning' : undefined;
+    // The office has done it by itself, and the CEO decides again.
+    case 'retention-disabled':
+      return event.reason === undefined ? undefined : 'notice';
     // Done in the terminal, where this page doesn't show who it was.
     case 'password-reset':
     case 'recovery-key-changed':
+    case 'recovery-key-refused':
     case 'keychain-renewed':
     case 'copy-restored':
+      return 'notice';
+    // Everything is as it was at another time, also permissions.
+    case 'backup-restored':
       return 'notice';
     default:
       return undefined;

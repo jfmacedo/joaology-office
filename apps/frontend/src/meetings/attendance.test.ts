@@ -74,7 +74,7 @@ const reply = (body: unknown, status = 200) => {
   return fetched;
 };
 const load = async (one: Meeting) => {
-  reply({ meetings: [one], limits, proposers: [] });
+  reply({ meetings: [one], limits, proposers: [], next: null });
   await meetingStore.load();
 };
 const status = (role: MeetingRole): AgentStatus => ({
@@ -240,7 +240,7 @@ describe('the actions of a meeting', () => {
   it('leave the end to an attending CEO', () => {
     expect(
       actions({ state: 'waiting', problem: 'your_turn', spoken: 6 }),
-    ).toEqual(['Close', 'Cancel meeting', 'Write the minutes']);
+    ).toEqual(['Close', 'Delete…', 'Cancel meeting', 'Write the minutes']);
   });
 
   it('let the meeting go on without an answer that failed', () => {
@@ -252,6 +252,7 @@ describe('the actions of a meeting', () => {
       }),
     ).toEqual([
       'Close',
+      'Delete…',
       'Cancel meeting',
       'Go on without the answer',
       'End with minutes',

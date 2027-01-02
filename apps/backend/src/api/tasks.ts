@@ -34,8 +34,14 @@ export function createTaskRoutes(
 
   router
     .route('/')
-    .get((_request, response) => {
-      response.json({ tasks: tasks.list() });
+    .get((request, response) => {
+      const { before, ...others } = request.query;
+      if (
+        Object.keys(others).length > 0 ||
+        (before !== undefined && typeof before !== 'string')
+      ) {
+        fail(response, { error: 'invalid_request' });
+      } else response.json(tasks.page(before));
     })
     .post(async (request, response) => {
       const task = readNewTask(request.body);

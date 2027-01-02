@@ -74,9 +74,10 @@ export function createFiles({
   onProblem = () => {},
   mostStored = MOST_STORED,
 }: FilesOptions) {
-  const COLUMNS = `files.*, task_executions.model AS model,
-    task_executions.simulated AS simulated,
-    task_executions.status AS execution_status,
+  // What is said about a result stays when its task is deleted.
+  const COLUMNS = `files.*, coalesce(task_executions.model, kept_model) AS model,
+    coalesce(task_executions.simulated, kept_simulated) AS simulated,
+    coalesce(task_executions.status = 'completed', kept_complete) AS complete,
     (SELECT json_group_array(task_id) FROM task_files
      WHERE file_id = files.id) AS task_ids`;
   const FROM = `FROM files
@@ -106,7 +107,10 @@ export function createFiles({
   const selectSourceFiles = database.prepare(
     `SELECT execution_files.file_id FROM files JOIN execution_files
        ON execution_files.execution_id = files.execution_id
-     WHERE files.id = ?`,
+     WHERE files.id = :id
+     UNION ALL
+     -- Its task was deleted, so nobody can say what has gone into it.
+     SELECT NULL FROM files WHERE id = :id AND kept_complete IS NOT NULL`,
   );
   const selectSourceMemories = database.prepare(
     `SELECT memory_id FROM files JOIN execution_memories
@@ -147,7 +151,7 @@ export function createFiles({
         generated: {
           ...(row.model !== null && { model: row.model }),
           simulated: row.simulated === 1,
-          complete: row.execution_status === 'completed',
+          complete: row.complete === 1,
         },
       }),
       version: row.version,
@@ -317,7 +321,15 @@ export function createFiles({
     }
   }
 
+  /** What a crash or a full disk has left. */
+  function finishRemovals(): void {
+    for (const { id } of selectUnfinished.all()) finishRemoval(String(id));
+  }
+
   return {
+    /** For files that were marked together with their task. */
+    finishRemovals,
+
     list: (): FileList => ({ files: readAll(), access: access() }),
     find,
 
@@ -333,7 +345,7 @@ export function createFiles({
     /** What a kept result was made of. Nothing for other files. */
     sourcesOf: (id: string) => ({
       fileIds: selectSourceFiles
-        .all(id)
+        .all({ id })
         .map(({ file_id }) => (file_id === null ? null : String(file_id))),
       memoryIds: selectSourceMemories
         .all(id)
@@ -427,7 +439,7 @@ export function createFiles({
      */
     start(): void {
       try {
-        for (const { id } of selectUnfinished.all()) finishRemoval(String(id));
+        finishRemovals();
         const known = new Set(selectIds.all().map(({ id }) => String(id)));
         const stored = new Set(vault.ids());
         const missing = [...known].filter((id) => !stored.has(id)).length;

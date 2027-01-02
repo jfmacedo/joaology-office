@@ -124,7 +124,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `POST /api/conversations/:id/messages` | Ask, with the ID of the last message that the page has seen. The answer follows through `/api/events`. A [message sent again](#messages-sent-again) is confirmed, but not asked again. Refused with 409 while the employee has an unfinished request, if the page has missed a newer message, or if the conversation is archived |
 | `POST /api/conversations/:id/stop` | Cancel the request, waiting or running |
 | `POST /api/search` | Find words in tasks, conversations and files. The words are in the body, so they are in no address |
-| `GET /api/tasks` | All open tasks, and the latest 500 finished ones |
+| `GET /api/tasks` | All open tasks, and the latest 500 finished ones. `next` is set if there are more. With `before`, the finished ones before that task |
 | `POST /api/tasks` | Add a task, as a draft or started. The page chooses the ID, so sending it twice adds one task |
 | `GET /api/tasks/:taskId` | One task with its latest 20 attempts and their results |
 | `PATCH /api/tasks/:taskId` | Change the texts, employee, priority or deadline, with the `version` that was seen. Refused with 409 while it runs, when it is completed, or if it has changed since |
@@ -134,7 +134,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET /api/tasks/delegates` | Who can plan with whom, from the permissions as they are now |
 | `POST /api/tasks/:taskId/plan/accept` | Turn the chosen parts of this plan into tasks. Sending the same again adds nothing. Refused with 409 if the plan is no longer open, or if a permission or limit doesn't allow it, and with 423 during a pause |
 | `POST /api/tasks/:taskId/plan/reject` | Reject this plan |
-| `GET /api/meetings` | All open meetings and the latest 200 ended ones, the limits, and who can be asked for a proposal |
+| `GET /api/meetings` | All open meetings and the latest 200 ended ones, the limits, and who can be asked for a proposal. `next` is set if there are more. With `before`, the ended ones before that meeting |
 | `POST /api/meetings` | Prepare a meeting. The page chooses the ID, so sending it twice adds one |
 | `GET /api/meetings/:meetingId` | One with everything that was said, and its minutes |
 | `PATCH /api/meetings/:meetingId` | Change a meeting that has not started, with the `version` that was seen |
@@ -171,8 +171,9 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET`, `PUT /api/interface-settings` | The copy of the browser's settings |
 | `GET /api/figures?since=` | The figures of every employee since a time, in milliseconds since 1970. 0 means from the beginning |
 | `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running. A running meeting waits |
-| `POST /api/control/pause` | Emergency pause |
-| `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409 |
+| `POST /api/control/pause` | [Emergency stop](#emergency-stop). Its report comes with the live events |
+| `POST /api/control/pause-everywhere` | The same, and every session ends, also this one |
+| `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409, and with 503 and `stop_unconfirmed` while stored work could go on by itself |
 | `POST /api/approvals/:id/decision` | `approve` or `deny`, with the `digest` of what was shown. Refused with 409 if it was decided, has expired or is different |
 | `POST /api/approvals/test` | Create a harmless test request |
 | `/api/events` | WebSocket for live events |
@@ -206,7 +207,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `meeting_answers` | Who was asked for an answer to which remark, and whether it is open, given or skipped |
 | `meeting_memories` | Which memories have gone into a contribution, by ID and version. Never their words |
 | `meeting_tasks` | Which action item has become which task |
-| `files` | What is known about each file: name, area, employee, kind, size, origin and version |
+| `files` | What is known about each file: name, area, employee, kind, size, origin and version. If its task was deleted, also the model and whether the text was complete or invented for a test |
 | `task_files` | Which files belong to which tasks, as input or as output |
 | `memories` | What employees may remember: the encrypted words, kind, owner, origin and version |
 | `memory_grants` | Which employees and departments may use shared knowledge |
@@ -223,7 +224,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
 - **At every start** the file is checked for damage, missing migrations are applied in one transaction, and entries that belong to nothing undo the whole change.
-- **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a [backup](#backups).
+- **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a [backup](#backups). Since P20 B the copy itself is checked for damage and for its version before it is encrypted. Without a good copy nothing is changed.
 - **Transactions:** everything that belongs together goes through `inTransaction`, which does all or nothing.
 - **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
 - **Later tables** can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
@@ -250,6 +251,7 @@ Built in P14 B, in `storage` of the backend, with the cryptography that is part 
 | Command | Purpose |
 |---|---|
 | `npm run recovery-key` | Make or replace the recovery key. Asks for the CEO's password, shows the key on a page that disappears, and saves it only after it was typed correctly |
+| `npm run check-recovery-key` | Say whether the recovery key is right, and restore the newest backup for a test with only this key. Changes no data and no key, see [Recovery checks](#recovery-checks) |
 | `npm run use-recovery-key` | Make a new Keychain entry when the old one is lost |
 | `npm run restore-copy` | Go back to a copy from before an upgrade. The backend must be stopped, and the present database is kept |
 | `npm run restore-backup` | Restore a [backup](#backups) on another Mac, or when the office no longer starts |
@@ -264,7 +266,7 @@ All of them need a real terminal window, so that no key ends in a log.
 - **Used by** conversations, for who can be talked to, the personality and the first language, and by the [gateway](#security-gateway), for permissions.
 - **Can be changed** since P18 C, in *Employee settings* in the profile: the personality, up to 200 characters on one line, the responsibilities, and the preferred language, `auto`, `en-GB` or `pt-BR`. `auto` follows the interface. Name, role, department, workstation and avatar can't be changed through the API.
 - **Responsibilities** are written in English and in Portuguese, each on its own: up to 8 lines of 120 characters, and 400 characters together, because they are part of every request. The instructions use the English ones. If one language is empty, the other one is used and shown, and both can't be empty. Nothing is translated automatically.
-- **Every version is kept.** The CEO can bring an earlier one back. It becomes a new version that says where it is from, so this can be undone too. Permissions aren't part of a profile and never come back with it. An earlier version that can't be read is left out of the list, and can't be brought back.
+- **Every version is kept** until the CEO [deletes](#permanent-deletion) it. The present one can't be deleted. The CEO can bring an earlier one back. It becomes a new version that says where it is from, so this can be undone too. Permissions aren't part of a profile and never come back with it. An earlier version that can't be read is left out of the list, and can't be brought back.
 - **Shown as stored:** the profile and the Team page read the responsibilities from the backend. What the program contains is only the start of a new office, and what is shown until the backend has answered.
 - **Upgrade to version 17:** employees get the Portuguese responsibilities where the English ones are still the original ones. For a text of the CEO's own, the Portuguese one stays empty. Nothing that was stored before is written again.
 
@@ -490,7 +492,7 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 - **Completed** needs a complete text. An empty one is a failure. One that reached the length limit of 1,024 tokens is a failure too, and its text is kept and labelled as incomplete.
 - **Nothing is tried again by itself** after a failure. The CEO starts it again, and every attempt is kept.
 - **Signing out or closing the page** doesn't stop tasks.
-- **No deletion yet:** a task can be cancelled but not deleted.
+- **Deleting:** since P20 B, alone or as a whole mission, see [Permanent deletion](#permanent-deletion).
 
 | From | To |
 |---|---|
@@ -553,7 +555,7 @@ Built in P17 B. When a divided task has its results, the employee who divided it
 
 - **The backend knows what is missing, not the model.** Each report records every part as it was at that moment: its author, its state, the attempt whose text was used, or why there is none. The interface shows this below the report. The model is told what is missing too, but nothing depends on whether it says so.
 - **A report with gaps** begins with a note that names each missing part, its employee and whether it failed, was cancelled or wasn't finished. The backend writes the note into the saved text, so it stays there in a file and when the text is given to a colleague. The board and the task show the gap as well.
-- **The approval** counts for exactly the version and the gaps that the CEO saw, and for one report. If another text can't be used when the report starts, the task waits again with the reason. A pause, a failure or a part that is started again ends it. Only a restart that repeats an interrupted report keeps it. The database refuses a report with gaps that has no approval.
+- **The approval** counts for exactly the version and the gaps that the CEO saw, and for one report. If another text can't be used when the report starts, the task waits again with the reason. A pause, a failure, an interruption or a part that is started again ends it. The database refuses a report with gaps that has no approval.
 - **On more levels:** a divided part writes its own report, which then goes into the one above. If it had gaps, the report above has a gap too and needs an approval of its own.
 - **Left out for safety:** a finished text is used under the same rules as [between employees](#what-employees-give-each-other): permission to work with its author and with everyone whose text went into it, memories that the writer may use, nothing that is only a secret, and not damaged. Otherwise the task waits with the reason, and the CEO can agree to a report without that text. All of this is checked again when the model starts.
 - **Closed afterwards:** while a report waits, is written or is completed, no part below it can be started, changed or divided (`mission_closed`). Otherwise the record would no longer be true. When a report is completed, parts that were still open are cancelled. The CEO confirms this separately for exactly the parts that are listed, on all levels. A report that starts by itself never cancels anything.
@@ -659,9 +661,7 @@ Built in P17 C. **The backend never waits for the 3D office.** It holds a whole 
 | What was left | What happens |
 |---|---|
 | Queued | Stays in the queue and goes on |
-| Running, only writes a text, first interruption | The attempt counts as interrupted. The task is queued again once, in its old place |
-| Running, second interruption in a row | Waits for the CEO |
-| Running, and may have had an effect outside | Waits for the CEO, always. This is `repeatable = 0` of the attempt. No such work exists yet. The first tool that acts must set it |
+| Running | The attempt counts as interrupted. Waits for the CEO, always |
 | A plan that waits for the CEO | Still waits |
 | A task with unfinished parts, or a part that needs others | Goes on waiting for them. Completed parts are not repeated |
 | Anything, while the office is paused | Waits for the CEO |
@@ -724,6 +724,8 @@ Built in P18 D, in `files/reading.ts` and `files/prompt.ts`. The choices are rec
 
 Later pictures, reports and other documents of an AI use the same way: origin `generated`, the attempt that made them, and the relation `output` to the task. They need no other table. The Reports page (P23) and generated images (P24 C) build on it.
 
+**After its task was deleted,** a saved result belongs to the CEO alone (`ceo-private`) and points to no attempt. Nobody knows any more what it was based on. So an employee can't read it in an own workspace either, only after the CEO has moved it to a shared area.
+
 ### After a crash
 
 An entry is `storing` until its content is complete, and `deleting` until it is gone. At the next start both are removed. Contents that the database doesn't know are reported and left alone, because they can belong to a newer database when an older copy was put back.
@@ -753,9 +755,9 @@ A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` 
 ### When they are made and kept
 
 - **Automatically** once a day by default, or twice a day or once a week. The backend checks a minute after its start and then every 10 minutes. It only works while the office runs, and what was missed is made up at the next start. After a failure it tries again an hour later and shows a notification.
-- **Kept:** the newest automatic one of each of 7 days and of each of 4 weeks by default. Those that the CEO made, and those made before a restore, stay until the CEO deletes them.
+- **Kept:** the newest automatic one of each of 7 days and of each of 4 weeks by default. Those that the CEO made, and those made before a restore, stay until the CEO deletes them or turns on a [rule](#deletion-by-age) for old backups.
 - **Second folder:** the CEO can choose one, for example on an external disk. If the disk is missing, the backup on this Mac is made anyway and copied later. The [rules for folders](#folders-and-paths) hold for it too. The office's own folder, code repositories and folders that a known online service uploads are refused. Nothing is ever uploaded by the office.
-- **Records:** `backup-settings.json`, `backup-destination.json` and `backup-history.json` are beside the database, so that a restore doesn't take back what happened since. They hold no private words.
+- **Records:** `backup-settings.json`, `backup-destination.json` and `backup-history.json` are beside the database, so that a restore doesn't take back what happened since. They hold no private words. `retention.json` is there too, encrypted. It is in no backup, and every restore removes it.
 
 ### Restoring
 
@@ -767,6 +769,17 @@ A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` 
 5. The office opens again in the same process. Everyone is signed out. The password is the one from the time of the backup. Tasks that were queued or running then wait for the CEO.
 
 **On another Mac**, or when the office no longer starts, use `npm run restore-backup` in the terminal with the backend stopped. It asks for the recovery key if the Keychain has no matching key, and makes a new Keychain entry. It never removes an existing one. Data that can't be opened is moved unchanged into `replaced-…`. A backup made before there was a recovery key opens only with the original Keychain, and an older backup needs the recovery key of its time.
+
+### Recovery checks
+
+Built in P20 D. What to do in each case is in the [recovery guide](../RECOVERY.md), and in both languages in the Security Center.
+
+- **Test restore:** `POST /api/backups/:id/test`, in the dialog of a backup. It uses the same code as a real restore, up to the exchange of the folders: every hash, the database with its key and links, a needed upgrade, every file, and then the number of employees, tasks, memories, files and conversations. All of that is in a folder `restore-test-…` in the private folder, which is deleted afterwards. What an interrupted test leaves is removed at the next start. If there are two copies, both are tested.
+- **`npm run check-recovery-key`:** only reads `office-keys.json` and compares. It shows nothing that was typed, allows three attempts, and needs no password, because it gives nothing away. Then it restores the newest backup on this Mac for a test, with a store for keys that is only in memory. So the Keychain isn't used for that, just as on another Mac.
+- **It works while the office runs,** and also if the database is damaged or the Keychain entry is missing. An older database is not opened, because that would upgrade it. The result is then not recorded.
+- **Recorded** in the audit log: a right key, a wrong one after three attempts, and a successful test. A failed test is recorded like a damaged backup.
+- **The Security Center** shows the last success of both, from the audit log, so of the last 90 days. A new recovery key counts as not checked. Using the key with `use-recovery-key` counts as a check.
+- **Guided restore:** before the password, the dialog says when this backup was last tested, or that it never was.
 
 ### Settings of the interface
 
@@ -787,7 +800,7 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 |---|---|---|
 | Employees, permissions, memories, files | The same | As at the time of the backup |
 | Conversations | The same. An unfinished answer keeps what was saved, is marked as *interrupted* and is never repeated | As then. An answer that was being written then is *interrupted* |
-| Tasks | Waiting ones go on. A running one is [repeated once](#after-a-restart) | Finished ones and drafts as then. Everything queued or running waits for the CEO |
+| Tasks | Waiting ones go on. A running one [waits for the CEO](#after-a-restart) | Finished ones and drafts as then. Everything queued or running waits for the CEO |
 | Meetings | A running one waits for the CEO, with everything said until then | Ended ones and drafts as then. A running one waits for the CEO |
 | Sign-in | Stays, for as long as the session lasts | Everyone is signed out |
 | Emergency pause | Stays | Not part of a backup. The present one stays |
@@ -797,9 +810,9 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 
 **Nothing twice:** the page chooses the ID of every task, file, memory, conversation and meeting. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message names the one that it follows instead, see [Messages sent again](#messages-sent-again).
 
-**How it is tested:** the tests start the office as a real process through `run.ts`, end it in order or kill it, and start it again on the same data. They compare everything that the CEO can find, and what a model was asked. The data is synthetic, in a temporary folder. `testKeys.ts` stands in for the Keychain, so the tests also run on Linux and never reach a real key. `runOffice` accepts another kind of key store only from code: no setting and no environment variable can replace the Keychain of macOS with it. The test process refuses every folder that is not temporary. What these tests share is in `testMac.ts`. `acceptance.test.ts` uses it since P19 F for the [security acceptance](../security/P19_ACCEPTANCE.md).
+**How it is tested:** the tests start the office as a real process through `run.ts`, end it in order or kill it, and start it again on the same data. They compare everything that the CEO can find, and what a model was asked. The data is synthetic, in a temporary folder. `testKeys.ts` stands in for the Keychain, so the tests also run on Linux and never reach a real key. `runOffice` accepts another kind of key store only from code: no setting and no environment variable can replace the Keychain of macOS with it. The test process refuses every folder that is not temporary. What these tests share is in `testMac.ts`. `acceptance.test.ts` uses it since P19 F for the [security acceptance](../security/P19_ACCEPTANCE.md), and `regression.test.ts` since P20 F for the [other scenarios](../security/P20_ACCEPTANCE.md).
 
-**Workers and time limits:** a password hash takes 128 MB and about 0.3 s on purpose. With one worker for each thread of the processor, hashes, databases and whole offices waited for each other, and tests with many hashes passed the usual limit of 5 s. `vitest.config.ts` therefore allows at most four workers, and the two files with the most hashes have a limit of 20 s. The hash itself is the same in tests as in the office.
+**Workers and time limits:** a password hash takes 128 MB and about 0.3 s on purpose. With one worker for each thread of the processor, hashes, databases and whole offices waited for each other, and tests with many hashes passed the usual limit of 5 s. `vitest.config.ts` therefore allows at most four workers, and since P20 F every test has a limit of 30 s, which only ends what hangs. Tests of speed measure processor time with `testTime.ts`, so other programs don't count. The hash itself is the same in tests as in the office.
 
 ## Memories
 
@@ -824,7 +837,7 @@ A memory is one short text of at most 600 characters. Its kind is preference, pr
 - **On request:** *Suggest memories* in a conversation or a task asks the employee. It isn't done after every answer, because it costs time on the local model. The request waits in the normal [queue](#queue), and can be paused and cancelled like every other.
 - **From the CEO's words only:** answers of a model are never used as a source. At most three suggestions are taken from one request, and at least half of the topics of each must occur in what the CEO wrote. What is already known is left out.
 - **Confirmed by the CEO:** a suggestion can be corrected, given to others or discarded. Until it is confirmed it is only in the backend's memory, nobody uses it, and signing out or a restart removes it.
-- **Origin:** a saved memory keeps whether the CEO wrote it or who suggested it, with which model and from what, and whether the CEO changed the words.
+- **Origin:** a saved memory keeps whether the CEO wrote it or who suggested it, with which model and from what, and whether the CEO changed the words. If the task behind it was deleted, the memory stays and says so, without an ID.
 
 ### Manual and automatic
 
@@ -862,11 +875,34 @@ Built in P14 E, in `figures` of the backend and of the interface.
 
 The code is in `apps/backend/src/supervision`. Only the CEO's session with its CSRF token reaches it. No agent, model answer or tool can.
 
-- **Emergency pause:** `control.ts` first stops the [queue](#queue), then lets all queued and running tasks wait for the CEO, withdraws open approvals and saves the pause. A problem while saving tasks can't delay it. While paused, the API answers new messages with 423, and the queue refuses them too.
-- **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
-- **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
+- **Emergency pause:** see [below](#emergency-stop). While paused, the API answers new messages with 423, and the queue refuses them too.
 - **Approvals** are stored since P19 C, see [below](#approvals).
 - **Test request:** the owner can create a labelled test request for an e-mail, which goes through the same steps and can never be used.
+
+### Emergency stop
+
+Built in P13 A and expanded in P20 E, in `control.ts`. The choices are in [OD-28](../roadmap/OPEN_DECISIONS.md#od-28-privacy-data-protection-and-security-recovery).
+
+| Part | What the stop does | When it is not confirmed |
+|---|---|---|
+| Requests to the AI: answers, tasks, plans, meetings, suggested memories | The connection to the model is closed, the queue is emptied, and nothing new is taken | The model hasn't ended after three seconds. Its answer isn't used, but it may still be working |
+| Automatic deletion | Ends before the next backup that it would delete. What is in the database goes completely or not at all | It ended with an error |
+| Approvals | Open and unused ones are withdrawn | It couldn't be saved. Until then none can be used |
+| Tasks | Running, queued and waiting ones wait for the CEO | It couldn't be saved. Nothing starts anyway |
+| Meetings | A running one waits for the CEO | The same |
+| Sessions, only with *Pause and sign out everywhere* | Every session ends at once | It couldn't be saved. Nobody is signed in anyway |
+| The pause itself | Saved in the file `paused.json` | It couldn't be saved. A restart would end it |
+
+- **Order:** first everything that runs is told to stop, then the pause is saved, and only then follows what needs the database. Each part is on its own, so one that fails never keeps the others from stopping.
+- **Report:** how many of each part have stopped, are still ending, or are not confirmed. It holds only numbers. It comes with the live events, is saved with the pause, and is shown in the Security Center. If something is not confirmed, the pause button in the top bar has a warning sign and says so, as does the dialog for resuming.
+- **A blocked database:** during the stop, writing gives up after a quarter of a second instead of five. What couldn't be saved is tried again every five seconds.
+- **Backups go on,** also automatic ones, because they only add something. So does what the CEO deletes personally.
+- **Stays paused:** `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. It is replaced as a whole. A file that can't be read also means paused. It works without the database.
+- **After a restart** everything that wasn't saved as stopped is stopped before anything else can begin. What was still ending counts as not confirmed, because nobody saw the end. Sessions that should have ended are ended.
+- **Resume:** only the CEO, in the office. It names the pause that it ends, so an old window can't end a newer one. It is refused while tasks, meetings or approvals aren't saved as stopped, because they would go on by themselves. Nothing that was stopped starts again.
+- **Signing out everywhere** needs the session and its CSRF token, but no password, because it only makes everything safer.
+
+**`npm run pause-office`** pauses from a terminal, without the page, the password, the database or the Keychain. It only writes `paused.json`. The running office looks for it every second and does the same as above. The command waits up to 15 seconds for the report and shows it. It ends with an error if the office doesn't answer or something isn't confirmed. If the office isn't running, it will be paused when it starts. It can't resume.
 
 ### Approvals
 
@@ -934,16 +970,17 @@ Built in P19 B. Each part of the office gets a small `Recorder` and uses it wher
 | Employees | Permissions changed (how many were added and removed), refused, or changed from outside. Profile changed or brought back. Choice of AI models changed |
 | Work | A file was read, with its version and area. A file or a part of a plan was refused, and why. Work had to stop because something was taken away |
 | Approvals | Requested, approved, denied, expired, withdrawn with the reason, used and how that ended, by ID with the task and the file. Damaged requests, and a clock that was set back |
-| Office | Emergency pause and its end |
-| Backups | Made, failed, deleted, damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
+| Office | Emergency pause, in the office or in the terminal, its end, and once for each pause that not everything could be confirmed |
+| Privacy | A kind of data was exported, since P20 A, or deleted for good, since P20 B, and how many entries. For a deletion also the ID of the task, meeting or employee, or that it went by age. Automatic deletion was turned on or off, and older upgrade copies were deleted, since P20 C. Never a name or a text |
+| Backups | Made, failed, deleted (since P20 C also those that the office deletes by itself), damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry. Since P20 D also test restores, and right and wrong recovery keys in a check |
 
 - **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
 - **Reviewed alerts** are an entry too, since P19 E, with the first and the last number that the CEO has seen.
 - **Repeated refusals:** the first one is an entry at once. The same one again is only counted, and after ten minutes an entry says how often. This also happens before a successful sign-in and at the end. With more than 200 different ones at the same time, further ones are counted without their details. So nobody can fill the log.
 - **If nothing can be saved,** there are two rules:
-  - `demand` is for changes of permissions, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
+  - `demand` is for changes of permissions, for exports, for permanent deletion of tasks, meetings and profile versions, for turning on deletion by age and what it deletes from the database, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
   - `record` is for everything else, such as the pause, signing in and out, passwords, tasks and restoring. It never fails. Up to 500 entries wait in memory and keep their time. It is tried again every minute, so a blocked database delays only the first one. The terminal says so, and later an entry says how many were lost.
-- **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
+- **The pause comes first:** everything was told to stop before its entry is written. Signing in and out is answered before.
 - **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.
 
 ## Security Center
@@ -952,21 +989,98 @@ Built in P19 E, without a change of the database. Its own entry in the sidebar o
 
 | Part | What it shows | Where it comes from |
 |---|---|---|
-| Overview | Audit log, permissions, pause, open requests, running code, recovery key, last backup, the latest eight entries | Each is checked when the page asks for it |
+| Overview | Audit log, permissions, pause, the report of the [emergency stop](#emergency-stop), open requests, running code, recovery key and when it was last checked, last backup, last test restore, the latest eight entries, and the [recovery guide](../RECOVERY.md) | Each is checked when the page asks for it |
 | Approvals | Open requests with the same controls as under the bell, and how each earlier one went on | Requests of the last 90 days, without their erased details |
 | Audit log | Entries with filters for employee, category, outcome and days | The audit log, 25 on a page |
 | Alerts | What is wrong now, and entries that the CEO should look at | The checks of the overview, and fixed rules in `classify.ts` |
+| Privacy | What is stored, how to correct and delete it, and an export | See [Privacy](#privacy) |
 
 - **No score:** the page says what was checked and what was found. What can't be checked is "could not be checked", and never "in order".
 - **Looking changes nothing:** damage is counted without repairing or recording it. That happens in the daily check of the audit log.
 - **Two kinds of alerts:** something that is wrong now stays until it is solved, such as a missing recovery key, and can't be marked. An entry, such as a wrong password, stays until the CEO has reviewed it.
-- **Severity** is fixed for each kind of entry. Critical is damage of the audit log, permissions or requests. A warning is a failed backup, too many attempts, a request from another page, or an action that no employee may ever do. A notice is a wrong password, or something done in the terminal. A usual refusal is no alert, because the control has worked.
+- **Severity** is fixed for each kind of entry. Critical is damage of the audit log, permissions or requests. A warning is a failed backup, too many attempts, a request from another page, or an action that no employee may ever do. A notice is a wrong password, something done in the terminal, or since P20 D a restored backup. A usual refusal is no alert, because the control has worked.
 - **The review** is saved as a sealed entry with the numbers that were shown. It is refused for a number that doesn't exist yet. If that entry goes missing, the alert comes back. So it does after a restore that joins two logs, because entries then have new numbers.
 - **Limits:** the 50 latest alerts to review and the 20 latest reviewed ones are shown, with the number of all.
 - **Only some fields:** the page gets the fields in `SECURITY_DETAILS`. Titles of tasks come from the tasks that the page already has.
 - **Live:** one second after a new entry, open pages get the message `security`, without any details, and ask again. Older pages of a list stay as they are.
 - **Running code** is read from the list of enabled tools. The page has no switch for it.
 - **Measured** with 20,000 entries: a check of everything takes about 0.26 s, and a page of the log without filters less than 1 ms.
+
+## Privacy
+
+Built in P20 A. It is the fifth part of the Security Center, and Settings has a link to it. The choices are in [OD-28](../roadmap/OPEN_DECISIONS.md#od-28-privacy-data-protection-and-security-recovery). The backend part is `privacy`.
+
+| Route | What it does |
+|---|---|
+| `GET /api/privacy` | For each of ten kinds of data, how many entries there are and when the oldest was made. No text |
+| `POST /api/privacy/export` | The chosen kinds as one JSON file, with the password again |
+| `POST /api/privacy/deletion/preview` | Everything that would be deleted together, and a `digest` of it. Changes nothing |
+| `POST /api/privacy/deletion` | Delete it, with that `digest`, the password again, and whether saved results go too. Refused with 409 and `outdated` if anything has changed, or `work_running` |
+| `GET /api/privacy/retention` | The rules for [deletion by age](#deletion-by-age), or `null` while it is off |
+| `POST /api/privacy/retention/preview` | What these rules would delete now, and a `digest` of it. Changes nothing |
+| `POST /api/privacy/retention` | Turn these rules on, with that `digest` and the password again. Deletes at once what was shown. Refused with 409 and `outdated`, or `backup_busy` |
+| `DELETE /api/privacy/retention` | Turn it off. Needs no password, because then everything stays |
+| `POST /api/privacy/copies/preview` | Which [copies from before upgrades](#old-upgrade-copies) would go and which stay |
+| `POST /api/privacy/copies` | Delete these, with that `digest` and the password again |
+
+- **One list:** `tables.ts` says for every table to which kind it belongs, how its encrypted texts are opened, and what is left out. Other tables are listed with the reason why they are neither shown nor exported. A test compares the list with the real database, so a new table or an encrypted column can't be forgotten.
+- **The export** holds all rows of a kind, also those that no page lists, such as earlier attempts and profiles. The columns keep their names, and times are written as dates. The contents of files are not in it, only their list.
+- **Never in it:** the password, sessions, keys, sign-in data for other services, and the details of requests for approval, which name a session while a request is open.
+- **Damaged texts** are empty and named in the file under `damaged`. The page says how many there are. A missing row can't be noticed this way.
+- **Nothing stays behind:** the office makes the file in memory and saves no copy. If the audit log can't record the export, there is none.
+- **Correcting** happens where the data is used. The page only leads there. Sent messages and finished results can't be changed.
+- **Older finished tasks:** the Task Manager gets the next 500 with a button below the board. The search still covers only the tasks that are listed first.
+- **Measured** with 50,000 messages of 1,000 characters: about 2 s for 75 MB. The office waits during this time.
+
+### Permanent deletion
+
+Built in P20 B, in `privacy/deletion.ts`. The CEO deletes a task, a mission, a meeting or earlier versions of a profile where it is shown. No employee, model or timer can do it. What becomes old can also go by itself, see [Deletion by age](#deletion-by-age).
+
+| Deleted | What goes with it | What stays |
+|---|---|---|
+| A task or a mission | All parts, plans, attempts, results, messages between employees, reports and closed approvals. Meetings about it, and the tasks made from those meetings | Memories. Saved results, unless the CEO deletes them too |
+| A meeting | Contributions, remarks and minutes, and the tasks made from it | The task it was about |
+| An earlier version of a profile, or all of them | Only these versions | The present version |
+
+- **Always whole:** the group is followed until nothing new belongs to it, for example a meeting about a task that came from another meeting. One part of a mission can't be deleted alone. If only a task from a meeting is deleted, the meeting stays, and its action item can become a task again.
+- **Preview first:** the page lists everything by name and says how many memories stay. The `digest` covers every ID, version and state. In the same transaction that deletes, the group is found again and compared, so nothing is deleted that was not shown.
+- **Running work first:** while a task is queued, runs or waits, a meeting runs or an approval is open, nothing is deleted. The CEO cancels it first. A late answer of cancelled work is not saved.
+- **Never more access:** saved results become `ceo-private` in the same transaction, also if they were shared before. Who may use a memory doesn't change.
+- **Files:** in the transaction they are marked `deleting`, and their contents are removed after it. If that is interrupted, the next start finishes it.
+- **All or nothing:** the entry in the audit log is part of the transaction. If it can't be written, nothing is deleted.
+- **What remains elsewhere:** earlier backups and upgrade copies still hold the data, encrypted, and restoring one brings it back. Exports and files saved outside stay too. The dialog says so. The records in `ai_requests` and the audit log stay, without words.
+- **On the disk:** deleted content is overwritten in the database (`secure_delete`), and the write-ahead file is emptied afterwards. An SSD can still keep old blocks, which are encrypted.
+- **Older ended meetings:** the Meetings page gets the next 200 with a button, so every meeting can be reached.
+- **Upgrade to version 21:** `memories` and the two tables that refer to it are made again, because SQLite can't change their rules in place, and `files` gets three columns. Every encrypted text is copied byte for byte.
+
+### Deletion by age
+
+Built in P20 C, in `privacy/retention.ts`, without a change of the database. It is **off** until the CEO turns it on.
+
+| Rule | What goes | What always stays |
+|---|---|---|
+| Conversations | Those without a new message for so long | One that is being answered |
+| Finished tasks, missions and meetings | Whole groups, as in [Permanent deletion](#permanent-deletion), in which everything has ended for so long | Every group with a draft, something open or a saved result. All memories and files |
+| Records of requests to the AI | Those in `ai_requests` that began so long ago | One that runs |
+| Backups | Complete ones of every kind, on this Mac and in the second folder | The newest three complete ones in each place. Damaged ones and those of another key |
+
+- **Times:** 30, 90, 180, 365 or 730 days for each rule, or never. Days begin at midnight on this Mac.
+- **Turning it on** needs a preview, the password and a `digest` that is still true. What was shown is deleted at once, in one transaction with the entries in the audit log. If these can't be written, nothing is deleted and it stays off.
+- **Then** the backend checks two minutes after its start and every hour. While a backup, a check or a restore goes on, it waits. During the emergency pause it deletes nothing and can't be turned on, and a deletion that runs ends before the next backup.
+- **Nobody loses access and nobody gets more:** a group with a saved result is left alone, so no file changes. Memories keep their audience and only lose the link to their task.
+- **Backups:** before older ones go, the newest one is read and checked completely. If it can't be used, all stay, and the Security Center shows it.
+- **Off again by itself** after every restore, also in the terminal, and if more than 30 days have passed since the last check. Then either the office wasn't used or the clock is wrong, and nobody can say which. The audit log says so.
+- **The rules** are in `retention.json`, encrypted with the key of the office. A file that was changed, made by another program or belongs to another office counts as off.
+- **The dashboard** counts only what is stored. So deleted work and records are missing there, also under *All time*.
+- **Measured** with 10,000 old tasks: 0.2 s to find them and 0.1 s to delete them.
+
+### Old upgrade copies
+
+Built in P20 C, in `privacy/upgradeCopies.ts`. Only the CEO can delete copies from before upgrades, all older ones together, with a preview and the password. No timer does it.
+
+- **At least two stay:** the two with the highest version and the two that were written last. Usually these are the same.
+- **Each copy is opened first.** One that can't be opened doesn't count as one of the newest, and is left alone.
+- **Not touched:** databases and folders that were put aside by restoring in the terminal (`office-replaced-…`, `replaced-…`), because they can hold the latest work.
 
 ## Security gateway
 
@@ -1165,7 +1279,7 @@ These are proposed values, to be validated by tests.
 | Task, memories and results for a final report | 5,500 characters together |
 | Description of a part | 1,000 characters |
 | Model or tool steps per execution | 12 |
-| Retries, for transient and idempotent failures only | 1. Today only a text interrupted by a restart |
+| Retries, for transient and idempotent failures only | At most 1 is approved. Today none happens by itself |
 | Open tasks | 200 |
 | One file, all files together | 25 MB, 2 GB |
 | Number of files | 1,000 |

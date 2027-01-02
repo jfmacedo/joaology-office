@@ -41,6 +41,8 @@ export const SOPHIE = 'agent-01';
 export const WILL = 'agent-02';
 /** In every private text, so that it would be found if it were readable. */
 export const MARK = 'Zephyrine';
+/** What a file says that only the right employee may read. */
+export const SECRET = `${MARK} confidential log`;
 const MODEL = 'synthetic:1';
 const PROGRAM = fileURLToPath(new URL('testProcess.ts', import.meta.url));
 /** Longer than the time between two savings of an answer. */
@@ -54,6 +56,7 @@ export async function createModel() {
   const open = new Set<ServerResponse>();
   let holding = false;
   let last = `${MARK} end`;
+  let planned: readonly object[] | undefined;
   const line = (value: object) => `${JSON.stringify(value)}\n`;
   const say = (content: string) => line({ message: { content } });
   const finish = (response: ServerResponse) => {
@@ -83,7 +86,10 @@ export async function createModel() {
           // The second one builds on the first.
           uses_results_of: employee === 'Julia' ? [1] : [],
         });
-        const plan = { questions: [], parts: ['Will', 'Julia'].map(part) };
+        const plan = {
+          questions: [],
+          parts: planned ?? ['Will', 'Julia'].map(part),
+        };
         response.end(
           say(JSON.stringify(plan)) + line({ done: true, done_reason: 'stop' }),
         );
@@ -118,6 +124,8 @@ export async function createModel() {
     open: () => open.size,
     /** From now on answers end with this. */
     answer: (text: string) => void (last = text),
+    /** From now on every plan has these parts. */
+    plan: (parts: readonly object[]) => void (planned = parts),
     /** From now on answers stay unfinished. */
     hold: () => void (holding = true),
     release() {
@@ -306,6 +314,7 @@ export async function createMac(model: Model) {
     base,
     keys,
     address,
+    port,
     call,
     json,
     send,
@@ -321,6 +330,9 @@ export async function createMac(model: Model) {
     cookie: () => ceo.cookie ?? '',
     stop: () => end('SIGTERM'),
     kill: () => end('SIGKILL'),
+    /** It hangs, but still has its port. */
+    freeze: () => child?.kill('SIGSTOP'),
+    thaw: () => child?.kill('SIGCONT'),
     /** From now on this is the session. */
     use: (session: Record<string, string>) => void (ceo = session),
     choosePassword,
@@ -413,3 +425,37 @@ export async function listen(mac: Mac) {
     },
   });
 }
+
+/** An office that is set up, and its model. */
+export async function openOffice() {
+  const model = await createModel();
+  const mac = await createMac(model);
+  await mac.start();
+  await mac.setUp();
+  return { model, mac };
+}
+
+export async function addFile(mac: Mac, area: string, content = SECRET) {
+  const id = randomUUID();
+  const details = {
+    id,
+    path: `${MARK} ${area}.txt`,
+    area,
+    agentId: null,
+    taskIds: [],
+  };
+  expect((await mac.addFile(details, content)).status).toBeLessThan(300);
+  return id;
+}
+
+export const taskFor = (assigneeId: string, files: string[] = []) => ({
+  id: randomUUID(),
+  title: `${MARK} task`,
+  description: '',
+  assigneeId,
+  priority: 'high',
+  dueAt: null,
+  language: 'en-GB',
+  start: true,
+  ...(files.length > 0 && { files }),
+});

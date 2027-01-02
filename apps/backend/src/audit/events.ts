@@ -1,4 +1,5 @@
 import {
+  DATA_KINDS,
   FILE_AREAS,
   INITIAL_TEAM,
   type ApiErrorCode,
@@ -117,6 +118,8 @@ const TEXTS = {
   backupId: (text: string) =>
     /^office-backup-\d{8}-\d{6}-[\da-f]{8}$/.test(text),
   kind: (text: string) => BACKUP_KINDS.some((one) => one === text),
+  /** Which kind of data was exported or deleted. */
+  data: (text: string) => DATA_KINDS.some((one) => one === text),
   outcome: (text: string) => OUTCOMES.some((one) => one === text),
   /** Which audit log counts after a restore. */
   log: (text: string) => KEPT_LOGS.some((one) => one === text),
@@ -141,6 +144,8 @@ const NUMBERS = [
   'last',
   /** 1 if the CEO only tried the controls. */
   'test',
+  /** 1 if it was old, and the CEO has chosen that such data goes. */
+  'automatic',
 ] as const;
 
 type TextField = keyof typeof TEXTS;
@@ -179,6 +184,7 @@ export const AUDIT_EVENTS = {
   'password-reset': { needs: [], may: [] },
   'signed-in': { needs: [], may: [] },
   'signed-out': { needs: [], may: [] },
+  'signed-out-everywhere': { needs: [], may: [] },
   'sign-in-refused': { needs: ['reason'], may: ['count'] },
   /** Asked for again before something important. */
   'password-refused': { needs: ['reason'], may: ['count'] },
@@ -223,17 +229,38 @@ export const AUDIT_EVENTS = {
   'clock-set-back': { needs: [], may: [] },
 
   'office-paused': { needs: [], may: [] },
+  'office-paused-in-terminal': { needs: [], may: [] },
+  /** Once for each pause. The report says what it is about. */
+  'stop-unconfirmed': { needs: [], may: [] },
   'office-resumed': { needs: [], may: [] },
 
   'backup-created': { needs: ['backupId', 'kind'], may: [] },
   'backup-failed': { needs: ['kind', 'reason'], may: [] },
   'backup-refused': { needs: ['backupId', 'reason'], may: ['count'] },
   'backup-deleted': { needs: ['backupId'], may: [] },
+  /** Restored for a test. Nothing was replaced. */
+  'backup-tested': { needs: ['backupId'], may: [] },
   'backup-restored': { needs: ['log'], may: ['backupId'] },
   'restore-failed': { needs: [], may: ['backupId', 'reason'] },
   'copy-restored': { needs: ['log'], may: [] },
   'recovery-key-changed': { needs: [], may: [] },
+  /** Tried in the terminal, without changing anything. */
+  'recovery-key-checked': { needs: [], may: [] },
+  'recovery-key-refused': { needs: [], may: [] },
   'keychain-renewed': { needs: [], may: [] },
+  /** One for each kind. `count` is the number of its entries. */
+  'data-exported': { needs: ['data', 'count'], may: [] },
+  /** For good. The same, and what the CEO has chosen to delete. */
+  'data-deleted': {
+    needs: ['data', 'count'],
+    may: ['taskId', 'meetingId', 'agentId', 'version', 'automatic'],
+  },
+  /** Old data is deleted by itself from now on. `count` is the number of rules. */
+  'retention-enabled': { needs: ['count'], may: [] },
+  /** With a reason if the office did that by itself. */
+  'retention-disabled': { needs: [], may: ['reason'] },
+  /** Copies from before upgrades. */
+  'copies-deleted': { needs: ['count'], may: [] },
 } as const satisfies Record<AuditEventType, Shape>;
 
 /** What can happen very often, and is then counted. */

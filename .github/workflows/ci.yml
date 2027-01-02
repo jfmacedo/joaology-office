@@ -51,5 +51,11 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.20.0
+      # SEC10: shows that an invented key is found when it is staged.
+      - name: Try the check of staged changes
+        run: GITLEAKS="$RUNNER_TEMP/gitleaks" node scripts/checkSecrets.ts
       - name: Scan Git history
         run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner .'

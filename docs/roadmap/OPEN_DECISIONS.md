@@ -9,7 +9,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-03 | Which agents may use public research | P11 checkpoint A | Resolved |
 | OD-04 | Location of project documents | P01 checkpoint B | Resolved |
 | OD-05 | Secret scanning has no work item | P02 checkpoint C | Resolved |
-| OD-06 | Network target test runs before the feature exists | P20 checkpoint B | Open |
+| OD-06 | Network target test runs before the feature exists | P20 checkpoint A | Resolved |
 | OD-07 | Whether Alex may edit code | P11 checkpoint A | Resolved |
 | OD-08 | Tested models make language mistakes | P11 checkpoint B | Provisional model chosen; language comparison open |
 | OD-09 | Approved floor plan and team of seven | P04 checkpoint A | Resolved |
@@ -31,6 +31,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-25 | How meetings and mission results work | P17 checkpoint A | Resolved. Open: a later review of which tasks a meeting can be about |
 | OD-26 | Permissions, isolation and employee settings | P18 checkpoint A | Resolved |
 | OD-27 | Approvals, audit and Security Center | P19 checkpoint A | Resolved |
+| OD-28 | Privacy, data protection and security recovery | P20 checkpoint A | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -68,13 +69,14 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Conflict:** the threat model and test SEC10 require staged changes to be scanned for secrets, but no roadmap item introduces a scanner. SEC10 is first run in P20.
 - **Options:** add a free scanner with the CI workflow in P02 C, or add it in P20.
 - **Decision:** on 29 December 2026 the owner approved adding a free scanner to the CI workflow in P02 C. Gitleaks (MIT) scans the full Git history.
-- **Still to do:** CI scans only what has been pushed. Scanning staged changes before a commit, as SEC10 describes, still has to be delivered by P20 B.
+- **Built in P20 F:** CI scans only what has been pushed. `npm run check-secrets` scans staged changes before a commit, as SEC10 describes ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
 
 ## OD-06: Network target test runs before the feature exists
 
 - **Conflict:** P20 B runs SEC01 to SEC14, but the network access tested by SEC13 is not delivered until P24 E.
 - **Options:** in P20 verify only that network access is unavailable and run the full SEC13 in P24 E, or build the destination validator early.
 - **Recommendation:** the first option, with SEC13 reported as partial in P20.
+- **Decision:** on 2 January 2027 the owner chose the first option, with the plan of P20 ([OD-28](#od-28-privacy-data-protection-and-security-recovery)). The full test belongs to P24 E.
 
 ## OD-07: Whether Alex may edit code
 
@@ -239,7 +241,7 @@ A cloud provider would also send prompts outside this computer, so it needs its 
   - The recovery key is never typed into the web page. Restoring on another Mac therefore happens in the terminal, with `npm run restore-backup`.
   - After a restore, the password is the one from the time of the backup.
   - The settings of the interface were only in the browser. The office now keeps an encrypted copy, so that backups include the brand and the other choices.
-- **Open:** exporting single records in a readable form belongs to privacy (P20).
+- **Later:** a readable export is part of P20 A ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
 
 ## OD-23: How conversations are saved and searched
 
@@ -252,7 +254,7 @@ A cloud provider would also send prompts outside this computer, so it needs its 
 - **Changed by the owner:** the first version kept a message and its answer in one row. The specification's table `messages` is restored, with a row for every message. A turn stays as the record of one piece of work and can have any number of ordered messages.
 - **Prepared in the database, not built:** messages of tools, several answers in a turn, references to images and documents, tool calls and their results, and messages of several employees. No provider's own format or name is part of it. Nothing writes these yet, and the pages still show one message and one answer for each turn.
 - **For P24, required by the owner:** see [Requirements for external providers](#requirements-for-external-providers).
-- **Open:** how long conversations are kept without the CEO's action belongs to privacy (P20).
+- **Later:** how long conversations are kept without the CEO's action can be chosen since P20 C ([OD-28](#od-28-privacy-data-protection-and-security-recovery)). Nothing is deleted by itself until the CEO turns it on.
 
 ### Requirements for external providers
 
@@ -292,7 +294,7 @@ Decided by the owner on 31 December 2026, for P24. They apply to Claude, OpenAI 
   - If a memory behind a result was deleted or taken away from the receiver, the result isn't given.
 - **Clearly shown, as the owner asked:** a result that was cut or had lines left out has a mark at that place with the reason. A part that can't go on names its own reason: a needed part has stopped, a permission is missing, a memory was deleted or taken away, a result looks like a secret, or a result is damaged.
 - **Prepared, not built:** how independent an employee may be. Every plan records its level, and `review` is the only one that exists. A level without review needs a decision by the owner first.
-- **Open:** whether finished missions can be deleted belongs to privacy (P20).
+- **Later:** finished missions can be deleted from P20 B on, always as a whole ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
 
 ## OD-25: How meetings and mission results work
 
@@ -322,7 +324,7 @@ Decided by the owner on 31 December 2026, for P24. They apply to Claude, OpenAI 
   - Leaving out a result never opens another way to it. A text also stays out if it was made from the text of an author who may no longer be reached. The title of a finished part that is left out isn't given to the model either.
 - **Wrong totals are a known limitation:** the small local model can add up numbers of several texts wrongly, although it is asked not to. See the [measurements](../architecture/HARDWARE_BENCHMARK.md#final-reports-of-missions). The page asks the CEO to compare important figures with the parts.
 - **Recommended for later reports with numbers:** the parts should give their numbers as checked fields, with unit and currency. Code of the backend then calculates the totals, and the model only writes the text around them. The [specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md) already asks for such calculations in Finance. This is not built and has no checkpoint yet. It needs a decision by the owner before it starts.
-- **Open:** whether finished meetings can be deleted belongs to privacy (P20), as for missions.
+- **Later:** finished meetings can be deleted from P20 B on, as missions ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
 
 ### Checkpoint C: the conference room
 
@@ -433,7 +435,7 @@ The owner asked for a review of whether this is possible without a redesign and 
 3. **Signing out** withdraws an approval that was not used, and its task waits for the CEO.
 4. **Approvals are used only for files that tasks read.** Conversations stay closed, because later messages would use the content again.
 5. **Details of decided requests are erased.** The tool, area, IDs and outcome stay for 90 days.
-6. **Old backups and copies** keep their audit entries. The interface explains it, and P20 decides about cleaning them up.
+6. **Old backups and copies** keep their audit entries. The interface explains it. Since P20 C the CEO can delete old ones ([OD-28](#od-28-privacy-data-protection-and-security-recovery)).
 7. **The Security Center** gets its own entry, *Security*, in the sidebar, with the existing shield icon.
 8. **No notifications of macOS** for now. Alerts appear only in the office.
 
@@ -445,6 +447,50 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **Built in P19 D:** see [Approvals in tasks](../architecture/ARCHITECTURE.md#approvals-in-tasks). An approval is not passed on to colleagues or a final report, because it is for one employee and one task.
 - **Built in P19 E:** see [Security Center](../architecture/ARCHITECTURE.md#security-center). Which alerts were reviewed is kept in the audit log, so the database didn't change.
 - **Checked in P19 F:** see [Security acceptance of P19](../security/P19_ACCEPTANCE.md).
+
+## OD-28: Privacy, data protection and security recovery
+
+**Conflicts found before P20:**
+
+- The plan had two checkpoints for P20, and the first one held privacy, deletion and the emergency stop together. The owner asked for smaller ones.
+- SEC13 tests a feature that P24 E delivers ([OD-06](#od-06-network-target-test-runs-before-the-feature-exists)).
+
+**Decided by the owner on 2 January 2027, with the plan of P20:**
+
+1. **Six checkpoints,** A to F, on the branch `feat/p20-privacy-and-data-protection`.
+2. **Privacy is a fifth part of the Security Center,** with a link from Settings.
+3. **The export is one readable JSON file,** after the password is asked again. The page says clearly that it is not encrypted.
+4. **A mission is deleted as a whole,** with the meetings about it and the tasks from those meetings.
+5. **Saved results of a deleted mission stay** as files that only the CEO can use, or are deleted too if the CEO chooses so.
+6. **Automatic deletion is off** until the CEO turns it on.
+7. **Old upgrade copies** are deleted only by the CEO. At least the newest two stay.
+8. **SEC10 is a command** that uses Gitleaks 8.30.1. An existing copy is used, or one free download whose checksum is verified. No Git hook is installed.
+9. **SEC13 is partial in P20,** and complete in P24 E.
+10. **The record of AI requests stays** after a conversation is deleted. The retention of checkpoint C can remove it.
+
+**Rules for all six:**
+
+- Permanent deletion always needs an explicit confirmation.
+- Deleting something never gives anybody access to more than before.
+- The interface tells three things apart: deleting from the office, from earlier backups and upgrade copies, and from places outside the office.
+- Running code stays switched off.
+- Before checkpoint B, it is checked that a recovery key is available, without showing it and not only by the size of a file.
+
+**Left out on purpose:** deleting single messages, one button that deletes everything, encrypted exports, and removing single entries from existing backups.
+
+- **Built in P20 A:** see [Privacy](../architecture/ARCHITECTURE.md#privacy). Without a change of the database.
+- **Built in P20 B:** see [Permanent deletion](../architecture/ARCHITECTURE.md#permanent-deletion), with database version 21. The owner named earlier profile versions and access to all ended meetings as part of it. Before it began, the owner confirmed that a recovery key is set up and that a fresh backup was checked.
+- **Follows from decision 5:** a kept result becomes private also if the CEO had shared it before.
+- **Built in P20 C:** see [Deletion by age](../architecture/ARCHITECTURE.md#deletion-by-age) and [Old upgrade copies](../architecture/ARCHITECTURE.md#old-upgrade-copies). Without a change of the database. After a restore it is off until the owner turns it on again, as the owner asked.
+- **Chosen in P20 C, for the owner to review:** groups with a saved result don't go by age, so that no file changes without being asked. The newest three complete backups always stay. After more than 30 days without a check it turns itself off.
+- **Unchanged:** the rotation of automatic backups from P15 B (7 days and 4 weeks) was approved before and stays on. It is no rule of P20 C.
+- **Built in P20 D:** see [Recovery checks](../architecture/ARCHITECTURE.md#recovery-checks) and the [recovery guide](../RECOVERY.md). Without a change of the database.
+- **Chosen in P20 D, for the owner to review:** checking the key needs no password, so that it also works when the password is forgotten. It also tests the newest backup. A restored backup is now an alert. A key or backup that wasn't checked is shown in the overview, but not as an alert.
+- **Built in P20 E:** see [Emergency stop](../architecture/ARCHITECTURE.md#emergency-stop). Without a change of the database.
+- **Changed in P20 E, as the owner asked:** interrupted tasks never go on by themselves. Before, a task or report that only writes a text was repeated once after a restart, also without a pause. Now it always waits for the CEO, and an interrupted report with gaps needs a new approval. Tasks that only waited in the queue still go on after a restart without a pause.
+- **Chosen in P20 E, for the owner to review:** signing out everywhere needs no password. The office can't be resumed until tasks, meetings and approvals are saved as stopped. The command can pause but not resume. Backups and deletions that the CEO confirms personally go on during a pause.
+- **Checked in P20 F:** see [Security acceptance of P20](../security/P20_ACCEPTANCE.md). 13 scenarios passed for what exists today, and SEC13 in part. Only tests, documents, the CI workflow and the command for SEC10 changed.
+- **Chosen in P20 F, for the owner to review:** the command downloads nothing itself. CI runs it too, so that the real scanner is tried with an invented key each time.
 
 ## Requests for later interface checkpoints
 

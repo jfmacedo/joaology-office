@@ -28,6 +28,12 @@ const OLD_BACKUP = 14 * DAY;
 const MOST_EVENTS = 8;
 const MOST_UNREVIEWED = 50;
 const MOST_REVIEWED = 20;
+const KEY_EVENTS: readonly string[] = [
+  'recovery-key-checked',
+  'recovery-key-changed',
+  // It was used, so it is the right one.
+  'keychain-renewed',
+];
 /** They need the isolated runner, which doesn't exist. */
 const RUNS_CODE: readonly ToolName[] = ['tests.run'];
 
@@ -117,6 +123,22 @@ const toRecord = ({
   endedAt,
   test,
 });
+
+/** When recovering was last tried with success, as far as it is known. */
+function recoveryIn(
+  entries: readonly AuditEntry[],
+): NonNullable<SecurityOverview['recovery']> {
+  const key = entries.findLast(({ event: { type } }) =>
+    KEY_EVENTS.includes(type),
+  );
+  const test = entries.findLast(({ event }) => event.type === 'backup-tested');
+  return {
+    // A new key has not been tried yet.
+    keyCheckedAt:
+      key && key.event.type !== 'recovery-key-changed' ? key.at : null,
+    restoreTestedAt: test?.at ?? null,
+  };
+}
 
 /** Null if it throws: that it is in order must never be a guess. */
 function attempt<Result>(work: () => Result): Result | null {
@@ -227,6 +249,7 @@ export function createSecurityCenter({
           lastSuccessAt: saved.lastSuccessAt,
           failing: saved.failing,
         },
+        recovery: log && recoveryIn(log.entries),
         problems,
         events:
           log &&

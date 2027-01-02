@@ -53,7 +53,7 @@ export function attachEvents(
   }: EventsOptions,
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
-  const connections = new Map<WebSocket, { id: string; token: string }>();
+  const connections = new Map<WebSocket, string>();
 
   let abandoned: ReturnType<typeof setTimeout> | undefined;
 
@@ -71,8 +71,7 @@ export function attachEvents(
       return;
     }
     const token = sessionToken(headers);
-    const session = auth.findSession(token);
-    if (!session || token === undefined) {
+    if (token === undefined || !auth.findSession(token)) {
       audit.record({ type: 'request-refused', reason: 'not_authenticated' });
       refuse(socket, 401);
       return;
@@ -86,7 +85,7 @@ export function attachEvents(
       // once, and a page must never hear that first. Nothing is missed between
       // the two, because nothing else runs in this moment.
       const snapshot = JSON.stringify(live.snapshot());
-      connections.set(connection, { id: session.id, token });
+      connections.set(connection, token);
       clearTimeout(abandoned);
       connection.on('close', () => {
         connections.delete(connection);
@@ -106,21 +105,16 @@ export function attachEvents(
     });
   });
 
-  auth.onSignOut((sessionId) => {
-    for (const [connection, { id }] of connections) {
-      if (id === sessionId) connection.close(POLICY_VIOLATION, 'Signed out');
-    }
-  });
-
   /** Sessions also end by time, or when the password is reset. */
   const closeEnded = () => {
-    for (const [connection, { token }] of connections) {
+    for (const [connection, token] of connections) {
       if (!auth.findSession(token)) {
         connection.close(POLICY_VIOLATION, 'Session ended');
       }
     }
   };
   const timer = setInterval(closeEnded, checkInterval);
+  auth.onSignOut(closeEnded);
 
   const unsubscribe = live.subscribe((event) => {
     // Before anything is sent, because it can hold private text.

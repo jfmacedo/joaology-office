@@ -41,7 +41,6 @@ const LEVELS: Record<Activity['event'], Level> = {
   'task-failed': 'error',
   'task-cancelled': 'warning',
   'task-held': 'warning',
-  'task-recovered': 'info',
   'task-interrupted': 'warning',
   'task-planned': 'warning',
   'task-unclear': 'warning',

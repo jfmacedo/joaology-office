@@ -395,9 +395,18 @@ export function isTask(value: unknown): value is Task {
   );
 }
 
-export function isTaskList(value: unknown): value is { tasks: Task[] } {
+export interface TaskList {
+  tasks: Task[];
+  /** Continues with older finished tasks, and is null at the end. */
+  next: string | null;
+}
+
+export function isTaskList(value: unknown): value is TaskList {
   return (
-    isObject(value) && Array.isArray(value.tasks) && value.tasks.every(isTask)
+    isObject(value) &&
+    Array.isArray(value.tasks) &&
+    value.tasks.every(isTask) &&
+    (value.next === null || typeof value.next === 'string')
   );
 }
 

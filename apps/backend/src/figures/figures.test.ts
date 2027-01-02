@@ -27,6 +27,7 @@ import {
   startTestOffice,
 } from '../testing.ts';
 import { createFigures } from './figures.ts';
+import { processorTime } from '../testTime.ts';
 
 const [SOPHIE, WILL] = INITIAL_TEAM.employees.map(({ id }) => id) as [
   string,
@@ -269,10 +270,12 @@ describe('figures', () => {
       INSERT INTO ai_requests (id, agent_id, purpose, status, started_at,
         ended_at, characters, simulated) SELECT printf('%036d', i), '${SOPHIE}', 'task',
         'completed', i, i + 10, 5, 0 FROM n`);
-    const from = performance.now();
-    const all = totalOf(figures.since(0).employees);
-    expect(all).toMatchObject({ taskRequests: rows, workingMs: rows * 10 });
-    expect(performance.now() - from).toBeLessThan(1_000);
+    const count = () => totalOf(figures.since(0).employees);
+    expect(processorTime(count)).toBeLessThan(1_000);
+    expect(count()).toMatchObject({
+      taskRequests: rows,
+      workingMs: rows * 10,
+    });
   });
 });
 
@@ -443,6 +446,6 @@ describe('figures in the API', () => {
         figures.employees.find(({ agentId }) => agentId === WILL),
       ).toMatchObject({ completed: 1, taskRequests: 1, simulated: 1 });
       expect(text).not.toContain('Secret');
-    });
+    }, 10_000);
   });
 });

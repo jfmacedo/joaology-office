@@ -16,6 +16,7 @@ import {
   type Task,
   type TaskChange,
   type TaskDetails,
+  type TaskList,
 } from '@office/shared';
 
 /** `outdated`: it changed meanwhile, for example in another window. */
@@ -88,10 +89,12 @@ const send = (
     body: JSON.stringify(body),
   });
 
-export async function loadTasks(): Promise<readonly Task[] | TaskFailure> {
-  const answer = await ask('', isTaskList);
-  return typeof answer === 'string' ? answer : answer.tasks;
-}
+/** Everything open and the latest finished ones, or those before a task. */
+export const loadTasks = (before?: string): Promise<TaskList | TaskFailure> =>
+  ask(
+    before === undefined ? '' : `?before=${encodeURIComponent(before)}`,
+    isTaskList,
+  );
 
 /** With every attempt and its result. */
 export const loadTask = (id: string): Promise<TaskDetails | TaskFailure> =>

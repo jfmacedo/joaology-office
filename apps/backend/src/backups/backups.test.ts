@@ -20,7 +20,7 @@ import {
   type BackupChoices,
   type BackupKind,
 } from '@office/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAudit } from '../audit/audit.ts';
 import { createInterfaceSettings } from '../api/interfaceSettings.ts';
 import { createLive } from '../live/live.ts';
@@ -29,6 +29,7 @@ import { openDatabase, type Storage } from '../storage/database.ts';
 import { createKeyMemory } from '../storage/keychain.ts';
 import {
   createRecoveryKey,
+  readKeyFile,
   saveRecoveryKey,
   useRecoveryKey,
 } from '../storage/keys.ts';
@@ -36,8 +37,14 @@ import { createVault } from '../files/vault.ts';
 import { createBackups, type Backups } from './backups.ts';
 import { createBackup } from './create.ts';
 import { checkDestination, DESTINATION_FOLDER } from './destination.ts';
-import { copyBackup, problemOf, readHeader, verifyBackup } from './format.ts';
-import { prepareRestore, replaceData } from './restore.ts';
+import {
+  copyBackup,
+  problemOf,
+  readHeader,
+  verifyBackup,
+  writeManifest,
+} from './format.ts';
+import { prepareRestore, replaceData, testRestore } from './restore.ts';
 
 const TITLE = 'Synthetic task Aurora';
 const CONTENT = 'Synthetic file content Horizon';
@@ -615,7 +622,7 @@ describe('the service', () => {
       lastSuccessAt: NOW + 9 * DAY,
       failing: false,
     });
-  }, 15_000);
+  });
 
   it('never clears away those that the CEO has made', async () => {
     const { backups, clock, choose, settle, close } = openService();
@@ -876,6 +883,64 @@ describe('the service', () => {
     await close();
   });
 
+  it('tests a backup without changing anything', async () => {
+    const { audit, backups, choose, settle, close, storage } = openService();
+    await choose({ automatic: false });
+    backups.create();
+    await settle();
+    const id = await onlyId(backups);
+    writeFileSync(join(mac.base, 'retention.json'), 'synthetic');
+    addTask(storage, 'Synthetic later');
+    storage.database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    const office = () => {
+      const rows = storage.database.prepare('SELECT * FROM tasks').all();
+      const sessions = storage.database.prepare('SELECT * FROM sessions').all();
+      const files = everything(mac.base).filter(
+        // The entry of the audit log, and the history.
+        ([path]) => !/office\.db$|backup-history\.json$/.test(path!),
+      );
+      return JSON.stringify([rows, sessions, files, [...mac.store.keys]]);
+    };
+    const before = office();
+    const test = backups.test(id);
+    await vi.waitFor(async () => {
+      expect((await backups.overview()).job).toBe('test');
+    }, 10_000);
+    expect(await backups.restore(id)).toBe('backup_busy');
+    expect(backups.create()).toBe('backup_busy');
+    expect(await test).toBeUndefined();
+    expect(office()).toBe(before);
+    const last = audit.entries().at(-1)?.event;
+    expect(last).toEqual({ type: 'backup-tested', backupId: id });
+    expect((await backups.overview()).history[0]).toMatchObject({
+      type: 'tested',
+      backupAt: NOW,
+    });
+    expect(await backups.test('../files')).toBe('not_found');
+    writeFileSync(join(mac.base, 'backups', id, 'office.db.encrypted'), 'x');
+    expect(await backups.test(id)).toBe('backup_damaged');
+    expect(audit.entries().at(-1)?.event).toEqual({
+      type: 'backup-refused',
+      backupId: id,
+      reason: 'damaged',
+    });
+    expect((await backups.overview()).backups[0]?.state).toBe('damaged');
+    expect(readdirSync(mac.base).join()).not.toContain('restore-test');
+    await close();
+  });
+
+  it('clears away a test that was interrupted', async () => {
+    const left = join(mac.base, 'restore-test-abc');
+    mkdirSync(left);
+    const { backups, choose, settle, close } = openService();
+    await choose({ automatic: false });
+    backups.start();
+    await settle();
+    await close();
+    expect(existsSync(left)).toBe(false);
+    expect(mac.look().tasks).toHaveLength(1);
+  });
+
   it('goes on unchanged if the last copy can not be made', async () => {
     const { backups, choose, settle, restarted, close } = openService();
     await choose({ automatic: false });
@@ -911,6 +976,56 @@ describe('the service', () => {
     ]);
     expect(await backups.restore(name)).toBe('backup_other_key');
     await close();
+  });
+});
+
+describe('a test restore', () => {
+  const left = () =>
+    readdirSync(mac.base).filter((name) => name.startsWith('restore-test'));
+
+  it('notices what a check of the parts can’t', async () => {
+    const storage = mac.open();
+    // A file that the database doesn't know, sealed like a real one.
+    const { base, store } = mac;
+    const made = await createBackup({
+      base,
+      storage,
+      root: backupsOf(mac),
+      kind: 'manual',
+      now: NOW,
+    });
+    const path = join(backupsOf(mac), made.name);
+    const { manifest } = made;
+    const wrong = {
+      ...manifest,
+      contents: { ...manifest.contents, tasks: 5 },
+    };
+    const keys = readKeyFile(join(base, 'database'))!;
+    rmSync(join(path, 'manifest.json'));
+    await writeManifest(path, wrong, keys, storage.cipher);
+    await verifyBackup(path, storage.cipher);
+    storage.database.close();
+    expect(await problem(testRestore({ base, path, store }))).toBe('damaged');
+    expect(left()).toEqual([]);
+  });
+
+  it('works with only the recovery key, and adds no key', async () => {
+    const recoveryKey = createRecoveryKey();
+    const { base, store } = mac;
+    const old = await back();
+    saveRecoveryKey(join(base, 'database'), store, recoveryKey);
+    const { path } = await back(mac, 'manual', NOW + DAY);
+    const before = [[...store.keys], everything(base)];
+    await testRestore({ base, path, recoveryKey });
+    for (const [one, key] of [
+      [path, createRecoveryKey()],
+      [old.path, recoveryKey],
+    ] as const) {
+      const wrong = testRestore({ base, path: one, recoveryKey: key });
+      expect(await problem(wrong)).toBe('other_key');
+    }
+    expect([[...store.keys], everything(base)]).toEqual(before);
+    expect(left()).toEqual([]);
   });
 });
 

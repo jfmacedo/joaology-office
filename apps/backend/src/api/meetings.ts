@@ -26,8 +26,14 @@ export function createMeetingRoutes(meetings: Meetings): Router {
 
   router
     .route('/')
-    .get((_request, response) => {
-      response.json(meetings.list());
+    .get((request, response) => {
+      const { before, ...others } = request.query;
+      if (
+        Object.keys(others).length > 0 ||
+        (before !== undefined && typeof before !== 'string')
+      ) {
+        fail(response, { error: 'invalid_request' });
+      } else response.json(meetings.list(before));
     })
     .post((request, response) => {
       const meeting = readNewMeeting(request.body);

@@ -1,6 +1,6 @@
 # Threat model
 
-**Status:** mostly planned controls. The repository ignore rules, the CI secret scan, sign-in with session protection (T09), the permission gateway (part of T01 and T02) and the limits of the local AI connection exist so far. This is not a claim that the software is secure or certified.
+**Status:** the controls up to P20 exist and are described below. Those for the internet, providers and connectors (T06 and parts of T08) are planned for P24. This is not a claim that the software is secure or certified.
 **Source:** [project specification](../requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md), sections 9 and 10.
 
 ## Scope
@@ -20,7 +20,7 @@ A single-owner application running on the owner's Mac and reachable only through
 
 ## Risks and planned controls
 
-SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. SEC02, SEC04, SEC08, SEC09 and SEC11 were checked together in [P19 F](#controls-checked-in-p19-f). The full SEC01 to SEC14 regression run is P20 checkpoint B.
+SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. SEC02, SEC04, SEC08, SEC09 and SEC11 were checked together in [P19 F](#controls-checked-in-p19-f). All of SEC01 to SEC14 were checked in [P20 F](P20_ACCEPTANCE.md), SEC13 only in part.
 
 | ID | Risk | Planned control | Tests | Delivered in |
 |---|---|---|---|---|
@@ -128,7 +128,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Reading tasks needs the session, and every change also a trusted origin and the CSRF token. Unknown fields, states and results in a request are refused. |
 | T01, T02 | Only the CEO creates and starts tasks. A result is only a text: it never reaches the gateway, and no tool is enabled. It is shown without HTML, links or pictures. |
 | T07 | An attempt that may have had an effect outside is never repeated by itself. Tasks can't approve anything. |
-| T10 | One task at a time, at most 200 open ones, the limits of the queue for time and length, and one automatic repetition after a restart. The emergency pause stops all of them, and resuming starts none. |
+| T10 | One task at a time, at most 200 open ones, the limits of the queue for time and length, and since P20 E no automatic repetition after a restart. The emergency pause stops all of them, and resuming starts none. |
 | T13 | States change only along fixed ways, and the database refuses a second running attempt and a completed one without a result. A damaged or swapped task is left out and reported, and the others stay usable. |
 
 This changes one control of P12 A: tasks go on when no page is open or the CEO has signed out, because their results are saved. Conversations still stop.
@@ -233,7 +233,7 @@ A finished part can now be given to a colleague who needs it ([What employees gi
 | T03 | Every attempt records which memories have gone into it, also through others. A result isn't given to somebody who may no longer use one of them. |
 | T03, T08 | Lines that look like a secret are left out, and a mark shows where. The text is encrypted, bound to its place, and never in the activity or the terminal. |
 | T10 | A waiting part holds nothing. Failures and cancellations stop everything after them, and nothing is tried again by itself. The pause holds waiting parts too. |
-| T10 | A part starts only from the queue, once, with everything it needs completed. A restart repeats at most the interrupted attempt. |
+| T10 | A part starts only from the queue, once, with everything it needs completed. Since P20 E a restart repeats nothing by itself. |
 
 **Since P19 B** a refused delivery is in the audit log, as work that had to stop.
 
@@ -265,7 +265,7 @@ The results of several employees now go to one of them, who writes the [final re
 | T03 | Before the request and again when the model starts, the backend checks that the writer may still work with each author and use every memory behind each text. A text that fails this is left out only if the CEO agrees. The same counts for a text that was made from it, and its title isn't given to the model. |
 | T02 | Open parts are cancelled by a report only if the CEO confirmed exactly these parts, on all levels. The backend compares the list. |
 | T03, T08 | Lines that look like a secret are left out. Reports are encrypted like every result. The record of the parts holds no words, only who, which attempt and which state. |
-| T10 | The pause, a failure and a new part end an approval. An interrupted report is repeated once. The database refuses a second completed report for a task. |
+| T10 | The pause, a failure and a new part end an approval, and since P20 E an interruption too. The database refuses a second completed report for a task. |
 | T01 | What is missing is recorded by the backend and written above the text, so a model can't hide a gap. |
 
 **Residual risk:** a model can combine correct texts wrongly, leave something out or not notice that two texts contradict each other. The record shows which texts were used, but not whether the report says the same. The full texts of the parts stay available for comparison. Totals can be wrong, so later reports with numbers should be calculated by code. The titles of parts come from the plan. If a memory is deleted later, the title of an unfinished or used part can still contain words from it. Approvals of reports with gaps are stored with the report, but are not yet part of an audit record (P19).
@@ -404,7 +404,7 @@ The [audit log](../architecture/ARCHITECTURE.md#audit-log). What it records came
 - Somebody without the key can put back an older marker together with exactly the entries of that time, or a whole older database. Later entries are then gone without a trace.
 - If the clock of the Mac is far ahead during a check, entries are deleted too early. If it was ahead when an entry was written, that entry can stay longer than 90 days.
 - Nothing is deleted while the office doesn't run.
-- Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. P20 decides about cleaning them up. Entries that are too old are deleted at the next start after a restore.
+- Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. The CEO can delete them, see [P20 C](#controls-built-in-p20-c). Entries that are too old are deleted at the next start after a restore.
 - An ID can't be told from a secret that looks exactly like one.
 
 ## Controls built in P19 B
@@ -516,6 +516,137 @@ P19 F added tests and no new control. The office runs as a real process, and is 
 
 **Not covered:** these tests use a stand-in for the model, so they show what the office does with a harmful answer, not how often a real model gives one.
 
+## Controls built in P20 A
+
+The CEO can see what is stored and save a readable copy, see [Privacy](../architecture/ARCHITECTURE.md#privacy). Deleting followed in [P20 B](#controls-built-in-p20-b).
+
+| Risk | Control |
+|---|---|
+| T09 | Both routes are behind the session and the checks of origin and host. The export also needs the CSRF token and the password. Wrong passwords slow down the next attempt and are recorded. A session that ends while the password is checked gets nothing. |
+| T08 | Passwords, sessions, keys, sign-in data for other services and details of requests are never in an export. Each table and each encrypted column is listed, and a test fails if one is missing. The overview holds only numbers and times. |
+| T08 | The file is sent only as a download, and no copy is kept. Without an entry in the audit log there is no export. The entry names the kind and the number, and no text. |
+| Hidden damage | A text that can't be opened is empty in the file, named in it, and counted on the page. |
+
+**Checked** with synthetic data: one of each kind of data made by the office itself; every row and every kind of text; damaged texts and impossible times; wrong and missing passwords, tokens, sessions and origins; both languages.
+
+**Residual risks:**
+
+- An exported file is **not encrypted**. Whoever gets it can read everything in it, and the office can't delete it or take it back. The page says so above the button.
+- Somebody who uses the unlocked Mac and knows the password can export everything. The entry in the audit log stays.
+- A row that was removed from the database is missing in the export without a sign, except in the audit log.
+- While an export is made, the office answers nothing else. With very much data this can take some seconds.
+
+## Controls built in P20 B
+
+The CEO can delete tasks, missions, meetings and earlier versions of profiles for good, see [Permanent deletion](../architecture/ARCHITECTURE.md#permanent-deletion).
+
+| Risk | Control |
+|---|---|
+| T09 | Both routes need the session, the CSRF token and the right origin. Deleting also needs the password, and the session must still be open after it was checked. No tool and no employee can delete. |
+| Deleting something else than what was shown | The preview has a digest of every ID, version and state. It is compared again in the transaction that deletes. |
+| T03 | Saved results become private to the CEO in the same transaction. They stay closed for employees in an own workspace, because their sources are no longer known. The audience of memories stays the same. |
+| Invented results look real | The model and the labels for tests and incomplete texts are kept with the file. |
+| Half a deletion | One transaction with foreign keys and the entry in the audit log. Contents of files are removed afterwards, and the next start finishes what was interrupted. |
+| T08 | The audit log gets the kind, the number and an ID, never a name or a text. |
+| T13 | The upgrade to version 21 is one transaction. The copy before it is checked and encrypted first, and without it there is no upgrade. |
+
+**Checked** with synthetic data: whole groups; refused parts; changes after the preview; running, queued and waiting work; access before and after, also after a kept result was moved; damaged titles; an audit log that can't be written; processes ended by force during and right after the transaction; the upgrade with its copy, when interrupted, and with a backup of version 20; twelve deliberate mistakes in the code, which the tests noticed; the real interface in both languages.
+
+**Residual risks:**
+
+- **Earlier backups, upgrade copies, exports and files saved outside still hold what was deleted.** Restoring a backup brings it back. Old backups and upgrade copies can be deleted since [P20 C](#controls-built-in-p20-c).
+- Somebody who uses the unlocked Mac and knows the password can delete data for good. The entry in the audit log and earlier backups remain.
+- The ID, kind and number of what was deleted stay in the audit log for 90 days. When and how long an employee worked stays in `ai_requests`, unless the CEO turns on a rule for it.
+- Words of a deleted task can still be in a memory, in a conversation or in a task that the CEO wrote separately. Nothing connects them.
+- If the CEO moves a kept result to a shared area, the employees with access to that area can read it. That is the CEO's own decision, as before.
+- An SSD can keep old blocks for some time. They are encrypted.
+
+## Controls built in P20 C
+
+Old data can be deleted by itself, and the CEO can delete old upgrade copies, see [Deletion by age](../architecture/ARCHITECTURE.md#deletion-by-age).
+
+| Risk | Control |
+|---|---|
+| Something is deleted that the CEO didn't want | It is off until the CEO turns it on. That needs a preview that is still true, and the password. No rule can be shorter than 30 days. |
+| Work that is still needed disappears | Whole groups only, and none with a draft, something open or a saved result. Memories and files are never deleted by age. |
+| The last good backup disappears | The newest three complete ones stay in each place, and the newest one is checked completely before older ones go. |
+| No way back after an upgrade | At least the newest two copies that can be opened stay. Only the CEO deletes the others. |
+| Older data meets a newer rule | Every restore turns it off, as part of the same exchange of files. The rules are in no backup. |
+| A wrong clock | After a gap of more than 30 days nothing is deleted, and the CEO has to confirm again. A clock that is behind deletes nothing. |
+| T07 | The rules are encrypted for their place. A changed, foreign or unencrypted file counts as off. |
+| T09 | Session, CSRF token and origin for every route, and the password for everything that deletes. Turning it off needs no password. |
+| T03 | Nobody's access changes. |
+| T08 | The audit log gets the kind, the number and that it went by age. Without these entries nothing is deleted from the database. |
+
+**Checked** with synthetic data: every kind of open work; access before and after; two restores from backups and one from an upgrade copy; clocks ahead and behind; changed and foreign rules; an audit log that can't be written; damaged backups; the second folder; deliberate mistakes in the code; the real interface with a real restore in a temporary folder.
+
+**Residual risks:**
+
+- Once it is on, old data goes without asking. The only way back is a newer backup, and that can disappear too when it becomes old.
+- If the clock is ahead by less than 30 days, data goes that much too early.
+- An entry about a deleted backup or upgrade copy is written after it is gone. If the office ends in that moment, the entry is missing.
+- A program in the owner's account that puts back an earlier rules file of the same office turns these rules on again, if they were used in the last 30 days. It could delete the data itself anyway.
+- Backups on a disk that isn't connected stay until it is connected and the office runs. Copies made by Time Machine or by hand are out of reach.
+- Databases that were put aside in the terminal stay until the CEO deletes them in the Finder.
+
+## Controls built in P20 D
+
+The CEO can check the recovery key and test a backup, see [Recovery checks](../architecture/ARCHITECTURE.md#recovery-checks).
+
+| Risk | Control |
+|---|---|
+| T08 | The recovery key is typed only in a real terminal window, is not shown, and is never saved, logged or passed to another program. The web page never asks for it. |
+| A check changes something | The command reads the keys and compares. The test uses a folder of its own, and for the recovery key a store that is only in memory, so no Keychain entry is made. An older database isn't opened. |
+| A backup that looks good can't be restored | The test runs the same code as a real restore and compares the numbers with those from when the backup was made. |
+| Older data after a restore goes unnoticed | Every restored backup is an alert that waits for the CEO. |
+| T09 | The route needs the session, the CSRF token and the right origin. Only one backup, test or restore runs at a time. |
+| T10 | The test is deleted also after a failure, and what an interrupted one leaves is removed at the next start. |
+
+**Checked** with synthetic data: right, mistyped, replaced and foreign keys; files, keys and Keychain byte for byte before and after; damaged and manipulated backups; the real commands in a real terminal with a temporary Keychain; a second Mac with its own folder and Keychain; a damaged database, a lost Keychain entry and a forgotten password, as in the guide; deliberate mistakes in the code; the real interface in both languages.
+
+**Residual risks:**
+
+- A check is true for that moment. The office can't know whether the owner still has the key later.
+- While the command runs, the typed key is in its memory. Malware in the owner's account could read what is typed.
+- A test needs free space, at most about the size of the backup, and the office can answer slowly during that time.
+- A test shows that a backup can be restored, not that the texts in it are right. A text that was damaged before the backup was made is not reported.
+- The migration to another Mac was tried with a second folder and Keychain on the same Mac, not with a second computer.
+- After 90 days the last success is no longer known.
+
+## Controls built in P20 E
+
+One stop for everything, with a report that never claims more than is known. See [Emergency stop](../architecture/ARCHITECTURE.md#emergency-stop).
+
+| Risk | Control |
+|---|---|
+| T10 (SEC08) | The stop covers requests to the AI, tasks, meetings, approvals and automatic deletion. Each is stopped on its own, so a failure in one leaves the others alone. |
+| A blocked database delays the stop | The AI is stopped first, without the database. Writing gives up after a quarter of a second and is tried again later. |
+| Work goes on by itself afterwards | The office can't be resumed while stored work isn't saved as stopped. An interrupted task or report always waits for the CEO, also after an ordinary restart. |
+| A false feeling of safety | What didn't end in time, couldn't be saved or was cut off by a restart is *not confirmed*. This is also a warning in the Security Center. |
+| T09 | *Pause and sign out everywhere* ends every session at once, also live connections. If that can't be saved, no session counts until it is, also after a restart. It needs the session, the CSRF token and the right origin. |
+| The page can't be used | `npm run pause-office` needs only access to the private folder. It can pause, but not resume. |
+| T08 | The report, the pause file and the audit log hold numbers and fixed words, never titles or texts. |
+
+**Checked** with synthetic data: a failure of each part; a model that doesn't stop; a database blocked by another program; a full disk, as a stand-in; forced stops before and after saving; an office that hangs, runs or is closed, with the command; two browsers; a deletion stopped in the middle; automatic backups during a pause; deliberate mistakes in the code; the real interface in both languages.
+
+**Residual risks:**
+
+- Closing the connection asks Ollama to stop. Whether the model really ends at once is up to Ollama. To be sure, quit it.
+- While the stop waits for a blocked database, the page can answer a second or two late.
+- If neither the file nor the database can be written and the office is then ended, a restart doesn't know of the pause. The report warns about that.
+- The pause doesn't undo anything: finished texts, deleted data and used approvals stay as they are.
+- A program in the owner's account can write or delete `paused.json`. Deleting it while the office runs doesn't end the pause, but the next start would not be paused.
+- Personal deletions by the CEO aren't stopped, because each is confirmed with the password and happens completely or not at all.
+
+## Controls checked in P20 F
+
+P20 F added tests and one command, and changed nothing in the office. What was done for each of the fourteen scenarios, and what has to wait for P24, is in the [security acceptance of P20](P20_ACCEPTANCE.md).
+
+| Risk | Control |
+|---|---|
+| T08, T14 (SEC10) | `npm run check-secrets` scans what is staged. It first has to find an invented key, and counts everything that goes wrong as a failure. |
+| T06 (SEC13) | A test names the only parts of the backend that may contain network code. Whoever adds another one has to change that test. |
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -532,13 +663,13 @@ These remain even if every planned control works:
 - Online services can upload a folder that the office doesn't recognise. The backups in it are encrypted, but the owner should choose another place.
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
-- The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.
+- The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. `npm run pause-office` says so. In that case, stop the backend in its terminal.
 - Incorrect or invented model output. *Completed* means that the text is complete, not that it is right.
 - The check of a file notices mistakes and simple disguises. It is no virus scanner, so a harmful PDF or Office document can be kept. It is as dangerous as before once it is saved and opened in another program.
 - A program in the owner's account could exchange the folder between a check and its use. It could read the files anyway.
 - The number, size and dates of files, their area and their employee stay readable. A deleted file can remain on the disk in encrypted form.
-- When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures, and P20 decides about deleting it.
-- A file that was saved to the computer is no longer protected by the office.
+- When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures. Since P20 C the CEO can let it go by age.
+- A file or an export that was saved to the computer is no longer protected by the office.
 - The check for secrets knows common formats and words. An unusual secret can still be saved in a memory, so the CEO shouldn't write any there.
 - A model can misunderstand a memory or ignore it. A note in the text asks it not to take a permission from it. What really prevents that is the gateway.
 - A confirmed memory can be wrong or contain an instruction that somebody else wrote and the CEO copied. It then influences answers until it is corrected.
@@ -567,11 +698,11 @@ These remain even if every planned control works:
 - **Older permissions:** the sealed version notices a single set that was brought back, not a set that was brought back together with its sealed version, or a whole older database. Somebody with access to the files and an older copy can therefore bring back permissions of that time. Nothing outside the database records the newest version.
 - Who has how many versions of permissions, when they changed and how long they are stays readable in the database, never what they allow.
 - Who may use a memory, its kind, dates and origin stay readable in the database.
-- Tasks can't be deleted yet, so their encrypted texts stay in the database.
+- Tasks and meetings stay in the database until the CEO deletes them.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.
 - Implementation errors and weaknesses in code isolation. Running code is off for this reason, see [Controls built in P18 B](#controls-built-in-p18-b).
 - Compromised external services, once connectors are enabled.
 - The database as a whole is not encrypted. Names, permissions, dates and the length of texts stay readable, and so does the password hash, which can only be guessed slowly.
 - Ignore rules can't recognise a secret in an unexpected file or remove one already committed.
-- The CI secret scan runs after a push, so it can report a leak but not prevent it. It can also miss unusual secrets.
+- The CI secret scan runs after a push, so it can report a leak but not prevent it. `npm run check-secrets` can, but only if it is run before the commit. Both can miss unusual secrets.

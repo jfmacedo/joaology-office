@@ -6,6 +6,7 @@ import { openOffice, SOPHIE, WILL } from '../testMission.ts';
 import { forbid } from '../testPermissions.ts';
 import { decode, readableTexts, weightOf, withFiles } from './prompt.ts';
 import { NO_FILES, type ReadFile } from './reading.ts';
+import { processorTime } from '../testTime.ts';
 
 const WORK = 'synthetic-work';
 const as = (agentId: string) => ({ agentId, workId: WORK });
@@ -204,9 +205,9 @@ describe('the limits', () => {
 
   it('do not take long for a large file', () => {
     const large = 'x'.repeat(5_000_000);
-    const started = performance.now();
-    const [file] = readableTexts([{ name: 'a', text: large }], 5_000, 'pt')!;
-    expect(performance.now() - started).toBeLessThan(1_000);
+    const read = () => readableTexts([{ name: 'a', text: large }], 5_000, 'pt');
+    expect(processorTime(read)).toBeLessThan(1_000);
+    const [file] = read()!;
     expect(file?.text).toMatch(
       /\[Encurtado aqui: o texto era longo demais\.\]$/,
     );

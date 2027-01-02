@@ -18,6 +18,7 @@ import { createReading } from './files/reading.ts';
 import { DamagedFileError, type Vault } from './files/vault.ts';
 import { createMeetings } from './meetings/meetings.ts';
 import { MEETING_RULES } from './meetings/rules.ts';
+import { createDeletion } from './privacy/deletion.ts';
 import { createMemories } from './memories/memories.ts';
 import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
@@ -192,6 +193,7 @@ export function openOffice({
     isPaused: () => control.paused,
     onProblem: (problem) => problems.push(problem),
   });
+  const deletion = createDeletion({ storage, audit, files, live });
   opened.push(tasks, meetings, approvals);
   approvals.start();
   tasks.start();
@@ -267,6 +269,7 @@ export function openOffice({
     memories,
     tasks,
     meetings,
+    deletion,
     requests,
     ai,
     events,

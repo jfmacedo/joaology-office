@@ -25,6 +25,7 @@ import {
   type TaskDetails,
   type TaskEvent,
   type TaskExecution,
+  type TaskList,
   type TaskProblem,
   type TaskState,
 } from '@office/shared';
@@ -39,7 +40,7 @@ import { createReports, type ReportBasis } from './reports.ts';
 
 /** Few enough to read. Finished ones don't count. */
 const MOST_OPEN = 200;
-/** Finished tasks that are listed. Older ones stay stored. */
+/** Finished tasks that are listed at once. Older ones follow on request. */
 const MOST_FINISHED = 500;
 const FINISHED = "('completed', 'failed', 'cancelled')";
 /** Its final report is based on less than all parts. */
@@ -76,7 +77,7 @@ export interface Outcome {
 /** What a restart did with a task that was not finished. */
 export interface Recovered {
   task: Task;
-  event: 'task-recovered' | 'task-interrupted' | 'task-held';
+  event: 'task-interrupted' | 'task-held';
 }
 
 export interface Attempt {
@@ -210,6 +211,17 @@ export function createTaskStore(
       `${TASKS} WHERE status IN ${FINISHED}
        ORDER BY updated_at DESC, rowid DESC LIMIT ${String(MOST_FINISHED)}`,
     ),
+    finishedBefore: database.prepare(
+      `${TASKS} WHERE status IN ${FINISHED}
+         AND (updated_at, rowid) <
+           (SELECT updated_at, rowid FROM tasks WHERE id = ?)
+       ORDER BY updated_at DESC, rowid DESC LIMIT ${String(MOST_FINISHED)}`,
+    ),
+    hasOlder: database.prepare(
+      `SELECT 1 FROM tasks WHERE status IN ${FINISHED}
+         AND (updated_at, rowid) <
+           (SELECT updated_at, rowid FROM tasks WHERE id = ?) LIMIT 1`,
+    ),
     openCount: database.prepare(
       `SELECT count(*) AS count FROM tasks WHERE status NOT IN ${FINISHED}`,
     ),
@@ -297,10 +309,6 @@ export function createTaskStore(
        WHERE to_execution_id = (SELECT id FROM task_executions
          WHERE task_id = ? ORDER BY attempt DESC LIMIT 1)
        ORDER BY agent_messages.rowid`,
-    ),
-    lastAttempts: database.prepare(
-      `SELECT status, repeatable FROM task_executions WHERE task_id = ?
-       ORDER BY attempt DESC LIMIT 2`,
     ),
   };
   const addTask = database.prepare(
@@ -555,7 +563,7 @@ export function createTaskStore(
       queuedAt ?? null,
       at,
       isFinished(to) ? at : null,
-      // An approval counts for this one report, also if it is repeated.
+      // An approval counts for this one report, and ends with its attempt.
       ...Array<number>(2).fill(Number(to === 'queued' || to === 'running')),
       id,
       from,
@@ -792,6 +800,22 @@ export function createTaskStore(
       ...readAll(select.open.all()),
       ...readAll(select.finished.all()),
     ],
+
+    /** One page for the Task Manager. The first also has every open task. */
+    page(before?: string): TaskList {
+      const open = before === undefined ? select.open.all() : [];
+      const rows =
+        before === undefined
+          ? select.finished.all()
+          : select.finishedBefore.all(before);
+      // From the row, because the last task can be damaged.
+      const last = rows.at(-1)?.id;
+      return {
+        tasks: readAll([...open, ...rows]),
+        next:
+          typeof last === 'string' && select.hasOlder.get(last) ? last : null,
+      };
+    },
 
     details(id: string): TaskDetails | undefined {
       const task = find(id);
@@ -1351,28 +1375,16 @@ export function createTaskStore(
 
     /**
      * Puts right what the end of the backend has left. An attempt that was
-     * running counts as interrupted and never as completed. It is repeated
-     * by itself once at most, and only if it can have had no effect outside.
-     * Tasks that were only waiting stay in the queue.
+     * running counts as interrupted and never as completed, and only the CEO
+     * starts it again. Tasks that were only waiting stay in the queue.
      */
     recover(paused: boolean): Recovered[] {
       const events = new Map<string, Recovered['event']>();
       inTransaction(database, () => {
         for (const id of idsOf('running')) {
           endRunning(id, 'interrupted', 'interrupted');
-          const [last, before] = select.lastAttempts.all(id);
-          const again =
-            !paused &&
-            last?.status === 'interrupted' &&
-            last.repeatable === 1 &&
-            before?.status !== 'interrupted';
-          move(
-            id,
-            'running',
-            again ? 'queued' : 'waiting_input',
-            'interrupted',
-          );
-          events.set(id, again ? 'task-recovered' : 'task-interrupted');
+          move(id, 'running', 'waiting_input', 'interrupted');
+          events.set(id, 'task-interrupted');
         }
         // The pause was saved, but there was no time left for the tasks.
         if (paused) for (const id of holdAll()) events.set(id, 'task-held');

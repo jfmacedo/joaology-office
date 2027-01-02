@@ -33,54 +33,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { removePassword } from './auth/auth.ts';
 import {
+  addFile,
   auditOf,
-  createMac,
-  createModel,
   expectNothingReadable,
   listen,
   MARK,
+  openOffice,
+  SECRET,
   SOPHIE,
+  taskFor,
   untilTask,
   WILL,
   type Mac,
 } from './testMac.ts';
 import { credentials, ORIGIN, PASSWORD } from './testing.ts';
 
-const SECRET = `${MARK} confidential log`;
 const UNTOUCHED = { changed: 0, missing: 0, foreign: 0, marker: false };
 
-async function openOffice() {
-  const model = await createModel();
-  const mac = await createMac(model);
-  await mac.start();
-  await mac.setUp();
-  return { model, mac };
-}
-
-async function addFile(mac: Mac, area: string, content = SECRET) {
-  const id = randomUUID();
-  const details = {
-    id,
-    path: `${MARK} ${area}.txt`,
-    area,
-    agentId: null,
-    taskIds: [],
-  };
-  expect((await mac.addFile(details, content)).status).toBeLessThan(300);
-  return id;
-}
-
-const taskFor = (assigneeId: string, files: string[] = []) => ({
-  id: randomUUID(),
-  title: `${MARK} task`,
-  description: '',
-  assigneeId,
-  priority: 'high',
-  dueAt: null,
-  language: 'en-GB',
-  start: true,
-  ...(files.length > 0 && { files }),
-});
 async function addTask(mac: Mac, assigneeId: string, files?: string[]) {
   const task = taskFor(assigneeId, files);
   await mac.send('POST', '/api/tasks', task);

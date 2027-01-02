@@ -1,3 +1,4 @@
+import { ShowOlder } from '../app/ShowOlder.tsx';
 import { useI18n } from '../i18n/I18n.ts';
 import { MeetingDetail } from '../meetings/MeetingDetail.tsx';
 import { MeetingForm } from '../meetings/MeetingForm.tsx';
@@ -16,7 +17,7 @@ const close = () => {
 /** Every meeting, and what the CEO can do with it. */
 export function MeetingsPage() {
   const { t, locale, format } = useI18n();
-  const { meetings, limits, current, view } = useMeetingState();
+  const { meetings, older, limits, current, view } = useMeetingState();
   const { dialog } = view;
   const shown =
     dialog && dialog.kind !== 'new' ? meetings?.get(dialog.id) : undefined;
@@ -70,6 +71,12 @@ export function MeetingsPage() {
           </li>
         ))}
       </ul>
+      {older !== undefined && (
+        <ShowOlder
+          label={t.meetings.showOlder}
+          load={() => meetingStore.loadOlder()}
+        />
+      )}
       {dialog?.kind === 'new' && limits && (
         <MeetingForm agentId={dialog.agentId} limits={limits} onClose={close} />
       )}

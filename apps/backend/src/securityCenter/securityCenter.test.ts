@@ -112,6 +112,7 @@ describe('the overview', () => {
         lastSuccessAt: START - DAY,
         failing: false,
       },
+      recovery: { keyCheckedAt: null, restoreTestedAt: null },
       problems: [],
       events: [
         expect.objectContaining({ sequence: 2, type: 'office-paused' }),
@@ -153,6 +154,29 @@ describe('the overview', () => {
         agentId: 'agent-02',
       },
     ]);
+  });
+
+  it('says when recovering was last tried with success', async () => {
+    const recovery = async () => (await open().overview()).recovery;
+    const at = (day: number, event: AuditEvent) => {
+      clock = START + day * DAY;
+      audit.append(event);
+    };
+    at(1, { type: 'recovery-key-checked' });
+    at(2, {
+      type: 'backup-tested',
+      backupId: 'office-backup-20300101-120000-00000000',
+    });
+    at(3, { type: 'recovery-key-refused' });
+    expect(await recovery()).toEqual({
+      keyCheckedAt: START + DAY,
+      restoreTestedAt: START + 2 * DAY,
+    });
+    // The new key has not been tried.
+    at(4, { type: 'recovery-key-changed' });
+    expect((await recovery())?.keyCheckedAt).toBeNull();
+    at(5, { type: 'keychain-renewed' });
+    expect((await recovery())?.keyCheckedAt).toBe(START + 5 * DAY);
   });
 
   it('warns about backups and the recovery key', async () => {
@@ -460,7 +484,8 @@ describe('alerts', () => {
       }),
     ).toBe('joined');
     const after = await alerts(createAudit({ storage: other }));
-    expect(after?.unreviewed).toBe(3);
+    // With the restore itself.
+    expect(after?.unreviewed).toBe(4);
     expect(after?.shown.every(({ reviewed }) => !reviewed)).toBe(true);
     other.database.close();
   });

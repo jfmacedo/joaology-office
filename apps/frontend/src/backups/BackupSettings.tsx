@@ -232,7 +232,7 @@ function Choices({
   );
 }
 
-function List({ overview: { backups } }: PartProps) {
+function List({ overview: { backups, history } }: PartProps) {
   const { t, format } = useI18n();
   const [openId, setOpenId] = useState<string>();
   const open = backups.find(({ id }) => id === openId);
@@ -291,6 +291,12 @@ function List({ overview: { backups } }: PartProps) {
         <BackupDialog
           key={open.id}
           backup={open}
+          testedAt={
+            history.find(
+              ({ type, backupAt }) =>
+                type === 'tested' && backupAt === open.createdAt,
+            )?.at
+          }
           onClose={() => {
             setOpenId(undefined);
           }}

@@ -1,6 +1,7 @@
 import {
   APPROVALS_PATH,
   CSRF_HEADER,
+  PAUSE_EVERYWHERE_PATH,
   PAUSE_PATH,
   RESUME_PATH,
   type ApprovalDecision,
@@ -9,7 +10,7 @@ import {
 
 /** `outdated`: it changed meanwhile, for example in another window. */
 export type ControlFailure =
-  'signed_out' | 'unreachable' | 'outdated' | 'paused';
+  'signed_out' | 'unreachable' | 'outdated' | 'paused' | 'unconfirmed';
 
 const FAILURES: Partial<Record<number, ControlFailure>> = {
   401: 'signed_out',
@@ -17,6 +18,7 @@ const FAILURES: Partial<Record<number, ControlFailure>> = {
   403: 'signed_out',
   409: 'outdated',
   423: 'paused',
+  503: 'unconfirmed',
 };
 
 /** Returns why it didn't work. Success is shown by the live events. */
@@ -38,6 +40,10 @@ async function send(
 }
 
 export const pauseOffice = (csrfToken: string) => send(PAUSE_PATH, csrfToken);
+
+/** This page is signed out too. */
+export const pauseEverywhere = (csrfToken: string) =>
+  send(PAUSE_EVERYWHERE_PATH, csrfToken);
 
 /** Ends the pause that was shown, and not a newer one. */
 export const resumeOffice = (id: string, csrfToken: string) =>

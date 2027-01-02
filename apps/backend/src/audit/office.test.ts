@@ -13,15 +13,12 @@ import {
   RESUME_PATH,
   SETUP_PATH,
 } from '@office/shared';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { openOffice, settle, WILL } from '../testMission.ts';
 import { forbid, storeGrants } from '../testPermissions.ts';
 import { credentials, ORIGIN, PASSWORD, startTestOffice } from '../testing.ts';
 import { AUDIT_EVENTS } from './events.ts';
-
-// Each password takes a moment to check.
-vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 });
 
 type Office = Awaited<ReturnType<typeof startTestOffice>>;
 let office: Office;
@@ -403,10 +400,12 @@ it('has no field for words, names, places or secrets', () => {
     'added',
     'agentId',
     'approvalId',
+    'automatic',
     'backupId',
     'changed',
     'conversationId',
     'count',
+    'data',
     'fileId',
     'first',
     'foreign',

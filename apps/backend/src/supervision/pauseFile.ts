@@ -1,5 +1,6 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { isControl, type Control } from '@office/shared';
+import { writePrivateFile } from '../storage/files.ts';
 
 export type Pause = Extract<Control, { paused: true }>;
 
@@ -28,7 +29,7 @@ export function createPauseFile(path: string): PauseStore {
       return { paused: true, id: 'unreadable', since: Date.now() };
     },
     save(pause) {
-      writeFileSync(path, JSON.stringify(pause), { mode: 0o600 });
+      writePrivateFile(path, JSON.stringify(pause), { replace: true });
     },
     clear() {
       rmSync(path, { force: true });

@@ -254,6 +254,28 @@ export {
   type PasswordProblem,
 } from './password.ts';
 export {
+  DAMAGED_ENTRIES_HEADER,
+  DATA_KINDS,
+  isExportRequest,
+  isPrivacyOverview,
+  PRIVACY_EXPORT_PATH,
+  PRIVACY_PATH,
+  type DataKind,
+  type ExportRequest,
+  type PrivacyOverview,
+  type StoredData,
+} from './privacy.ts';
+export {
+  DELETION_PATH,
+  DELETION_PREVIEW_PATH,
+  isDeletionPreview,
+  isDeletionRequest,
+  isDeletionTarget,
+  type DeletionPreview,
+  type DeletionRequest,
+  type DeletionTarget,
+} from './deletion.ts';
+export {
   APPROVAL_RECORD_STATES,
   APPROVAL_RESULTS,
   AUDIT_CATEGORIES,
@@ -320,11 +342,15 @@ export {
   APPROVAL_MINUTES,
   APPROVALS_PATH,
   isControl,
+  PAUSE_EVERYWHERE_PATH,
   PAUSE_PATH,
   RESUME_PATH,
+  STOP_PARTS,
   type ApprovalDecision,
   type ApprovalRequest,
   type Control,
+  type StopLine,
+  type StopPart,
 } from './supervision.ts';
 export {
   DELEGATES_PATH,
@@ -376,9 +402,33 @@ export {
   type TaskContent,
   type TaskDetails,
   type TaskExecution,
+  type TaskList,
   type TaskProblem,
   type TaskState,
 } from './tasks.ts';
+export {
+  COPIES_PATH,
+  COPIES_PREVIEW_PATH,
+  isCopiesPreview,
+  isCopiesRequest,
+  isRetentionPreview,
+  isRetentionRequest,
+  isRetentionRules,
+  isRetentionState,
+  RETENTION_DAYS,
+  RETENTION_KINDS,
+  RETENTION_PATH,
+  RETENTION_PREVIEW_PATH,
+  type CopiesPreview,
+  type CopiesRequest,
+  type RetentionDays,
+  type RetentionKind,
+  type RetentionPreview,
+  type RetentionRequest,
+  type RetentionRules,
+  type RetentionState,
+  type UpgradeCopy,
+} from './retention.ts';
 export {
   findTeamProblems,
   responsibilitiesIn,

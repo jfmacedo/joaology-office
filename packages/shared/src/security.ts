@@ -18,6 +18,7 @@ export const AUDIT_EVENT_TYPES = [
   'password-reset',
   'signed-in',
   'signed-out',
+  'signed-out-everywhere',
   'sign-in-refused',
   'password-refused',
   'request-refused',
@@ -39,16 +40,26 @@ export const AUDIT_EVENT_TYPES = [
   'approvals-damaged',
   'clock-set-back',
   'office-paused',
+  'office-paused-in-terminal',
+  'stop-unconfirmed',
   'office-resumed',
   'backup-created',
   'backup-failed',
   'backup-refused',
   'backup-deleted',
+  'backup-tested',
   'backup-restored',
   'restore-failed',
   'copy-restored',
   'recovery-key-changed',
+  'recovery-key-checked',
+  'recovery-key-refused',
   'keychain-renewed',
+  'data-exported',
+  'data-deleted',
+  'retention-enabled',
+  'retention-disabled',
+  'copies-deleted',
 ] as const;
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
 
@@ -131,6 +142,7 @@ export const SECURITY_DETAILS = [
   'scope',
   'reason',
   'kind',
+  'data',
   'outcome',
   'version',
   'count',
@@ -140,6 +152,7 @@ export const SECURITY_DETAILS = [
   'added',
   'removed',
   'test',
+  'automatic',
 ] as const;
 export type SecurityDetail = (typeof SECURITY_DETAILS)[number];
 
@@ -215,6 +228,13 @@ export interface SecurityOverview {
     hasRecoveryKey: boolean;
     lastSuccessAt: number | null;
     failing: boolean;
+  } | null;
+  /** From the audit log, so of the last 90 days. */
+  recovery: {
+    /** The present recovery key was typed and was right. */
+    keyCheckedAt: number | null;
+    /** A backup was restored for a test. */
+    restoreTestedAt: number | null;
   } | null;
   problems: readonly SecurityProblem[];
   /** The latest ones first. Null if the log can't be read. */
@@ -352,6 +372,13 @@ export function isSecurityOverview(value: unknown): value is SecurityOverview {
         typeof one.hasRecoveryKey === 'boolean' &&
         isNullOr(one.lastSuccessAt, isTime) &&
         typeof one.failing === 'boolean',
+    ) &&
+    isNullOr(
+      value.recovery,
+      (one) =>
+        isObject(one) &&
+        isNullOr(one.keyCheckedAt, isTime) &&
+        isNullOr(one.restoreTestedAt, isTime),
     ) &&
     isListOf(value.problems, isProblem) &&
     isNullOr(value.events, (one) => isListOf(one, isSecurityEvent)) &&

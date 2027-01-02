@@ -530,6 +530,11 @@ export function createConversations({
       changed();
       return true;
     },
+    /** After they were deleted because of their age. None was in use. */
+    tellDeleted(ids: readonly string[]): void {
+      for (const id of ids) send(id, { type: 'deleted' });
+      changed();
+    },
     removeAll(): void {
       for (const own of active.values()) giveUp(own);
       const ids = store.all().map(({ id }) => id);

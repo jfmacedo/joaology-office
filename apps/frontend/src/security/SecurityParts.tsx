@@ -1,4 +1,10 @@
-import type { AuditOutcome, SecurityEvent, Severity } from '@office/shared';
+import {
+  DATA_KINDS,
+  type AuditOutcome,
+  type DataKind,
+  type SecurityEvent,
+  type Severity,
+} from '@office/shared';
 import type { ReactNode } from 'react';
 import { Icon, type IconName } from '../app/Icon.tsx';
 import type { Level } from '../events/eventStore.ts';
@@ -134,13 +140,23 @@ export function factsOf(
   const number = (value: string | number | undefined) =>
     format.number(Number(value ?? 0));
   const isCounted =
-    type === 'approvals-damaged' || type === 'audit-interrupted';
+    type === 'approvals-damaged' ||
+    type === 'audit-interrupted' ||
+    type === 'data-exported' ||
+    type === 'data-deleted' ||
+    type === 'copies-deleted' ||
+    type === 'retention-enabled';
   return [
     details.test === 1 && facts.test,
+    details.automatic === 1 && facts.automatic,
     details.reason !== undefined && wordFor(reasons, String(details.reason)),
     actionText(i18n, text(details.tool), text(details.scope)),
     details.kind !== undefined &&
       wordFor(t.backups.kinds, String(details.kind)),
+    details.data !== undefined &&
+      (DATA_KINDS.some((one) => one === details.data)
+        ? t.security.privacy.kinds[details.data as DataKind].name
+        : String(details.data)),
     details.outcome !== undefined &&
       wordFor(approvals.results, String(details.outcome)),
     details.version !== undefined && facts.version(number(details.version)),

@@ -100,6 +100,8 @@ export const enGB = {
   },
 
   signIn: {
+    forgotten:
+      'Forgotten your password? In a terminal in the project folder, run:',
     title: 'Sign in',
     password: 'Password',
     show: 'Show password',
@@ -335,7 +337,7 @@ export const enGB = {
     conversation: 'Conversation',
     list: (name: string) => `Conversation with ${name}`,
     empty: (name: string) => `Write to ${name} to start a conversation.`,
-    kept: 'Messages are saved encrypted on this computer until you delete them.',
+    kept: 'Messages are saved encrypted on this computer until you delete them, or until they are older than you allow in Privacy.',
     earlier: 'Show earlier messages',
     elsewhere: (name: string) =>
       `${name} is answering in another conversation. You can write when that is finished.`,
@@ -428,6 +430,52 @@ export const enGB = {
     resumeHelp:
       'Employees can answer again. Requests that were stopped do not start again by themselves.',
     confirmResume: 'Yes, resume',
+    unconfirmed: 'Not everything has certainly stopped. See Security.',
+    stop: {
+      title: 'Emergency stop',
+      help: 'The pause stops all of this at once. Backups go on, because they only add something. What has already ended is not undone.',
+      everywhere: 'Pause and sign out everywhere…',
+      everywhereNow: 'Sign out everywhere…',
+      everywhereTitle: 'Pause and sign out everywhere?',
+      everywhereHelp:
+        'Everything stops, and every browser is signed out, also this one. To go on, you sign in with your password and resume the office.',
+      confirmEverywhere: 'Yes, pause and sign out',
+      terminal:
+        'If this page doesn’t answer, run this in your own terminal, in the project folder:',
+      report: 'What the pause has stopped',
+      waiting: 'Everything is being told to stop…',
+      columns: ['What', 'Result', 'Ended', 'Still ending'],
+      parts: {
+        ai: 'Requests to the AI',
+        deletion: 'Automatic deletion',
+        approvals: 'Approvals',
+        tasks: 'Tasks',
+        meetings: 'Meetings',
+        sessions: 'Sessions',
+        state: 'Kept after a restart',
+      },
+      results: {
+        stopped: 'Stopped',
+        saved: 'Saved',
+        pending: 'Still ending',
+        unconfirmed: 'Not confirmed',
+      },
+      unconfirmed: {
+        ai: 'The model did not end in time, so it may still be working. Its answer is not used. To be sure, quit Ollama.',
+        deletion:
+          'A deletion did not end normally. Check the audit log for what was deleted.',
+        approvals:
+          'This could not be saved yet, and is tried again. Until then no approval can be used.',
+        tasks:
+          'This could not be saved yet, and is tried again. Until then no task can start, and the office can’t be resumed.',
+        meetings:
+          'This could not be saved yet, and is tried again. Until then no meeting goes on, and the office can’t be resumed.',
+        sessions:
+          'This could not be saved yet, and is tried again. Until then nobody is signed in.',
+        state:
+          'The pause could not be saved, and is tried again. Don’t restart the office until this is solved. Is the disk full?',
+      },
+    },
     approvals: 'Requests that wait for your approval',
     waiting: (count: string) =>
       `Requests that wait for your approval: ${count}`,
@@ -467,6 +515,8 @@ export const enGB = {
         'The backend did not confirm this. Check the status and try again.',
       outdated: 'This has changed meanwhile. Check it again.',
       paused: 'The office is paused.',
+      unconfirmed:
+        'The office stays paused, because it could not save yet that everything has stopped. Try again in a moment.',
     },
   },
 
@@ -478,6 +528,7 @@ export const enGB = {
       approvals: 'Approvals',
       log: 'Audit log',
       alerts: 'Alerts',
+      privacy: 'Privacy',
     },
     loading: 'Loading…',
     checkedAt: (time: string) => `Checked at ${time}`,
@@ -528,9 +579,16 @@ export const enGB = {
       recovery: 'Recovery key',
       recoveryYes: 'Set up',
       recoveryNo: 'Missing',
-      recoveryYesHelp:
-        'The office can’t know whether you still have it. Keep it in a safe place.',
       recoveryNoHelp: 'Without one, everything opens only on this Mac.',
+      keyChecked: (time: string) => `Last checked with success: ${time}`,
+      keyUnchecked:
+        'Not checked in the last 90 days. In your own terminal, run: npm run check-recovery-key',
+      restoreTest: 'Last successful test restore',
+      restoreTestNone: 'None in the last 90 days',
+      restoreTestNoneHelp:
+        'In Settings, open a backup and choose “Test restore”.',
+      restoreTestHelp:
+        'A backup was restored completely in a folder of its own, which was then deleted.',
       backup: 'Last successful backup',
       backupNone: 'None yet',
       backupFailing: 'The latest attempt failed.',
@@ -539,6 +597,68 @@ export const enGB = {
       title: 'Recent security events',
       showAll: 'Open the audit log',
       none: 'No entries yet.',
+    },
+    guide: {
+      title: 'If something goes wrong',
+      help: 'The terminal commands are for your own terminal, in the project folder. Never type your recovery key into a web page, a chat or an email. The same guide is in docs/RECOVERY.md, for when the office doesn’t start.',
+      cases: [
+        {
+          title: 'Everything must stop now',
+          steps: [
+            'Press “Pause” at the top. If someone else may be signed in, choose “Pause and sign out everywhere” above.',
+            'If the page doesn’t answer, run: npm run pause-office. It needs no password, and says whether the office has confirmed it.',
+            'If that is not confirmed, press Control-C in the terminal where the office runs. It stays paused when it starts again.',
+            'Look at what was stopped before you resume. Nothing starts again by itself.',
+          ],
+        },
+        {
+          title: 'I forgot my password',
+          steps: [
+            'Run: npm run reset-password. All data stays, and everyone is signed out.',
+            'Open the office. It asks for a setup code, which is in the terminal where the office runs.',
+            'Choose a new password.',
+          ],
+        },
+        {
+          title: 'The office doesn’t start, because the database is damaged',
+          steps: [
+            'Stop the office. Don’t delete anything in its data folder.',
+            'Run: npm run restore-backup, and choose the newest backup. It is checked completely before anything is replaced.',
+            'Data that can’t be opened is kept in a folder “replaced-…”.',
+            'Start the office and sign in with the password from the time of the backup.',
+          ],
+        },
+        {
+          title: 'An upgrade of the office failed',
+          steps: [
+            'Stop the office and read the message in the terminal. A failed upgrade is undone, so your data is as before.',
+            'If the disk is full, make space and start again.',
+            'Otherwise go back to the earlier version of the program and start that one.',
+            'If the upgrade was finished but you want to go back: run npm run restore-copy with the office stopped, and then start the earlier version. What you did since the upgrade is then missing.',
+          ],
+        },
+        {
+          title: 'I lost my recovery key',
+          steps: [
+            'While the office still starts on this Mac, nothing is lost. Run: npm run recovery-key. It asks for your password and makes a new key.',
+            'Then make a new backup in Settings. Earlier backups still need the earlier key on another Mac.',
+            'Run: npm run check-recovery-key.',
+            'If the key in the Keychain is lost too, nobody can open the data any more, also not the backups.',
+          ],
+        },
+        {
+          title: 'I have a new Mac',
+          steps: [
+            'On the old Mac: run npm run check-recovery-key, make a new backup, and test it in Settings.',
+            'Copy the folder of the backup to an external disk. Bring the recovery key separately, not on the same disk.',
+            'On the new Mac: install the office, but don’t start it yet. Run: npm run restore-backup, and give the path of that folder and your recovery key.',
+            'Start the office and sign in with the password from the time of the backup. AI models are not in a backup, so install them again.',
+            'Compare your tasks, files and memories before you delete anything on the old Mac. From then on, use only one of the two.',
+          ],
+        },
+      ],
+      afterwards:
+        'After every restore, automatic deletion is off until you turn it on again in Privacy, and the audit log goes on.',
     },
     approvals: {
       waiting: 'Waiting for you',
@@ -601,6 +721,202 @@ export const enGB = {
       markAll: 'Mark all shown as reviewed',
       marked: 'Marked as reviewed.',
     },
+    privacy: {
+      title: 'What the office has stored',
+      help: 'Everything stays on this Mac. Encrypted data can’t be read without the key in your Keychain. Numbers, times and links between entries stay readable, because the office needs them.',
+      amount: 'Amount',
+      oldest: 'Oldest entry',
+      users: 'Who can use it',
+      encrypted: 'Encrypted',
+      change: 'Correct',
+      remove: 'Delete',
+      open: 'Open',
+      kinds: {
+        conversations: {
+          name: 'Conversations',
+          users:
+            'You, and the employee you talked to. What they wrote can come from memories and files.',
+          encrypted:
+            'Titles, context and every message. Not who you talked to and when.',
+          change:
+            'The title and context. Sent messages can only be deleted with the conversation.',
+          remove: 'In Conversations, one at a time.',
+        },
+        tasks: {
+          name: 'Tasks and missions',
+          users:
+            'You and the employee with the task. In a mission, colleagues get the results they need.',
+          encrypted:
+            'Titles, descriptions, plans and results. Not who, when and the state.',
+          change:
+            'Tasks that are not running, completed or divided. Results stay as they are.',
+          remove:
+            'In Tasks, a mission always as a whole. Results you saved stay for you, unless you delete them too.',
+        },
+        meetings: {
+          name: 'Meetings',
+          users:
+            'You and the participants. Tasks made from the minutes use them.',
+          encrypted:
+            'Title, purpose, agenda, what was said and the minutes. Not who and when.',
+          change: 'Meetings that have not started.',
+          remove: 'In Meetings, one at a time, with the tasks made from it.',
+        },
+        memories: {
+          name: 'Memories',
+          users: 'You, and the employees you chose for each memory.',
+          encrypted: 'The text. Not who can use it and when it was made.',
+          change: 'The text, the kind and who can use it.',
+          remove: 'In Memories, one at a time.',
+        },
+        files: {
+          name: 'Files',
+          users:
+            'You, and the employees with permission for the area. Protected areas need your approval each time.',
+          encrypted: 'Name, folder and content. Not the size, type and area.',
+          change: 'Name, folder and area. For other content, add a new file.',
+          remove: 'In Files, one at a time.',
+        },
+        employees: {
+          name: 'Employees and permissions',
+          users: 'You. Each employee is given their own profile.',
+          encrypted:
+            'Personality, responsibilities and permissions. Not names, roles and departments.',
+          change:
+            'Profile and permissions. Earlier versions stay until you delete them.',
+          remove:
+            'Earlier versions of a profile, in Team. Employees and permissions can’t be deleted, but permissions can be taken away.',
+        },
+        approvals: {
+          name: 'Requests for approval',
+          users: 'Only you.',
+          encrypted:
+            'The details, which are erased when a request is over. Not who, what kind and when.',
+          change: 'Not possible, so that the record can be trusted.',
+          remove:
+            'By itself, 90 days after the request is over, or with its task.',
+        },
+        audit: {
+          name: 'Audit log',
+          users: 'Only you.',
+          encrypted: 'Everything except the number and time of an entry.',
+          change: 'Not possible, so that the record can be trusted.',
+          remove: 'By itself after 90 days.',
+        },
+        activity: {
+          name: 'Requests to the AI',
+          users: 'Only you, as numbers on the dashboard.',
+          encrypted:
+            'Nothing. It holds who, when, for what, which model and how long, and no text.',
+          change: 'Not possible.',
+          remove:
+            'Only by age, with automatic deletion below. It also stays after you delete a conversation, task or meeting.',
+        },
+        settings: {
+          name: 'Your name and settings',
+          users: 'Only you.',
+          encrypted: 'The settings and your logo. Not your name.',
+          change: 'In Settings.',
+          remove: 'Settings can be reset. This doesn’t change your password.',
+        },
+      },
+      deletion: {
+        title: 'What deleting means',
+        places: [
+          [
+            'In the office',
+            'What you delete is gone from the office at once and can’t be brought back. The office asks you first. Nothing is deleted by itself, except audit entries and finished requests after 90 days, old automatic backups, and what you choose under “Automatic deletion”.',
+          ],
+          [
+            'In backups',
+            'Earlier backups still hold it, encrypted. It is gone when those backups are deleted, in Settings. Restoring one brings it back.',
+          ],
+          [
+            'In upgrade copies',
+            'Before each upgrade the office kept an encrypted copy of its database. These copies can still hold it. You can delete the older ones below. At least the newest two stay.',
+          ],
+          [
+            'Outside the office',
+            'Files you saved, exports, Time Machine and copies on other disks are out of reach for the office. You have to delete them yourself.',
+          ],
+        ],
+      },
+      retention: {
+        title: 'Automatic deletion',
+        help: 'Delete old data by itself, once it is older than you choose. This is off until you turn it on. You always see first what would go at once.',
+        on: 'On. Old data is deleted while the office runs.',
+        off: 'Off. Nothing here is deleted by itself.',
+        kinds: {
+          conversations: 'Conversations without a new message',
+          work: 'Finished tasks, missions and meetings',
+          activity: 'Records of requests to the AI',
+          backups: 'Backups of every kind, also those you made',
+        },
+        keep: 'Keep',
+        days: (days: string) => `Delete after ${days} days`,
+        protects: [
+          'Work that is a draft, waiting or running is never deleted, and neither is a mission or meeting that it belongs to.',
+          'Memories and files stay. A task, mission or meeting with a saved result stays too. You can delete it yourself.',
+          'The newest three complete backups always stay. Before older ones go, the newest one is checked.',
+          'Deleted work and records are missing from the figures on the dashboard, also under “All time”.',
+          'After a restore, this is off until you turn it on again. The same happens if the office wasn’t used for more than 30 days or the clock was wrong.',
+        ],
+        check: 'See what would be deleted…',
+        turnOff: 'Turn off',
+        dialogTitle: 'Turn on automatic deletion?',
+        dialogIntro:
+          'Everything listed here is deleted at once. From then on, whatever becomes old enough is deleted without asking. This can’t be undone.',
+        nothing: 'Nothing is old enough today.',
+        conversations: 'Conversations',
+        activity: (count: string) => `Records of requests to the AI: ${count}.`,
+        kept: (count: string) =>
+          `Old enough, but kept because of a saved result: ${count}.`,
+        remain:
+          'Newer backups and upgrade copies can still hold this data, encrypted. Restoring one brings it back.',
+        confirm: 'Delete and turn on',
+      },
+      copies: {
+        title: 'Copies from before upgrades',
+        help: 'Only you can delete them, never the office by itself. At least the newest two that can be opened stay, so that you can go back. Databases that were put aside in the terminal are not touched.',
+        check: 'See older copies…',
+        dialogTitle: 'Delete older copies?',
+        dialogIntro:
+          'With these copies you can go back to an earlier version of the office. Afterwards, that is possible only with the ones that stay.',
+        old: 'These would be deleted',
+        kept: 'These stay',
+        none: 'There is no older copy to delete.',
+        unreadable: (count: string) =>
+          `Copies that can’t be opened and are left alone: ${count}.`,
+        confirm: 'Delete older copies',
+        deleted: 'The older copies were deleted.',
+      },
+      exportTitle: 'Export your data',
+      exportHelp:
+        'You get one JSON file that opens in any text editor. Files are only listed in it. Save their content one by one in Files.',
+      never:
+        'Never included: your password, sessions, keys, sign-in data for other services, and details of open requests. The office keeps no copy. The audit log records only which kinds were exported and how many entries.',
+      choose: 'What to export',
+      chooseAll: 'Choose all',
+      warningTitle: 'The file is not encrypted.',
+      warning:
+        'Everybody who gets it can read your private conversations, memories and results. Keep it in a safe place, don’t put it in a folder that is uploaded, and delete it when you no longer need it.',
+      save: 'Save unencrypted file',
+      preparing: 'Preparing your file…',
+      saved: 'The file was given to your browser. Every text could be read.',
+      savedDamaged: (count: string) =>
+        `The file was given to your browser. Texts that could not be read: ${count}. They are empty and listed under “damaged” in the file.`,
+      failures: {
+        signed_out: 'Your session has ended. Sign in again.',
+        unreachable: 'The backend did not answer. Try again.',
+        not_saved: 'This did not work, so nothing was exported. Try again.',
+        invalid_password: 'That is not your password.',
+        too_many_attempts: 'Too many attempts. Wait a minute and try again.',
+      },
+      settingsTitle: 'Privacy',
+      settingsHelp:
+        'See what the office has stored, how to correct or delete it, and save a readable copy.',
+      settingsOpen: 'Open privacy',
+    },
     severities: {
       critical: 'Critical',
       warning: 'Warning',
@@ -653,6 +969,7 @@ export const enGB = {
       'password-reset': 'The password was reset in the terminal',
       'signed-in': 'Signed in',
       'signed-out': 'Signed out',
+      'signed-out-everywhere': 'Signed out everywhere',
       'sign-in-refused': 'Sign-in refused',
       'password-refused': 'Password refused',
       'request-refused': 'Request to the office refused',
@@ -674,16 +991,26 @@ export const enGB = {
       'approvals-damaged': 'Requests were changed from outside',
       'clock-set-back': 'The clock was set back',
       'office-paused': 'Emergency pause',
+      'office-paused-in-terminal': 'Emergency pause in the terminal',
+      'stop-unconfirmed': 'The pause could not confirm that everything stopped',
       'office-resumed': 'Office resumed',
       'backup-created': 'Backup made',
       'backup-failed': 'Backup failed',
       'backup-refused': 'A backup can’t be used',
       'backup-deleted': 'Backup deleted',
+      'backup-tested': 'Backup restored for a test',
       'backup-restored': 'Backup restored',
       'restore-failed': 'Restore failed',
       'copy-restored': 'An earlier copy was restored in the terminal',
       'recovery-key-changed': 'New recovery key in the terminal',
+      'recovery-key-checked': 'Recovery key checked in the terminal',
+      'recovery-key-refused': 'Wrong recovery key in the terminal',
       'keychain-renewed': 'New Keychain entry in the terminal',
+      'data-exported': 'Data was exported',
+      'data-deleted': 'Data was deleted for good',
+      'retention-enabled': 'Automatic deletion was turned on',
+      'retention-disabled': 'Automatic deletion was turned off',
+      'copies-deleted': 'Older upgrade copies were deleted',
     },
     reasons: {
       access_revoked: 'A permission was taken away',
@@ -734,6 +1061,7 @@ export const enGB = {
       changes: (added: string, removed: string) =>
         `Added: ${added} · Removed: ${removed}`,
       test: 'Test',
+      automatic: 'By age',
       project: 'Project code',
     },
   },
@@ -858,8 +1186,10 @@ export const enGB = {
     create: 'Back up now',
     jobs: {
       backup: 'A backup is being made…',
+      test: 'A backup is being restored for a test…',
       verify: 'A backup is being checked…',
       restore: 'A backup is being restored…',
+      cleanup: 'Old data is being checked…',
     },
     automatic: 'Make backups automatically while the office runs',
     frequency: 'How often',
@@ -871,7 +1201,7 @@ export const enGB = {
     keepDaily: 'Daily backups to keep',
     keepWeekly: 'Weekly backups to keep',
     keepHelp:
-      'The newest automatic backup of each day and of each week counts. Older ones are deleted by themselves. Those you make yourself are never deleted automatically.',
+      'The newest automatic backup of each day and of each week counts. Older ones are deleted by themselves. Those you make yourself stay until you delete them, unless you turn on automatic deletion of old backups in Privacy.',
     destination: 'Second copy in this folder (optional)',
     destinationHelp:
       'For example on an external disk. In Finder, select the folder and press Option-Command-C to copy its path. Folders that an online service uploads are refused.',
@@ -918,6 +1248,15 @@ export const enGB = {
         : `${text} files were already damaged when this backup was made.`,
     checking: 'Checking everything. This can take a minute…',
     complete: 'This backup is complete and undamaged.',
+    tested:
+      'The test was successful. This backup can be restored. Nothing in the office was changed.',
+    test: 'Test restore',
+    testHelp:
+      '“Test restore” restores this backup in a folder of its own, checks it and deletes that folder again. The office stays as it is.',
+    testedAt: (time: string) => `You tested this backup with success: ${time}.`,
+    notTested:
+      'This backup was not tested yet. Go back and choose “Test restore” first.',
+    back: 'Back',
     verify: 'Check',
     remove: 'Delete backup',
     deleteHelp: 'This backup is deleted for good, in every place shown here.',
@@ -929,6 +1268,8 @@ export const enGB = {
       'The office restarts. You sign in with the password from the time of the backup.',
     restoreTasks:
       'Conversations are then as they were in the backup. Tasks that were waiting then start only when you start them.',
+    restoreAfter:
+      'Automatic deletion is off afterwards, until you turn it on again. The audit log goes on.',
     password: 'Your present password',
     confirmRestore: 'Replace everything',
     restarting:
@@ -941,6 +1282,7 @@ export const enGB = {
       'copy-failed': (backup: string) =>
         `Not copied to the second folder: ${backup}.`,
       verified: (backup: string) => `Checked, undamaged: ${backup}`,
+      tested: (backup: string) => `Restored for a test: ${backup}`,
       'verify-failed': (backup: string) => `Check failed: ${backup}.`,
       deleted: (backup: string) => `You deleted: ${backup}`,
       expired: (backup: string) => `Old one deleted: ${backup}`,
@@ -1139,8 +1481,6 @@ export const enGB = {
       `You cancelled ${task} (${name})`,
     'task-held': (name: string, task: string) =>
       `The pause stopped ${task} (${name})`,
-    'task-recovered': (name: string, task: string) =>
-      `The backend was restarted. ${name} writes ${task} once more`,
     'task-interrupted': (name: string, task: string) =>
       `The backend was restarted. ${task} (${name}) waits for you`,
     'task-planned': (name: string, task: string) =>
@@ -1221,6 +1561,7 @@ export const enGB = {
   },
 
   tasks: {
+    showOlder: 'Show older finished tasks',
     demoTitle: 'Demo data.',
     demoText:
       'These tasks are invented. Nobody is working on them, and they are not counted anywhere else.',
@@ -1343,8 +1684,6 @@ export const enGB = {
       paused: 'Stopped by the emergency pause. Start it when you are ready.',
       interrupted:
         'The backend stopped during this task. Check it before you start it again.',
-      repeated:
-        'The backend stopped during this task, so it is written once more.',
       cut_off:
         'The result reached the length limit. Ask for less, or split the task.',
       too_long: 'This is too long for the model. Shorten the description.',
@@ -1430,7 +1769,55 @@ export const enGB = {
   },
 
   /** Discussions of several employees, which only the CEO starts. */
+  /** Deleting tasks, meetings and earlier profiles for good. */
+  deletion: {
+    open: 'Delete…',
+    title: (name: string) => `Delete “${name}” for good?`,
+    allVersions: 'Delete all earlier versions…',
+    onlyMission:
+      'This task is part of a mission. It can only be deleted with the whole mission.',
+    forGood:
+      'Everything listed here is deleted together from the office. This can’t be undone.',
+    tasks: 'Tasks',
+    meetings: 'Meetings',
+    files: 'Saved results',
+    unreadable: 'This name can’t be read',
+    versions: (numbers: string) =>
+      `Earlier versions of the profile: ${numbers}. The current version stays.`,
+    approvals: (count: string) =>
+      `Requests for approval that are over and go too: ${count}.`,
+    memories: (count: string) =>
+      `Memories from these tasks that stay: ${count}. Who can use them doesn’t change. Only the link to the task goes.`,
+    backups:
+      'Earlier backups and upgrade copies can still hold this data, encrypted. Restoring one brings it back.',
+    outside:
+      'Files you saved outside the office and exports are not deleted. The audit log records what kind of data was deleted and how much, without names or texts.',
+    deleteFiles: 'Also delete the saved results',
+    filesStay:
+      'They stay in Files as “Only me”. Employees can no longer use them, also if you had shared them.',
+    filesGo: 'They are deleted for good, also where other work uses them.',
+    running:
+      'Something here is still going on or waiting in the queue. Cancel it first, and then check again.',
+    again: 'Check again',
+    confirm: 'Delete for good',
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable:
+        'The backend did not answer. Check again to see whether it was deleted.',
+      not_saved: 'This did not work, so nothing was deleted. Try again.',
+      invalid_password: 'That is not your password. Nothing was deleted.',
+      too_many_attempts: 'Too many attempts. Wait a minute and try again.',
+      outdated:
+        'Something has changed, so nothing was deleted. Look at the new list first.',
+      running: 'Something is going on again, so nothing was deleted.',
+      busy: 'A backup or check is still running, so nothing was deleted. Try again in a moment.',
+      paused:
+        'The office is paused, so nothing was deleted or turned on. Resume it first.',
+      gone: 'This no longer exists, or can’t be deleted alone.',
+    },
+  },
   meetings: {
+    showOlder: 'Show older ended meetings',
     noneTitle: 'No meetings yet.',
     noneText:
       'Prepare the first one with “New meeting”, or ask an employee in a task whether one would help.',
@@ -1722,8 +2109,12 @@ export const enGB = {
     reviewNow: 'Review now',
     used: (count: string, one: boolean) =>
       `Received ${count} ${one ? 'memory' : 'memories'}`,
-    suggestedBy: (name: string, model: string, fromTask: boolean) =>
-      `Suggested by ${name} with ${model}, from ${fromTask ? 'a task' : 'a conversation'}.`,
+    suggestedBy: (
+      name: string,
+      model: string,
+      source: 'task' | 'deleted' | 'conversation',
+    ) =>
+      `Suggested by ${name} with ${model}, from ${{ task: 'a task', deleted: 'a task that was deleted', conversation: 'a conversation' }[source]}.`,
     edited: 'You changed the words.',
     automatic: 'Saved automatically.',
     shown: (shown: string, all: string) => `${shown} of ${all} memories`,
