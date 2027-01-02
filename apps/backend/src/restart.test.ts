@@ -1,349 +1,35 @@
 // The whole office with everything in it, as a real process that is stopped,
 // killed, restored and started again. Everything in it is synthetic.
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { createServer, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { cpSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import {
-  EVENTS_PATH,
-  isLiveEvent,
+  APPROVALS_PATH,
   LOGOUT_PATH,
   PAUSE_PATH,
-  type BackupOverview,
   type Conversation,
-  type ConversationSummary,
-  type FileList,
-  type LiveEvent,
-  type MemoryList,
   type Task,
   type TaskDetails,
 } from '@office/shared';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
+import { describe, expect, it, vi } from 'vitest';
 import { prepareRestore, replaceData } from './backups/restore.ts';
-import { HOST } from './config.ts';
 import { createRecoveryKey, saveRecoveryKey } from './storage/keys.ts';
 import { createKeyFile } from './testKeys.ts';
-import { credentials, ORIGIN, PASSWORD } from './testing.ts';
-
-const SOPHIE = 'agent-01';
-const WILL = 'agent-02';
-/** In every private text, so that it would be found if it were readable. */
-const MARK = 'Zephyrine';
-const MODEL = 'synthetic:1';
-const PROGRAM = fileURLToPath(new URL('testProcess.ts', import.meta.url));
-/** Longer than the time between two savings of an answer. */
-const SAVED_AFTER = 2_100;
-
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-
-/** Stands in for Ollama, and remembers every request that it gets. */
-async function createModel() {
-  const requests: string[] = [];
-  const open = new Set<ServerResponse>();
-  let holding = false;
-  const line = (value: object) => `${JSON.stringify(value)}\n`;
-  const say = (content: string) => line({ message: { content } });
-  const finish = (response: ServerResponse) => {
-    open.delete(response);
-    response.end(
-      say(`${MARK} end`) + line({ done: true, done_reason: 'stop' }),
-    );
-  };
-  const server = createServer((request, response) => {
-    if (request.url === '/api/tags') {
-      response.end(line({ models: [{ name: MODEL, digest: 'synthetic' }] }));
-      return;
-    }
-    if (request.url === '/api/version') {
-      response.end(line({ version: 'synthetic' }));
-      return;
-    }
-    let body = '';
-    request.on('data', (data: Buffer) => (body += data.toString()));
-    request.on('end', () => {
-      requests.push(body);
-      // Whoever wants a form is planning.
-      if (body.includes('"format"') && !holding) {
-        const part = (employee: string, index: number) => ({
-          number: index + 1,
-          employee,
-          title: `${MARK} part of ${employee}`,
-          description: `${MARK} write a text`,
-          // The second one builds on the first.
-          uses_results_of: employee === 'Julia' ? [1] : [],
-        });
-        const plan = { questions: [], parts: ['Will', 'Julia'].map(part) };
-        response.end(
-          say(JSON.stringify(plan)) + line({ done: true, done_reason: 'stop' }),
-        );
-        return;
-      }
-      response.write(say(`${MARK} begin `));
-      if (!holding) {
-        finish(response);
-        return;
-      }
-      open.add(response);
-      const timer = setTimeout(() => {
-        response.write(say('middle '));
-      }, SAVED_AFTER);
-      response.on('close', () => {
-        clearTimeout(timer);
-        open.delete(response);
-      });
-    });
-  });
-  server.listen(0, HOST);
-  await once(server, 'listening');
-  leftovers.push(() => {
-    server.close();
-    server.closeAllConnections();
-  });
-  const { port } = server.address() as AddressInfo;
-  return {
-    url: `http://${HOST}:${String(port)}`,
-    requests,
-    /** From now on answers stay unfinished. */
-    hold: () => void (holding = true),
-    release() {
-      holding = false;
-      for (const response of open) finish(response);
-    },
-  };
-}
-
-type Model = Awaited<ReturnType<typeof createModel>>;
-
-async function freePort(): Promise<number> {
-  const server = createServer().listen(0, HOST);
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  await once(server, 'close');
-  return port;
-}
-
-let root: string;
-/** Whatever a failed test has left open. */
-const leftovers: (() => void)[] = [];
-beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), 'office-test-'));
-});
-afterAll(() => {
-  for (const end of leftovers) end();
-  rmSync(root, { recursive: true });
-});
-
-/** One Mac with an office: its private folder, its keys and its process. */
-async function createMac(model: Model) {
-  const base = join(root, randomUUID());
-  const keys = `${base}-keys.json`;
-  const port = await freePort();
-  const address = `http://${HOST}:${String(port)}`;
-  let child: ChildProcess | undefined;
-  let output = '';
-  let ceo: Record<string, string> = {};
-
-  mkdirSync(base, { recursive: true });
-  writeFileSync(
-    join(base, 'ai-settings.json'),
-    JSON.stringify({
-      providers: {
-        local: { type: 'ollama', url: model.url },
-      },
-      models: { standard: { provider: 'local', name: MODEL } },
-    }),
-  );
-
-  const launch = () => {
-    const started = spawn(
-      process.execPath,
-      [
-        '--disable-warning=ExperimentalWarning',
-        PROGRAM,
-        String(port),
-        ORIGIN,
-        keys,
-      ],
-      {
-        env: { ...process.env, OFFICE_DATA_DIR: base },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-    leftovers.push(() => void started.kill('SIGKILL'));
-    const add = (data: Buffer) => (output += data.toString());
-    started.stdout.on('data', add);
-    started.stderr.on('data', add);
-    return started;
-  };
-  const isUp = () =>
-    fetch(`${address}/api/health`).then(
-      ({ ok }) => ok,
-      () => false,
-    );
-  const untilUp = async () => {
-    for (let count = 0; count < 400; count++) {
-      if (await isUp()) return;
-      if (child?.exitCode != null) break;
-      await wait(25);
-    }
-    throw new Error(`The office doesn't start: ${output}`);
-  };
-  const start = async () => {
-    child = launch();
-    await untilUp();
-  };
-  const end = async (signal: 'SIGTERM' | 'SIGKILL') => {
-    if (!child) return;
-    const ended = once(child, 'exit');
-    child.kill(signal);
-    await ended;
-    child = undefined;
-  };
-
-  const call = (
-    method: string,
-    path: string,
-    body?: unknown,
-    headers: Record<string, string> = {},
-  ) =>
-    fetch(address + path, {
-      method,
-      headers: {
-        origin: ORIGIN,
-        'content-type': 'application/json',
-        ...ceo,
-        ...headers,
-      },
-      ...(body !== undefined && {
-        body: Buffer.isBuffer(body)
-          ? new Uint8Array(body)
-          : JSON.stringify(body),
-      }),
-    });
-  const json = async <Value>(path: string) => {
-    const response = await call('GET', path);
-    if (!response.ok) throw new Error(`${path}: ${String(response.status)}`);
-    return (await response.json()) as Value;
-  };
-  const send = async (method: string, path: string, body?: unknown) => {
-    const response = await call(method, path, body);
-    if (!response.ok) {
-      throw new Error(`${method} ${path}: ${await response.text()}`);
-    }
-  };
-  const addFile = (details: object, content: string) =>
-    call('POST', '/api/files', Buffer.from(content), {
-      'content-type': 'application/octet-stream',
-      'x-file-details': encodeURIComponent(JSON.stringify(details)),
-    });
-  const turnOf = async (id: string) =>
-    (await json<Conversation>(`/api/conversations/${id}`)).turns.at(-1);
-  const taskOf = async (id: string) =>
-    (await json<TaskDetails>(`/api/tasks/${id}`)).task;
-
-  /** Everything that the CEO can find in the office. */
-  const look = async () => {
-    const [agents, tasks, memories, files, conversations] = await Promise.all([
-      json<unknown>('/api/agents'),
-      json<{ tasks: Task[] }>('/api/tasks'),
-      json<MemoryList>('/api/memories'),
-      json<FileList>('/api/files'),
-      json<ConversationSummary[]>('/api/conversations'),
-    ]);
-    const each = <One extends { id: string }, Result>(
-      list: readonly One[],
-      read: (id: string) => Promise<Result>,
-    ) => Promise.all(list.map(({ id }) => read(id)));
-    return {
-      agents,
-      tasks: await each(tasks.tasks, (id) =>
-        json<TaskDetails>(`/api/tasks/${id}`),
-      ),
-      memories,
-      files,
-      contents: await each(files.files, async (id) => {
-        const content = await call('GET', `/api/files/${id}/content`);
-        return createHash('sha256')
-          .update(Buffer.from(await content.arrayBuffer()))
-          .digest('hex');
-      }),
-      conversations: await each(conversations, async (id) => {
-        const saved = await json<Conversation>(`/api/conversations/${id}`);
-        // Whether the AI answers now isn't stored.
-        return { ...saved, ai: null };
-      }),
-      settings: await json<{ values: unknown }>('/api/interface-settings'),
-    };
-  };
-
-  return {
-    base,
-    keys,
-    address,
-    call,
-    json,
-    send,
-    addFile,
-    turnOf,
-    taskOf,
-    look,
-    start,
-    untilUp,
-    launch,
-    isUp,
-    output: () => output,
-    cookie: () => ceo.cookie ?? '',
-    stop: () => end('SIGTERM'),
-    kill: () => end('SIGKILL'),
-    async setUp() {
-      ceo = await credentials(
-        await call('POST', '/api/auth/setup', {
-          setupCode: /Setup code: (\S+)/.exec(output)?.[1],
-          password: PASSWORD,
-        }),
-      );
-      // Otherwise one could begin in the middle of a test.
-      await send('PUT', '/api/backups/settings', {
-        automatic: false,
-        frequency: 'daily',
-        keepDaily: 7,
-        keepWeekly: 4,
-        destination: null,
-      });
-    },
-    async signIn() {
-      ceo = {};
-      ceo = await credentials(
-        await call('POST', '/api/auth/login', { password: PASSWORD }),
-      );
-    },
-    async backUp() {
-      await send('POST', '/api/backups', {});
-      return vi.waitFor(async () => {
-        const { job, backups } = await json<BackupOverview>('/api/backups');
-        expect(job).toBeNull();
-        return backups[0]!;
-      }, 10_000);
-    },
-  };
-}
-type Mac = Awaited<ReturnType<typeof createMac>>;
+import {
+  auditOf,
+  createMac,
+  createModel,
+  expectNothingReadable,
+  listen,
+  MARK,
+  SOPHIE,
+  untilTask,
+  WILL,
+  type Mac,
+} from './testMac.ts';
+import { PASSWORD } from './testing.ts';
 
 /** What a page sends for each kind of thing, so it can be sent again. */
 const createThings = () => {
@@ -434,10 +120,6 @@ const untilAnswered = (mac: Mac, id: string, state = 'complete') =>
   vi.waitFor(async () => {
     expect((await mac.turnOf(id))?.state).toBe(state);
   }, 10_000);
-const untilTask = (mac: Mac, id: string, state: string) =>
-  vi.waitFor(async () => {
-    expect((await mac.taskOf(id)).state).toBe(state);
-  }, 10_000);
 /** The held answer has reached the disk, at least in part. */
 const untilSaved = (mac: Mac, id: string) =>
   vi.waitFor(async () => {
@@ -476,18 +158,6 @@ async function createOffice() {
     await untilAnswered(mac, id);
   }
   return { mac, model, things };
-}
-
-/** Nothing private can be read in any file, or in what the terminal shows. */
-function expectNothingReadable({ base, output }: Mac): void {
-  const files = readdirSync(base, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name));
-  expect(files.some((file) => file.endsWith('office.db'))).toBe(true);
-  for (const file of files) {
-    expect(readFileSync(file).includes(MARK), file).toBe(false);
-  }
-  expect(output()).not.toContain(MARK);
 }
 
 describe.concurrent('an ordinary restart', () => {
@@ -569,31 +239,122 @@ describe.concurrent('an ordinary restart', () => {
     });
     await mac.stop();
   });
+
+  it('keeps open requests, and ends what was approved but not used', async () => {
+    const mac = await createMac(await createModel());
+    await mac.start();
+    await mac.setUp();
+    const open = async () => {
+      const heard = await listen(mac);
+      const [first] = heard;
+      heard.close();
+      if (first?.type !== 'snapshot') throw new Error('No snapshot');
+      return first.approvals;
+    };
+    await mac.send('POST', `${APPROVALS_PATH}/test`, {});
+    const [request] = await open();
+    await mac.send('POST', `${APPROVALS_PATH}/${request!.id}/decision`, {
+      decision: 'approve',
+      digest: request!.digest,
+    });
+    await mac.send('POST', `${APPROVALS_PATH}/test`, {});
+    const waiting = await open();
+    expect(waiting).toHaveLength(1);
+    await mac.kill();
+    await mac.start();
+    // With the time at which it ends, and every detail.
+    expect(await open()).toEqual(waiting);
+    await mac.stop();
+    expect(auditOf(mac).filter((type) => type.startsWith('approval'))).toEqual([
+      'approval-requested',
+      'approval-approved',
+      'approval-requested',
+      'approval-cancelled',
+    ]);
+  });
 });
 
-/** Connects like a page. Returns what it hears, with the snapshot first. */
-async function listen(mac: Mac) {
-  const heard: LiveEvent[] = [];
-  const socket = new WebSocket(
-    mac.address.replace('http', 'ws') + EVENTS_PATH,
-    { headers: { origin: ORIGIN, cookie: mac.cookie() } },
-  );
-  const closed = once(socket, 'close');
-  socket.on('error', () => undefined);
-  socket.on('message', (data: Buffer) => {
-    const event: unknown = JSON.parse(data.toString());
-    if (isLiveEvent(event)) heard.push(event);
+describe.concurrent('a protected file', () => {
+  it('needs a new approval after a forced stop, and is read once for each', async () => {
+    const model = await createModel();
+    const mac = await createMac(model);
+    await mac.start();
+    await mac.setUp();
+    const fileId = randomUUID();
+    const added = await mac.addFile(
+      {
+        id: fileId,
+        path: `${MARK}.txt`,
+        area: 'security-logs',
+        agentId: null,
+        taskIds: [],
+      },
+      `${MARK} confidential log`,
+    );
+    expect(added.status).toBeLessThan(300);
+    const task = {
+      id: randomUUID(),
+      title: 'Read the log',
+      description: '',
+      assigneeId: SOPHIE,
+      priority: 'high',
+      dueAt: null,
+      language: 'en-GB',
+      start: true,
+      files: [fileId],
+    };
+    const asked = () =>
+      model.requests.filter((body) => body.includes('confidential log')).length;
+    const approve = async () => {
+      await untilTask(mac, task.id, 'awaiting_approval');
+      const heard = await listen(mac);
+      const [first] = heard;
+      heard.close();
+      if (first?.type !== 'snapshot') throw new Error('No snapshot');
+      const [request] = first.approvals;
+      expect(request).toMatchObject({ taskId: task.id, tool: 'file.read' });
+      await mac.send('POST', `${APPROVALS_PATH}/${request!.id}/decision`, {
+        decision: 'approve',
+        digest: request!.digest,
+      });
+    };
+    await mac.send('POST', '/api/tasks', task);
+    await untilTask(mac, task.id, 'awaiting_approval');
+    expect(asked()).toBe(0);
+    model.hold();
+    await approve();
+    await untilTask(mac, task.id, 'running');
+    await vi.waitFor(() => {
+      expect(asked()).toBe(1);
+    }, 10_000);
+    await mac.kill();
+    await mac.start();
+    await untilTask(mac, task.id, 'awaiting_approval');
+    expect(asked()).toBe(1);
+    model.release();
+    await approve();
+    await untilTask(mac, task.id, 'completed');
+    expect(asked()).toBe(2);
+    // Saved a moment after the result.
+    await wait(200);
+    await mac.stop();
+    expect(
+      auditOf(mac).filter((type) => /^(approval|file)/.test(type)),
+    ).toEqual([
+      'approval-requested',
+      'approval-approved',
+      'approval-consumed',
+      'file-read',
+      'approval-finished',
+      'approval-requested',
+      'approval-approved',
+      'approval-consumed',
+      'file-read',
+      'approval-finished',
+    ]);
+    expectNothingReadable(mac);
   });
-  await vi.waitFor(() => {
-    expect(heard).not.toHaveLength(0);
-  }, 5_000);
-  return Object.assign(heard, {
-    closed,
-    close: () => {
-      socket.close();
-    },
-  });
-}
+});
 
 describe.concurrent('a forced stop in the middle of the work', () => {
   it('loses nothing that was saved, and repeats only what is harmless', async () => {
@@ -919,6 +680,16 @@ describe.concurrent('restoring a backup', () => {
     expect((await mac.look()).tasks).toHaveLength(then.tasks.length);
     expectNothingReadable(mac);
     await mac.stop();
+    // What happened after the backup is still known.
+    expect(auditOf(mac)).toEqual(
+      expect.arrayContaining([
+        'password-set',
+        'profile-changed',
+        'password-refused',
+        'backup-restored',
+        'signed-in',
+      ]),
+    );
   });
 
   it('happens completely or not at all, whenever the office is killed', async () => {
@@ -956,6 +727,10 @@ describe.concurrent('restoring a backup', () => {
         },
       );
       await mac.stop();
+      const log = auditOf(mac);
+      // The profile was changed a second time after the backup.
+      expect(log.filter((type) => type === 'profile-changed')).toHaveLength(2);
+      expect(log.includes('backup-restored')).toBe(isRestored);
       expect(readdirSync(mac.base)).not.toContain('restore.json');
     }
     // The last one was finished before.

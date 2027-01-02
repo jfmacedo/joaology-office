@@ -98,7 +98,14 @@ describe('what can be read', () => {
     const office = openOffice();
     const id = office.keep('{"total": 900}', undefined, { path });
     expect(opened(office, [id])).toEqual([
-      { id, version: 1, name: path, text: '{"total": 900}', shortened: false },
+      {
+        id,
+        version: 1,
+        area: 'finance-documents',
+        name: path,
+        text: '{"total": 900}',
+        shortened: false,
+      },
     ]);
   });
 

@@ -35,14 +35,14 @@
 | P16 | Agent orchestration and communication | S06-01–S06-04 | 2 |
 | P17 | Meetings and mission results | S06-05–S06-10 | 3 |
 | P18 | Resource permissions, isolation and employee settings | S07-01–S07-04, S07-11–S07-13 | 4 |
-| P19 | Approvals and Security Center | S07-05–S07-07 | 2 |
+| P19 | Approvals, audit and Security Center | S07-05–S07-07 | 6 |
 | P20 | Privacy and security verification | S07-08–S07-10 | 2 |
 | P21 | Office customisation | S08-01–S08-04 | 2 |
 | P22 | Recruitment and office expansion | S08-05–S08-10 | 5 |
 | P23 | Automation and learning | S09-01–S09-07 | 3 |
 | P24 | AI providers, atmosphere and optional integrations | S09-08–S09-18 | 6 |
 | P25 | Release preparation | S10-01–S10-08 | 3 |
-| **Total** | **25 prompts** | **112 work items** | **66** |
+| **Total** | **25 prompts** | **112 work items** | **70** |
 
 ## P01 — Project foundation
 
@@ -389,7 +389,7 @@ Checkpoint B — feat: protect sensitive stored data and credentials
 Checkpoint C — feat: implement tasks and execution recovery
 - S05-03: implement task creation assignment and deadlines. Checks: Create/assign/list/cancel tasks, priorities and deadlines; valid/invalid transitions and board refresh.
 - S05-04: persist execution history and queue recovery. Checks: Persistent execution attempts and queue recovery; interrupted task never marked successful; no unsafe retry. Task text, results and errors are stored encrypted from the first version.
-- Built, see [Tasks](../architecture/ARCHITECTURE.md#tasks). Choosing a model for one task has its place in the interface since P18 C. Still to come then were tasks that wait for other tasks in P16, and carrying out approved operations in P19 A.
+- Built, see [Tasks](../architecture/ARCHITECTURE.md#tasks). Choosing a model for one task has its place in the interface since P18 C. Still to come then were tasks that wait for other tasks in P16, and carrying out approved operations in P19 D.
 - Proposed owner commit: feat: implement tasks and execution recovery
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
@@ -549,7 +549,7 @@ Checkpoint C — feat: manage employee profiles and AI models
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 Checkpoint D — feat: let employees read permitted files
-- S07-13: let employees read permitted files. Checks: Only after checkpoint A (OD-20); every read through the gateway with the permissions of that moment, for tasks and conversations; other areas, withdrawn permissions and damaged files refused; areas that need approval stay closed until P19 A; instructions inside a file give no permission; limits for size and kinds; the CEO sees which files were read; local models only until the privacy decision of P24; the emergency pause stops it
+- S07-13: let employees read permitted files. Checks: Only after checkpoint A (OD-20); every read through the gateway with the permissions of that moment, for tasks and conversations; other areas, withdrawn permissions and damaged files refused; areas that need approval stay closed until P19 D; instructions inside a file give no permission; limits for size and kinds; the CEO sees which files were read; local models only until the privacy decision of P24; the emergency pause stops it
 - Built, see [Files that employees read](../architecture/ARCHITECTURE.md#files-that-employees-read) and [OD-20](OPEN_DECISIONS.md#od-20-when-employees-may-read-files).
 - Proposed owner commit: feat: let employees read permitted files
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
@@ -559,7 +559,7 @@ After the last checkpoint, summarise the prompt's completion and remaining limit
 
 ## P19 — Approvals and Security Center
 
-**Branch:** `feat/p19-approvals-and-security-center`  
+**Branch:** `feat/p19-approvals-audit-and-security`  
 **Roadmap coverage:** S07-05–S07-07  
 **Dependency:** previous prompt reviewed and relevant prerequisites met.
 
@@ -568,15 +568,40 @@ Copy this block into Claude Code:
 ```text
 Implement P19: Approvals and Security Center for Joaology Office. Read CLAUDE.md and the relevant approved SRS/roadmap. Inspect Git state and existing files. Start only checkpoint A (or the next specifically approved checkpoint). For each checkpoint: confirm required files, implement the listed scope, run the stated checks plus relevant existing scripts, then report actual results, skipped checks, changed files, manual verification, explicit staging paths and the proposed English commit. Never stage, commit, push or start another checkpoint automatically. Preserve prior work and all security/cost/privacy constraints.
 
-Checkpoint A — feat: implement one-time expiring action approvals
-- S07-05: implement one-time expiring action approvals. Checks: Exact digest, single-use 60-minute approval with permission recheck and atomic consumption; test replay/expiry/alteration.
-- Proposed owner commit: feat: implement one-time expiring action approvals
+Checkpoint A — feat: add sealed audit log with 90-day retention
+- S07-06, first part: store encrypted audit entries. Checks: changed, missing and cut-off entries noticed; 90 days with exact limits; no private information; deleting hides no damage; upgrade and restore with synthetic data
+- Built, see [Audit log](../architecture/ARCHITECTURE.md#audit-log) and [OD-27](OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center).
+- Proposed owner commit: feat: add sealed audit log with 90-day retention
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
-Checkpoint B — feat: implement audit logging and Security Center
-- S07-06: implement redacted audit logs and retention. Checks: 90-day redacted audit retention; test timestamp boundaries, correlation and secret omission.
-- S07-07: implement security center and alerting. Checks: Security Center from actual audit and approval events; test owner-only visibility and blocked alerts.
-- Proposed owner commit: feat: implement audit logging and Security Center
+Checkpoint B — feat: record permission and security events
+- S07-06, second part: record what happens. Checks: sign-in, permissions, real refusals, files that were read, pause, backups and terminal commands; entries linked by task; many refusals combined; the pause never waits for the log; the present log survives a restore
+- Built, see [What is recorded](../architecture/ARCHITECTURE.md#what-is-recorded).
+- Proposed owner commit: feat: record permission and security events
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint C — feat: store scoped and expiring approvals
+- S07-05, first part: store approvals and their states. Checks: exact digest, 60 minutes, bound to task, session and version of the file; no second decision; restart, restore and a clock that was set back
+- Built, see [Approvals](../architecture/ARCHITECTURE.md#approvals). Using them in tasks follows in checkpoint D.
+- Proposed owner commit: feat: store scoped and expiring approvals
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint D — feat: use one-time approvals for protected files
+- S07-05, second part: a task waits for an approval and uses it once. Checks: permission checked again and approval used up in one transaction; replay, two uses at once, exchanged file, withdrawn permission and forced stops
+- Built, see [Approvals in tasks](../architecture/ARCHITECTURE.md#approvals-in-tasks). Without a change of the database.
+- Proposed owner commit: feat: use one-time approvals for protected files
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint E — feat: add Security Center
+- S07-07: implement security center and alerting. Checks: Security Center from actual audit and approval events; owner-only visibility and blocked alerts; both languages, keyboard, narrow windows; no change of the 3D office
+- Built, see [Security Center](../architecture/ARCHITECTURE.md#security-center). Without a change of the database.
+- Proposed owner commit: feat: add Security Center
+- STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
+
+Checkpoint F — test: verify approval and audit security
+- S07-05–S07-07: test the whole. Checks: SEC02, SEC04, SEC08, SEC09 and SEC11 with a real process, forced stops, threat model
+- Checked, see [Security acceptance of P19](../security/P19_ACCEPTANCE.md). No change of the office itself, only of its tests.
+- Proposed owner commit: test: verify approval and audit security
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 
 After the last checkpoint, summarise the prompt's completion and remaining limitations. Wait for my manual review and next prompt. No automatic publication.

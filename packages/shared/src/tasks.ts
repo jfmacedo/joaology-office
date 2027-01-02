@@ -50,15 +50,17 @@ export const LONGEST_DESCRIPTION = 4_000;
  * running task gets there. A running task goes back to `queued` only when a
  * restart has interrupted it. A task that was planned with the team waits for
  * its parts, and for the CEO when none of them goes on by itself. A part waits
- * in the same way for the other parts whose results it needs.
+ * in the same way for the other parts whose results it needs. A task with a
+ * protected file waits for the approval of the CEO, and then goes back to
+ * `queued`.
  */
 const TRANSITIONS: Readonly<Record<TaskState, readonly TaskState[]>> = {
   draft: ['queued', 'cancelled'],
-  queued: ['running', 'waiting_input', 'cancelled'],
+  queued: ['running', 'waiting_input', 'awaiting_approval', 'cancelled'],
   running: ['completed', 'failed', 'cancelled', 'waiting_input', 'queued'],
   waiting_dependency: ['queued', 'waiting_input', 'cancelled'],
   waiting_input: ['queued', 'waiting_dependency', 'cancelled'],
-  awaiting_approval: ['cancelled'],
+  awaiting_approval: ['queued', 'waiting_input', 'cancelled'],
   completed: [],
   failed: ['queued', 'waiting_dependency'],
   cancelled: ['queued', 'waiting_dependency'],
@@ -70,11 +72,12 @@ export const canBecome = (from: TaskState, to: TaskState) =>
 /** Its work is divided among others, so it isn't done a second time. */
 const isDivided = ({ plan }: Pick<Task, 'plan'>) => plan === 'accepted';
 
-/** They go on without the CEO. */
+/** They go on without being started again. */
 const GOES_ON: readonly TaskState[] = [
   'queued',
   'running',
   'waiting_dependency',
+  'awaiting_approval',
 ];
 export const goesOn = (state: TaskState) => GOES_ON.includes(state);
 
@@ -82,6 +85,7 @@ export const goesOn = (state: TaskState) => GOES_ON.includes(state);
 export const canStart = (task: Pick<Task, 'state' | 'plan'>) =>
   task.state !== 'running' &&
   task.state !== 'waiting_dependency' &&
+  task.state !== 'awaiting_approval' &&
   !isDivided(task) &&
   canBecome(task.state, 'queued');
 export const canCancel = (state: TaskState) => canBecome(state, 'cancelled');
@@ -144,7 +148,9 @@ export function isClosed(
  * behind it was deleted or taken away from this employee (`memory_revoked`), it
  * looks like a secret (`not_shared`), or it is damaged (`unreadable`). A file
  * behind it was deleted or is not for this employee (`file_revoked`), or
- * nothing in it can be used (`file_unusable`).
+ * nothing in it can be used (`file_unusable`). The CEO has not allowed it to read
+ * a protected file (`approval_denied`), or the request has expired or ended by
+ * signing out (`approval_ended`).
  */
 export type TaskProblem =
   | AiProblem
@@ -157,7 +163,9 @@ export type TaskProblem =
   | 'not_shared'
   | 'unreadable'
   | 'file_revoked'
-  | 'file_unusable';
+  | 'file_unusable'
+  | 'approval_denied'
+  | 'approval_ended';
 
 export const isTaskProblem = (value: unknown): value is TaskProblem =>
   value === 'cut_off' ||
@@ -170,6 +178,8 @@ export const isTaskProblem = (value: unknown): value is TaskProblem =>
   value === 'unreadable' ||
   value === 'file_revoked' ||
   value === 'file_unusable' ||
+  value === 'approval_denied' ||
+  value === 'approval_ended' ||
   isAiProblem(value);
 
 /** Below a task: `POST` combines its results into the final report. */

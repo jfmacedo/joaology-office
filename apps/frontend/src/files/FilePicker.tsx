@@ -16,13 +16,20 @@ interface FilePickerProps {
   agentId: string;
   value: readonly string[];
   onChange: (ids: readonly string[]) => void;
+  /** Also files for which the employee has to ask each time. */
+  withApproval?: boolean;
 }
 
 /**
  * Attaches files that the employee may read now. The backend checks them again
  * each time they are read.
  */
-export function FilePicker({ agentId, value, onChange }: FilePickerProps) {
+export function FilePicker({
+  agentId,
+  value,
+  onChange,
+  withApproval = false,
+}: FilePickerProps) {
   const { t, locale, format } = useI18n();
   const { list } = useFileState();
   const [wanted, setWanted] = useState('');
@@ -31,7 +38,9 @@ export function FilePicker({ agentId, value, onChange }: FilePickerProps) {
     return <p className="secondary">{t.files.attach.chooseEmployee}</p>;
   }
   const free = list.files.filter(
-    (file) => canAttach(file, agentId, list.access) && !value.includes(file.id),
+    (file) =>
+      canAttach(file, agentId, list.access, withApproval) &&
+      !value.includes(file.id),
   );
   const isFull = value.length >= MOST_ATTACHED;
   // It can be attached, deleted or moved meanwhile.
@@ -48,11 +57,17 @@ export function FilePicker({ agentId, value, onChange }: FilePickerProps) {
                 <Icon name="document" />
                 <span>
                   {path}
-                  {!(file && canAttach(file, agentId, list.access)) && (
+                  {!(
+                    file && canAttach(file, agentId, list.access, withApproval)
+                  ) ? (
                     <span className="problem">
                       {' '}
                       {t.files.attach.refused(name)}
                     </span>
+                  ) : (
+                    !canAttach(file, agentId, list.access) && (
+                      <span className="secondary"> {t.files.attach.asks}</span>
+                    )
                   )}
                 </span>
                 <button

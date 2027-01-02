@@ -15,6 +15,8 @@ export type Control =
 export interface ApprovalRequest {
   id: string;
   agentId: string;
+  /** Missing for a test. */
+  taskId?: string;
   tool: string;
   scope: string;
   /** Complete, because the CEO decides about exactly this. */
@@ -54,6 +56,7 @@ export function isApprovalRequest(value: unknown): value is ApprovalRequest {
     [value.id, value.agentId, value.tool, value.scope, value.digest].every(
       (text) => typeof text === 'string',
     ) &&
+    (value.taskId === undefined || typeof value.taskId === 'string') &&
     isObject(value.parameters) &&
     Object.values(value.parameters).every((text) => typeof text === 'string') &&
     typeof value.at === 'number' &&

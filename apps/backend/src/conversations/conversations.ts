@@ -13,6 +13,8 @@ import {
   withProject,
   withReminders,
 } from '../agents/instructions.ts';
+import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
+import { isStopReason } from '../audit/events.ts';
 import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import { withFiles, weightOf } from '../files/prompt.ts';
@@ -105,6 +107,7 @@ interface ConversationsOptions {
   memories?: Pick<Memories, 'recall' | 'stillValid' | 'mayUseAll'> | undefined;
   /** Opens the files that the CEO has attached. None without it. */
   reader?: Reading;
+  audit?: Recorder;
   now?: () => number;
   saveEvery?: number;
   onProblem?: ((problem: string) => void) | undefined;
@@ -155,6 +158,7 @@ export function createConversations({
   live,
   memories,
   reader = NO_FILES,
+  audit = NO_AUDIT,
   now = Date.now,
   saveEvery = SAVE_EVERY,
   onProblem = () => {},
@@ -253,7 +257,7 @@ export function createConversations({
     words: string,
   ): readonly ReadFile[] {
     const result = reader.read(
-      { agentId, workId },
+      { agentId, workId, isConversation: true },
       files.map(({ id }) => id),
       usual,
       LONGEST_WITH_FILES - LEAST_HISTORY - context.length - weightOf(words),
@@ -295,6 +299,7 @@ export function createConversations({
         version,
         ...(shortened && { shortened }),
       })),
+      read: files,
       readFrom,
       cleanFrom: from.cleanFrom,
       used: {
@@ -339,6 +344,16 @@ export function createConversations({
         const request = requestFor(conversationId, asked);
         store.settle(conversationId, turn.id, request, origin);
         own.used = request.used;
+        for (const { id: fileId, version, area } of request.read) {
+          audit.record({
+            type: 'file-read',
+            agentId,
+            conversationId,
+            fileId,
+            version,
+            scope: area,
+          });
+        }
         readFrom = request.readFrom;
         delete turn.memories;
         if (request.files.length > 0) turn.files = request.files;
@@ -418,6 +433,10 @@ export function createConversations({
     }
     change(turn.state);
     changed();
+    const reason = withheld ?? turn.state;
+    if (isStopReason(reason)) {
+      audit.record({ type: 'work-stopped', agentId, conversationId, reason });
+    }
     if (turn.state === 'complete' || turn.state === 'cut_off') {
       live.record(agentId, 'request-answered');
     } else if (withheld) live.record(agentId, 'request-cancelled');
@@ -547,7 +566,7 @@ export function createConversations({
       if (active.has(employee.id)) return 'already_answering';
       if (unseen) return 'outdated';
       const problem = reader.problemWith(
-        { agentId: employee.id, workId: id },
+        { agentId: employee.id, workId: id, isConversation: true },
         files,
       );
       if (problem) return problem === 'file_revoked' ? 'no_access' : problem;

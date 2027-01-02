@@ -29,7 +29,7 @@ It decides the arrangement, colours and general look of the interface. It does n
 
 There are three modes: **Workspace** (everything above), **Focus** (the office, essential controls and a clear exit) and the **CEO Dashboard**, a page with the figures in place of the office.
 
-The navigation will hold Office View, CEO Dashboard, Team, Task Manager, Conversations, Meetings, Calendar, Recruitment, Files, Reports, Build Mode and Settings.
+The navigation will hold Office View, CEO Dashboard, Team, Task Manager, Conversations, Meetings, Calendar, Recruitment, Files, Reports, Build Mode, Security and Settings.
 
 ## Colours
 
@@ -78,6 +78,16 @@ The owner recorded these on 30 December 2026 and requested them as a final polis
 - Compact icons for the company performance indicators.
 - More discreet department labels in the 3D office, which follow the theme.
 
+## Security Center
+
+Built in P19 E with the colours, cards, tables and buttons of the other pages.
+
+- **Four parts** at the top: Overview, Approvals, Audit log and Alerts. Approvals and Alerts show how many wait. *Check again* and the time of the last check stand beside them.
+- **Status tiles** say the result in a word. The colour only supports it, and there is no score or rating.
+- **Tables** scroll by themselves in a narrow window. The rest of the page never scrolls sideways.
+- **Every part** says when it loads, when it is empty and when it may be out of date.
+- **After a decision or a review,** a line confirms it, and the keyboard continues at that place.
+
 ## Delivery
 
 Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
@@ -108,7 +118,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Meetings in the conference room, and the CEO taking part | P17 C (S06-09, S06-10), built |
 | Employee settings with profile, permissions and AI models, in the profile; the model of the office in Settings; a model for one task | P18 C (S07-11, S07-12), built |
 | *Files to read* in a task and in a conversation, and which files were read | P18 D (S07-13), built |
-| Security Center, in Settings | P19 B |
+| Security Center, with its own entry in the sidebar (OD-27) | P19 E (S07-07), built |
 | Build Mode | P21 |
 | Recruitment: candidates with CV and portrait, interviews and tests, hiring, custom employees, office expansion | P22 |
 | Calendar (local schedules, with the Automation Center), Reports, system indicators | P23 |

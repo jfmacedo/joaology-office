@@ -219,6 +219,14 @@ export function createTaskStore(
        ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2
          END, queued_at, rowid`,
     ),
+    /** Every one that waits for the CEO's approval, or may have to. */
+    toPrepare: database.prepare(
+      `${TASKS} WHERE status = 'awaiting_approval'
+         OR (status = 'queued' AND NOT ${NEEDS_MORE}
+           AND EXISTS (SELECT 1 FROM task_attachments
+             WHERE task_id = tasks.id))
+       ORDER BY queued_at, rowid`,
+    ),
     queuedOf: database.prepare(
       `SELECT 1 FROM tasks WHERE status = 'queued' AND assigned_agent_id = ?
        LIMIT 1`,
@@ -601,7 +609,12 @@ export function createTaskStore(
     const held: string[] = [];
     together(() => {
       // The last ones too, or they would go on by themselves afterwards.
-      for (const from of ['running', 'queued', 'waiting_dependency'] as const) {
+      for (const from of [
+        'running',
+        'queued',
+        'waiting_dependency',
+        'awaiting_approval',
+      ] as const) {
         for (const id of idsOf(from)) {
           if (from === 'running') endRunning(id, 'cancelled', 'paused');
           move(id, from, 'waiting_input', 'paused');
@@ -1023,11 +1036,33 @@ export function createTaskStore(
       });
     },
 
-    /** The next one for somebody who is free. */
-    next(busy: ReadonlySet<string>): Task | undefined {
+    /** Tasks with files that are about to start, and those that wait. */
+    toPrepare: (): Task[] => readAll(select.toPrepare.all()),
+
+    /** To or from waiting for an approval. It keeps its place in the queue. */
+    setWaiting(id: string, waits: boolean): Task | undefined {
+      const [from, to] = waits
+        ? (['queued', 'awaiting_approval'] as const)
+        : (['awaiting_approval', 'queued'] as const);
+      return inTransaction(database, () => {
+        if (select.one.get(id)?.status !== from) return undefined;
+        move(id, from, to);
+        return find(id);
+      });
+    },
+
+    /** The next one for somebody who is free. `except` can't start yet. */
+    next(
+      busy: ReadonlySet<string>,
+      except: ReadonlySet<string> = new Set(),
+    ): Task | undefined {
       const rows = select.queued
         .all()
-        .filter((row) => !busy.has(String(row.assigned_agent_id)));
+        .filter(
+          (row) =>
+            !busy.has(String(row.assigned_agent_id)) &&
+            !except.has(String(row.id)),
+        );
       for (const row of rows) {
         const [task] = readAll([row]);
         if (task) return task;
@@ -1044,7 +1079,8 @@ export function createTaskStore(
      * Takes a task out of the queue and starts an attempt. Only one caller
      * can, because the state and the attempt change together. `repeatable`
      * must be false for work that can have an effect outside the office. What
-     * the employee was given is saved with it.
+     * the employee was given is saved with it. It can be part of the
+     * transaction that uses an approval.
      */
     begin(
       id: string,
@@ -1057,7 +1093,7 @@ export function createTaskStore(
       },
       origin?: Origin,
     ): Attempt | undefined {
-      return inTransaction(database, () => {
+      const start = (): Attempt | undefined => {
         if (find(id)?.state !== 'queued') return undefined;
         if (readiness(id) !== 'queued') return undefined;
         const executionId = randomUUID();
@@ -1102,7 +1138,8 @@ export function createTaskStore(
         move(id, 'queued', 'running');
         const task = find(id);
         return task && { executionId, kind, task };
-      });
+      };
+      return database.isTransaction ? start() : inTransaction(database, start);
     },
 
     /** Whether it is given texts of other parts. */
@@ -1155,8 +1192,11 @@ export function createTaskStore(
     /** It can't start, and the CEO has to decide. */
     block(id: string, problem: TaskProblem): Task | undefined {
       return inTransaction(database, () => {
-        if (select.one.get(id)?.status !== 'queued') return undefined;
-        move(id, 'queued', 'waiting_input', problem);
+        const from = select.one.get(id)?.status;
+        if (from !== 'queued' && from !== 'awaiting_approval') {
+          return undefined;
+        }
+        move(id, from, 'waiting_input', problem);
         return find(id);
       });
     },

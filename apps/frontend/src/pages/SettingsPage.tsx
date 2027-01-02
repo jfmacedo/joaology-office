@@ -1,6 +1,7 @@
 import { use, useState, type ReactNode } from 'react';
 import { BackupSettings } from '../backups/BackupSettings.tsx';
 import { usePanelOpen, type PanelName } from '../app/usePanelOpen.ts';
+import { SecuritySettings } from '../auth/SecuritySettings.tsx';
 import { SessionContext } from '../auth/useSession.ts';
 import { MOTIONS, preferences, SETTINGS } from '../config/preferences.ts';
 import { usePreference } from '../config/usePreference.ts';
@@ -158,6 +159,7 @@ export function SettingsPage() {
       <OfficeModel />
       <BackupSettings />
       <RestoreSettings />
+      <SecuritySettings />
       <Account />
     </div>
   );

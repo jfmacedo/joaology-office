@@ -14,11 +14,14 @@ import {
   LOGOUT_PATH,
   MEETINGS_PATH,
   MEMORIES_PATH,
+  PASSWORD_PATH,
   QUEUE_CANCEL_PATH,
   SEARCH_PATH,
+  SECURITY_PATH,
   SESSION_PATH,
   SETUP_PATH,
   TASKS_PATH,
+  type ApiError,
   type HealthResponse,
   type SessionState,
 } from '@office/shared';
@@ -31,6 +34,7 @@ import express, {
 import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import type { ModelSettingsControl } from '../ai/modelSettings.ts';
+import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
 import type { Backups } from '../backups/backups.ts';
 import type { Conversations } from '../conversations/conversations.ts';
@@ -39,6 +43,7 @@ import type { Files } from '../files/files.ts';
 import type { Meetings } from '../meetings/meetings.ts';
 import type { Memories } from '../memories/memories.ts';
 import type { Search } from '../search/search.ts';
+import type { SecurityCenter } from '../securityCenter/securityCenter.ts';
 import type { Storage } from '../storage/database.ts';
 import type { Tasks } from '../tasks/tasks.ts';
 import {
@@ -58,11 +63,17 @@ import { createInterfaceSettingsRoutes } from './interfaceSettings.ts';
 import { createMeetingRoutes } from './meetings.ts';
 import { createMemoryRoutes } from './memories.ts';
 import { createSearchRoutes } from './search.ts';
+import { createSecurityRoutes } from './security.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
 import { createTaskRoutes } from './tasks.ts';
 
 const COOKIE = { httpOnly: true, sameSite: 'strict', path: '/api' } as const;
 const READING = ['GET', 'HEAD'];
+const GUESSES: readonly string[] = [
+  'invalid_password',
+  'invalid_setup_code',
+  'too_many_attempts',
+] satisfies ApiError['error'][];
 
 const digest = (text: string) => createHash('sha256').update(text).digest();
 
@@ -100,6 +111,7 @@ const handleError: ErrorRequestHandler = (
 
 export interface AppOptions extends Supervision {
   auth: Auth;
+  audit?: Recorder;
   ai: Pick<Ai, 'status'>;
   models: ModelSettingsControl;
   conversations: Conversations;
@@ -109,6 +121,7 @@ export interface AppOptions extends Supervision {
   memories: Memories;
   meetings: Meetings;
   search: Search;
+  security: SecurityCenter;
   /** Missing where there is no folder for them. */
   backups?: Backups | undefined;
   storage: Storage;
@@ -120,6 +133,7 @@ export interface AppOptions extends Supervision {
 /** Creates the API without starting it. */
 export function createApp({
   auth,
+  audit = NO_AUDIT,
   ai,
   models,
   conversations,
@@ -129,6 +143,7 @@ export function createApp({
   memories,
   meetings,
   search,
+  security,
   backups,
   storage,
   figures,
@@ -149,6 +164,7 @@ export function createApp({
       !hasLocalHost(request.headers) ||
       !hasTrustedOrigin(request.headers, trustedOrigins, changes)
     ) {
+      audit.record({ type: 'request-refused', reason: 'forbidden_origin' });
       fail(response, { error: 'forbidden_origin' });
       return;
     }
@@ -166,6 +182,17 @@ export function createApp({
   });
 
   app.use(express.json({ limit: '20kb' }));
+
+  /**
+   * Only guesses, and never what was typed. Always after the answer, so that
+   * nobody waits for the audit log to sign in or out.
+   */
+  const recordWrong = (
+    type: 'sign-in-refused' | 'password-refused',
+    { error: reason }: ApiError,
+  ) => {
+    if (GUESSES.includes(reason)) audit.record({ type, reason });
+  };
 
   const answerSignIn = (
     request: Request,
@@ -196,6 +223,8 @@ export function createApp({
     }
     const result = await auth.setUp(texts.setupCode, texts.password);
     answerSignIn(request, response, result);
+    if (result.ok) audit.record({ type: 'password-set' });
+    else recordWrong('sign-in-refused', result);
   });
 
   app.post(LOGIN_PATH, async (request, response) => {
@@ -204,17 +233,22 @@ export function createApp({
       fail(response, { error: 'invalid_request' });
       return;
     }
-    answerSignIn(request, response, await auth.signIn(texts.password));
+    const result = await auth.signIn(texts.password);
+    answerSignIn(request, response, result);
+    if (result.ok) audit.record({ type: 'signed-in' });
+    else recordWrong('sign-in-refused', result);
   });
 
   // Everything below needs a session, and so does every unknown address.
   app.use((request, response, next) => {
     const session = auth.findSession(sessionToken(request.headers));
     if (!session) {
+      audit.record({ type: 'request-refused', reason: 'not_authenticated' });
       fail(response, { error: 'not_authenticated' });
       return;
     }
     if (!READING.includes(request.method) && !hasCsrfToken(request, session)) {
+      audit.record({ type: 'request-refused', reason: 'csrf_failed' });
       fail(response, { error: 'csrf_failed' });
       return;
     }
@@ -227,6 +261,26 @@ export function createApp({
     response.clearCookie(SESSION_COOKIE, COOKIE);
     const body: SessionState = { status: 'signed_out' };
     response.json(body);
+    audit.record({ type: 'signed-out' });
+  });
+
+  app.post(PASSWORD_PATH, async (request, response) => {
+    const texts = readTexts(request, ['password', 'newPassword']);
+    if (!texts) {
+      fail(response, { error: 'invalid_request' });
+      return;
+    }
+    const result = await auth.changePassword(
+      response.locals.session as Session,
+      texts.password,
+      texts.newPassword,
+    );
+    // After the answer, so that this page has its new session before its old
+    // connection closes. Until then the old one gets nothing more.
+    if (result.ok) response.once('close', result.announce);
+    answerSignIn(request, response, result);
+    if (result.ok) audit.record({ type: 'password-changed' });
+    else recordWrong('password-refused', result);
   });
 
   app.get(AI_STATUS_PATH, async (_request, response) => {
@@ -254,7 +308,17 @@ export function createApp({
   app.use(MEETINGS_PATH, createMeetingRoutes(meetings));
   app.use(FILES_PATH, createFileRoutes(files));
   app.use(MEMORIES_PATH, createMemoryRoutes(memories));
-  if (backups) app.use(BACKUPS_PATH, createBackupRoutes(backups, auth));
+  if (backups)
+    app.use(
+      BACKUPS_PATH,
+      createBackupRoutes(backups, {
+        async confirm(password) {
+          const refused = await auth.confirm(password);
+          if (refused) recordWrong('password-refused', refused);
+          return refused;
+        },
+      }),
+    );
   app.use(INTERFACE_SETTINGS_PATH, createInterfaceSettingsRoutes(storage));
   app.use(FIGURES_PATH, createFigureRoutes(figures));
   app.use(
@@ -262,6 +326,7 @@ export function createApp({
     createChatRoutes(conversations, () => control.state().paused),
   );
   app.use(SEARCH_PATH, createSearchRoutes(search));
+  app.use(SECURITY_PATH, createSecurityRoutes(security));
 
   app.use((_request, response) => {
     fail(response, { error: 'not_found' });

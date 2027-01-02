@@ -193,15 +193,19 @@ export interface UsedFile {
   indirect?: boolean;
 }
 
-/** Whether this employee can be given the file now. */
+/**
+ * Whether this employee can be given the file now. `withApproval` is only for
+ * tasks, which ask the CEO before each attempt.
+ */
 export const canAttach = (
   file: Pick<OfficeFile, 'area' | 'agentId' | 'type'>,
   agentId: string,
   access: FileAccess,
+  withApproval = false,
 ): boolean =>
   isTextType(file.type) &&
   readersOf(file, access).some(
-    (one) => one.agentId === agentId && !one.needsApproval,
+    (one) => one.agentId === agentId && (withApproval || !one.needsApproval),
   );
 
 type Unknown = Record<string, unknown>;

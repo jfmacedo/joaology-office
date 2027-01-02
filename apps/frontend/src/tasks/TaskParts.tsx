@@ -38,7 +38,9 @@ export function taskProblemText(
     problem === 'not_shared' ||
     problem === 'unreadable' ||
     problem === 'file_revoked' ||
-    problem === 'file_unusable'
+    problem === 'file_unusable' ||
+    problem === 'approval_denied' ||
+    problem === 'approval_ended'
   ) {
     return t.tasks.problems[problem];
   }
@@ -64,6 +66,7 @@ export function planNote(
     partial,
   }: Pick<Task, 'state' | 'plan' | 'problem' | 'partial'>,
 ): string | undefined {
+  if (state === 'awaiting_approval') return t.tasks.asksApproval;
   if (partial) return t.tasks.report.isPartial;
   if (plan === 'accepted' && (state === 'queued' || state === 'running')) {
     return problem ? undefined : t.tasks.report.isWritten;

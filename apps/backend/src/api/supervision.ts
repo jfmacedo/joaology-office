@@ -5,6 +5,7 @@ import {
   RESUME_PATH,
 } from '@office/shared';
 import { Router } from 'express';
+import type { Session } from '../auth/auth.ts';
 import type { Approvals } from '../supervision/approvals.ts';
 import type { OfficeControl } from '../supervision/control.ts';
 import { fail, readTexts } from './http.ts';
@@ -48,7 +49,9 @@ export function createSupervisionRoutes({
       fail(response, { error: 'invalid_request' });
       return;
     }
-    if (!approvals.decide(request.params.id, texts.digest, decision)) {
+    const { id: sessionId } = response.locals.session as Session;
+    const { id } = request.params;
+    if (!approvals.decide(id, texts.digest, decision, sessionId)) {
       fail(response, { error: 'outdated' });
       return;
     }

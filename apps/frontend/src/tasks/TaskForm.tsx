@@ -224,6 +224,7 @@ export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
               agentId={content.assigneeId}
               value={files}
               onChange={setFiles}
+              withApproval
             />
           </fieldset>
         )}

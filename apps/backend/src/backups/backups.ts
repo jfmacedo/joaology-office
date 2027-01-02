@@ -10,6 +10,7 @@ import type {
   BackupOverview,
   BackupState,
 } from '@office/shared';
+import { NO_AUDIT, type Recorder } from '../audit/recorder.ts';
 import type { Live } from '../live/live.ts';
 import type { Storage } from '../storage/database.ts';
 import { isFreeOrFolder } from '../storage/paths.ts';
@@ -33,7 +34,7 @@ import {
   type Manifest,
 } from './format.ts';
 import { createRecords } from './records.ts';
-import { prepareRestore, replaceData } from './restore.ts';
+import { keepAudit, prepareRestore, replaceData } from './restore.ts';
 import { expired, isDue } from './retention.ts';
 
 /** How often it is checked whether a backup is due. */
@@ -70,6 +71,7 @@ export interface BackupPlace {
 interface BackupsOptions extends BackupPlace {
   storage: Storage;
   live: Live;
+  audit?: Recorder;
   /** Without a password there is nothing to keep yet. */
   isSetUp: () => boolean;
   onProblem?: (problem: string) => void;
@@ -98,6 +100,7 @@ export function createBackups({
   outcome,
   storage,
   live,
+  audit = NO_AUDIT,
   isSetUp,
   onProblem = () => {},
   now = Date.now,
@@ -298,7 +301,7 @@ export function createBackups({
 
   async function make(kind: BackupKind): Promise<void> {
     try {
-      const { manifest } = await createBackup({
+      const { manifest, name } = await createBackup({
         base,
         storage,
         root: local,
@@ -307,9 +310,12 @@ export function createBackups({
       });
       note({ type: 'created', kind, backupAt: manifest.createdAt });
       live.add({ event: 'backup-created' });
+      audit.record({ type: 'backup-created', backupId: name, kind });
     } catch (error) {
       note({ type: 'failed', kind, problem: problemOf(error) });
       live.add({ event: 'backup-failed' });
+      const reason = problemOf(error);
+      audit.record({ type: 'backup-failed', kind, reason });
       onProblem(`No backup could be made: ${problemOf(error)}`);
       throw error;
     }
@@ -431,7 +437,9 @@ export function createBackups({
           }
           note({ type: 'verified', ...about });
         } catch (error) {
-          note({ type: 'verify-failed', problem: problemOf(error), ...about });
+          const reason = problemOf(error);
+          note({ type: 'verify-failed', problem: reason, ...about });
+          audit.record({ type: 'backup-refused', backupId: name, reason });
           throw error;
         }
       });
@@ -456,6 +464,7 @@ export function createBackups({
           backupAt: timeOf(place),
           ...(place.header && { kind: place.header.kind }),
         });
+        audit.record({ type: 'backup-deleted', backupId: name });
       }
       changed();
       return undefined;
@@ -494,6 +503,11 @@ export function createBackups({
       } catch (error) {
         const problem = problemOf(error);
         note({ type: 'restore-failed', problem, ...about });
+        audit.record({
+          type: 'restore-failed',
+          backupId: name,
+          reason: problem,
+        });
         changed();
         return REFUSALS[problem] ?? 'internal_error';
       }
@@ -511,6 +525,15 @@ export function createBackups({
             now: now(),
           });
           note({ type: 'created', kind, backupAt: kept.manifest.createdAt });
+          audit.record({ type: 'backup-created', backupId: kept.name, kind });
+          await keepAudit({
+            base,
+            store,
+            present: storage,
+            backupId: name,
+            now,
+            onProblem,
+          });
           storage.database.close();
           replaceData(base, prepared, { keepAside: false, now: now() });
           note({ type: 'restored', ...about });
@@ -527,6 +550,10 @@ export function createBackups({
     /** Only once this is certainly the only backend. */
     start() {
       if (outcome) live.add({ event: outcome });
+      // The other one is in the restored data already.
+      if (outcome === 'restore-failed') {
+        audit.record({ type: 'restore-failed' });
+      }
       const clear = async () => {
         records.removeUnfinished();
         await removeUnfinished(local);

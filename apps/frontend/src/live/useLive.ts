@@ -9,6 +9,7 @@ import { fileStore } from '../files/fileStore.ts';
 import { meetingStore } from '../meetings/meetingStore.ts';
 import { memoryStore } from '../memories/memoryStore.ts';
 import { watchLive } from '../services/live.ts';
+import { securityStore } from '../security/securityStore.ts';
 import { taskStore } from '../tasks/taskStore.ts';
 import { liveStore } from './liveStore.ts';
 
@@ -37,6 +38,7 @@ export function useLive() {
             void memoryStore.load();
             void employeeStore.load();
             backupStore.refresh();
+            securityStore.refresh();
             break;
           case 'queue':
             liveStore.set({ queue: event.queue });
@@ -46,9 +48,11 @@ export function useLive() {
             break;
           case 'control':
             liveStore.set({ control: event.control });
+            securityStore.refresh();
             break;
           case 'approvals':
             liveStore.set({ approvals: event.approvals });
+            securityStore.refresh();
             break;
           case 'activity':
             eventStore.addActivity([event.activity]);
@@ -80,6 +84,10 @@ export function useLive() {
             break;
           case 'backups':
             backupStore.refresh();
+            securityStore.refresh();
+            break;
+          case 'security':
+            securityStore.refresh();
             break;
           case 'figures':
             void figureStore.load();
@@ -99,6 +107,7 @@ export function useLive() {
         fileStore.disconnect();
         memoryStore.disconnect();
         backupStore.disconnect();
+        securityStore.disconnect();
         // It also closes when the session has ended.
         void refresh();
       },
@@ -112,6 +121,7 @@ export function useLive() {
       fileStore.disconnect();
       memoryStore.disconnect();
       backupStore.disconnect();
+      securityStore.disconnect();
     };
   }, [refresh]);
 }

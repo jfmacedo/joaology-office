@@ -127,7 +127,9 @@ describe('the first event', () => {
       const heard: LiveEvent[] = [];
       const socket = connect({ origin: ORIGIN, cookie: session.cookie });
       socket.on('message', (data: Buffer) => {
-        heard.push(JSON.parse(data.toString()) as LiveEvent);
+        const event = JSON.parse(data.toString()) as LiveEvent;
+        // Comes a second after the password was set, so only if this is slow.
+        if (event.type !== 'security') heard.push(event);
       });
       await vi.waitFor(() => {
         expect(heard).not.toHaveLength(0);

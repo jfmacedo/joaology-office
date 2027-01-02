@@ -10,7 +10,7 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 |---|---|
 | [Project specification](requirements/JOAOLOGY_OFFICE_PROJECT_SPECIFICATION.md) | Requirements, business rules, permissions, data design and test scenarios |
 | [Development roadmap](roadmap/JOAOLOGY_OFFICE_DEVELOPMENT_ROADMAP.md) | 112 work items, milestones and gates |
-| [25-prompt plan](roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md) | Active delivery plan with 66 checkpoints |
+| [25-prompt plan](roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md) | Active delivery plan with 70 checkpoints |
 
 ## Derived documents
 
@@ -21,6 +21,7 @@ Unmodified copies of the approved planning documents. Internal setup and assista
 | [Hardware benchmark](architecture/HARDWARE_BENCHMARK.md) | Measured local AI and 3D performance on the target Mac |
 | [Asset origins and licences](ASSETS.md) | Where every visual asset comes from |
 | [Threat model](security/THREAT_MODEL.md) | Risks, planned controls, tests and residual risk |
+| [Security acceptance of P19](security/P19_ACCEPTANCE.md) | What was checked for approvals, audit log and Security Center |
 | [Repository boundaries](security/REPOSITORY_BOUNDARIES.md) | What may be public and where private data belongs |
 | [Open decisions](roadmap/OPEN_DECISIONS.md) | Discrepancies and findings, with the owner's decisions |
 

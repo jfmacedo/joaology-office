@@ -21,6 +21,7 @@ import {
   type BackupKind,
 } from '@office/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createAudit } from '../audit/audit.ts';
 import { createInterfaceSettings } from '../api/interfaceSettings.ts';
 import { createLive } from '../live/live.ts';
 import { createConversationStore } from '../conversations/conversationStore.ts';
@@ -547,7 +548,10 @@ function openService(own = mac) {
     if (event.type === 'activity') events.push(event.activity.event);
   });
   let restarted: Promise<void> | undefined;
+  const audit = createAudit({ storage, now: () => clock.now });
+  audit.start();
   const backups = createBackups({
+    audit,
     base: own.base,
     store: own.store,
     storage,
@@ -569,6 +573,7 @@ function openService(own = mac) {
   };
   return {
     backups,
+    audit,
     clock,
     events,
     storage,
@@ -798,6 +803,77 @@ describe('the service', () => {
       TITLE,
       'Later task',
     ]);
+  });
+
+  it('keeps the present audit log, also if it is restored twice', async () => {
+    const entriesOf = ({ audit }: ReturnType<typeof openService>) =>
+      audit.entries().map(({ sequence, at, event }) => {
+        const log = event.type === 'backup-restored' ? ` ${event.log}` : '';
+        return `${String(sequence)} ${String(at - NOW)} ${event.type}${log}`;
+      });
+    const first = openService();
+    await first.choose({ automatic: false });
+    first.backups.create();
+    await first.settle();
+    const id = await onlyId(first.backups);
+    first.clock.now = NOW + 1000;
+    first.audit.record({
+      type: 'permissions-changed',
+      agentId: 'agent-02',
+      version: 2,
+      added: 1,
+      removed: 0,
+    });
+    expect(await first.backups.restore(id)).toBeUndefined();
+    await first.restarted();
+    const expected = [
+      '1 0 audit-started',
+      '2 0 backup-created',
+      '3 1000 permissions-changed',
+      '4 1000 backup-created',
+      '5 1000 backup-restored present',
+    ];
+    const second = openService();
+    expect(entriesOf(second)).toEqual(expected);
+    expect(second.audit.entries()[4]?.event).toMatchObject({ backupId: id });
+    expect(await second.backups.restore(id)).toBeUndefined();
+    await second.restarted();
+    const third = openService();
+    expect(entriesOf(third)).toEqual([
+      ...expected,
+      '6 0 backup-created',
+      '7 0 backup-restored present',
+    ]);
+    expect(third.audit.damage()).toEqual({
+      changed: 0,
+      missing: 0,
+      foreign: 0,
+      marker: false,
+    });
+    await third.close();
+  });
+
+  it('records what fails, and then restores nothing', async () => {
+    const { audit, backups, choose, settle, close } = openService();
+    await choose({ automatic: false });
+    backups.create();
+    await settle();
+    const id = await onlyId(backups);
+    writeFileSync(join(mac.base, 'backups', id, 'office.db.encrypted'), 'x');
+    expect(await backups.verify(id)).toBe('backup_damaged');
+    expect(await backups.restore(id)).toBe('backup_damaged');
+    expect(await backups.remove(id)).toBeUndefined();
+    expect(
+      audit
+        .entries()
+        .slice(2)
+        .map(({ event }) => event),
+    ).toEqual([
+      { type: 'backup-refused', backupId: id, reason: 'damaged' },
+      { type: 'restore-failed', backupId: id, reason: 'damaged' },
+      { type: 'backup-deleted', backupId: id },
+    ]);
+    await close();
   });
 
   it('goes on unchanged if the last copy can not be made', async () => {

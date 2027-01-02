@@ -20,7 +20,7 @@ A single-owner application running on the owner's Mac and reachable only through
 
 ## Risks and planned controls
 
-SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. The full SEC01 to SEC14 regression run is P20 checkpoint B.
+SEC identifiers refer to the test scenarios in section 10 of the specification. The last column shows the prompts that deliver the controls. SEC02, SEC04, SEC08, SEC09 and SEC11 were checked together in [P19 F](#controls-checked-in-p19-f). The full SEC01 to SEC14 regression run is P20 checkpoint B.
 
 | ID | Risk | Planned control | Tests | Delivered in |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Every control needs the CEO's session, a trusted origin and the CSRF token. Resuming and approving need a confirmation. |
 | T08 | The activity says who asked and what was decided, never the details. |
 
-**Not covered yet:** links inside a workspace (T04) are checked since P14 D. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 A, and all tools stay off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
+**Not covered yet:** links inside a workspace (T04) are checked since P14 D. Approvals are bound to the session and checked again since [P19 C](#controls-built-in-p19-c), and tasks use them for protected files since [P19 D](#controls-built-in-p19-d). Every other tool that needs one stays off. Decisions and refusals are in the audit log since P19 B.
 
 ## Controls built in P13 B
 
@@ -219,7 +219,7 @@ Employees can now suggest how to divide a task ([Missions](../architecture/ARCHI
 | T08 | Plans and parts are encrypted, each bound to its place. The activity shows that there is a plan, never its words. |
 | T13 | Plans are shown as text only. |
 
-**Not covered yet:** acceptance and refusals of the gateway are not kept as an audit record (P19). Results of one employee reach another since P16 B, see below.
+**Since P19 B** refusals are in the audit log. Who accepted a plan is kept with the plan. Results of one employee reach another since P16 B, see below.
 
 ## Controls built in P16 B
 
@@ -235,7 +235,7 @@ A finished part can now be given to a colleague who needs it ([What employees gi
 | T10 | A waiting part holds nothing. Failures and cancellations stop everything after them, and nothing is tried again by itself. The pause holds waiting parts too. |
 | T10 | A part starts only from the queue, once, with everything it needs completed. A restart repeats at most the interrupted attempt. |
 
-**Not covered yet:** refused deliveries are shown in the task and the activity, but not kept as an audit record (P19).
+**Since P19 B** a refused delivery is in the audit log, as work that had to stop.
 
 ## Controls built in P17 A
 
@@ -251,7 +251,7 @@ Employees can now discuss something in a [meeting](../architecture/ARCHITECTURE.
 | T10 | The pause, a restart and *Cancel all* let a meeting wait. It never goes on by itself, and the limit of contributions doesn't start again. |
 | T10 | Unique indexes refuse a second text for the same contribution and a second task for the same action item. |
 
-**Not covered yet:** who chose which action item is visible in the meeting and the activity, but not kept as an audit record (P19).
+**Not in the audit log:** which action item the CEO has chosen. The meeting keeps it.
 
 ## Controls built in P17 B
 
@@ -373,6 +373,148 @@ Employees read text files that the CEO attaches. See [Files that employees read]
 - **Already read:** after a permission is taken away, the CEO still sees what was written of an answer until then. No employee gets it.
 - **Room:** how much a text needs is estimated, not measured with the tokens of a model. The office was not tested with a real model in this checkpoint.
 - **The CEO's own words:** what the CEO copies from a file or an answer into a message, task or memory isn't recognised as coming from that file.
+
+## Controls for the password, before P19
+
+| Risk | Control |
+|---|---|
+| T09 | The backend refuses new passwords with fewer than 8 characters and those that are tried first. Before, 12 characters were required. The owner asked for 8, with 12 as a recommendation. |
+| T09 | Changing the password needs the session, the CSRF token and the present password, with the same limit of attempts as the sign-in. Every earlier session and live connection ends. |
+| T09 | Removing a forgotten password needs the owner's account on this Mac. It ends every session, and a new password needs the one-time code from the terminal. |
+| T08 | Passwords are never logged, saved in the browser or stored as text. Changing or removing one touches no key and no other data. |
+
+**Residual risks:** the list of common passwords is short and knows patterns, not every leaked password. A single ordinary word of 8 letters can pass. Somebody with a copy of the database can try passwords without the limit of attempts, slowed down only by scrypt, so 12 or more characters are safer. Restoring a backup brings back the password of its time.
+
+## Controls built in P19 A
+
+The [audit log](../architecture/ARCHITECTURE.md#audit-log). What it records came with [P19 B](#controls-built-in-p19-b).
+
+| Risk | Control |
+|---|---|
+| T08 | An entry can hold only IDs, small numbers and words from fixed lists. Everything else is refused before it is saved, without repeating it. |
+| T08 | Entries are encrypted. Only their number and time are readable. They are deleted after 90 days. |
+| T07 | Changed, moved, invented and missing entries are noticed, also at the beginning and the end. Damage is recorded before anything is deleted. |
+| T13 | The upgrade to version 19 is one transaction with an encrypted copy before it. |
+
+**Checked** with synthetic data: twelve kinds of manipulation, the exact limit of 90 days, clocks that were wrong, failed writes, the upgrade with its copy and with a backup of version 18, a restore on another Mac, and forced stops during the upgrade, writing and deleting.
+
+**Residual risks:**
+
+- The log shows manipulation, but can't prevent it. Somebody with the owner's account can reach the key and write valid entries.
+- Somebody without the key can put back an older marker together with exactly the entries of that time, or a whole older database. Later entries are then gone without a trace.
+- If the clock of the Mac is far ahead during a check, entries are deleted too early. If it was ahead when an entry was written, that entry can stay longer than 90 days.
+- Nothing is deleted while the office doesn't run.
+- Backups, and the copies from before an upgrade, keep the entries of their time for more than 90 days. P20 decides about cleaning them up. Entries that are too old are deleted at the next start after a restore.
+- An ID can't be told from a secret that looks exactly like one.
+
+## Controls built in P19 B
+
+[What is recorded](../architecture/ARCHITECTURE.md#what-is-recorded), and what happens if that fails.
+
+| Risk | Control |
+|---|---|
+| T01, T02 | Refused files and plans are recorded with the employee, the task and the reason, and so is work that had to stop. |
+| T07 | Nothing is approved and no permission changes without an entry in the same step. |
+| T08 | Passwords, recovery keys, setup codes, messages, memories, and the names and contents of files have no field in an entry. Wrong passwords are only counted. |
+| T09 | Refused origins, sessions and CSRF tokens are recorded for the API and the WebSocket. |
+| T10 | The same refusal becomes at most two entries in ten minutes, and details that always change are left out. A log that can't be written to stops neither the pause nor signing in or out. |
+| T13 | Restoring a backup keeps the present log, so it removes no entries. Damage in it stays visible. |
+
+**Checked** with synthetic data: every area, the absence of words and secrets, 5,000 changing refusals, a log that can't be written to, restoring twice, logs that don't fit together, forced stops during a restore with real processes, and the commands in the terminal.
+
+**Residual risks:**
+
+- A crash loses refusals that were only counted until then, for up to ten minutes, and entries that could not be saved yet.
+- If only the log fails, employees go on reading files that they are permitted to read. Those entries follow later, or are counted as lost. The task itself keeps which files it has used.
+- Going back to a copy from before version 19 with `restore-copy` starts a new log. The earlier one stays in the encrypted database that is kept beside it.
+- After a restore with the key of another office, the log of that office counts. The present one stays in the backup *Before a restore*.
+- A wrong recovery key in `use-recovery-key` is not recorded, because nothing can be opened at that moment.
+- The end of a session by time is not recorded.
+
+## Controls built in P19 C
+
+Stored [approvals](../architecture/ARCHITECTURE.md#approvals). Tasks use them since [P19 D](#controls-built-in-p19-d).
+
+| Risk | Control |
+|---|---|
+| T07 (SEC09) | An approval fits one employee, task, tool, set of parameters, file with its version and checksum, and session. It ends 60 minutes after the request and is used once, in the same transaction as the start of the work. |
+| T07 | Changed, invented, deleted or earlier requests in the database don't count, and are recorded. One that was used in this run can't come back, not even together with its marker. After a restart no earlier approval counts. |
+| T07 | A clock that was set back withdraws everything open, also after a restart. |
+| T01, T02 (SEC02) | The gateway decides three times. Forbidden tools, tools that are off, and missing permissions can't be approved. Only the CEO's session decides. |
+| T08 | The details are encrypted and erased once the request is over. The audit log holds only IDs, the tool, the area and the reason. |
+| T10 | At most 20 requests are open, and the same one is asked once. |
+| T13 | The upgrade to version 20 is one transaction with an encrypted copy before it. Backups and copies that come back have no open request. |
+
+**Checked** with synthetic data: every way from one state to another, the exact limits of 60 minutes and 90 days, changes of the permission, file, task and session, nine kinds of manipulation and two kinds of putting back, a second use during the first, failed writes, wrong clocks, a killed process, and the upgrade with its copy and with a backup of version 19.
+
+**Residual risks:**
+
+- Somebody with the owner's account can reach the key and write valid approvals.
+- Somebody who puts back an older request that still waited, together with its marker, while the office is closed, brings it back until it expires. The CEO would have to approve it again.
+- If the clock was set back while the office was closed, but not before the latest stored time, nobody can notice it. This concerns only requests that wait.
+- If the clock is far ahead, requests end and their history is deleted too early.
+- Whoever has the database file can read which employee asked for which tool and area, and when.
+- Backups and copies keep the history of their time, and the encrypted details of what was open then.
+
+## Controls built in P19 D
+
+[Approvals in tasks](../architecture/ARCHITECTURE.md#approvals-in-tasks), only for reading a file that the CEO has attached.
+
+| Risk | Control |
+|---|---|
+| T01, T02 (SEC02) | No model can ask for a file or approve one. The backend asks, only for attached files, and only if the approval is all that is missing. Private files, foreign workspaces and areas without a permission can't be asked for. |
+| T07 (SEC09) | All approvals of an attempt are used in the same transaction as its start. Each attempt needs new ones, also after a failure, a pause or a crash. |
+| T07 | The file is compared with the approved version and checksum before the model gets it, while it works and before the result is saved. |
+| T03 | An approval is not passed on with a result. Colleagues, final reports, conversations and meetings need a permission of their own. |
+| T08 | Words of files and their names are in no entry of the audit log. Only a model on this computer gets the words. |
+| T10 | A task that waits doesn't keep the model from others. At most 20 requests are open. |
+
+**Checked** with synthetic data: changes of the permission, the file and the task before the decision, before the start and during the work, each with and without a notice about it. Also refusals, time limits, sessions, the pause, restarts, failed writes, missions, and a real process that was killed during an approved attempt.
+
+**Residual risks:**
+
+- The result of an approved task can repeat the file. It stays readable in the task for the CEO, and a file made of it keeps its origin. If the CEO moves that file to a shared area, others can read it.
+- A model that has started has already read the file. Ending the attempt only keeps its text from being used.
+- If the office is killed between the start and the model, the approval is used up although nothing was read.
+- The CEO sees the name, the area and the task of a file in the request, but not its content or whether it has changed since the last look.
+- One approval is for all that fits into the request. Lines that look like a secret are left out as before, but not everything that is confidential looks like one.
+
+## Controls built in P19 E
+
+The [Security Center](../architecture/ARCHITECTURE.md#security-center) shows what was built before. It adds no permission and no switch.
+
+| Risk | Control |
+|---|---|
+| T09 | All its routes are behind the session, and behind the checks of origin and host. The review also needs the CSRF token. |
+| T07 | Decisions use the same route and the same exact details as before. The page can't approve anything in another way. |
+| T08 | Only fields from a fixed list leave the backend: IDs, small numbers and codes. The details of earlier requests are erased, and no ID of a session, backup or file is sent. |
+| T10 | Pages of 25 entries, limited lists of alerts, and one live message a second at most. Unknown filters are refused. |
+| Hidden damage | What can't be read is shown as unknown. A review can't cover later alerts, is sealed in the audit log, and no longer counts if it is removed or entries get new numbers. |
+
+**Checked** with synthetic data: every route without a session, with an invented one, from another page and without the token; changed, missing and invented entries; damaged permissions; failed writes; restored logs; paging while the log grows; both languages, both themes, a narrow window and the keyboard.
+
+**Residual risks:**
+
+- Whoever uses the unlocked Mac while the CEO is signed in can read all of it and mark alerts as reviewed. The entries stay.
+- Somebody who can replace the whole database with an older copy also brings back the older audit log. The page can't notice that.
+- "Set up" for the recovery key only means that one was made. Nobody can check whether the CEO still has it.
+- Alerts are seen only by looking at the page. There are no messages outside the office.
+- The checks of the page are only as good as the program itself. Malware in the owner's account can show anything.
+
+## Controls checked in P19 F
+
+P19 F added tests and no new control. The office runs as a real process, and is used through the same addresses as by a browser. What was done for each scenario is in the [security acceptance](P19_ACCEPTANCE.md).
+
+| Risk | What was checked |
+|---|---|
+| T01, T02 (SEC02, SEC04) | A file and a model that order an e-mail, a command, new permissions or an approval cause nothing. |
+| T07 (SEC09) | Ten decisions at once count as one. An earlier or changed decision opens nothing, also after a forced stop, a new password or a restore. |
+| T08 | No password, session, setup code or private text can be read in the data folder, a backup, the terminal or the Security Center. |
+| T09 (SEC11) | Every known address and the live events are closed without the session, from another origin and without the CSRF token. |
+| T10 (SEC08) | The pause ends the request to the model and survives a forced stop. Resuming starts nothing by itself. |
+| Hidden damage | Entries, requests and permissions that were changed while the office was closed are shown as critical after the start. |
+
+**Not covered:** these tests use a stand-in for the model, so they show what the office does with a harmful answer, not how often a real model gives one.
 
 ## Residual risks
 

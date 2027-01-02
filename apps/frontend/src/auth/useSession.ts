@@ -1,6 +1,7 @@
 import type { SessionState } from '@office/shared';
 import { createContext, useCallback, useEffect, useState } from 'react';
 import {
+  changePassword,
   loadSession,
   setUp,
   signIn,
@@ -75,6 +76,8 @@ export function useSession() {
       if (
         answer.error === 'setup_required' ||
         answer.error === 'already_set_up' ||
+        // Another tab has a newer session.
+        answer.error === 'csrf_failed' ||
         answer.error === 'not_authenticated'
       ) {
         await refresh();
@@ -90,6 +93,10 @@ export function useSession() {
     refresh,
     signIn: (password: string) => apply(signIn(password)),
     setUp: (code: string, password: string) => apply(setUp(code, password)),
+    changePassword: (present: string, password: string) =>
+      session.status === 'signed_in'
+        ? apply(changePassword(present, password, session.csrfToken))
+        : Promise.resolve<SignInError>({ error: 'not_authenticated' }),
     signOut: () =>
       session.status === 'signed_in'
         ? apply(signOut(session.csrfToken))
@@ -102,6 +109,11 @@ interface OpenSession {
   csrfToken: string;
   /** Asks again whether the session is still valid. */
   refresh: () => Promise<void>;
+  /** Signs out everywhere else. Returns why it was refused. */
+  changePassword: (
+    present: string,
+    password: string,
+  ) => Promise<SignInError | undefined>;
   /** Returns an error if the backend didn't answer. */
   signOut: () => Promise<SignInError | undefined>;
 }
@@ -110,5 +122,6 @@ interface OpenSession {
 export const SessionContext = createContext<OpenSession>({
   csrfToken: '',
   refresh: () => Promise.resolve(),
+  changePassword: () => Promise.resolve({ error: 'not_authenticated' }),
   signOut: () => Promise.resolve(undefined),
 });

@@ -601,7 +601,8 @@ fieldset.card {
   padding: 1.75rem;
 }
 
-.sign-in form {
+.sign-in form,
+.password-form {
   display: grid;
   gap: 0.85rem;
 }
@@ -611,7 +612,8 @@ fieldset.card {
   font-weight: 600;
 }
 
-.sign-in form > label:not(.show-password) {
+.sign-in form > label:not(.show-password),
+.password-form > label:not(.show-password) {
   display: grid;
   gap: 0.3rem;
 }
@@ -678,7 +680,21 @@ fieldset.card {
   min-width: 0;
 }
 
-:is(.brand-fields, .sign-in, .backup-form)
+.password-form {
+  justify-items: start;
+  width: min(26rem, 100%);
+}
+
+.password-form > label:not(.show-password) {
+  width: 100%;
+}
+
+/* Room for the state, so that nothing jumps while typing. */
+.password-help > [role='status'] {
+  min-height: 3em;
+}
+
+:is(.brand-fields, .sign-in, .password-form, .backup-form)
   input:is([type='text'], [type='password'], [type='number']) {
   width: 100%;
   padding: 0.375rem 0.7rem;
@@ -1836,6 +1852,237 @@ time {
 
 .figure-table tbody th {
   min-width: 6rem;
+}
+
+/* Security Center */
+
+.security-page .view-switch {
+  grid-template-columns: repeat(4, auto);
+  max-width: none;
+}
+
+.security-heading,
+.security-check,
+.security-pages,
+.security-attention {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.security-heading {
+  justify-content: space-between;
+}
+
+.security-page button,
+.security-page a.button {
+  display: inline-flex;
+  flex: none;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.security-page button .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.security-page a.button {
+  padding: 0.375rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--control);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.security-page a.button:hover {
+  border-color: var(--accent);
+}
+
+.security-page .task-title {
+  flex: initial;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.security-page [aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.security-page .secondary {
+  font-size: 0.8125rem;
+}
+
+.security-page h2:focus-visible {
+  outline-offset: 4px;
+}
+
+.security-pages {
+  justify-content: flex-end;
+}
+
+.security-feedback:empty {
+  display: none;
+}
+
+.security-feedback {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--success);
+  font-size: 0.875rem;
+}
+
+.security-attention {
+  border-color: var(--warning);
+}
+
+.security-attention p {
+  flex: 1 1 14rem;
+  font-size: 0.875rem;
+}
+
+.security-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+}
+
+.security-tiles > .card {
+  align-content: start;
+}
+
+.security-tiles .level .icon {
+  color: inherit;
+}
+
+.security-tiles dd {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 1.125rem;
+}
+
+.security-tiles dd .secondary {
+  font-weight: 400;
+}
+
+.security-mark {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.security-table tbody :is(th, td) {
+  vertical-align: top;
+}
+
+.security-table td:nth-child(n + 4) {
+  white-space: normal;
+}
+
+.security-table td:first-child,
+.security-table .security-mark {
+  white-space: nowrap;
+}
+
+.security-table td .secondary {
+  display: block;
+}
+
+.security-facts {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.security-alerts,
+.security-approvals ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.security-approvals ul {
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+}
+
+.security-alert,
+.security-approvals .approval {
+  display: flex;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  font-size: 0.875rem;
+}
+
+.security-alert {
+  flex-wrap: wrap;
+}
+
+.security-alert > div {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.security-approvals .approval > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.security-alert[data-severity='critical'] {
+  border-left-color: var(--error);
+}
+
+.security-alert[data-severity='warning'],
+.security-approvals .approval {
+  border-left-color: var(--warning);
+}
+
+.security-alert[data-severity='notice'] {
+  border-left-color: var(--accent);
+}
+
+.security-alert-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+}
+
+.security-tag {
+  padding: 0 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+}
+
+.task-controls input[type='date'] {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: var(--text);
+  background: var(--control);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.task-controls input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+@media (max-width: 45rem) {
+  .security-page .view-switch {
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
 }
 
 /* Files */

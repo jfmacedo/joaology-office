@@ -15,6 +15,7 @@ import { ConversationsPage } from './pages/ConversationsPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import { MeetingsPage } from './pages/MeetingsPage.tsx';
 import { OfficePage } from './pages/OfficePage.tsx';
+import { SecurityPage } from './pages/SecurityPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { FilesPage } from './pages/FilesPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
@@ -24,12 +25,14 @@ import { meetingStore } from './meetings/meetingStore.ts';
 import { employeeStore } from './employees/employeeStore.ts';
 import { memoryStore } from './memories/memoryStore.ts';
 import { figureStore } from './figures/figureStore.ts';
+import { securityStore } from './security/securityStore.ts';
 import { taskStore } from './tasks/taskStore.ts';
 import { BACKDROP } from './theme.ts';
 
 /** Shows the office only to the signed-in CEO. */
 export function App() {
-  const { session, refresh, signIn, setUp, signOut } = useSession();
+  const { session, refresh, signIn, setUp, changePassword, signOut } =
+    useSession();
   const [theme] = usePreference('theme');
   const [locale] = usePreference('language');
   const [{ palette, name }] = usePreference('brand');
@@ -57,6 +60,7 @@ export function App() {
           value={{
             csrfToken: session.csrfToken,
             refresh,
+            changePassword,
             signOut,
           }}
         >
@@ -98,6 +102,7 @@ function Office() {
       employeeStore.reset();
       figureStore.reset();
       backupStore.reset();
+      securityStore.reset();
     },
     [],
   );
@@ -144,6 +149,7 @@ function Office() {
             {page === 'meetings' && <MeetingsPage />}
             {page === 'files' && <FilesPage />}
             {page === 'team' && <TeamPage />}
+            {page === 'security' && <SecurityPage />}
             {page === 'settings' && <SettingsPage />}
           </div>
         )}

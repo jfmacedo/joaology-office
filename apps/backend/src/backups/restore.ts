@@ -1,8 +1,10 @@
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { carryAudit } from '../audit/carry.ts';
+import type { KeptLog } from '../audit/events.ts';
 import type { Cipher } from '../storage/cipher.ts';
 import { closeForRestore } from '../storage/copies.ts';
-import { openDatabase } from '../storage/database.ts';
+import { openDatabase, type Storage } from '../storage/database.ts';
 import type { KeyStore } from '../storage/keychain.ts';
 import {
   openKeyFile,
@@ -17,6 +19,7 @@ import {
   STAGING,
 } from '../storage/restoreJournal.ts';
 import { createMeetingStore } from '../meetings/meetingStore.ts';
+import { endApprovals } from '../supervision/endApprovals.ts';
 import { createTaskStore } from '../tasks/taskStore.ts';
 import { CONFIG_FILES } from './create.ts';
 import {
@@ -118,6 +121,8 @@ function settle(folder: string, store: KeyStore, now: number): Set<string> {
     createTaskStore(storage, options).recover(true);
     createMeetingStore(storage, options).holdAll('paused');
     database.exec('UPDATE interface_settings SET restored = 1');
+    // Without entries, because the present log is the one that goes on.
+    endApprovals(storage, () => now, { recorded: false });
     return new Set(
       database
         .prepare(`SELECT id FROM files WHERE state = 'stored'`)
@@ -223,6 +228,57 @@ export async function prepareRestore(
     await discard();
     throw error;
   }
+}
+
+/**
+ * The last step before the data are replaced: the audit log goes on. The
+ * office is closed, so nothing is added to the present one any more. Until the
+ * data are replaced, this changes only what was prepared, except that open
+ * requests for approval end in the present data too.
+ */
+export async function keepAudit({
+  base,
+  store,
+  present,
+  backupId,
+  now,
+  onProblem,
+}: {
+  base: string;
+  store: KeyStore;
+  /** Undefined if it can't be opened. */
+  present: Storage | undefined;
+  /** Undefined if the folder has another name. */
+  backupId?: string | undefined;
+  now?: () => number;
+  onProblem?: (problem: string) => void;
+}): Promise<KeptLog> {
+  const folder = join(base, STAGING, 'database');
+  const prepared = openDatabase(folder, store);
+  let log: KeptLog;
+  try {
+    // First, so that the log that goes on says how they ended.
+    if (present) endApprovals(present, now ?? Date.now, { recorded: true });
+  } catch {
+    onProblem?.('Open requests could not be withdrawn in the earlier data');
+  }
+  try {
+    log = carryAudit(
+      present,
+      prepared,
+      (kept) => ({
+        type: 'backup-restored',
+        log: kept,
+        ...(backupId !== undefined && { backupId }),
+      }),
+      { ...(now && { now }), ...(onProblem && { onProblem }) },
+    );
+  } finally {
+    prepared.database.close();
+  }
+  closeForRestore(join(folder, 'office.db'));
+  await syncFolder(folder);
+  return log;
 }
 
 /**

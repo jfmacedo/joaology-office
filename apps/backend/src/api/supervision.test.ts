@@ -34,7 +34,9 @@ async function snapshot() {
   });
   events = [];
   socket.on('message', (data: Buffer) => {
-    events.push(JSON.parse(data.toString()) as LiveEvent);
+    const event = JSON.parse(data.toString()) as LiveEvent;
+    // Follows a second after an entry in the audit log, whatever is done here.
+    if (event.type !== 'security') events.push(event);
   });
   await once(socket, 'message');
   return events[0] as Snapshot;

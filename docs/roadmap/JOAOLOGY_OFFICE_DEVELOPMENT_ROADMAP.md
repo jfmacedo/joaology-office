@@ -20,7 +20,7 @@ No work item was removed.
 
 ## Compact workflow note (v2.1)
 
-The 97 original IDs below are retained for traceability, and 15 were added. Use JOAOLOGY_OFFICE_25_PROMPTS.md for the active 25-prompt / 66 planned-checkpoint workflow. The compact grouping changes delivery granularity only; all requirements, dependencies, security gates and milestones still apply. The owner performs manual commits after each checkpoint. The following original workflow remains historical reference wherever it says one prompt per work item.
+The 97 original IDs below are retained for traceability, and 15 were added. Use JOAOLOGY_OFFICE_25_PROMPTS.md for the active 25-prompt / 70 planned-checkpoint workflow. The compact grouping changes delivery granularity only; all requirements, dependencies, security gates and milestones still apply. The owner performs manual commits after each checkpoint. The following original workflow remains historical reference wherever it says one prompt per work item.
 
 ## 1. Workflow
 

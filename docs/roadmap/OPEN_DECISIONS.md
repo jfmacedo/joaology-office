@@ -29,6 +29,8 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-23 | How conversations are saved and searched | P15 checkpoint C | Resolved |
 | OD-24 | How employees plan and delegate | P16 checkpoint A | Resolved |
 | OD-25 | How meetings and mission results work | P17 checkpoint A | Resolved. Open: a later review of which tasks a meeting can be about |
+| OD-26 | Permissions, isolation and employee settings | P18 checkpoint A | Resolved |
+| OD-27 | Approvals, audit and Security Center | P19 checkpoint A | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -148,7 +150,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | Employee editor | S07-11 | P18 C, built |
 | AI models per employee and task | S07-12 | P18 C, built |
 
-- **Modules without a navigation entry:** the Knowledge Center goes into Files, the Automation Center into Calendar and the Security Center into Settings.
+- **Modules without a navigation entry:** the Knowledge Center goes into Files, the Automation Center into Calendar and the Security Center into Settings. Since [OD-27](#od-27-approvals-audit-and-security-center) the Security Center has its own entry.
 - **Update:** on 30 December 2026 the owner removed cost dashboards from the requirements ([OD-16](#od-16-ai-providers-subscriptions-and-costs)). Operating costs are no longer part of this decision.
 
 ## OD-16: AI providers, subscriptions and costs
@@ -415,6 +417,34 @@ The owner asked for a review of whether this is possible without a redesign and 
 - **How it was built:** the model for a kind of work is chosen for each employee, as in the work item S07-12, and not once for the whole office. Models stay in the AI settings and not in the employees.
 - **Responsibilities** are written separately in English and Portuguese. Nothing is translated automatically.
 - **Built in P18 C:** see [Stored employees](../architecture/ARCHITECTURE.md#stored-employees) and [Choosing models](../architecture/ARCHITECTURE.md#choosing-models).
+
+## OD-27: Approvals, audit and Security Center
+
+**Conflicts found before P19:**
+
+- The plan had two checkpoints for P19, and approvals before the audit log. The owner asked for smaller ones.
+- The specification (section 1) lets approvals persist across restarts. Until now they were only in memory.
+- The interface direction places the Security Center in the settings.
+
+**Decided by the owner on 1 January 2027, with the plan of P19:**
+
+1. **Six checkpoints, with the audit log first**, so that every approval is recorded from its first day. The branch is `feat/p19-approvals-audit-and-security`.
+2. **After a restart,** open requests stay until they expire. Approved ones that were not used are withdrawn.
+3. **Signing out** withdraws an approval that was not used, and its task waits for the CEO.
+4. **Approvals are used only for files that tasks read.** Conversations stay closed, because later messages would use the content again.
+5. **Details of decided requests are erased.** The tool, area, IDs and outcome stay for 90 days.
+6. **Old backups and copies** keep their audit entries. The interface explains it, and P20 decides about cleaning them up.
+7. **The Security Center** gets its own entry, *Security*, in the sidebar, with the existing shield icon.
+8. **No notifications of macOS** for now. Alerts appear only in the office.
+
+- **Effect:** where earlier entries say that approvals can be used from P19 A, it is now P19 D.
+- **Before P19 A,** the owner also asked for new password rules (8 characters at least, 12 recommended) and a place to change the password in the settings. See the [threat model](../security/THREAT_MODEL.md#controls-for-the-password-before-p19).
+- **Built in P19 A:** see [Audit log](../architecture/ARCHITECTURE.md#audit-log).
+- **Built in P19 B:** see [What is recorded](../architecture/ARCHITECTURE.md#what-is-recorded).
+- **Built in P19 C:** see [Approvals](../architecture/ARCHITECTURE.md#approvals). Signing out also withdraws requests that still wait, as it did before.
+- **Built in P19 D:** see [Approvals in tasks](../architecture/ARCHITECTURE.md#approvals-in-tasks). An approval is not passed on to colleagues or a final report, because it is for one employee and one task.
+- **Built in P19 E:** see [Security Center](../architecture/ARCHITECTURE.md#security-center). Which alerts were reviewed is kept in the audit log, so the database didn't change.
+- **Checked in P19 F:** see [Security acceptance of P19](../security/P19_ACCEPTANCE.md).
 
 ## Requests for later interface checkpoints
 

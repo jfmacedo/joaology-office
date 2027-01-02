@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { Ai } from './ai/ai.ts';
 import { createModelSettings } from './ai/modelSettings.ts';
 import { createSettingsMemory, type SettingsStore } from './ai/settingsFile.ts';
+import type { Audit } from './audit/audit.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createBackups, type BackupPlace } from './backups/backups.ts';
@@ -19,8 +20,12 @@ import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
 import type { PauseStore } from './supervision/pauseFile.ts';
 import { createSearch } from './search/search.ts';
+import { createSecurityCenter } from './securityCenter/securityCenter.ts';
 import type { Storage } from './storage/database.ts';
 import { createTasks } from './tasks/tasks.ts';
+
+/** Milliseconds until open pages know that the audit log has grown. */
+const TELL_AFTER = 1_000;
 
 export interface OfficeOptions
   extends
@@ -42,6 +47,7 @@ export interface OfficeOptions
   aiSettings?: SettingsStore;
   pauseStore: PauseStore;
   storage: Storage;
+  audit: Audit;
   /** The contents of the files. */
   vault: Vault;
   /** Something stored is not used or not saved, and why. */
@@ -52,6 +58,7 @@ export interface OfficeOptions
   onMemoryProblem?: (problem: string) => void;
   onChatProblem?: (problem: string) => void;
   onBackupProblem?: (problem: string) => void;
+  onApprovalProblem?: (problem: string) => void;
   /** Where backups go. Without it there are none. */
   backups?: BackupPlace;
   /** Milliseconds for which the end of a request is shown. */
@@ -60,7 +67,7 @@ export interface OfficeOptions
 
 /** The API and its live events, without starting them. */
 export function createOfficeServer(options: OfficeOptions) {
-  const { auth, pauseStore, roster, storage } = options;
+  const { audit, auth, pauseStore, roster, storage } = options;
   const figures = createFigures({
     storage,
     roster,
@@ -88,6 +95,7 @@ export function createOfficeServer(options: OfficeOptions) {
     isEmployee: (agentId) => roster.find(agentId) !== undefined,
     onChange: () => {
       live.publish({ type: 'ai' });
+      audit.record({ type: 'models-changed' });
     },
   });
   const gateway = createGateway({
@@ -95,14 +103,25 @@ export function createOfficeServer(options: OfficeOptions) {
     policy: { get: roster.grantsOf },
   });
   const approvals = createApprovals({
+    storage,
     gateway,
+    audit,
     isPaused: () => control.state().paused,
+    isSessionOpen: auth.isOpen,
+    taskOf: (taskId) => tasks.find(taskId),
+    fileOf: (fileId) => files.identityOf(fileId),
+    onlyNeedsApproval: ({ agentId, taskId: workId }, fileId) =>
+      reader.onlyNeedsApproval({ agentId, workId }, fileId),
     onChange: (pending) => {
       live.publish({ type: 'approvals', approvals: pending });
     },
     onEvent: ({ agentId, test }, event) => {
       live.add({ agentId, event, test });
     },
+    onTaskEvent: (taskId, event, reason) => {
+      tasks.followApproval(taskId, event, reason);
+    },
+    onProblem: options.onApprovalProblem,
   });
   const control = createControl({
     ai,
@@ -113,8 +132,10 @@ export function createOfficeServer(options: OfficeOptions) {
       if (state.paused) {
         tasks.hold();
         meetings.hold();
-        approvals.cancelAll();
+        approvals.withdrawAll('paused');
       }
+      // Last, so that nothing has to wait for it before it stops.
+      audit.record({ type: state.paused ? 'office-paused' : 'office-resumed' });
     },
   });
   const files = createFiles({
@@ -128,6 +149,7 @@ export function createOfficeServer(options: OfficeOptions) {
     files,
     gateway,
     mayUseMemories: (agentId, ids) => memories.mayUseAll(agentId, ids),
+    audit,
   });
   const memories = createMemories({
     storage,
@@ -145,9 +167,11 @@ export function createOfficeServer(options: OfficeOptions) {
     ai,
     roster,
     gateway,
+    audit,
     live,
     memories,
     reader,
+    approvals,
     isPaused: () => control.state().paused,
     onProblem: options.onTaskProblem,
   });
@@ -156,6 +180,7 @@ export function createOfficeServer(options: OfficeOptions) {
     ai,
     roster,
     gateway,
+    audit,
     live,
     memories,
     tasks,
@@ -168,6 +193,7 @@ export function createOfficeServer(options: OfficeOptions) {
       ...options.backups,
       storage,
       live,
+      audit,
       isSetUp: () => !auth.needsSetup(),
       ...(options.onBackupProblem && { onProblem: options.onBackupProblem }),
     });
@@ -212,6 +238,10 @@ export function createOfficeServer(options: OfficeOptions) {
       }
     }
   });
+  // An approval is for a task as the CEO has seen it.
+  live.subscribe((event) => {
+    if (event.type === 'task') approvals.followTask(event.task.id);
+  });
   roster.onPermissionsChange(() => {
     live.publish({ type: 'permissions' });
   });
@@ -228,15 +258,31 @@ export function createOfficeServer(options: OfficeOptions) {
     live,
     memories,
     reader,
+    audit,
     onProblem: options.onChatProblem,
   });
   const search = createSearch({ conversations, tasks, files });
+  const security = createSecurityCenter({
+    audit,
+    approvals,
+    roster,
+    backups,
+    isPaused: () => control.state().paused,
+  });
+  // Many entries at once are one message, and a page then asks once.
+  let told: ReturnType<typeof setTimeout> | undefined;
+  audit.onChange(() => {
+    told ??= setTimeout(() => {
+      told = undefined;
+      live.publish({ type: 'security' });
+    }, TELL_AFTER).unref();
+  });
   auth.onSignOut(() => {
     // They are saved. Only the answers end.
     conversations.stopAll();
     memories.forgetSuggestions();
     meetings.stopProposals();
-    approvals.cancelAll();
+    approvals.withdrawAll('signed_out');
     presence.clear();
   });
   const server = createServer(
@@ -249,6 +295,7 @@ export function createOfficeServer(options: OfficeOptions) {
       memories,
       meetings,
       search,
+      security,
       backups,
       figures,
       control,
@@ -267,6 +314,8 @@ export function createOfficeServer(options: OfficeOptions) {
   });
   // Not before: listening proves that no other backend is running.
   server.once('listening', () => {
+    audit.start();
+    approvals.start();
     files.start();
     figures.start();
     conversations.start();
@@ -289,6 +338,9 @@ export function createOfficeServer(options: OfficeOptions) {
       meetings.stop();
       figures.stop();
       events.close();
+      approvals.stop();
+      audit.stop();
+      clearTimeout(told);
       server.close();
       server.closeIdleConnections();
       // Connections that don't end by themselves must not block the exit.

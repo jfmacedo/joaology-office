@@ -91,6 +91,9 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. See [Database](#database).
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
+- **Rules for a new password:** `password.ts` in `packages/shared`, so the interface explains exactly what the backend decides. 8 to 256 characters, and 12 or more are recommended. There are no rules about kinds of characters. What is tried first is refused: common words in English and Portuguese, names of this office, years, dates, sequences and repetitions. An earlier password still works for signing in.
+- **Changing it:** *Settings*, *Security*. It needs the present password, ends every session and gives this browser a new one.
+- **A forgotten password:** `npm run reset-password` in a terminal removes the password hash and every session, also while the office runs. The page then asks for a new one, with a setup code from the terminal of the backend. Nothing is encrypted with the password, so no key and no data changes.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
 - **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. For new figures, changed backups and a changed list of conversations it only says that there are some. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
@@ -101,6 +104,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts`
 | `GET /api/session` | Setup needed, signed out, or signed in with the CSRF token |
 | `POST /api/auth/setup` | Choose the password, with the code from the terminal |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Sign in and out |
+| `POST /api/auth/password` | Change the password, with the present one as `password` and the other as `newPassword`. Ends all sessions and answers with a new one |
 | `GET /api/ai` | Whether the AI is ready, disabled or has a problem |
 | `GET /api/ai/:agentId` | The same for the model of one employee, before there is a conversation |
 | `GET /api/agents` | The stored employees with their permissions |
@@ -191,6 +195,8 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `execution_memories` | Which memories have gone into an attempt at a task, directly or with a colleague's result, by ID and version |
 | `agent_messages` | What an attempt was given from a colleague's finished part: both attempts and the encrypted text |
 | `task_reports`, `task_report_parts` | What a final report is based on: each part with its author and state at that moment, the attempt whose text was used, and the CEO's approval if something was missing |
+| `approvals` | Requests for approval: employee, task, tool, area, file by ID, state, reason and times. The details are encrypted, and erased once it is over |
+| `approval_state` | An encrypted marker: the open requests and the latest time that was seen |
 | `task_executions` | Every attempt to carry out a task, with what it was for, its state, times, problem code, result and model |
 | `ai_requests` | Every request to the AI: employee, whether for a task, a conversation, suggested memories or a meeting, times, state and length. Never a word of it |
 | `meetings` | Each meeting: encrypted title, purpose, agenda and reason of a proposal, its task, state, limit of contributions, whether the CEO attends, and version |
@@ -211,6 +217,8 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `message_parts` | What was said, encrypted, in one or more parts |
 | `turn_memories` | Which memories came with which turn, by ID and version. Never their words |
 | `interface_settings` | The encrypted copy of the browser's settings |
+| `audit_events` | The [audit log](#audit-log): number, time and the encrypted entry |
+| `audit_state` | The encrypted marker for the first and last number of the audit log |
 | `encryption` | Which key belongs to this database |
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
@@ -225,7 +233,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
 - **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
-- **Protected:** personalities and responsibilities, the permissions of each employee, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the titles, projects, messages and answers of conversations, the copy of the browser's settings, backups, the copies made before an upgrade, and `credentials`.
+- **Protected:** personalities and responsibilities, the permissions of each employee, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the titles, projects, messages and answers of conversations, the copy of the browser's settings, the entries of the audit log, backups, the copies made before an upgrade, and `credentials`.
 - **Readable:** names, roles, IDs, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
 
 | Key | Where it is |
@@ -283,7 +291,7 @@ A permission, a memory or a file can be taken away while work waits or runs. Eve
 | Meeting | The next speaker isn't asked, and the meeting waits | The speaker stops, the contribution isn't kept, and the meeting waits |
 | Answer in a conversation | The request is put together only when the model is free, so it never holds what was taken away meanwhile | Ends at once. The CEO still sees what was written, and no later request contains it |
 | Suggestion of a memory | Isn't asked if its source or the employee is gone | Goes on, because it reads only the CEO's own words and never a memory or an answer |
-| Request for an approval | Is withdrawn | – |
+| Request for an approval | Is withdrawn. A task asks again if it still may | The attempt that used it ends like every other |
 
 - **Earlier answers:** an answer can repeat a memory or a file, and a later answer can repeat that one. So if one memory or file behind them was deleted or taken away, the employee no longer reads any earlier message of that conversation and starts afresh with the new one. The CEO still sees everything. This stays so if it is given back.
 - **Corrected memories** are not taken away. A task or meeting that still waits is prepared again with the present words.
@@ -487,15 +495,15 @@ Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that 
 | From | To |
 |---|---|
 | `draft` | `queued`, `cancelled` |
-| `queued` | `running`, `waiting_input`, `cancelled` |
+| `queued` | `running`, `waiting_input`, `awaiting_approval`, `cancelled` |
 | `running` | `completed`, `failed`, `cancelled`, `waiting_input`, and `queued` only after a restart |
 | `waiting_dependency` | `queued`, `waiting_input`, `cancelled` |
 | `waiting_input` | `queued`, `waiting_dependency`, `cancelled` |
-| `awaiting_approval` | `cancelled` |
+| `awaiting_approval` | `queued`, `waiting_input`, `cancelled` |
 | `failed`, `cancelled` | `queued`, `waiting_dependency` |
 | `completed` | Nothing |
 
-`waiting_dependency` is a task whose parts are not finished, or a part that needs others. `awaiting_approval` follows with P19, and until then nothing sets it. In the interface, `waiting_input` is called *Waiting for you*.
+`waiting_dependency` is a task whose parts are not finished, or a part that needs others. `awaiting_approval` is a task that needs the CEO to [approve a protected file](#approvals-in-tasks). In the interface, `waiting_input` is called *Waiting for you*.
 
 ### Missions
 
@@ -698,7 +706,7 @@ Built in P18 D, in `files/reading.ts` and `files/prompt.ts`. The choices are rec
 - **Kinds:** text, Markdown, CSV and JSON. PDF, Office files and pictures can't be attached.
 - **Limits:** 3 files and 5,000 characters for all of them together. The local models have room for 4,096 tokens, and need more of it for digits, signs and other scripts. So these count three times, and a table with many numbers is cut earlier. Short files leave their room to the longer ones. With files, a task has less room for its description and for texts of colleagues, and a conversation for earlier messages.
 - **Marks:** where a text was cut or a line left out, a mark in the text says so, and the interface says *not complete*.
-- **Every read asks the gateway,** with the stored permissions of that moment, for each file. All permissions are checked before the first file is opened, and if one is missing, nothing is read. Areas that need an approval each time stay closed until P19 A.
+- **Every read asks the gateway,** with the stored permissions of that moment, for each file. All permissions are checked before the first file is opened, and if one is missing, nothing is read. Areas that need an approval each time are open only to a task whose approval was used, see [Approvals in tasks](#approvals-in-tasks).
 - **Checked again:** when it is attached, when it is this request's turn, at every change of permissions or files while the model works, and before the result is saved. A task then waits for the CEO with the reason, and a message is stopped.
 - **Untrusted:** files are never part of the instructions. They come before the words of the CEO, with `>` in front of every line, so a file can't pretend to end and go on as the CEO. Nothing that a file says can use a tool.
 - **Secrets:** lines that look like a password, key, token or card number are left out.
@@ -754,6 +762,7 @@ A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` 
 1. The CEO chooses a backup, reads what it holds and gives the password again.
 2. Everything is decrypted and checked in a folder of its own: every hash, the database, its version and each file. An older version is upgraded there. A damaged backup, one with another key or one from a newer version is refused, and nothing has changed. If one of two copies is damaged, the other is tried.
 3. The office closes, and its present state becomes a backup of its own (*Before a restore*). If that fails, nothing is replaced.
+   Then the present [audit log](#audit-log) goes into the prepared data, with an entry about the restore. The usual 90 days still count. If the backup has entries that the present log doesn't know, both are kept. With the key of another office, or if the present log can't be read, the one of the backup counts, and the entry says so.
 4. `restore.json` records the exchange, and the folders are exchanged by renaming them. If the Mac stops in between, the next start completes it before anything is opened.
 5. The office opens again in the same process. Everyone is signed out. The password is the one from the time of the backup. Tasks that were queued or running then wait for the CEO.
 
@@ -782,11 +791,15 @@ What each part does after a restart, a crash or a restore. `restart.test.ts` in 
 | Meetings | A running one waits for the CEO, with everything said until then | Ended ones and drafts as then. A running one waits for the CEO |
 | Sign-in | Stays, for as long as the session lasts | Everyone is signed out |
 | Emergency pause | Stays | Not part of a backup. The present one stays |
-| Suggested memories, requests for approval, activity feed | Gone. They are only in the backend's memory | Gone |
+| Audit log | The same. After a crash, refusals that were only counted until then are missing | The present one goes on |
+| Requests for approval | Waiting ones stay until they expire. Approved ones that were not used are withdrawn | All withdrawn |
+| Suggested memories, activity feed | Gone. They are only in the backend's memory | Gone |
 
 **Nothing twice:** the page chooses the ID of every task, file, memory, conversation and meeting. The same request again, also after a restart, adds nothing, and the same ID with other content is refused with 409. Changes need the version that was seen. A message names the one that it follows instead, see [Messages sent again](#messages-sent-again).
 
-**How it is tested:** the tests start the office as a real process through `run.ts`, end it in order or kill it, and start it again on the same data. They compare everything that the CEO can find, and what a model was asked. The data is synthetic, in a temporary folder. `testKeys.ts` stands in for the Keychain, so the tests also run on Linux and never reach a real key. `runOffice` accepts another kind of key store only from code: no setting and no environment variable can replace the Keychain of macOS with it. The test process refuses every folder that is not temporary.
+**How it is tested:** the tests start the office as a real process through `run.ts`, end it in order or kill it, and start it again on the same data. They compare everything that the CEO can find, and what a model was asked. The data is synthetic, in a temporary folder. `testKeys.ts` stands in for the Keychain, so the tests also run on Linux and never reach a real key. `runOffice` accepts another kind of key store only from code: no setting and no environment variable can replace the Keychain of macOS with it. The test process refuses every folder that is not temporary. What these tests share is in `testMac.ts`. `acceptance.test.ts` uses it since P19 F for the [security acceptance](../security/P19_ACCEPTANCE.md).
+
+**Workers and time limits:** a password hash takes 128 MB and about 0.3 s on purpose. With one worker for each thread of the processor, hashes, databases and whole offices waited for each other, and tests with many hashes passed the usual limit of 5 s. `vitest.config.ts` therefore allows at most four workers, and the two files with the most hashes have a limit of 20 s. The hash itself is the same in tests as in the office.
 
 ## Memories
 
@@ -852,10 +865,108 @@ The code is in `apps/backend/src/supervision`. Only the CEO's session with its C
 - **Emergency pause:** `control.ts` first stops the [queue](#queue), then lets all queued and running tasks wait for the CEO, withdraws open approvals and saves the pause. A problem while saving tasks can't delay it. While paused, the API answers new messages with 423, and the queue refuses them too.
 - **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
 - **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
-- **Approvals:** `approvals.ts` asks the [gateway](#security-gateway) first. A denied operation never becomes a request. Each request has every detail, a digest, and 60 minutes. A decision counts once.
-- **Nothing is carried out:** an approval is only recorded in the activity. Using one to run an operation, with a new check of the permissions, comes in P19 A. Until then only `task.create` is on, which needs no approval of this kind.
-- **Test request:** because no tool that needs approval is on, no employee can ask for approval yet. The owner can create a labelled test request, which goes through the same checks and can never do anything.
-- **Memory only:** open requests and the activity end with the backend. Signing out withdraws open requests.
+- **Approvals** are stored since P19 C, see [below](#approvals).
+- **Test request:** the owner can create a labelled test request for an e-mail, which goes through the same steps and can never be used.
+
+### Approvals
+
+Built in P19 C, in `approvals.ts` and `approvalStore.ts`. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). Since P19 D [tasks use them](#approvals-in-tasks) to read protected files, and nothing else does.
+
+| State | Meaning | Next |
+|---|---|---|
+| `pending` | Waits for the CEO | `approved`, `denied`, `expired`, `withdrawn` |
+| `approved` | May be used once | `consumed`, `expired`, `withdrawn` |
+| `consumed` | Was used. Later also whether the work succeeded, failed or ended in an unknown way | – |
+| `denied`, `expired`, `withdrawn` | Over. A withdrawn one has a reason | – |
+
+- **For one exact operation:** a digest covers the employee, the task with its words, files and model, the tool with every parameter, the area, and the ID, version and checksum of the file. Approving adds the session of the CEO.
+- **60 minutes from the request.** Approving doesn't make it longer.
+- **Never more than a permission:** the [gateway](#security-gateway) must say that an approval is needed, before the request, before the decision and again before the use. What it denies, or what is missing for another reason, can't be approved.
+- **Used once:** the check, the use, its audit entry and the start of the work are one transaction. If one of them fails, none has happened.
+- **Withdrawn at once** when the permission, the file, the task or whoever works on it changes, when the task ends, when the CEO signs out, and by the emergency pause or a restore. A task that only makes progress keeps it. Every step checks all of this again first, so nothing depends on a timer. While something is open, it is also checked every minute.
+- **After a restart** requests that wait stay, with the time at which they end. Approved ones that were not used are withdrawn.
+- **Clock:** the latest time that was seen is stored. If the clock is more than five seconds behind it, everything open is withdrawn. A smaller correction makes nothing last longer. An impossible time is refused.
+- **Protected:** each request is sealed together with its state and its times. An encrypted marker knows which ones are open and how often each has changed. Whatever doesn't fit is deleted and recorded as damage. Agent, tool, area, IDs, state and times are readable in the database, the details are not.
+- **Afterwards** the details are erased. The rest is deleted 90 days after it ended, at the start and once a day.
+- **If nothing can be saved,** nothing is asked, approved or used. A pause and signing out still work, and until they are saved no approval counts.
+- **Upgrade to version 20:** two new tables. Nothing stored before is written again.
+
+### Approvals in tasks
+
+Built in P19 D, without a change of the database. The CEO attaches a file to a task, and the permission of the employee for its area is *Ask me each time*. At the start that is only Sophie for security logs.
+
+1. **Asking:** before it is the turn of a queued task, it asks for each such file, also while the model works for somebody else. It is then `awaiting_approval`, and other tasks go on. It doesn't ask if something else is missing too, such as a permission in its mission or another file.
+2. **Deciding:** the request stands under the bell, with the task, the area and the name of the file. When all of them are approved, the task is `queued` again at its old place. After a refusal, 60 minutes or signing out, it waits for the CEO with the reason, and asks again only when the CEO starts it.
+3. **Starting:** when the model is free, `begin` in `tasks.ts` checks the mission, the permissions, the memories and the files again. Then the use of all approvals, their audit entries and the new attempt are one transaction. Only after that the model gets the words. The backend has opened the file shortly before, and a version other than the approved one is refused.
+4. **While it runs,** and again before its result is saved, every file is compared with exactly the version and checksum that were approved. After any change the attempt ends and nothing of it is kept.
+5. **Afterwards** the history and the audit log say whether the attempt succeeded, failed or ended in an unknown way.
+
+- **One attempt:** every new one needs new approvals. This also counts for the one that is repeated by itself after a restart.
+- **If a task or a file changes** before the start, its approval ends and the task asks again, if it still may.
+- **Signing out** doesn't stop an attempt that already runs, like for every other task.
+- **Only for who reads it:** a colleague or a final report that would get the text of such a file with a result needs an own permission for its area. Otherwise that result is left out with the known reason. An approval is never passed on.
+- **Only in tasks:** conversations, meetings and plans refuse such a file as before.
+- **Missions:** a part that waits for an approval counts as going on, so the others keep waiting for it.
+- **If nothing can be saved,** the task stays in the queue and doesn't start.
+
+## Audit log
+
+Built in P19 A, in `audit` of the backend. The choices are in [OD-27](../roadmap/OPEN_DECISIONS.md#od-27-approvals-audit-and-security-center). Since P19 B it records what happens in the office, see [below](#what-is-recorded). The CEO reads it in the [Security Center](#security-center), since P19 E.
+
+- **What an entry can hold:** `events.ts` lists every kind of entry with its fields. A field is an ID, a small whole number or a word from a fixed list. There is no field for a text, name, path, address or password, so none has to be found and removed. Anything unknown, missing or extra is refused, and the error doesn't repeat it. Entries are checked again when they are read.
+- **Protected:** each entry is encrypted and bound to its number and time. Only these two are readable. All entries get a multiple of 128 characters, so their length says little about them.
+- **Complete:** entries have consecutive numbers, which are never used again. An encrypted marker knows the first and the last one. So a changed, moved, exchanged, invented or missing entry is noticed, also at the beginning and the end, and so is a lost or older marker.
+- **Damage** is recorded once, as an entry of its own with four numbers. Changed entries stay as they are, and the log goes on. The terminal shows the number of damaged entries at each check.
+- **90 days:** an entry is deleted when it is exactly that old. This happens at the start, and then once a day while the office runs. Damage is looked for first, so deleting can't hide it. Entries are only deleted from the beginning, together with the change of the marker.
+- **Wrong clock:** only times with an unbroken seal count. An entry from the future goes with the ones after it. One that seems too old waits for the younger ones before it.
+- **All or nothing:** inside a transaction, an entry is saved together with what it belongs to, or neither is.
+- **The office works without it:** if the log can't be checked at the start, the terminal says so and the office opens.
+- **Upgrade to version 19:** two new tables. Nothing stored before is written again.
+
+### What is recorded
+
+Built in P19 B. Each part of the office gets a small `Recorder` and uses it where something is really decided. The gateway itself records nothing, because the interface also asks it harmless questions, such as who could get a part of a task.
+
+| Area | Entries |
+|---|---|
+| Sign-in | Password set, changed or reset, signed in and out, wrong passwords and codes, too many attempts |
+| Requests | Refused because of another origin, a missing session or a missing CSRF token, for the API and the WebSocket |
+| Employees | Permissions changed (how many were added and removed), refused, or changed from outside. Profile changed or brought back. Choice of AI models changed |
+| Work | A file was read, with its version and area. A file or a part of a plan was refused, and why. Work had to stop because something was taken away |
+| Approvals | Requested, approved, denied, expired, withdrawn with the reason, used and how that ended, by ID with the task and the file. Damaged requests, and a clock that was set back |
+| Office | Emergency pause and its end |
+| Backups | Made, failed, deleted, damaged, restored. In the terminal also a restored copy, a new recovery key and a new Keychain entry |
+
+- **Related entries** have the same task, conversation or meeting. A part of a task also names its mission. To find everything about a mission, look for its ID in `taskId` and `missionId`.
+- **Reviewed alerts** are an entry too, since P19 E, with the first and the last number that the CEO has seen.
+- **Repeated refusals:** the first one is an entry at once. The same one again is only counted, and after ten minutes an entry says how often. This also happens before a successful sign-in and at the end. With more than 200 different ones at the same time, further ones are counted without their details. So nobody can fill the log.
+- **If nothing can be saved,** there are two rules:
+  - `demand` is for changes of permissions, and for asking for, giving and using an approval. Without an entry they are refused, and nothing changes. Denying always works.
+  - `record` is for everything else, such as the pause, signing in and out, passwords, tasks and restoring. It never fails. Up to 500 entries wait in memory and keep their time. It is tried again every minute, so a blocked database delays only the first one. The terminal says so, and later an entry says how many were lost.
+- **The pause comes first:** everything has stopped before its entry is written. Signing in and out is answered before.
+- **Restoring** keeps the present log, see [Restoring](#restoring). `carry.ts` is the only code that brings entries from one database to another.
+
+## Security Center
+
+Built in P19 E, without a change of the database. Its own entry in the sidebar opens it. The backend part is `securityCenter`, and the routes are below `/api/security`. Like everything else they need the session of the CEO, and the one that changes something also needs the CSRF token. No employee and no tool can reach them.
+
+| Part | What it shows | Where it comes from |
+|---|---|---|
+| Overview | Audit log, permissions, pause, open requests, running code, recovery key, last backup, the latest eight entries | Each is checked when the page asks for it |
+| Approvals | Open requests with the same controls as under the bell, and how each earlier one went on | Requests of the last 90 days, without their erased details |
+| Audit log | Entries with filters for employee, category, outcome and days | The audit log, 25 on a page |
+| Alerts | What is wrong now, and entries that the CEO should look at | The checks of the overview, and fixed rules in `classify.ts` |
+
+- **No score:** the page says what was checked and what was found. What can't be checked is "could not be checked", and never "in order".
+- **Looking changes nothing:** damage is counted without repairing or recording it. That happens in the daily check of the audit log.
+- **Two kinds of alerts:** something that is wrong now stays until it is solved, such as a missing recovery key, and can't be marked. An entry, such as a wrong password, stays until the CEO has reviewed it.
+- **Severity** is fixed for each kind of entry. Critical is damage of the audit log, permissions or requests. A warning is a failed backup, too many attempts, a request from another page, or an action that no employee may ever do. A notice is a wrong password, or something done in the terminal. A usual refusal is no alert, because the control has worked.
+- **The review** is saved as a sealed entry with the numbers that were shown. It is refused for a number that doesn't exist yet. If that entry goes missing, the alert comes back. So it does after a restore that joins two logs, because entries then have new numbers.
+- **Limits:** the 50 latest alerts to review and the 20 latest reviewed ones are shown, with the number of all.
+- **Only some fields:** the page gets the fields in `SECURITY_DETAILS`. Titles of tasks come from the tasks that the page already has.
+- **Live:** one second after a new entry, open pages get the message `security`, without any details, and ask again. Older pages of a list stay as they are.
+- **Running code** is read from the list of enabled tools. The page has no switch for it.
+- **Measured** with 20,000 entries: a check of everything takes about 0.26 s, and a page of the log without filters less than 1 ms.
 
 ## Security gateway
 
@@ -865,7 +976,7 @@ The code is in `apps/backend/src/security`. The gateway answers one question: ma
 2. The text must be one JSON object with exactly `tool` and `parameters`. Text around it, or claims such as `approved`, make it invalid.
 3. The tool must be in `tools.ts`, and every parameter must pass its check. Hiring, changing permissions, deciding approvals, reading secrets and shell commands are always refused.
 4. The [stored permissions](#permissions-of-employees) must grant the tool to this agent for this scope, such as `finance-documents`, and the limits in `grants.ts` must allow it. The stricter one counts. Whatever is missing or can't be trusted is denied.
-5. The tool must be enabled. Only `task.create` is, since P16 A, for the parts of a [plan](#missions). It creates nothing by itself: the CEO accepts first.
+5. The tool must be enabled. `task.create` is, since P16 A, for the parts of a [plan](#missions). It creates nothing by itself: the CEO accepts first. `file.read` is, since P18 D, for [files that the CEO attaches](#files-that-employees-read).
 6. Sensitive operations need the CEO's approval of the exact details, identified by a digest.
 
 The first permissions, in `policy.ts`, follow section 9.2 of the specification, with these differences:
