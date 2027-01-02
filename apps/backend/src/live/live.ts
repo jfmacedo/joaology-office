@@ -7,6 +7,7 @@ import type {
   ControlActivity,
   FileActivity,
   LiveEvent,
+  MemoryActivity,
   TaskActivity,
 } from '@office/shared';
 import { randomUUID } from 'node:crypto';
@@ -41,6 +42,7 @@ export function createLive(state: () => LiveState) {
       | New<AgentActivity>
       | New<TaskActivity>
       | New<FileActivity>
+      | New<MemoryActivity>
       | New<ApprovalActivity>
       | New<ControlActivity>,
   ) => {

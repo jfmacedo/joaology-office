@@ -508,3 +508,31 @@ describe('the upgrade that adds tasks', () => {
     expect(filesWith(SECRET)).toEqual([]);
   });
 });
+
+describe('the upgrade that adds memories', () => {
+  it('keeps every counted request, and makes an encrypted copy', () => {
+    makeOld();
+    const before = openDatabase(folder, store, MIGRATIONS.slice(0, 6));
+    createRoster(before);
+    const add = before.database.prepare(
+      `INSERT INTO ai_requests VALUES (?, 'agent-01', ?, ?, 5, ?, ?, 0)`,
+    );
+    add.run('a'.repeat(36), 'task', 'completed', 9, 100);
+    add.run('b'.repeat(36), 'conversation', 'interrupted', null, null);
+    const all = 'SELECT * FROM ai_requests ORDER BY id';
+    const requests = before.database.prepare(all).all();
+    before.database.close();
+
+    const after = openDatabase(folder, store);
+    expect(after.database.prepare(all).all()).toEqual(requests);
+    expect(after.database.prepare('SELECT * FROM memories').all()).toEqual([]);
+    after.database
+      .prepare(
+        `INSERT INTO ai_requests VALUES (?, 'agent-01', 'memory', 'running', 5,
+           NULL, NULL, NULL)`,
+      )
+      .run('c'.repeat(36));
+    after.database.close();
+    expect(listCopies(folder)).toContain('office-version-6.db');
+  });
+});

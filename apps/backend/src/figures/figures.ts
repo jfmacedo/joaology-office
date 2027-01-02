@@ -69,6 +69,7 @@ export function createFigures({
   const countRequests = database.prepare(
     `SELECT agent_id, sum(purpose = 'task') AS taskRequests,
        sum(purpose = 'conversation') AS chatRequests,
+       sum(purpose = 'memory') AS memoryRequests,
        sum(status NOT IN ('running', 'completed')) AS unanswered,
        coalesce(sum(ended_at - started_at), 0) AS workingMs,
        coalesce(sum(characters), 0) AS characters,
@@ -116,7 +117,11 @@ export function createFigures({
               // Withdrawn at the last moment, so nothing is asked.
               if (job.signal?.aborted) return;
               attempt(() => {
-                const purpose = job.taskId ? 'task' : 'conversation';
+                const purpose = job.memory
+                  ? 'memory'
+                  : job.taskId
+                    ? 'task'
+                    : 'conversation';
                 begin.run(id, job.agentId, purpose, now());
               });
             },

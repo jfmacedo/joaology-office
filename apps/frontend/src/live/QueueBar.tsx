@@ -4,6 +4,7 @@ import { SessionContext } from '../auth/useSession.ts';
 import { chatStore } from '../chat/chatStore.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { findPerson } from '../people/roster.ts';
+import { stopSuggesting } from '../services/memories.ts';
 import { cancelQueue } from '../services/live.ts';
 import { cancelTask } from '../services/tasks.ts';
 import { useCurrentTasks } from '../tasks/taskStore.ts';
@@ -49,6 +50,7 @@ export function QueueBar() {
             <li key={agentId} data-state={work?.state} title={text}>
               <span>
                 <strong>{name}</strong> {taskId && `${t.queue.task} `}
+                {work?.memory && `${t.activity.kinds.memory} `}
                 {/* Short, so that everyone fits. */}
                 {work?.position !== undefined && (
                   <span aria-hidden="true">{format.number(work.position)}</span>
@@ -72,9 +74,13 @@ export function QueueBar() {
                           (answer) =>
                             typeof answer !== 'string' || answer === 'outdated',
                         )
-                      : chatStore
-                          .stop(agentId, csrfToken)
-                          .then((failure) => failure === undefined),
+                      : work?.memory
+                        ? stopSuggesting(agentId, csrfToken).then(
+                            (answer) => answer === true,
+                          )
+                        : chatStore
+                            .stop(agentId, csrfToken)
+                            .then((failure) => failure === undefined),
                   );
                 }}
               >

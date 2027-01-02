@@ -424,6 +424,7 @@ Implement P15: Memory, backups and conversations for Joaology Office. Read CLAUD
 Checkpoint A — feat: implement private and shared agent memory
 - S05-06: implement private agent memory with provenance. Checks: Private relevant summary memory with provenance; owner review/delete; other agent access denied.
 - S05-07: implement permission-filtered shared knowledge. Checks: Shared grants filter before context; revoke and cross-agent negative tests.
+- Built with the CEO's confirmation for every suggestion, see [Memories](../architecture/ARCHITECTURE.md#memories) and [OD-21](OPEN_DECISIONS.md#od-21-who-saves-memories).
 - Proposed owner commit: feat: implement private and shared agent memory
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

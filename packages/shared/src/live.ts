@@ -21,6 +21,8 @@ export interface QueueEntry {
   state: QueueState;
   /** Missing for a message in a conversation. */
   taskId?: string;
+  /** The employee looks for something to remember. */
+  memory?: true;
 }
 
 /** In the order in which they run. Every employee is in it once at most. */
@@ -60,6 +62,15 @@ export const FILE_EVENTS = [
   'file-deleted',
 ] as const;
 export type FileEvent = (typeof FILE_EVENTS)[number];
+
+export const MEMORY_EVENTS = [
+  'memory-suggested',
+  'memory-saved',
+  'memory-changed',
+  'memory-deleted',
+  'memory-refused',
+] as const;
+export type MemoryEvent = (typeof MEMORY_EVENTS)[number];
 
 export const APPROVAL_EVENTS = [
   'approval-requested',
@@ -104,6 +115,13 @@ export interface FileActivity extends Happened {
   event: FileEvent;
 }
 
+/** Without its words. */
+export interface MemoryActivity extends Happened {
+  /** Whose memory it is. Null for shared knowledge. */
+  ownerId: string | null;
+  event: MemoryEvent;
+}
+
 /** Without the details of the operation. */
 export interface ApprovalActivity extends Happened {
   agentId: string;
@@ -121,6 +139,7 @@ export type Activity =
   | AgentActivity
   | TaskActivity
   | FileActivity
+  | MemoryActivity
   | ApprovalActivity
   | ControlActivity;
 
@@ -144,6 +163,8 @@ export type LiveEvent =
   | { type: 'task'; task: Task }
   /** The list of files has to be loaded again. */
   | { type: 'files' }
+  /** The list of memories has to be loaded again. */
+  | { type: 'memories' }
   /** The figures of the AI have to be loaded again. */
   | { type: 'figures' }
   | { type: 'chat'; agentId: string; event: ChatEvent };
@@ -162,7 +183,8 @@ function isQueue(value: unknown): value is Queue {
         isObject(entry) &&
         typeof entry.agentId === 'string' &&
         QUEUE_STATES.some((state) => state === entry.state) &&
-        (entry.taskId === undefined || typeof entry.taskId === 'string'),
+        (entry.taskId === undefined || typeof entry.taskId === 'string') &&
+        (entry.memory === undefined || entry.memory === true),
     )
   );
 }
@@ -179,6 +201,9 @@ function isActivity(value: unknown): value is Activity {
   if (CONTROL_EVENTS.some((one) => one === event)) return true;
   if (FILE_EVENTS.some((one) => one === event)) {
     return typeof value.fileId === 'string';
+  }
+  if (MEMORY_EVENTS.some((one) => one === event)) {
+    return value.ownerId === null || typeof value.ownerId === 'string';
   }
   if (typeof value.agentId !== 'string') return false;
   if (APPROVAL_EVENTS.some((one) => one === event)) {
@@ -225,6 +250,7 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
     case 'task':
       return isTask(value.task);
     case 'files':
+    case 'memories':
     case 'figures':
       return true;
     case 'chat':

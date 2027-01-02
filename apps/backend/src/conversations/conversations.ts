@@ -15,6 +15,8 @@ import {
 import type { Ai } from '../ai/ai.ts';
 import { AiError, type AiMessage } from '../ai/provider.ts';
 import type { Live } from '../live/live.ts';
+import type { Memories, Recalled } from '../memories/memories.ts';
+import { withMemories } from '../memories/prompt.ts';
 
 /** A plan or report of a page. Over a minute of writing on the target Mac. */
 const ANSWER_TOKENS = 768;
@@ -27,14 +29,21 @@ const LONGEST_HISTORY = 6_000;
 const KEPT_HISTORY = 2_000;
 const MOST_TURNS = 100;
 
+/** What the model got for one question. */
+interface Sent {
+  content: string;
+  usual: OwnLanguage;
+  memories: readonly Recalled[];
+}
+
 interface Kept {
   turns: ChatTurn[];
   readFrom: number;
   /**
-   * What the model got for each question, by turn. It must stay the same
-   * later, or the model has to read everything again.
+   * By turn. It must stay the same later, or the model has to read everything
+   * again. Only a memory that was changed or taken away disappears.
    */
-  sent: Map<number, string>;
+  sent: Map<number, Sent>;
   /** English or Portuguese, as the CEO last wrote to this employee. */
   usual?: OwnLanguage;
   /** Stops the request that is waiting or being answered. */
@@ -48,6 +57,7 @@ interface Kept {
 export function createConversations(
   ai: Pick<Ai, 'generate' | 'status'>,
   live: Pick<Live, 'publish' | 'record'>,
+  memories?: Pick<Memories, 'recall' | 'stillValid'>,
 ) {
   const conversations = new Map<string, Kept>();
   // Higher than before a restart, so that pages don't mix up messages.
@@ -61,13 +71,34 @@ export function createConversations(
     return added;
   }
 
+  /** A question as the model gets it now. */
+  function textOf(
+    agentId: string,
+    { sent }: Kept,
+    { id, question }: ChatTurn,
+  ): string {
+    const known = sent.get(id);
+    if (!known) return question;
+    const valid = memories?.stillValid(agentId, known.memories) ?? [];
+    return withMemories(known.content, valid, known.usual);
+  }
+
   /** Earlier messages for the model. Moves `readFrom` when they get long. */
-  function history(conversation: Kept, turn: ChatTurn): AiMessage[] {
+  function history(
+    agentId: string,
+    conversation: Kept,
+    turn: ChatTurn,
+  ): AiMessage[] {
     let read = conversation.turns.filter(
       (one) => one.id >= conversation.readFrom && one.answer && one !== turn,
     );
-    const sent = ({ id, question }: ChatTurn) =>
-      conversation.sent.get(id) ?? question;
+    const texts = new Map(
+      [...read, turn].map((one) => [
+        one.id,
+        textOf(agentId, conversation, one),
+      ]),
+    );
+    const sent = ({ id, question }: ChatTurn) => texts.get(id) ?? question;
     const total = (turns: readonly ChatTurn[]) =>
       turns.reduce((sum, one) => sum + sent(one).length + one.answer.length, 0);
     if (total(read) + sent(turn).length > LONGEST_HISTORY) {
@@ -192,17 +223,27 @@ export function createConversations(
         conversation.usual ?? (first === 'pt-BR' ? 'pt' : 'en'),
       );
       conversation.usual = usual;
-      conversation.sent.set(turn.id, content);
+      // What was given before is still there to read.
+      const given = turns
+        .filter((one) => one.id >= conversation.readFrom && one.answer)
+        .flatMap(({ id }) => conversation.sent.get(id)?.memories ?? []);
+      const recalled = memories?.recall(employee.id, question, given) ?? [];
+      conversation.sent.set(turn.id, { content, usual, memories: recalled });
+      if (recalled.length > 0) turn.memories = recalled.length;
       const messages: AiMessage[] = [
         { role: 'system', content: instructionsFor(employee) },
-        ...history(conversation, turn),
-        { role: 'user', content },
+        ...history(employee.id, conversation, turn),
+        { role: 'user', content: textOf(employee.id, conversation, turn) },
       ];
       const controller = new AbortController();
       conversation.running = controller;
       const { signal } = controller;
       return { done: answer(employee, conversation, turn, messages, signal) };
     },
+
+    /** What the CEO has written to this employee. The oldest comes first. */
+    questionsTo: (agentId: string): readonly string[] =>
+      conversations.get(agentId)?.turns.map(({ question }) => question) ?? [],
 
     stop,
     stopAll: () => {

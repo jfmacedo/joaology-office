@@ -32,7 +32,7 @@ function textsOf(messages: object, path = ''): Map<string, string> {
 const english = textsOf(enGB);
 const TRANSLATED = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 /** Rightly the same in Portuguese. */
-const SAME = ['demo', 'help.mouse', 'settings.volume'];
+const SAME = ['demo', 'help.mouse', 'memories.modes.manual', 'settings.volume'];
 
 describe.each(TRANSLATED)('interface texts in %s', (locale) => {
   const texts = textsOf(I18N[locale].t);

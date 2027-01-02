@@ -4,6 +4,7 @@ import { chatStore } from '../chat/chatStore.ts';
 import { eventStore } from '../events/eventStore.ts';
 import { figureStore } from '../figures/figureStore.ts';
 import { fileStore } from '../files/fileStore.ts';
+import { memoryStore } from '../memories/memoryStore.ts';
 import { watchLive } from '../services/live.ts';
 import { taskStore } from '../tasks/taskStore.ts';
 import { liveStore } from './liveStore.ts';
@@ -29,6 +30,7 @@ export function useLive() {
             void taskStore.load();
             void figureStore.load();
             void fileStore.load();
+            void memoryStore.load();
             break;
           case 'queue':
             liveStore.set({ queue: event.queue });
@@ -52,6 +54,9 @@ export function useLive() {
           case 'files':
             void fileStore.load();
             break;
+          case 'memories':
+            void memoryStore.load();
+            break;
           case 'figures':
             void figureStore.load();
             break;
@@ -64,6 +69,7 @@ export function useLive() {
         taskStore.disconnect();
         figureStore.disconnect();
         fileStore.disconnect();
+        memoryStore.disconnect();
         // It also closes when the session has ended.
         void refresh();
       },
@@ -74,6 +80,7 @@ export function useLive() {
       taskStore.disconnect();
       figureStore.disconnect();
       fileStore.disconnect();
+      memoryStore.disconnect();
     };
   }, [refresh]);
 }

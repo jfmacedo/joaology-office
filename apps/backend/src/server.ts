@@ -7,6 +7,7 @@ import { createFiles } from './files/files.ts';
 import type { Vault } from './files/vault.ts';
 import { createConversations } from './conversations/conversations.ts';
 import { createLive } from './live/live.ts';
+import { createMemories } from './memories/memories.ts';
 import { createPresence } from './live/presence.ts';
 import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
@@ -31,6 +32,7 @@ export interface OfficeOptions
   onTaskProblem?: (problem: string) => void;
   onFileProblem?: (problem: string) => void;
   onFigureProblem?: (problem: string) => void;
+  onMemoryProblem?: (problem: string) => void;
   /** Milliseconds for which the end of a request is shown. */
   showOutcome?: number;
 }
@@ -82,11 +84,23 @@ export function createOfficeServer(options: OfficeOptions) {
       }
     },
   });
+  const memories = createMemories({
+    storage,
+    ai,
+    roster,
+    live,
+    wordsOf: ({ agentId, source }) =>
+      source.type === 'conversation'
+        ? conversations.questionsTo(agentId)
+        : tasks.wordsOf(source.taskId, agentId),
+    onProblem: options.onMemoryProblem,
+  });
   const tasks = createTasks({
     storage,
     ai,
     roster,
     live,
+    memories,
     isPaused: () => control.state().paused,
     onProblem: options.onTaskProblem,
   });
@@ -115,9 +129,10 @@ export function createOfficeServer(options: OfficeOptions) {
   ai.onQueueChange((queue) => {
     live.publish({ type: 'queue', queue });
   });
-  const conversations = createConversations(ai, live);
+  const conversations = createConversations(ai, live, memories);
   auth.onSignOut(() => {
     conversations.clearAll();
+    memories.forgetSuggestions();
     approvals.cancelAll();
     presence.clear();
   });
@@ -127,6 +142,7 @@ export function createOfficeServer(options: OfficeOptions) {
       conversations,
       tasks,
       files,
+      memories,
       figures,
       control,
       approvals,
@@ -136,7 +152,10 @@ export function createOfficeServer(options: OfficeOptions) {
     ...options,
     live,
     // Tasks go on, because their results are saved.
-    onAbandoned: conversations.stopAll,
+    onAbandoned: () => {
+      conversations.stopAll();
+      memories.stopAll();
+    },
   });
   // Not before: listening proves that no other backend is running.
   server.once('listening', () => {
@@ -149,6 +168,7 @@ export function createOfficeServer(options: OfficeOptions) {
     close() {
       // Otherwise the backend would run until the last answer is written.
       conversations.stopAll();
+      memories.stopAll();
       tasks.stop();
       figures.stop();
       events.close();

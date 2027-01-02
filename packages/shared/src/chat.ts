@@ -33,6 +33,8 @@ export interface ChatTurn {
   question: string;
   answer: string;
   state: TurnState;
+  /** How many memories the employee was given with it. */
+  memories?: number;
 }
 
 export interface Conversation {
@@ -68,6 +70,7 @@ function isTurn(value: unknown): value is ChatTurn {
     typeof value.id === 'number' &&
     typeof value.question === 'string' &&
     typeof value.answer === 'string' &&
+    (value.memories === undefined || typeof value.memories === 'number') &&
     (TURN_STATES.some((state) => state === value.state) ||
       isAiProblem(value.state))
   );

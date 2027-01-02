@@ -36,7 +36,10 @@ export function Indicators() {
   const today = useCurrentFigures('today');
   const usage = today && totalOf(today.employees);
   const requests =
-    usage && format.number(usage.taskRequests + usage.chatRequests);
+    usage &&
+    format.number(
+      usage.taskRequests + usage.chatRequests + usage.memoryRequests,
+    );
   // Not from the task list, which holds only the latest finished ones.
   const everything = useCurrentFigures('all');
   const control = useControl();

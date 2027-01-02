@@ -1843,6 +1843,92 @@ time {
   gap: 0.5rem;
 }
 
+/* Memories */
+
+.tasks-page > .view-switch {
+  max-width: 20rem;
+}
+
+.memory-table tbody th {
+  min-width: 16rem;
+}
+
+.memory-table .task-title {
+  display: inline;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.memory-table td .icon {
+  vertical-align: text-bottom;
+}
+
+.memory-suggestions {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.memory-suggestions li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.memory-suggestions button {
+  flex: none;
+}
+
+.memory-mode {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+  font-size: 0.875rem;
+}
+
+.memory-mode label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.memory-mode label .secondary {
+  display: block;
+}
+
+.suggest-memories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+.suggest-memories button:not(.task-title) {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8125rem;
+}
+
+.suggest-memories button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.suggest-memories .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
 /* People */
 
 .portrait {

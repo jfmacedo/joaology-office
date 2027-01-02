@@ -153,6 +153,18 @@ This changes one control of P12 A: tasks go on when no page is open or the CEO h
 | T10 | Counting is done by the database with an index, and the page asks once at a time. It can't stop or change an answer. |
 | T01, T02 | Employees and models can't write figures. No permission, tool or approval changed. |
 
+## Controls built in P15 A
+
+| Risk | Control |
+|---|---|
+| T03 | The database selects by employee and department before a memory is decrypted. Private memory reaches only its employee. A memory that is taken away, changed or deleted also leaves the earlier messages that a model reads. |
+| T12 | Only the CEO saves, changes and deletes memories. A suggestion is used by nobody until the CEO confirms it. It comes from the CEO's words and never from an answer of a model, and its origin stays recorded. Automatic saving is refused by the backend. |
+| T01, T02 | Memories are given to a model as part of the message, with a note that they allow nothing. No permission, tool or approval depends on them. |
+| T08 | The words are encrypted, each bound to its own row. Text that looks like a password, key, token or card number is refused. The activity and the terminal never hold words of a memory. |
+| T09 | Reading needs the session, and every change also a trusted origin and the CSRF token. Unknown fields are refused. |
+| T10 | At most 500 memories, 5 with one message, and one request for suggestions for each employee, in the normal queue with its pause and time limit. |
+| T13 | The interface shows memories as text only. A damaged or swapped memory is left out and reported. |
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -172,6 +184,11 @@ These remain even if every planned control works:
 - The number, size and dates of files, their area and their employee stay readable. A deleted file can remain on the disk in encrypted form.
 - When and how long the CEO talked to which employee stays readable in the database, also after the conversation was deleted. It is needed for the figures, and P20 decides about deleting it.
 - A file that was saved to the computer is no longer protected by the office.
+- The check for secrets knows common formats and words. An unusual secret can still be saved in a memory, so the CEO shouldn't write any there.
+- A model can misunderstand a memory or ignore it. A note in the text asks it not to take a permission from it. What really prevents that is the gateway.
+- A confirmed memory can be wrong or contain an instruction that somebody else wrote and the CEO copied. It then influences answers until it is corrected.
+- An answer that already used a memory stays in that conversation after the memory is deleted. A request that already waits in the queue keeps the memories it was given.
+- Who may use a memory, its kind, dates and origin stay readable in the database.
 - Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.

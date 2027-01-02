@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 const STATUS: Record<ApiErrorCode, number> = {
   already_answering: 409,
   already_set_up: 409,
+  contains_secret: 422,
   csrf_failed: 403,
   file_damaged: 409,
   file_too_large: 413,
@@ -14,6 +15,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   invalid_setup_code: 401,
   name_taken: 409,
   no_access: 409,
+  not_available: 409,
   not_authenticated: 401,
   not_found: 404,
   office_paused: 423,

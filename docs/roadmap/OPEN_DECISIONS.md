@@ -24,6 +24,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-18 | What image generation is used for | P24 checkpoint C | Open |
 | OD-19 | Scope of recruitment | P22 checkpoint A | Resolved |
 | OD-20 | When employees may read files | P18 checkpoint D | Resolved |
+| OD-21 | Who saves memories | P15 checkpoint A | Resolved |
 
 ## OD-01: Storage is delivered after features that need it
 
@@ -203,6 +204,15 @@ A cloud provider would also send prompts outside this computer, so it needs its 
 - **Rules:** every read goes through the security gateway, with the stored permissions of that moment. Reading is all it allows: an employee can't change, delete, run or send a file. What a file says is untrusted and never gives a permission. The CEO sees which files were read for a task.
 - **Areas that need approval each time**, such as security logs for Sophie, stay closed until approved operations can be carried out (P19 A).
 - **Cloud models:** a file would leave this computer. That needs its own privacy decision in P24, so P18 D works with local models only.
+
+## OD-21: Who saves memories
+
+- **Conflict:** section 8.1 of the specification asks for relevant summaries to be saved automatically. A small local model misunderstands too much for that.
+- **Decision:** on 30 December 2026 the owner chose a hybrid. Employees may suggest memories, and nothing written by an AI is saved before the CEO confirms it. The CEO can also write, correct and delete memories.
+- **Later cloud models:** a manual and an automatic mode are prepared. Automatic stays off until the owner approves it, and what it saves can still be reviewed, corrected and deleted.
+- **Shared knowledge** goes to chosen employees, departments or everyone. It is text only until employees may read files ([OD-20](#od-20-when-employees-may-read-files)).
+- **Never saved:** passwords, keys and other secrets.
+- **How it was built:** suggestions are made when the CEO asks for them, because each takes time on the local model. A trigger for the automatic mode, and what may leave this computer, belong to P24.
 
 ## Requests for later interface checkpoints
 

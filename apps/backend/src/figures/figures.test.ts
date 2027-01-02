@@ -32,6 +32,7 @@ const NONE = {
   cancelled: 0,
   taskRequests: 0,
   chatRequests: 0,
+  memoryRequests: 0,
   unanswered: 0,
   workingMs: 0,
   characters: 0,

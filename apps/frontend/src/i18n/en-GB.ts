@@ -440,6 +440,7 @@ export const enGB = {
       meeting: 'Meeting',
       approval: 'Approval',
       file: 'File',
+      memory: 'Memory',
       system: 'System',
     },
     levels: {
@@ -699,6 +700,99 @@ export const enGB = {
     },
   },
 
+  /** What the employees remember. A part of the Files page. */
+  memories: {
+    title: 'Memories',
+    parts: 'Files and memories',
+    shared: 'shared knowledge',
+    noneTitle: 'No memories yet.',
+    noneText:
+      'Write the first one with “New memory”, or ask an employee for suggestions in a conversation or a task.',
+    create: 'New memory',
+    edit: 'Edit memory',
+    review: 'Review suggestion',
+    decide: 'Review…',
+    reviewHelp:
+      'An AI has written this. Correct it if needed. It is saved and used only after you confirm it.',
+    text: 'What to remember',
+    textHelp: (longest: string) =>
+      `Up to ${longest} characters. Short ones work best. Never write passwords, keys or card numbers here.`,
+    kind: 'Kind',
+    allKinds: 'All kinds',
+    kinds: {
+      preference: 'Preference',
+      project: 'Project',
+      instruction: 'Instruction',
+      fact: 'Fact',
+    },
+    audience: 'For',
+    audiences: {
+      private: 'One employee',
+      selected: 'Chosen people',
+      everyone: 'All employees',
+    },
+    audienceHelp: {
+      private: 'Private memory: only this employee can use it.',
+      selected:
+        'Shared knowledge: everyone in a chosen department can use it, and every chosen employee.',
+      everyone: 'Shared knowledge: every employee can use it.',
+    },
+    departments: 'Departments',
+    usableBy: 'Can be used by',
+    changedAt: 'Changed',
+    remove: 'Delete memory',
+    removeHelp:
+      'The memory is deleted for good. Answers that were already written stay as they are.',
+    confirm: 'Confirm and save',
+    refuse: 'Discard',
+    waiting: 'Waiting for your confirmation',
+    waitingHelp:
+      'Nobody uses these yet. They are kept only until you sign out or the backend stops.',
+    suggest: 'Suggest memories',
+    suggestHelp:
+      'The AI looks for something worth remembering in what you wrote. You decide what is saved.',
+    looking: (name: string) => `${name} is looking for something to remember…`,
+    lookingNow: 'Looking for something to remember…',
+    found: (count: string, one: boolean) =>
+      `${count} ${one ? 'suggestion waits' : 'suggestions wait'} for you.`,
+    nothingFound: 'Nothing new to remember was found.',
+    withheld: 'Something was left out because it looked like a secret.',
+    reviewNow: 'Review now',
+    used: (count: string, one: boolean) =>
+      `Received ${count} ${one ? 'memory' : 'memories'}`,
+    suggestedBy: (name: string, model: string, fromTask: boolean) =>
+      `Suggested by ${name} with ${model}, from ${fromTask ? 'a task' : 'a conversation'}.`,
+    edited: 'You changed the words.',
+    automatic: 'Saved automatically.',
+    shown: (shown: string, all: string) => `${shown} of ${all} memories`,
+    mode: 'Saving of suggestions',
+    modes: { manual: 'Manual', automatic: 'Automatic' },
+    modeHelp: {
+      manual: 'You confirm every suggestion before it is saved.',
+      automatic:
+        'For later AI services. You will switch it on yourself, and can still correct and delete everything.',
+    },
+    /** Why it was not done. */
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable: 'The backend did not confirm this. Try again.',
+      outdated: 'This has changed meanwhile. Close this and check it.',
+      secret:
+        'This looks like a password, a key or a card number, so it is not saved. Remove it or say it differently.',
+      storage_full: 'There are too many memories. Delete some first.',
+      not_available: 'This mode can’t be used yet.',
+    },
+  },
+
+  /** What happened to a memory. The name is an employee or shared knowledge. */
+  memoryEvents: {
+    'memory-suggested': (name: string) => `${name} has suggested a memory`,
+    'memory-saved': (name: string) => `A memory was saved (${name})`,
+    'memory-changed': (name: string) => `You changed a memory (${name})`,
+    'memory-deleted': (name: string) => `You deleted a memory (${name})`,
+    'memory-refused': (name: string) => `You discarded a suggestion (${name})`,
+  },
+
   /** Counted by the backend, from what is stored. */
   figures: {
     now: 'Now',
@@ -720,6 +814,8 @@ export const enGB = {
     characters: 'Characters written',
     meaning:
       'A task counts on the day it ended, and a request on the day it began. Working time is the time the AI needed. Movement in the 3D office never counts.',
+    memoryRequests: (count: string) =>
+      `AI requests for memory suggestions: ${count}.`,
     unanswered: (count: string) =>
       `AI requests without a complete answer: ${count}.`,
     unknown: (count: string) =>

@@ -37,7 +37,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
 | Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
 | Queue | Lanes in backend memory | One local generation at a time | P12, with saved tasks in front of it since P14 C |
-| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P14 D (what is known about files), P15 C (conversations) |
+| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P14 D (what is known about files), P15 A (memories), P15 C (conversations) |
 | Files | One encrypted file for each content, in a private folder | The CEO's documents and pictures, and kept results | P14 D |
 | Encryption | AES-256-GCM, key in the macOS Keychain | Protects sensitive fields, credentials, copies and backups | P14 B |
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
@@ -59,8 +59,8 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, filled with the CEO's real [tasks](#tasks). `taskStore.ts` keeps them as the backend reports them, and the higher version of a task always wins. Labelled demo tasks can be shown in their place, never together with real ones, and count nowhere. Without a connection the last known tasks stay, with a note that they may be out of date.
-- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, and *Files* opens the files that belong to them. *Performance* shows the employee's [figures](#figures), and *Locate employee* lets the [camera](#3d-view) follow. Meetings are marked as planned.
-- **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. Answers become text, bold text or code, never HTML, links or pictures.
+- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee, *Files* opens the files that belong to them, and *Memories* what they can use of the [memories](#memories). *Performance* shows the employee's [figures](#figures), and *Locate employee* lets the [camera](#3d-view) follow. Meetings are marked as planned.
+- **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. A line shows how many memories came with a message. Answers become text, bold text or code, never HTML, links or pictures.
 - **Queue:** `src/live` holds the queue as the backend reports it. A line above the activity feed lists everyone in order, with a way to cancel. Without a connection nothing is shown, because nothing is known.
 - **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* count tasks: those that run now, and all with a complete result.
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
@@ -116,6 +116,14 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `GET /api/files/:fileId/content` | The content, only as something to save |
 | `PATCH /api/files/:fileId` | Change name, folder, area, employee or tasks, with the `version` that was seen |
 | `DELETE /api/files/:fileId` | Delete it for good |
+| `GET /api/memories` | All memories, the suggestions that wait and the mode |
+| `POST /api/memories` | Add a memory, or confirm a suggestion with its `suggestionId`. The page chooses the ID, so sending it twice adds one |
+| `PATCH /api/memories/:memoryId` | Change words, kind or who may use it, with the `version` that was seen |
+| `DELETE /api/memories/:memoryId` | Delete it for good |
+| `POST /api/memories/suggest` | Let an employee look for memories in the own conversation or in one task. Answered when the model has finished |
+| `POST /api/memories/suggest/stop` | Stop looking |
+| `DELETE /api/memories/suggestions/:suggestionId` | Discard a suggestion |
+| `PUT /api/memories/mode` | Choose `manual` or `automatic`. Automatic is refused with 409 until a later checkpoint makes it available |
 | `GET /api/figures?since=` | The figures of every employee since a time, in milliseconds since 1970. 0 means from the beginning |
 | `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running |
 | `POST /api/control/pause` | Emergency pause |
@@ -137,9 +145,12 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `agent_permissions` | Which tool each employee may ask for, for which scope, and whether the CEO must approve |
 | `tasks` | What the CEO asked for: texts, employee, priority, deadline, state and version |
 | `task_executions` | Every attempt to carry out a task, with its state, times, problem code, result and model |
-| `ai_requests` | Every request to the AI: employee, whether for a task or a conversation, times, state and length. Never a word of it |
+| `ai_requests` | Every request to the AI: employee, whether for a task, a conversation or suggested memories, times, state and length. Never a word of it |
 | `files` | What is known about each file: name, area, employee, kind, size, origin and version |
 | `task_files` | Which files belong to which tasks, as input or as output |
+| `memories` | What employees may remember: the encrypted words, kind, owner, origin and version |
+| `memory_grants` | Which employees and departments may use shared knowledge |
+| `memory_settings` | Whether suggestions need the CEO's confirmation |
 | `encryption` | Which key belongs to this database |
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
@@ -147,14 +158,14 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 - **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a backup: that is S05-09 in P15.
 - **Transactions:** everything that belongs together goes through `inTransaction`, which does all or nothing.
 - **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
-- **Later tables**, such as conversations and memories, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
+- **Later tables**, such as conversations, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
 
 ### Encryption
 
 Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
 - **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
-- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the copies made before an upgrade, and `credentials`. Messages and memories follow with the checkpoints that store them.
+- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the copies made before an upgrade, and `credentials`. Messages follow with the checkpoint that stores them.
 - **Readable:** names, roles, IDs, permissions, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
 
 | Key | Where it is |
@@ -347,13 +358,55 @@ An entry is `storing` until its content is complete, and `deleting` until it is 
 
 There is no bin. Files are not in the copies made before an upgrade, and P15 B must include the folder `files` in backups, together with `office-keys.json`.
 
+## Memories
+
+Built in P15 A, in `memories` of the backend and of the interface. The CEO manages them on the Files page, under *Memories*. The choices are recorded in [OD-21](../roadmap/OPEN_DECISIONS.md#od-21-who-saves-memories).
+
+A memory is one short text of at most 600 characters. Its kind is preference, project, instruction or fact. There are at most 500.
+
+### Who may use one
+
+| For | Who may use it |
+|---|---|
+| One employee | Only this employee. This is private memory |
+| Chosen people | The chosen employees, and everyone in the chosen departments |
+| All employees | Everyone, also employees who come later |
+
+- **Filtered first:** the database selects what an employee may use before any text is decrypted, compared or given to a model. A department counts as it is at that moment.
+- **No tool:** a memory needs no permission of the [gateway](#security-gateway) and gives none.
+- **Text only:** a memory can't point to a file. Files stay closed for employees until P18 D ([OD-20](../roadmap/OPEN_DECISIONS.md#od-20-when-employees-may-read-files)).
+
+### Suggestions
+
+- **On request:** *Suggest memories* in a conversation or a task asks the employee. It isn't done after every answer, because it costs time on the local model. The request waits in the normal [queue](#queue), and can be paused and cancelled like every other.
+- **From the CEO's words only:** answers of a model are never used as a source. At most three suggestions are taken from one request, and at least half of the topics of each must occur in what the CEO wrote. What is already known is left out.
+- **Confirmed by the CEO:** a suggestion can be corrected, given to others or discarded. Until it is confirmed it is only in the backend's memory, nobody uses it, and signing out or a restart removes it.
+- **Origin:** a saved memory keeps whether the CEO wrote it or who suggested it, with which model and from what, and whether the CEO changed the words.
+
+### Manual and automatic
+
+`memory_settings` holds the mode. In *manual*, the only one available, every suggestion waits for the CEO. *Automatic* is prepared for later cloud models: what is suggested is then saved at once for that employee only, with the origin `automatic`, and can be corrected and deleted like the others. `automaticAvailable` in `memories.ts` decides whether it can be used, and says no. A changed database can't switch it on. Nothing asks for suggestions by itself yet.
+
+### Use in an answer
+
+- **Only what fits:** `relevance.ts` compares the words of the message with those of each memory, without a model. It takes at most 5 memories and 1,200 characters. General preferences and instructions may come along without a common word, at most 3.
+- **Part of the message, not of the instructions:** the memories stand below the CEO's words, with a note that they allow nothing new. Personality and expertise stay in the unchanged instructions.
+- **Not repeated** while the model can still read them further up in the conversation.
+- **Up to date:** a memory that was changed, deleted or taken away is also removed from the earlier messages that the model reads. An answer that already used it stays until the conversation is deleted.
+- **Tasks** use memories in the same way, chosen by title and description.
+- **Any provider:** all of this happens before `ai.generate`. What may be sent to a cloud service is decided in P24.
+
+### Secrets
+
+`security/secrets.ts` refuses text that looks like a password, a key, a token or a card number. It is checked when the CEO saves and when a model suggests. It can't recognise everything, and sometimes refuses harmless text.
+
 ## Figures
 
 Built in P14 E, in `figures` of the backend and of the interface.
 
 - **Counted by the backend** in the database, never by the interface. `figures.measure` is around `ai.generate`, so it counts every provider in the same way, also later ones.
 - **A request** counts when the model starts with it. One that only waited in the queue is not counted. It belongs to the period in which it began.
-- **Saved for a request:** who, for a task or a conversation, when it started and ended, how it ended, how many characters were written and whether it was invented for a test. Conversations themselves stay in memory only.
+- **Saved for a request:** who, for a task, a conversation or suggested memories, when it started and ended, how it ended, how many characters were written and whether it was invented for a test. Conversations themselves stay in memory only.
 - **A task** counts once, in the state it has now, on the day it ended. A failed task that is started again no longer counts as failed. A completed or failed one counts for the employee who worked on it, also if it was given to somebody else afterwards.
 - **Unknown stays unknown:** if the backend was stopped by force, the time and length of that request are missing from the sums, and the interface says for how many. Earlier attempts were taken over when the database was upgraded, with the same rule. Earlier conversations were never saved, so they are missing.
 - **Characters, not tokens:** providers count tokens differently, characters are the same for all.
@@ -569,6 +622,9 @@ These are proposed values, to be validated by tests.
 | One file, all files together | 25 MB, 2 GB |
 | Number of files | 1,000 |
 | Title and description of a task | 120 and 4,000 characters |
+| One memory, number of memories | 600 characters, 500 |
+| Memories with one message | 5, together 1,200 characters |
+| Suggestions from one request, waiting in all | 3, 50 |
 | Meeting turns | 6 |
 
 ## Not yet decided

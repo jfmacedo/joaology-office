@@ -70,6 +70,8 @@ export interface Work {
   position?: number;
   /** Missing for a message in a conversation. */
   taskId?: string | undefined;
+  /** Looks for something to remember. */
+  memory?: boolean;
 }
 
 /** What one employee is doing, or undefined for nothing. */
@@ -79,12 +81,13 @@ export function workOf(
 ): Work | undefined {
   const entry = queue?.find((one) => one.agentId === agentId);
   if (!entry || !queue) return undefined;
-  const { state, taskId } = entry;
-  if (state !== 'waiting') return { state, ...(taskId && { taskId }) };
+  const { state, taskId, memory } = entry;
+  const about = { ...(taskId && { taskId }), ...(memory && { memory }) };
+  if (state !== 'waiting') return { state, ...about };
   const waiting = queue.filter(({ state }) => state === 'waiting');
   return {
     state,
     position: waiting.indexOf(entry) + 1,
-    ...(taskId && { taskId }),
+    ...about,
   };
 }

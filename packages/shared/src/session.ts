@@ -20,6 +20,8 @@ export type SessionState =
 export const API_ERRORS = [
   'already_answering',
   'already_set_up',
+  /** It looks like a password, a key or a card number. */
+  'contains_secret',
   'csrf_failed',
   /** Its content was changed outside the office, or is missing. */
   'file_damaged',
@@ -33,6 +35,8 @@ export const API_ERRORS = [
   'name_taken',
   /** This employee may not read the file. */
   'no_access',
+  /** Prepared, but it can't be chosen yet. */
+  'not_available',
   'not_authenticated',
   'not_found',
   /** All AI work is stopped until the CEO resumes it. */

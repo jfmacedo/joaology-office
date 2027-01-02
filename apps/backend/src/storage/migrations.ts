@@ -31,6 +31,13 @@ export const filePlace = (fileId: string, column: 'path' | 'checksum') => [
   column,
 ];
 
+/** The same for the words of a memory. */
+export const memoryPlace = (memoryId: string) => [
+  'memories',
+  memoryId,
+  'content',
+];
+
 /** Encrypts the texts of the profiles. Keys and languages stay readable. */
 function encryptProfiles(database: DatabaseSync, cipher: Cipher): void {
   database.exec(`
@@ -315,4 +322,76 @@ export const MIGRATIONS: readonly Migration[] = [
   `,
   // Figures (P14).
   recordAiRequests,
+  // Memories (P15). Only confirmed ones are in here. The words are encrypted.
+  // The last part lets requests for suggestions be counted as what they are.
+  `
+  CREATE TABLE memories (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    created_by TEXT NOT NULL,
+    -- The one employee whose private memory it is, or shared knowledge.
+    owner_agent_id TEXT REFERENCES agents (id),
+    everyone INTEGER NOT NULL CHECK (everyone IN (0, 1)),
+    kind TEXT NOT NULL
+      CHECK (kind IN ('preference', 'project', 'instruction', 'fact')),
+    content BLOB NOT NULL CHECK (length(content) > 29),
+    origin TEXT NOT NULL CHECK (origin IN ('ceo', 'suggestion', 'automatic')),
+    suggested_by TEXT REFERENCES agents (id),
+    source TEXT CHECK (source IN ('conversation', 'task')),
+    task_id TEXT REFERENCES tasks (id),
+    model TEXT,
+    simulated INTEGER CHECK (simulated IN (0, 1)),
+    edited INTEGER NOT NULL CHECK (edited IN (0, 1)),
+    version INTEGER NOT NULL CHECK (version > 0),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    CHECK (owner_agent_id IS NULL OR everyone = 0),
+    CHECK ((origin = 'ceo') = (suggested_by IS NULL)),
+    CHECK ((origin = 'ceo') = (source IS NULL)),
+    CHECK ((origin = 'ceo') = (model IS NULL)),
+    CHECK ((origin = 'ceo') = (simulated IS NULL)),
+    CHECK (coalesce(source = 'task', 0) = (task_id IS NOT NULL))
+  ) STRICT;
+
+  CREATE INDEX memories_by_owner ON memories (owner_agent_id);
+
+  -- Who may use shared knowledge that is not for everyone.
+  CREATE TABLE memory_grants (
+    memory_id TEXT NOT NULL REFERENCES memories (id) ON DELETE CASCADE,
+    agent_id TEXT REFERENCES agents (id),
+    department_id TEXT REFERENCES departments (id),
+    UNIQUE (memory_id, agent_id),
+    UNIQUE (memory_id, department_id),
+    CHECK ((agent_id IS NULL) <> (department_id IS NULL))
+  ) STRICT;
+
+  CREATE TABLE memory_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    mode TEXT NOT NULL CHECK (mode IN ('manual', 'automatic')),
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE counted_requests (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    purpose TEXT NOT NULL
+      CHECK (purpose IN ('task', 'conversation', 'memory')),
+    status TEXT NOT NULL CHECK (status IN
+      ('running', 'completed', 'failed', 'cancelled', 'interrupted')),
+    started_at INTEGER NOT NULL,
+    -- Unknown if the backend stopped meanwhile.
+    ended_at INTEGER CHECK (ended_at >= started_at),
+    characters INTEGER CHECK (characters >= 0),
+    simulated INTEGER CHECK (simulated IN (0, 1)),
+    CHECK ((status IN ('running', 'interrupted')) = (ended_at IS NULL))
+  ) STRICT;
+
+  INSERT INTO counted_requests
+  SELECT id, agent_id, purpose, status, started_at, ended_at, characters,
+    simulated
+  FROM ai_requests;
+
+  DROP TABLE ai_requests;
+  ALTER TABLE counted_requests RENAME TO ai_requests;
+  CREATE INDEX ai_requests_by_start ON ai_requests (started_at);
+  `,
 ];

@@ -437,6 +437,7 @@ export const ptBR: Messages = {
       meeting: 'Reunião',
       approval: 'Aprovação',
       file: 'Arquivo',
+      memory: 'Memória',
       system: 'Sistema',
     },
     levels: {
@@ -685,6 +686,95 @@ export const ptBR: Messages = {
     },
   },
 
+  memories: {
+    title: 'Memórias',
+    parts: 'Arquivos e memórias',
+    shared: 'conhecimento compartilhado',
+    noneTitle: 'Ainda não há memórias.',
+    noneText:
+      'Escreva a primeira com “Nova memória” ou peça sugestões a um funcionário em uma conversa ou tarefa.',
+    create: 'Nova memória',
+    edit: 'Editar memória',
+    review: 'Revisar sugestão',
+    decide: 'Revisar…',
+    reviewHelp:
+      'Uma IA escreveu isto. Corrija se for preciso. Só é salvo e usado depois que você confirmar.',
+    text: 'O que lembrar',
+    textHelp: (longest) =>
+      `Até ${longest} caracteres. Textos curtos funcionam melhor. Nunca escreva senhas, chaves nem números de cartão aqui.`,
+    kind: 'Tipo',
+    allKinds: 'Todos os tipos',
+    kinds: {
+      preference: 'Preferência',
+      project: 'Projeto',
+      instruction: 'Instrução',
+      fact: 'Fato',
+    },
+    audience: 'Para',
+    audiences: {
+      private: 'Um funcionário',
+      selected: 'Pessoas escolhidas',
+      everyone: 'Todos os funcionários',
+    },
+    audienceHelp: {
+      private: 'Memória particular: só este funcionário pode usá-la.',
+      selected:
+        'Conhecimento compartilhado: todos de um departamento escolhido podem usá-lo, e cada funcionário escolhido.',
+      everyone: 'Conhecimento compartilhado: todo funcionário pode usá-lo.',
+    },
+    departments: 'Departamentos',
+    usableBy: 'Pode ser usada por',
+    changedAt: 'Alterada',
+    remove: 'Excluir memória',
+    removeHelp:
+      'A memória é excluída definitivamente. As respostas já escritas continuam como estão.',
+    confirm: 'Confirmar e salvar',
+    refuse: 'Descartar',
+    waiting: 'Aguardando a sua confirmação',
+    waitingHelp:
+      'Ninguém usa estas ainda. Elas ficam só até você sair ou o backend parar.',
+    suggest: 'Sugerir memórias',
+    suggestHelp:
+      'A IA procura no que você escreveu algo que valha a pena lembrar. Você decide o que é salvo.',
+    looking: (name) => `${name} está procurando algo para lembrar…`,
+    lookingNow: 'Procurando algo para lembrar…',
+    found: (count, one) =>
+      `${count} ${one ? 'sugestão espera' : 'sugestões esperam'} por você.`,
+    nothingFound: 'Nada novo para lembrar foi encontrado.',
+    withheld: 'Algo ficou de fora porque parecia um segredo.',
+    reviewNow: 'Revisar agora',
+    used: (count, one) => `Recebeu ${count} ${one ? 'memória' : 'memórias'}`,
+    suggestedBy: (name, model, fromTask) =>
+      `Sugerida por ${name} com ${model}, a partir de uma ${fromTask ? 'tarefa' : 'conversa'}.`,
+    edited: 'Você mudou o texto.',
+    automatic: 'Salva automaticamente.',
+    shown: (shown, all) => `${shown} de ${all} memórias`,
+    mode: 'Como salvar sugestões',
+    modes: { manual: 'Manual', automatic: 'Automático' },
+    modeHelp: {
+      manual: 'Você confirma cada sugestão antes de ela ser salva.',
+      automatic:
+        'Para serviços de IA futuros. Você decide quando ativar e ainda poderá corrigir e excluir tudo.',
+    },
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'O backend não confirmou isto. Tente novamente.',
+      outdated: 'Isto mudou nesse meio-tempo. Feche e verifique.',
+      secret:
+        'Isto parece uma senha, uma chave ou um número de cartão, por isso não é salvo. Remova ou escreva de outro jeito.',
+      storage_full: 'Há memórias demais. Exclua algumas primeiro.',
+      not_available: 'Este modo ainda não pode ser usado.',
+    },
+  },
+
+  memoryEvents: {
+    'memory-suggested': (name) => `${name} sugeriu uma memória`,
+    'memory-saved': (name) => `Uma memória foi salva (${name})`,
+    'memory-changed': (name) => `Você alterou uma memória (${name})`,
+    'memory-deleted': (name) => `Você excluiu uma memória (${name})`,
+    'memory-refused': (name) => `Você descartou uma sugestão (${name})`,
+  },
+
   figures: {
     now: 'Agora',
     results: 'Resultados',
@@ -705,6 +795,7 @@ export const ptBR: Messages = {
     characters: 'Caracteres escritos',
     meaning:
       'Uma tarefa conta no dia em que terminou, e um pedido no dia em que começou. O tempo de trabalho é o tempo de que a IA precisou. O movimento no escritório 3D nunca conta.',
+    memoryRequests: (count) => `Pedidos à IA para sugerir memórias: ${count}.`,
     unanswered: (count) => `Pedidos à IA sem resposta completa: ${count}.`,
     unknown: (count) =>
       `Pedidos à IA com tempo ou texto desconhecido, que faltam nas somas: ${count}.`,

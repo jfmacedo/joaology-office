@@ -9,6 +9,7 @@ import {
   HEALTH_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
+  MEMORIES_PATH,
   QUEUE_CANCEL_PATH,
   SESSION_PATH,
   SETUP_PATH,
@@ -28,6 +29,7 @@ import type { Auth, Session, SignInResult } from '../auth/auth.ts';
 import type { Conversations } from '../conversations/conversations.ts';
 import type { FigureCounter } from '../figures/figures.ts';
 import type { Files } from '../files/files.ts';
+import type { Memories } from '../memories/memories.ts';
 import type { Tasks } from '../tasks/tasks.ts';
 import {
   hasLocalHost,
@@ -40,6 +42,7 @@ import { createChatRoutes } from './conversations.ts';
 import { createFigureRoutes } from './figures.ts';
 import { createFileRoutes } from './files.ts';
 import { fail, readTexts } from './http.ts';
+import { createMemoryRoutes } from './memories.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
 import { createTaskRoutes } from './tasks.ts';
 
@@ -87,6 +90,7 @@ export interface AppOptions extends Supervision {
   roster: Roster;
   tasks: Tasks;
   files: Files;
+  memories: Memories;
   figures: Pick<FigureCounter, 'since'>;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
@@ -100,6 +104,7 @@ export function createApp({
   roster,
   tasks,
   files,
+  memories,
   figures,
   control,
   approvals,
@@ -204,6 +209,7 @@ export function createApp({
 
   app.post(QUEUE_CANCEL_PATH, (_request, response) => {
     conversations.stopAll();
+    memories.stopAll();
     tasks.cancelAll();
     response.status(204).end();
   });
@@ -212,6 +218,7 @@ export function createApp({
   app.use(AGENTS_PATH, createAgentRoutes(roster));
   app.use(TASKS_PATH, createTaskRoutes(tasks));
   app.use(FILES_PATH, createFileRoutes(files));
+  app.use(MEMORIES_PATH, createMemoryRoutes(memories));
   app.use(FIGURES_PATH, createFigureRoutes(figures));
   app.use(
     CHAT_PATH,

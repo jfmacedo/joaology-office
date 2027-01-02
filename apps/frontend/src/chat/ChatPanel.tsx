@@ -8,6 +8,7 @@ import {
 } from '@office/shared';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Icon } from '../app/Icon.tsx';
+import { SuggestMemories } from '../memories/SuggestMemories.tsx';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl, useQueue, workOf } from '../live/liveStore.ts';
@@ -53,8 +54,8 @@ interface TurnProps {
 }
 
 function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
-  const { t } = useI18n();
-  const { question, answer, state } = turn;
+  const { t, format } = useI18n();
+  const { question, answer, state, memories } = turn;
   return (
     <li>
       <div className="bubble" data-from="ceo">
@@ -75,6 +76,12 @@ function Turn({ turn, name, waiting, ai, onRetry }: TurnProps) {
             : state === 'reading'
               ? t.chat.reading(name)
               : t.chat.writing(name)}
+        </p>
+      )}
+      {memories !== undefined && (
+        <p className="chat-note">
+          <Icon name="bookmark" />
+          {t.memories.used(format.number(memories), memories === 1)}
         </p>
       )}
       {state === 'cut_off' && (
@@ -171,8 +178,14 @@ export function ChatPanel({
   const paused = useControl()?.paused === true;
   /** The queue takes one request for each employee. */
   const onTask = work?.taskId !== undefined;
+  const onMemory = work?.memory === true;
   const free =
-    conversation !== undefined && !asking && !answering && !paused && !onTask;
+    conversation !== undefined &&
+    !asking &&
+    !answering &&
+    !paused &&
+    !onTask &&
+    !onMemory;
   const waiting =
     work?.state === 'waiting'
       ? t.queue.waiting(format.number(work.position ?? 1))
@@ -312,6 +325,13 @@ export function ChatPanel({
                 (!last || last.state === 'complete') &&
                 problemText(t, conversation.ai.problem, conversation.ai)}
       </div>
+      {turns.length > 0 && !answering && (
+        <SuggestMemories
+          agentId={id}
+          name={name}
+          source={{ type: 'conversation' }}
+        />
+      )}
       <form
         className="chat-form"
         onSubmit={(event) => {

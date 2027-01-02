@@ -14,6 +14,8 @@ type OpenDialog =
   { kind: 'new'; preset?: FilePreset } | { kind: 'file' | 'edit'; id: string };
 
 interface FilesView {
+  /** The memories of the employees are on the same page. */
+  part: 'files' | 'memories';
   area: FileArea | '';
   /** Only the files that belong to this employee, or all. */
   agentId: string;
@@ -28,7 +30,10 @@ export interface FileStoreState {
   view: FilesView;
 }
 
-const NEW: FileStoreState = { current: false, view: { area: '', agentId: '' } };
+const NEW: FileStoreState = {
+  current: false,
+  view: { part: 'files', area: '', agentId: '' },
+};
 
 /**
  * What the backend knows about the CEO's files, without their contents.
@@ -91,7 +96,13 @@ export const fileStore = createFileStore();
 
 /** Opens the Files page from another one. */
 export function openFiles(view: Partial<FilesView>) {
-  fileStore.show({ area: '', agentId: '', dialog: undefined, ...view });
+  fileStore.show({
+    part: 'files',
+    area: '',
+    agentId: '',
+    dialog: undefined,
+    ...view,
+  });
   window.location.hash = hrefOf('files');
 }
 

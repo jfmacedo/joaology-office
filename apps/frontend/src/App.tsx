@@ -15,6 +15,7 @@ import { FilesPage } from './pages/FilesPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 import { TeamPage } from './pages/TeamPage.tsx';
 import { fileStore } from './files/fileStore.ts';
+import { memoryStore } from './memories/memoryStore.ts';
 import { figureStore } from './figures/figureStore.ts';
 import { taskStore } from './tasks/taskStore.ts';
 import { BACKDROP } from './theme.ts';
@@ -80,6 +81,7 @@ function Office() {
       chatStore.reset();
       taskStore.reset();
       fileStore.reset();
+      memoryStore.reset();
       figureStore.reset();
     },
     [],

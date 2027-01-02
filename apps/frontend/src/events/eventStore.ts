@@ -4,6 +4,7 @@ import type {
   AiProblem,
   ApprovalEvent,
   FileEvent,
+  MemoryEvent,
   TaskEvent,
   TaskProblem,
 } from '@office/shared';
@@ -12,7 +13,13 @@ import type { BackendState } from '../services/health.ts';
 
 /** Why something appears in the activity feed. The filters use the same words. */
 export type ActivityKind =
-  'task' | 'conversation' | 'meeting' | 'approval' | 'file' | 'system';
+  | 'task'
+  | 'conversation'
+  | 'meeting'
+  | 'approval'
+  | 'file'
+  | 'memory'
+  | 'system';
 
 export type Level = 'info' | 'success' | 'warning' | 'error';
 
@@ -37,6 +44,11 @@ const LEVELS: Record<Activity['event'], Level> = {
   'file-added': 'success',
   'file-changed': 'info',
   'file-deleted': 'info',
+  'memory-suggested': 'info',
+  'memory-saved': 'success',
+  'memory-changed': 'info',
+  'memory-deleted': 'info',
+  'memory-refused': 'info',
   'approval-requested': 'warning',
   'approval-approved': 'success',
   'approval-denied': 'info',
@@ -61,6 +73,12 @@ export type ActivityEntry =
   | (Entry & { event: EventId; agentId?: undefined })
   /** What the CEO did with a file. Its name is only with the file itself. */
   | (Entry & { event: FileEvent; fileId: string; agentId?: undefined })
+  /** What the CEO did with a memory, or a suggestion. Without its words. */
+  | (Entry & {
+      event: MemoryEvent;
+      ownerId: string | null;
+      agentId?: undefined;
+    })
   /** What an employee did, and why it failed. */
   | (Entry & { event: AgentEvent; agentId: string; problem?: AiProblem })
   /** What happened to a task. Its title is only with the task itself. */
@@ -109,6 +127,10 @@ function entryOf(reported: Activity, id: number): ActivityEntry {
   if ('fileId' in reported) {
     const { event, fileId } = reported;
     return { ...base, kind: 'file', event, fileId };
+  }
+  if ('ownerId' in reported) {
+    const { event, ownerId } = reported;
+    return { ...base, kind: 'memory', event, ownerId };
   }
   if (!('agentId' in reported)) {
     return { ...base, kind: 'system', event: reported.event };

@@ -30,6 +30,14 @@ function EventText({ entry }: { entry: ActivityEntry }) {
       file ? t.tasks.named(fileNameOf(file.path)) : t.files.unnamed,
     );
   }
+  if ('ownerId' in entry) {
+    const { event, ownerId } = entry;
+    return t.memoryEvents[event](
+      ownerId === null
+        ? t.memories.shared
+        : (findPerson(ownerId, locale)?.name ?? ''),
+    );
+  }
   if (entry.agentId === undefined) return t.events[entry.event];
   const name = findPerson(entry.agentId, locale)?.name ?? '';
   if ('taskId' in entry) {
@@ -68,7 +76,7 @@ export function ActivityPanel() {
   const activity = useEvents('activity');
   const shown = filterActivity(activity, filter);
   const onlySystem = activity.every(
-    ({ kind }) => kind === 'system' || kind === 'file',
+    ({ kind }) => kind === 'system' || kind === 'file' || kind === 'memory',
   );
   const label = open ? t.panels.activity.collapse : t.panels.activity.expand;
   return (

@@ -10,16 +10,14 @@ import { Icon } from '../app/Icon.tsx';
 import { FileDetail } from '../files/FileDetail.tsx';
 import { FileForm } from '../files/FileForm.tsx';
 import { fileStore, useFileState } from '../files/fileStore.ts';
+import { plain } from '../files/plain.ts';
 import { useI18n } from '../i18n/I18n.ts';
+import { MemoriesPart } from '../memories/MemoriesPart.tsx';
 import { findPerson, GROUPS } from '../people/roster.ts';
 
 const close = () => {
   fileStore.show({ dialog: undefined });
 };
-
-/** Also finds "orcamento" in "Orçamento". */
-const plain = (text: string) =>
-  text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase();
 
 export function FileTable({ files }: { files: readonly OfficeFile[] }) {
   const { t, locale, format } = useI18n();
@@ -86,8 +84,33 @@ export function FileTable({ files }: { files: readonly OfficeFile[] }) {
   );
 }
 
-/** The CEO's files, which the backend keeps encrypted. */
+/** The files of the CEO, and what the employees remember. */
 export function FilesPage() {
+  const { t } = useI18n();
+  const { part } = useFileState().view;
+  return (
+    <div className="page-content tasks-page">
+      <div className="view-switch" role="group" aria-label={t.memories.parts}>
+        {(['files', 'memories'] as const).map((one) => (
+          <button
+            key={one}
+            type="button"
+            aria-pressed={part === one}
+            onClick={() => {
+              fileStore.show({ part: one });
+            }}
+          >
+            {t[one].title}
+          </button>
+        ))}
+      </div>
+      {part === 'files' ? <FilesPart /> : <MemoriesPart />}
+    </div>
+  );
+}
+
+/** The CEO's files, which the backend keeps encrypted. */
+function FilesPart() {
   const { t, locale, format } = useI18n();
   const { list, current, view } = useFileState();
   const { area, agentId, dialog } = view;
@@ -110,7 +133,7 @@ export function FilesPage() {
     ? ([t.tasks.unknownTitle, t.tasks.unknownText] as const)
     : files.length === 0 && ([t.files.noneTitle, t.files.noneText] as const);
   return (
-    <div className="page-content tasks-page">
+    <>
       {notice && (
         <div className="demo-notice" role="note">
           <p>
@@ -204,6 +227,6 @@ export function FilesPage() {
           onClose={close}
         />
       )}
-    </div>
+    </>
   );
 }
