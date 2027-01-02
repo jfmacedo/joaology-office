@@ -11,7 +11,7 @@ import { Icon } from '../app/Icon.tsx';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useControl, useQueue, workOf } from '../live/liveStore.ts';
-import { Dots, workText } from '../live/WorkStatus.tsx';
+import { Dots, StateLabel } from '../live/WorkStatus.tsx';
 import { Portrait } from '../people/Portrait.tsx';
 import type { Person } from '../people/roster.ts';
 import { AnswerText } from './AnswerText.tsx';
@@ -172,7 +172,7 @@ export function ChatPanel({
   const free = conversation !== undefined && !asking && !answering && !paused;
   const waiting =
     work?.state === 'waiting'
-      ? workText(t, work, format.number)
+      ? t.queue.waiting(format.number(work.position ?? 1))
       : t.queue.inLine;
   const stopLabel =
     last?.state === 'waiting' ? t.chat.cancelRequest : t.chat.stop;
@@ -203,6 +203,9 @@ export function ChatPanel({
         <div>
           <h3>{name}</h3>
           <p className="secondary">{role}</p>
+          <p className="secondary">
+            <StateLabel personId={id} />
+          </p>
         </div>
         {turns.length > 0 && !answering && (
           <DeleteConversation
@@ -294,9 +297,10 @@ export function ChatPanel({
         {last?.state === 'complete' && t.chat.answered(name)}
       </p>
       <div role="alert" className="problem">
-        {paused || failure === 'paused'
+        {paused
           ? t.supervision.chatPaused
-          : failure
+          : // Refused because of a pause that is over now.
+            failure && failure !== 'paused'
             ? t.chat.unreachable
             : conversation?.ai.status === 'problem' &&
               // Otherwise the last answer already says it.

@@ -94,6 +94,14 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 
 **Not covered yet:** links inside a workspace (T04) are checked when files are first opened, in P14. An approval can be given but not used: carrying out an operation, with a new check of the permissions and binding to the session, follows in P19 A, and all tools stay off until then. Decisions are shown in the activity but not kept as an audit record, and refusals of the gateway are not recorded yet (P19).
 
+## Controls built in P13 B
+
+| Risk | Control |
+|---|---|
+| T09 | The states use the existing live connection, with the same checks of session and origin. The interface refuses malformed messages, and ignores anything that arrives after the connection has ended. |
+| T08 | A state names an employee, one of eight words and a short problem code, never words of a conversation. Signing out forgets the results. |
+| T01, T02 | The backend derives states from its own records. Text from a model can't set a state, and a state gives no permission. |
+
 ## Residual risks
 
 These remain even if every planned control works:

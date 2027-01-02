@@ -190,6 +190,8 @@ export const enGB = {
     failed: 'The backend did not answer. Try again.',
     unavailable: 'The AI service does not answer.',
     workingHelp: 'Employees who are being answered by the AI now',
+    activeHelp: 'Employees with a request, waiting or being answered',
+    availableHelp: 'Employees who are free for a request',
   },
 
   /** The CEO's controls: the emergency pause and approvals. */
@@ -245,6 +247,18 @@ export const enGB = {
       outdated: 'This has changed meanwhile. Check it again.',
       paused: 'The office is paused.',
     },
+  },
+
+  /** The state of an employee, as the backend reports it. */
+  agentStates: {
+    available: 'Available',
+    queued: 'Queued',
+    thinking: 'Thinking',
+    working: 'Working',
+    completed: 'Completed',
+    paused: 'Paused',
+    cancelled: 'Cancelled',
+    error: 'Error',
   },
 
   team: {

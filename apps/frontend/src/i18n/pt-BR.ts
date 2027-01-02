@@ -189,6 +189,8 @@ export const ptBR: Messages = {
     failed: 'O backend não respondeu. Tente novamente.',
     unavailable: 'O serviço de IA não responde.',
     workingHelp: 'Funcionários que a IA está respondendo agora',
+    activeHelp: 'Funcionários com um pedido, na fila ou em resposta',
+    availableHelp: 'Funcionários livres para um pedido',
   },
 
   supervision: {
@@ -244,6 +246,17 @@ export const ptBR: Messages = {
       outdated: 'Isto mudou nesse meio-tempo. Verifique de novo.',
       paused: 'O escritório está pausado.',
     },
+  },
+
+  agentStates: {
+    available: 'Disponível',
+    queued: 'Na fila',
+    thinking: 'Pensando',
+    working: 'Trabalhando',
+    completed: 'Concluído',
+    paused: 'Pausado',
+    cancelled: 'Cancelado',
+    error: 'Erro',
   },
 
   team: {

@@ -16,6 +16,8 @@ export function useLive() {
             liveStore.set({
               control: event.control,
               queue: event.queue,
+              // Counts anew after a restart of the backend.
+              states: event.states,
               approvals: event.approvals,
             });
             eventStore.addActivity(event.activity);
@@ -24,6 +26,9 @@ export function useLive() {
             break;
           case 'queue':
             liveStore.set({ queue: event.queue });
+            break;
+          case 'states':
+            liveStore.setStates(event.states);
             break;
           case 'control':
             liveStore.set({ control: event.control });

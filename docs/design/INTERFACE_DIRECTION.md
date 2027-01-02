@@ -13,7 +13,7 @@ It decides the arrangement, colours and general look of the interface. It does n
 
 - **Team data.** Names, titles, departments and responsibilities come from `packages/shared/src/initialTeam.ts`. The mockup groups several people under the wrong department and shortens some titles.
 - **The office and characters.** Rooms, furniture, lighting, characters, clothing and animations stay as approved.
-- **Status.** The mockup shows a green dot beside everyone. Availability is shown only when the backend reports it (P13).
+- **Status.** The mockup shows a green dot beside everyone. The dot is shown only while the backend reports the person as available. Other states have their own sign.
 
 ## Layout
 
@@ -91,7 +91,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Conversations and the model in use, in the profile panel | P12 A (S04-05, S04-06), built |
 | Queue for several requests: marks in the directory, a line above the activity feed, current activity in the profile, number of employees working | P12 B (S04-07), built |
 | Emergency pause in the top bar, approvals in the notifications, their indicators | P13 A (S04-08), built |
-| Availability, and real states in the 3D office | P13 B (S04-09) |
+| Availability, and real states in the 3D office | P13 B (S04-09), built |
 | Real tasks, task history, Files | P14 |
 | Meetings | P17 |
 | Build Mode | P21 |

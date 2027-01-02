@@ -27,12 +27,14 @@ export function watchLive({ onEvent, onLost }: LiveListener): () => void {
   let stopped = false;
 
   const connect = () => {
+    /** What still arrives from an ended connection is ignored. */
+    let ended = false;
     const url = new URL(EVENTS_PATH, window.location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const current = new WebSocket(url);
     socket = current;
     current.onmessage = ({ data }) => {
-      if (stopped) return;
+      if (stopped || ended) return;
       let event: unknown;
       try {
         event = JSON.parse(String(data));
@@ -41,6 +43,7 @@ export function watchLive({ onEvent, onLost }: LiveListener): () => void {
       }
       if (!isLiveEvent(event)) {
         // The next snapshot puts everything right.
+        ended = true;
         current.close();
         return;
       }

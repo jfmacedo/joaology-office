@@ -56,9 +56,10 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
 - **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14.
-- **Profile:** shows only the approved team data. It names the AI model in use and the current activity from the queue. Availability and tasks show an em dash, and all actions except the conversation are marked as planned.
+- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. Tasks show an em dash, and all actions except the conversation are marked as planned.
 - **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. Answers become text, bold text or code, never HTML, links or pictures.
-- **Queue:** `src/live` holds the queue as the backend reports it. The directory marks who is answering or waiting, and a line above the activity feed lists everyone in order, with a way to cancel. Without a connection nothing is shown, because nothing is known. The characters in the 3D office don't react yet (P13 B).
+- **Queue:** `src/live` holds the queue as the backend reports it. A line above the activity feed lists everyone in order, with a way to cancel. Without a connection nothing is shown, because nothing is known.
+- **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* are about tasks and stay empty until P14.
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
 - **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.
 - **Focus Mode:** hides everything except the 3D view and its toolbar. A button or Escape ends it, and so does opening another page or losing the 3D view.
@@ -83,7 +84,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. Only `users` and `sessions` exist.
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
-- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the approvals, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation.
+- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
 
 | Route | Purpose |
@@ -257,12 +258,17 @@ The code is in `apps/frontend/src/office/people`. The models are made in Blender
 - **Own files:** each person has a standard binary glTF file with a detailed and a simple body, and two pictures, for colour and fine relief. The simple body is used at Low quality and whenever the view is zoomed out. The relief is loaded only when a detailed body is first needed.
 - **Fallback:** the earlier, simpler models of all eight are in one shared file, made by the scripts in `scripts/characters`. It is loaded only if someone's own file can't be, and only that person falls back.
 - **Joints:** everyone has the same 24 joints with the same names, so later animations can be shared. They include a jaw, fingers, thumbs and toes. The detailed faces can blink, smile and raise their eyebrows. The animations use the joints, but not yet the faces. The fallback models have only the 17 main joints and use the same animations. The approved stance is only a set of joint rotations.
-- **Animation states:** `idle`, `walking`, `sitting`, `typing` and `talking`, in `people/animation/states.ts`. They describe a body, not work. They are separate from the agent presence below, and nothing connects the two yet. Whoever moves is `walking`.
+- **Animation states:** `idle`, `walking`, `sitting`, `typing` and `talking`, in `people/animation/states.ts`. They describe a body, not work. They are separate from the agent states below. `people/staff.ts` connects the two. Whoever moves is `walking`.
 - **Movements:** `clips.ts` describes each movement in code, and `rig.ts` turns it into joint rotations using each person's own measurements, so feet reach the floor and hands the keyboard. Each loop is calculated once, when it is first needed.
 - **Playback:** `animator.ts` changes between states in 0.22 seconds. The walk follows the distance covered, not the time, so planted feet stay in place at any speed.
 - **Idle movement:** everyone breathes, shifts a little and looks around, out of step with each other. "Idle movement" under View options turns it off. It starts off if the system asks for reduced motion. Walking is always animated.
-- **Animation demo:** a labelled preview that shows one state on all seven employees, on their own chairs if seated. It never affects the CEO, and doesn't mean that anyone is working.
-- **CEO:** `controlledByOwner` is true only for the CEO, who is not in the list of employees. The owner moves the CEO by keyboard or by clicking the floor. Nobody else moves.
+- **Animation demo:** a labelled preview that shows one state on all seven employees, on their own chairs if seated. It never affects the CEO, and doesn't mean that anyone is working. Whoever has a real request leaves the demo, and an emergency pause ends it.
+- **CEO:** `controlledByOwner` is true only for the CEO, who is not in the list of employees. The owner moves the CEO by keyboard or by clicking the floor. Nothing else moves the CEO.
+- **Employees at work:** `people/staff.ts` turns each state into a place and one movement, without React or Three.js.
+  - *Thinking* brings someone to the own chair, *working* makes them type, and *available* brings them back to the usual place. All other states leave them where they are, without typing.
+  - Everyone has one fixed way of about 1.2 m, found once with the pathfinder. A position on this way is the only thing that changes, so a new state in the middle of a walk just turns the person round. Two movements can't run at once.
+  - A page that opens shows everyone in place at once. After a lost connection people stay for 5 seconds and then go back, and the next snapshot corrects them.
+  - With reduced motion in the system, people change places without walking.
 - **Shadows:** each character has a soft shadow lying on the floor. All eight are drawn together and can move without redrawing the office's own shadows.
 - **Selection:** by clicking a person or in the employee directory, which also works by keyboard. Screen readers are told who is selected. A thin purple ring with a light edge marks the place. An invisible cylinder around each person receives the clicks. Selecting only shows information.
 - **Names:** the selected person's name and title float above them. The toolbar can show everyone's name.
@@ -298,8 +304,8 @@ The code is in `apps/frontend/src/office/navigation`, and `walkable.ts` applies 
 - **Collisions:** `space.ts` checks a movement at least every 5 cm, so a slow frame can't carry anyone through a wall. Whoever walks into something at an angle slides along it and looks in that direction. Whoever is stopped stands still, without walking on the spot.
 - **Routes:** `pathfinder.ts` uses A* on a 10 cm grid that is made once. It prefers to keep 0.55 m from obstacles, and squeezes past only where that is much shorter. The route is then straightened and its corners rounded. Every piece is checked against the exact obstacles, not only the grid.
 - **When routes are calculated:** once per click. During a walk, a new route is calculated only if someone has moved into the way.
-- **People:** the seven employees keep their standing places, also while the animation demo shows them seated.
-- **Targets for later:** `targets.ts` lists every workstation, and places to stand in the CEO office, meeting room, café, collaboration lounge, games lounge, reception and innovation lab. All shared rooms have at least seven, one per employee. Any person can be given a route, but nothing moves the employees yet.
+- **People:** the seven employees keep their standing places reserved, also while they sit at their desks. While walking they are obstacles themselves. They wait for the CEO instead of walking through. After 3 seconds without room they change places at once, so nobody is stuck at a desk.
+- **Targets for later:** `targets.ts` lists every workstation, and places to stand in the CEO office, meeting room, café, collaboration lounge, games lounge, reception and innovation lab. All shared rooms have at least seven, one per employee. Any person can be given a route, but so far the employees only walk to their own desk.
 - **Closed off:** about 1.2 m² behind the developer table in Development. The chairs there are about 0.57 m from the bookshelves, and a body needs 0.60 m. A few gaps of up to 0.25 m² behind furniture are too narrow for a body. Every room and every workstation can be reached, apart from the spots where employees already stand.
 
 ## 3D performance
@@ -346,7 +352,23 @@ An approval covers one exact operation, can be used once and expires after 60 mi
 
 **Task states:** `draft`, `queued`, `running`, `waiting_dependency`, `waiting_input`, `awaiting_approval`, `completed`, `failed`, `cancelled`.
 
-**Agent presence**, tracked separately: `idle`, `working`, `collaborating`, `waiting`, `unavailable`.
+### Agent states
+
+Built in P13 B, in `live/presence.ts` of the backend. They replace the planned agent presence, and are separate from the task states.
+
+| State | When |
+|---|---|
+| `available` | Free for a request. It doesn't mean that the AI service was tested |
+| `queued` | The request waits for the model |
+| `thinking` | The model reads the request |
+| `working` | The model writes the answer |
+| `completed`, `cancelled` | For 5 seconds after the end |
+| `error` | For 15 seconds after a failure, with its reason |
+| `paused` | The emergency pause is on, for everyone |
+
+A pause comes first, then the queue, then the last result. Resuming forgets the last results, so everyone is available at once. What the pause stopped stays in the conversation and the activity. It never starts again by itself, only with *Try again*. States come only from the queue, the pause and the recorded results, whichever AI provider answers, so later providers need no change here.
+
+Every message holds all seven employees and a growing revision. The interface ignores repeated or older revisions, and replaces everything with the snapshot after reconnecting.
 
 ## Initial limits
 

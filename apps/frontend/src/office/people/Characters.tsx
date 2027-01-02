@@ -15,14 +15,15 @@ import { DRAW_ORDER, FURNITURE_MATERIALS } from '../materials.ts';
 import { WALK_SPEED } from '../movement.ts';
 import type { StandingPlace } from '../workstations.ts';
 import { Animator } from './animation/animator.ts';
-import { currentState, type AnimationState } from './animation/states.ts';
-import { AVATARS, currentPlace, type Avatar } from './avatars.ts';
+import { currentState } from './animation/states.ts';
+import { AVATARS, type Avatar } from './avatars.ts';
 import {
   disposeCharacters,
   loadCharacters,
   type CharacterModel,
 } from './models.ts';
 import { createShadowGeometry } from './shadow.ts';
+import type { Staff } from './staff.ts';
 import { tinted } from './tinted.ts';
 
 /** Screen pixels per metre from which the detailed bodies are worth it. */
@@ -56,8 +57,8 @@ export interface CharactersProps {
   selectedId: string | null;
   /** Where the CEO is now. */
   ceoRef: RefObject<StandingPlace>;
-  /** What the employees show in the animation demo. */
-  demo: AnimationState;
+  /** Where the employees are, and what they show. */
+  staff: Staff;
   /** Whether people move while they stay in place. */
   lively: boolean;
   onSelect: (personId: string) => void;
@@ -69,7 +70,7 @@ export function Characters({
   detail,
   selectedId,
   ceoRef,
-  demo,
+  staff,
   lively,
   onSelect,
   onFailure,
@@ -105,7 +106,7 @@ export function Characters({
   return (
     <>
       {lively && <IdleTicker />}
-      <Shadows ceoRef={ceoRef} demo={demo} />
+      <Shadows ceoRef={ceoRef} staff={staff} />
       {present.map(({ avatar, model }, index) => (
         <Character
           key={model.root.uuid}
@@ -114,7 +115,7 @@ export function Characters({
           detail={detail}
           selected={avatar.personId === selectedId}
           ceoRef={ceoRef}
-          demo={demo}
+          staff={staff}
           lively={lively}
           seed={index / present.length}
           onSelect={onSelect}
@@ -130,7 +131,7 @@ interface CharacterProps {
   detail: Detail;
   selected: boolean;
   ceoRef: RefObject<StandingPlace>;
-  demo: AnimationState;
+  staff: Staff;
   lively: boolean;
   /** Between 0 and 1, different for everyone. */
   seed: number;
@@ -161,7 +162,7 @@ function Character({
   detail,
   selected,
   ceoRef,
-  demo,
+  staff,
   lively,
   seed,
   onSelect,
@@ -172,10 +173,7 @@ function Character({
   const groupRef = useRef<Group>(null);
   const invalidate = useThree((state) => state.invalidate);
   const animatorRef = useRef<Animator>(null);
-  const lastRef = useRef({
-    place: undefined as StandingPlace | undefined,
-    demo,
-  });
+  const lastRef = useRef<StandingPlace>(undefined);
   useEffect(() => {
     const animator = new Animator(model.root, model.rig, seed);
     animatorRef.current = animator;
@@ -187,29 +185,30 @@ function Character({
   }, [model, seed, invalidate]);
   useEffect(() => {
     invalidate();
-  }, [demo, lively, invalidate]);
+  }, [lively, invalidate]);
   useFrame(({ camera, viewport }, delta) => {
-    const place = currentPlace(avatar, ceoRef.current, demo);
+    // Only the CEO has none, and moves by the owner's hand.
+    const view = staff.viewOf(personId);
+    const place = view?.place ?? ceoRef.current;
     const { x, z, heading } = place;
     groupRef.current?.position.set(x, 0, z);
     const animator = animatorRef.current;
     if (animator) {
-      const last = lastRef.current.place ?? place;
+      const last = lastRef.current ?? place;
       const covered = Math.hypot(x - last.x, z - last.z);
-      // Changing the demo puts people on their chairs without a walk.
-      const changed = lastRef.current.demo !== demo;
-      const jumped = covered > (changed ? 0.3 : JUMP);
+      const jumped = view?.jumped ?? covered > JUMP;
       const seconds = Math.min(delta, LONGEST_STEP);
-      const moving = covered > SLOWEST_WALK * seconds && !jumped && !changed;
-      const shown = avatar.controlledByOwner ? 'idle' : demo;
-      const onTheSpot = shown === 'walking' && lively && !moving;
-      animator.play(currentState(moving, shown), jumped);
+      const moving = covered > SLOWEST_WALK * seconds && !jumped;
+      const shown = view?.animation ?? currentState(moving);
+      // In the preview people walk without getting anywhere.
+      const onTheSpot = shown === 'walking' && !moving && lively;
+      animator.play(shown, jumped);
       animator.update(
         seconds,
         onTheSpot ? WALK_SPEED * seconds : moving ? covered : 0,
         !lively,
       );
-      lastRef.current = { place, demo };
+      lastRef.current = place;
       if (moving || animator.changing) invalidate();
     }
     modelRef.current.root.rotation.y = MathUtils.degToRad(heading);
@@ -265,23 +264,22 @@ function Character({
 const matrix = new Matrix4();
 
 /** One soft shadow each, drawn together. */
-function Shadows({ ceoRef, demo }: Pick<CharactersProps, 'ceoRef' | 'demo'>) {
+function Shadows({ ceoRef, staff }: Pick<CharactersProps, 'ceoRef' | 'staff'>) {
   const ref = useRef<InstancedMesh>(null);
-  const drawnRef = useRef<StandingPlace>(null);
-  useEffect(() => {
-    drawnRef.current = null;
-  }, [demo]);
+  const drawnRef = useRef<{ ceo: StandingPlace; revision: number }>(null);
   useFrame(() => {
     const mesh = ref.current;
     const ceo = ceoRef.current;
-    if (!mesh || drawnRef.current === ceo) return;
-    AVATARS.forEach((avatar, index) => {
-      const { x, z } = currentPlace(avatar, ceo, demo);
+    const { revision } = staff;
+    const drawn = drawnRef.current;
+    if (!mesh || (drawn?.ceo === ceo && drawn.revision === revision)) return;
+    AVATARS.forEach(({ personId }, index) => {
+      const { x, z } = staff.viewOf(personId)?.place ?? ceo;
       mesh.setMatrixAt(index, matrix.makeTranslation(x, SHADOW_HEIGHT, z));
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-    drawnRef.current = ceo;
+    drawnRef.current = { ceo, revision };
   });
   return (
     <instancedMesh

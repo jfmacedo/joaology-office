@@ -1,5 +1,5 @@
 import { Canvas, useThree } from '@react-three/fiber';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { WebGLRenderer, type WebGLRendererParameters } from 'three';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion.ts';
 import { CameraControls, type CameraActionHandler } from './CameraControls.tsx';
@@ -14,6 +14,8 @@ import {
   type Rejection,
 } from './people/CeoMovement.tsx';
 import { NameTags, NameTagTracker } from './people/NameTag.tsx';
+import { Staff } from './people/staff.ts';
+import { StaffMovement } from './people/StaffMovement.tsx';
 import { QUALITY, type Quality } from './quality.ts';
 import { RoomLabels, RoomLabelTracker } from './RoomLabels.tsx';
 
@@ -84,6 +86,7 @@ export default function OfficeCanvas({
   const labelsRef = useRef<HTMLDivElement>(null);
   const tagsRef = useRef<HTMLDivElement>(null);
   const ceoRef = useRef<Walker>({ ...CEO_START, facing: CEO_START.heading });
+  const [staff] = useState(() => new Staff());
   const routeRef = useRef<readonly Point[]>([]);
   const rejectionRef = useRef<Rejection>(null);
   const clickRef = useRef<ClickHandler>(null);
@@ -125,12 +128,13 @@ export default function OfficeCanvas({
           rejectionRef={rejectionRef}
           onDestination={onDestination}
         />
+        <StaffMovement staff={staff} ceoRef={ceoRef} demo={demo} />
         <NameTagTracker
           tagsRef={tagsRef}
           selectedId={selectedId}
           showNames={showNames}
           ceoRef={ceoRef}
-          demo={demo}
+          staff={staff}
         />
         <OfficeScene
           backdrop={backdrop}
@@ -140,7 +144,7 @@ export default function OfficeCanvas({
           ceoRef={ceoRef}
           routeRef={routeRef}
           rejectionRef={rejectionRef}
-          demo={demo}
+          staff={staff}
           lively={lively}
           onSelect={onSelect}
           onFailure={onCharactersFailure}

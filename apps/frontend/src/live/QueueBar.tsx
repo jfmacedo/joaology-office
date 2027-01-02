@@ -6,7 +6,6 @@ import { useI18n } from '../i18n/I18n.ts';
 import { findPerson } from '../people/roster.ts';
 import { cancelQueue } from '../services/live.ts';
 import { useQueue, workOf } from './liveStore.ts';
-import { workText } from './WorkStatus.tsx';
 
 /** Everyone with an unfinished request, in order. Nothing if there is none. */
 export function QueueBar() {
@@ -29,13 +28,13 @@ export function QueueBar() {
         {queue.map(({ agentId }) => {
           const work = workOf(queue, agentId);
           const name = findPerson(agentId, locale)?.name ?? agentId;
+          const text =
+            work?.position === undefined
+              ? t.queue[work?.state === 'writing' ? 'writing' : 'reading']
+              : t.queue.waiting(format.number(work.position));
           const label = t.queue.cancel(name);
           return (
-            <li
-              key={agentId}
-              data-state={work?.state}
-              title={work && workText(t, work, format.number)}
-            >
+            <li key={agentId} data-state={work?.state} title={text}>
               <span>
                 <strong>{name}</strong> {/* Short, so that everyone fits. */}
                 {work?.position !== undefined && (
@@ -43,7 +42,7 @@ export function QueueBar() {
                 )}
                 {work && (
                   <span className={work.position ? 'visually-hidden' : ''}>
-                    {workText(t, work, format.number)}
+                    {text}
                   </span>
                 )}
               </span>

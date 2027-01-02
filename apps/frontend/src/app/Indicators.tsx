@@ -1,7 +1,7 @@
-import { INITIAL_TEAM } from '@office/shared';
+import { INITIAL_TEAM, type AgentState } from '@office/shared';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
-import { useApprovals, useControl, useQueue } from '../live/liveStore.ts';
+import { useAgentStates, useApprovals, useControl } from '../live/liveStore.ts';
 import { Icon, type IconName } from './Icon.tsx';
 
 const EMPLOYEES = INITIAL_TEAM.employees.filter(({ active }) => active).length;
@@ -24,16 +24,27 @@ const ITEMS = [
 export function Indicators() {
   const { t, format } = useI18n();
   const teamSize = t.indicators.teamSize(format.number(EMPLOYEES));
-  const queue = useQueue();
-  const working = queue?.filter(({ state }) => state !== 'waiting').length;
+  const agents = useAgentStates();
+  const count = (...states: readonly AgentState[]) =>
+    format.number(
+      agents?.filter(({ state }) => states.includes(state)).length ?? 0,
+    );
   const approvals = useApprovals()?.length;
   const control = useControl();
   const paused = control?.paused;
   const measured: Partial<
     Record<keyof Messages['indicators'], { value: string; help: string }>
   > = {
-    ...(working !== undefined && {
-      working: { value: format.number(working), help: t.queue.workingHelp },
+    ...(agents && {
+      activeAgents: {
+        value: count('queued', 'thinking', 'working'),
+        help: t.queue.activeHelp,
+      },
+      working: {
+        value: count('thinking', 'working'),
+        help: t.queue.workingHelp,
+      },
+      available: { value: count('available'), help: t.queue.availableHelp },
     }),
     ...(approvals !== undefined && {
       approvals: {

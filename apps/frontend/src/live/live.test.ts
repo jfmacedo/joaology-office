@@ -1,4 +1,10 @@
-import { INITIAL_TEAM, type LiveEvent, type Queue } from '@office/shared';
+import {
+  INITIAL_TEAM,
+  type AgentState,
+  type AgentStates,
+  type LiveEvent,
+  type Queue,
+} from '@office/shared';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +21,7 @@ import {
   LONGEST_RETRY,
   watchLive,
 } from '../services/live.ts';
-import { liveStore, workOf } from './liveStore.ts';
+import { createLiveStore, liveStore, workOf } from './liveStore.ts';
 import { QueueBar } from './QueueBar.tsx';
 
 const QUEUE: Queue = [
@@ -23,6 +29,15 @@ const QUEUE: Queue = [
   { agentId: 'agent-02', state: 'waiting' },
   { agentId: 'agent-03', state: 'waiting' },
 ];
+
+const STATES: AgentStates = {
+  revision: 5,
+  agents: INITIAL_TEAM.employees.map(({ id }, index) => ({
+    agentId: id,
+    state: (['working', 'queued', 'error'] as const)[index] ?? 'available',
+    ...(index === 2 && { problem: 'unavailable' }),
+  })),
+};
 
 describe('live connection', () => {
   class FakeSocket {
@@ -45,6 +60,7 @@ describe('live connection', () => {
     type: 'snapshot',
     control: { paused: false },
     queue: QUEUE,
+    states: { revision: 1, agents: [] },
     approvals: [],
     activity: [],
   };
@@ -94,6 +110,7 @@ describe('live connection', () => {
 
   it.each([
     { type: 'run', tool: 'shell' },
+    { type: 'states', states: { revision: 1, agents: [{ state: 'x' }] } },
     { type: 'control', control: { paused: true } },
     { type: 'approvals', approvals: [{ id: 'one' }] },
     {
@@ -108,6 +125,14 @@ describe('live connection', () => {
     socket().receive(value);
     expect(events).toEqual([]);
     expect(onLost).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores what still arrives after something invalid', () => {
+    const { events, socket } = watch();
+    socket().close = () => undefined;
+    socket().receive({ type: 'nothing' });
+    socket().receive(snapshot);
+    expect(events).toEqual([]);
   });
 
   it('ends for good when the office closes', () => {
@@ -131,6 +156,39 @@ describe('live connection', () => {
     expect(new Headers(init?.headers).get('x-csrf-token')).toBe('token');
     expect(await cancelQueue('token')).toBe(false);
     expect(await cancelQueue('token')).toBe(false);
+  });
+});
+
+describe('states of the employees', () => {
+  const at = (revision: number, state: AgentState): AgentStates => ({
+    revision,
+    agents: [{ agentId: 'agent-01', state }],
+  });
+  const shown = (store: ReturnType<typeof createLiveStore>) =>
+    store.getState().states?.agents[0]?.state;
+
+  it('never go back to older or repeated news', () => {
+    const store = createLiveStore();
+    const listener = vi.fn();
+    store.setStates(at(3, 'working'));
+    store.subscribe(listener);
+    store.setStates(at(2, 'queued'));
+    store.setStates(at(3, 'working'));
+    expect(listener).not.toHaveBeenCalled();
+    expect(shown(store)).toBe('working');
+    store.setStates(at(4, 'completed'));
+    expect(shown(store)).toBe('completed');
+  });
+
+  it('are unknown while disconnected, and then exactly the snapshot', () => {
+    const store = createLiveStore();
+    store.setStates(at(50, 'working'));
+    store.reset();
+    expect(shown(store)).toBeUndefined();
+    // A restarted backend counts from the start.
+    store.set({ states: at(1, 'available') });
+    store.setStates(at(2, 'queued'));
+    expect(shown(store)).toBe('queued');
   });
 });
 
@@ -182,14 +240,37 @@ describe('the queue in the interface', () => {
     // Not known without a connection.
     expect(render(directory)).not.toContain('work-status');
     expect(render(profile('agent-01'))).not.toContain('No request now');
-    liveStore.set({ queue: QUEUE });
-    expect(render(directory).match(/class="work-status"/g)).toHaveLength(3);
+    liveStore.set({ queue: QUEUE, states: STATES });
+    const marks = [
+      ...render(directory).matchAll(/work-status" data-state="(\w+)"/g),
+    ];
+    expect(marks.map(([, state]) => state)).toEqual([
+      'working',
+      'queued',
+      'error',
+      'available',
+      'available',
+      'available',
+      'available',
+    ]);
     expect(render(profile('agent-01'))).toContain('Writing…');
     expect(render(profile('agent-02'))).toContain('number 1 in line');
     expect(render(profile(fourth!.id))).toContain('No request now');
-    expect(render(createElement(Indicators))).toMatch(
-      /Working<\/dt><dd>1<\/dd>/,
+    expect(render(profile('agent-01'))).toContain('</span>Working');
+    expect(render(profile('agent-03'))).toContain(
+      'Error. The AI service does not answer.',
     );
+    const indicators = render(createElement(Indicators));
+    for (const [label, count] of [
+      ['Active agents', 2],
+      ['Working', 1],
+      ['Available', 4],
+    ] as const) {
+      expect(indicators).toContain(`${label}</dt><dd>${count}</dd>`);
+    }
+    // Tasks don't exist yet, so nothing is claimed about them.
+    expect(indicators).toContain('Completed</dt><dd><span aria-hidden');
+    expect(render(directory, 'pt-BR')).toContain('Disponível');
   });
 
   it('puts employees and reasons into the activity feed', () => {

@@ -192,6 +192,8 @@ export function createAi(
               },
               ownSignal,
               (text) => {
+                // Late text of a stopped answer doesn't count.
+                if (ownSignal.aborted) return;
                 onWriting();
                 onText?.(text);
               },

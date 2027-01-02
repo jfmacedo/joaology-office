@@ -1,3 +1,4 @@
+import { isAgentStates, type AgentStates } from './agentStates.ts';
 import { isAiProblem, type AiProblem } from './ai.ts';
 import { isChatEvent, type ChatEvent } from './chat.ts';
 import {
@@ -82,11 +83,13 @@ export type LiveEvent =
       type: 'snapshot';
       control: Control;
       queue: Queue;
+      states: AgentStates;
       approvals: readonly ApprovalRequest[];
       activity: readonly Activity[];
     }
   | { type: 'control'; control: Control }
   | { type: 'queue'; queue: Queue }
+  | { type: 'states'; states: AgentStates }
   /** Everything that waits for the CEO now. */
   | { type: 'approvals'; approvals: readonly ApprovalRequest[] }
   | { type: 'activity'; activity: Activity }
@@ -141,12 +144,15 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
       return (
         isControl(value.control) &&
         isQueue(value.queue) &&
+        isAgentStates(value.states) &&
         areApprovals(value.approvals) &&
         Array.isArray(value.activity) &&
         value.activity.every(isActivity)
       );
     case 'control':
       return isControl(value.control);
+    case 'states':
+      return isAgentStates(value.states);
     case 'approvals':
       return areApprovals(value.approvals);
     case 'queue':

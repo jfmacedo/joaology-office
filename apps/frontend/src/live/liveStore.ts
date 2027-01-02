@@ -1,4 +1,6 @@
 import type {
+  AgentStates,
+  AgentStatus,
   ApprovalRequest,
   Control,
   Queue,
@@ -10,6 +12,8 @@ import { useSyncExternalStore } from 'react';
 interface LiveState {
   control?: Control | undefined;
   queue?: Queue | undefined;
+  /** The one state of every employee, for every part of the interface. */
+  states?: AgentStates | undefined;
   /** Requests that wait for the CEO. */
   approvals?: readonly ApprovalRequest[] | undefined;
 }
@@ -32,6 +36,11 @@ export function createLiveStore() {
     set: (change: LiveState) => {
       update({ ...state, ...change });
     },
+    /** Repeated and older news changes nothing. */
+    setStates: (states: AgentStates) => {
+      if (state.states && states.revision <= state.states.revision) return;
+      update({ ...state, states });
+    },
     /** The connection is lost, so nothing is known any more. */
     reset: () => {
       update({});
@@ -49,6 +58,11 @@ function useLiveValue<Key extends keyof LiveState>(key: Key): LiveState[Key] {
 export const useQueue = () => useLiveValue('queue');
 export const useControl = () => useLiveValue('control');
 export const useApprovals = () => useLiveValue('approvals');
+export const useAgentStates = () => useLiveValue('states')?.agents;
+
+/** Undefined for the CEO, and for everyone while nothing is known. */
+export const useAgentStatus = (agentId: string): AgentStatus | undefined =>
+  useAgentStates()?.find((one) => one.agentId === agentId);
 
 export interface Work {
   state: QueueState;

@@ -69,6 +69,7 @@ function setUp(
   const live = createLive(() => ({
     control: { paused: false },
     queue: ai.queue(),
+    states: { revision: 1, agents: [] },
     approvals: [],
   }));
   const events: LiveEvent[] = [];
@@ -355,12 +356,24 @@ describe('conversations in the API', () => {
     expect(response.status).toBe(202);
     await vi.waitFor(() => {
       expect(events.at(-1)).toMatchObject({
-        type: 'activity',
-        activity: { event: 'request-answered' },
+        type: 'states',
+        states: {
+          agents: expect.arrayContaining([
+            { agentId: 'agent-01', state: 'completed' },
+          ]) as unknown,
+        },
       });
     });
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'activity',
+        activity: expect.objectContaining({
+          event: 'request-answered',
+        }) as unknown,
+      }),
+    );
     expect(events.every(isLiveEvent)).toBe(true);
-    expect(events[0]).toEqual({
+    expect(events[0]).toMatchObject({
       type: 'snapshot',
       control: { paused: false },
       queue: [],
@@ -441,8 +454,12 @@ describe('conversations in the API', () => {
       expect((await office.post(path, question, headers)).status).toBe(202);
     }
     await vi.waitFor(() => {
-      expect(events.at(-1)).toMatchObject({
-        activity: { agentId: ids.at(-1), event: 'request-answered' },
+      expect(events).toContainEqual({
+        type: 'activity',
+        activity: expect.objectContaining({
+          agentId: ids.at(-1),
+          event: 'request-answered',
+        }) as unknown,
       });
     });
     expect(ai!.jobs.map(({ agentId }) => agentId)).toEqual(ids);

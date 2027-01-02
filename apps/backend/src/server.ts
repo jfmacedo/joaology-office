@@ -4,6 +4,7 @@ import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createConversations } from './conversations/conversations.ts';
 import { createLive } from './live/live.ts';
+import { createPresence } from './live/presence.ts';
 import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
 import type { PauseStore } from './supervision/pauseFile.ts';
@@ -17,6 +18,8 @@ export interface OfficeOptions
     'status' | 'generate' | 'queue' | 'onQueueChange' | 'pause' | 'resume'
   >;
   pauseStore: PauseStore;
+  /** Milliseconds for which the end of a request is shown. */
+  showOutcome?: number;
 }
 
 /** The API and its live events, without starting them. */
@@ -25,6 +28,7 @@ export function createOfficeServer(options: OfficeOptions) {
   const live = createLive(() => ({
     control: control.state(),
     queue: ai.queue(),
+    states: presence.current(),
     approvals: approvals.pending(),
   }));
   const approvals = createApprovals({
@@ -45,6 +49,20 @@ export function createOfficeServer(options: OfficeOptions) {
       if (state.paused) approvals.cancelAll();
     },
   });
+  const presence = createPresence({
+    queue: ai.queue,
+    isPaused: () => control.state().paused,
+    onChange: (states) => {
+      live.publish({ type: 'states', states });
+    },
+    ...(options.showOutcome !== undefined && {
+      showOutcome: options.showOutcome,
+      showError: options.showOutcome,
+    }),
+  });
+  live.subscribe((event) => {
+    presence.follow(event);
+  });
   ai.onQueueChange((queue) => {
     live.publish({ type: 'queue', queue });
   });
@@ -52,6 +70,7 @@ export function createOfficeServer(options: OfficeOptions) {
   auth.onSignOut(() => {
     conversations.clearAll();
     approvals.cancelAll();
+    presence.clear();
   });
   const server = createServer(
     createApp({ ...options, conversations, control, approvals }),

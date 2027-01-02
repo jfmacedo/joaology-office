@@ -23,7 +23,8 @@ type LiveState = Omit<
 
 /**
  * Passes on what happens to every open page. Keeps the latest activity in
- * memory for pages that open later: who and when, but never what was said or asked for.
+ * memory for pages that open later: who and when, but never what was said or
+ * asked for.
  */
 export function createLive(state: () => LiveState) {
   let activity: Activity[] = [];

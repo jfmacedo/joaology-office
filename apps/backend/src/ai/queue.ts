@@ -3,6 +3,8 @@ import { AiError } from './provider.ts';
 
 /** More than one for each employee, and few enough to never pile up. */
 const MOST_WAITING = 10;
+/** Milliseconds for work to end after it was stopped. */
+const STOP_MS = 3_000;
 
 /** Requests in the same lane share its places. */
 export interface Lane {
@@ -33,7 +35,10 @@ interface Item {
  * The central line for all requests to a model, first come, first served. An
  * employee can have one unfinished request, so nothing runs twice.
  */
-export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
+export function createQueue({
+  mostWaiting = MOST_WAITING,
+  stopMs = STOP_MS,
+} = {}) {
   let items: readonly Item[] = [];
   let paused = false;
   const listeners = new Set<(queue: Queue) => void>();
@@ -85,7 +90,7 @@ export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
 
     /**
      * Stops everything at once and refuses anything new. A running request
-     * keeps its place until its work has really ended.
+     * keeps its place until its work has really ended, or for `stopMs`.
      */
     pause: () => {
       paused = true;
@@ -99,7 +104,7 @@ export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
     /**
      * Does the work when it is its turn. Its place becomes free however the
      * work ends. Rejects with an AiError if it never starts. The work must
-     * end when its signal says so.
+     * end when its signal says so. If it doesn't, it is given up.
      */
     async run<T>(
       { agentId, lane, signal, onQueued, onStart }: Ticket,
@@ -117,6 +122,7 @@ export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
       const cancel = () => {
         stopping.abort(new AiError('cancelled'));
       };
+      let late: ReturnType<typeof setTimeout> | undefined;
       signal?.addEventListener('abort', cancel, { once: true });
       const item: Item = {
         agentId,
@@ -145,12 +151,23 @@ export function createQueue({ mostWaiting = MOST_WAITING } = {}) {
             onQueued?.();
           }
         });
-        return await work(() => {
-          if (item.state === 'writing') return;
+        const stuck = new Promise<never>((_resolve, reject) => {
+          const giveUp = () => {
+            late = setTimeout(() => {
+              reject(stopping.signal.reason as AiError);
+            }, stopMs);
+          };
+          if (stopping.signal.aborted) giveUp();
+          else stopping.signal.addEventListener('abort', giveUp);
+        });
+        const result = work(() => {
+          if (item.state === 'writing' || !items.includes(item)) return;
           item.state = 'writing';
           publish();
         }, stopping.signal);
+        return await Promise.race([result, stuck]);
       } finally {
+        clearTimeout(late);
         signal?.removeEventListener('abort', cancel);
         leave(item);
       }

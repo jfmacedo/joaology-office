@@ -1614,9 +1614,49 @@ time {
   font-size: 0.75rem;
 }
 
-.work-status[data-state='waiting'] {
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+.state-sign {
+  display: inline-grid;
+  place-items: center;
+}
+
+.state-sign .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.state-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.state-sign[data-state='completed'] {
+  color: var(--success);
+}
+
+.state-sign:is([data-state='paused'], [data-state='cancelled']) {
+  color: var(--warning);
+}
+
+.state-sign[data-state='error'] {
+  color: var(--error);
+}
+
+.state-sign[data-state='working'] {
+  color: var(--accent);
+}
+
+.person[aria-pressed='true'] .state-sign,
+.person[aria-pressed='true'] .state-sign .state-dot,
+.person[aria-pressed='true'] .dots i {
+  color: inherit;
+}
+
+.state-label {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
 }
 
 .profile {
@@ -1750,6 +1790,29 @@ time {
   font-size: 0.8rem;
   line-height: normal;
   white-space: nowrap;
+}
+
+/* Always on a light ground, so the colours of the light theme. */
+.name-tags {
+  --success: #15803d;
+  --warning: #b45309;
+  --error: #b91c1c;
+  --accent: #7c3aed;
+}
+
+.name-tags .state-sign {
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+.name-tags > [data-named='false'] {
+  padding: 0.2rem;
+  border-radius: 1rem;
+  line-height: 0;
+}
+
+.name-tags > [data-named='false'] .state-sign {
+  margin: 0;
 }
 
 .name-tags > [data-selected='true'] {
