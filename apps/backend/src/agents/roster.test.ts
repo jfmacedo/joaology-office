@@ -6,8 +6,15 @@ import { AGENTS_PATH, INITIAL_TEAM } from '@office/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGateway } from '../security/gateway.ts';
 import { INITIAL_POLICY } from '../security/policy.ts';
-import { openDatabase } from '../storage/database.ts';
-import { expectError, ORIGIN, startTestOffice } from '../testing.ts';
+import { openDatabase, type Storage } from '../storage/database.ts';
+import { createKeyMemory } from '../storage/keychain.ts';
+import { profilePlace } from '../storage/migrations.ts';
+import {
+  expectError,
+  openTestStorage,
+  ORIGIN,
+  startTestOffice,
+} from '../testing.ts';
 import { INSTRUCTIONS } from './instructions.ts';
 import { createRoster, readProfileChange } from './roster.ts';
 
@@ -17,10 +24,14 @@ const count = (database: DatabaseSync, table: string) =>
 
 describe('stored employees', () => {
   let folder: string;
+  let store: ReturnType<typeof createKeyMemory>;
+  let storage: Storage;
   let database: DatabaseSync;
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'office-test-'));
-    database = openDatabase(folder);
+    store = createKeyMemory();
+    storage = openDatabase(folder, store);
+    ({ database } = storage);
   });
   afterEach(() => {
     database.close();
@@ -28,12 +39,13 @@ describe('stored employees', () => {
   });
   const restart = () => {
     database.close();
-    database = openDatabase(folder);
-    return createRoster(database);
+    storage = openDatabase(folder, store);
+    ({ database } = storage);
+    return createRoster(storage);
   };
 
   it('are the approved seven with everything about them', () => {
-    const roster = createRoster(database);
+    const roster = createRoster(storage);
     expect(roster.team()).toMatchObject(INITIAL_TEAM);
     expect(roster.all().map(({ id }) => id)).toEqual(IDS);
     for (const {
@@ -49,7 +61,7 @@ describe('stored employees', () => {
   });
 
   it('are the same after every restart, without duplicates', () => {
-    const before = createRoster(database).all();
+    const before = createRoster(storage).all();
     const tables = ['agents', 'agent_profiles', 'agent_permissions'];
     const counts = tables.map((table) => count(database, table));
     for (let start = 0; start < 3; start++) {
@@ -65,7 +77,7 @@ describe('stored employees', () => {
       personality: 'calm, direct and à vontade',
       preferredLanguage: 'pt-BR',
     } as const;
-    expect(createRoster(database).change('agent-01', change)).toMatchObject({
+    expect(createRoster(storage).change('agent-01', change)).toMatchObject({
       ...change,
       version: 2,
     });
@@ -79,17 +91,20 @@ describe('stored employees', () => {
     expect(
       database
         .prepare(
-          "SELECT personality FROM agent_profiles WHERE agent_id = 'agent-01' ORDER BY version",
+          "SELECT version, personality FROM agent_profiles WHERE agent_id = 'agent-01' ORDER BY version",
         )
-        .all(),
-    ).toEqual([
-      { personality: INSTRUCTIONS['agent-01']!.personality },
-      { personality: change.personality },
-    ]);
+        .all()
+        .map(({ version, personality }) =>
+          storage.cipher.open(
+            profilePlace('agent-01', Number(version), 'personality'),
+            personality,
+          ),
+        ),
+    ).toEqual([INSTRUCTIONS['agent-01']!.personality, change.personality]);
   });
 
   it('are changed only from the version that was seen', () => {
-    const roster = createRoster(database);
+    const roster = createRoster(storage);
     const change = { version: 1, personality: 'first' };
     expect(roster.change('agent-01', change)).toMatchObject({ version: 2 });
     expect(roster.change('agent-01', change)).toBe('outdated');
@@ -102,7 +117,7 @@ describe('stored employees', () => {
   });
 
   it('can be talked to only if active and known', () => {
-    const roster = createRoster(database);
+    const roster = createRoster(storage);
     expect(roster.find('agent-08')?.displayName).toBe('Charlotte');
     for (const id of ['ceo', 'agent-06', 'constructor', '', "' OR 1=1 --"]) {
       expect(roster.find(id), id).toBeUndefined();
@@ -127,7 +142,11 @@ describe('stored employees', () => {
     ['an unknown department', "UPDATE agents SET department_id = 'none'"],
     ['a deleted employee', "DELETE FROM agents WHERE id = 'agent-01'"],
     ['another ID', "UPDATE agents SET id = 'x' WHERE id = 'agent-01'"],
-    ['an empty personality', "UPDATE agent_profiles SET personality = ' '"],
+    [
+      'an empty personality',
+      'UPDATE agent_profiles SET personality = zeroblob(29)',
+    ],
+    ['a readable text', "UPDATE agent_profiles SET personality = 'readable'"],
     ['a list that is none', "UPDATE agent_profiles SET teaches = 'fr'"],
     ['another language', "UPDATE agent_profiles SET preferred_language = 'x'"],
     ['another permission', "UPDATE agent_permissions SET permission = 'all'"],
@@ -136,18 +155,30 @@ describe('stored employees', () => {
       "INSERT INTO agent_permissions VALUES ('agent-09', 'file.read', 'x', 'allowed', 1)",
     ],
   ])('refuse %s in the database itself', (_name, sql) => {
-    createRoster(database);
+    createRoster(storage);
     expect(() => {
       database.exec(sql);
-    }).toThrow('constraint failed');
+    }).toThrow(/constraint failed|cannot store TEXT/);
   });
 
   it('stop the start if they are not right', () => {
-    createRoster(database);
-    database.exec(
-      `UPDATE agent_profiles SET responsibilities = '[1]' WHERE agent_id = 'agent-03'`,
-    );
-    expect(() => createRoster(database)).toThrow('Stored employee data');
+    createRoster(storage);
+    const change = (text: string, place: string[]) => {
+      database
+        .prepare(
+          "UPDATE agent_profiles SET responsibilities = ? WHERE agent_id = 'agent-03'",
+        )
+        .run(storage.cipher.seal(place, text));
+    };
+    change('[1]', profilePlace('agent-03', 1, 'responsibilities'));
+    expect(() => createRoster(storage)).toThrow('Stored employee data');
+    // Encrypted with the right key, but for somebody else.
+    change('["All"]', profilePlace('agent-02', 1, 'responsibilities'));
+    expect(() => createRoster(storage)).toThrow('Stored employee data');
+    change('["All"]', profilePlace('agent-03', 1, 'responsibilities'));
+    expect(createRoster(storage).find('agent-03')?.responsibilities).toEqual([
+      'All',
+    ]);
   });
 
   it('add everyone or nobody', () => {
@@ -157,13 +188,13 @@ describe('stored employees', () => {
       INSERT INTO agents VALUES
         ('agent-99', 'Other', 'Other', 'other', 'languages-1', 'other', 1, 1);
     `);
-    expect(() => createRoster(database)).toThrow('UNIQUE');
+    expect(() => createRoster(storage)).toThrow('UNIQUE');
     expect(count(database, 'agents')).toBe(1);
     expect(count(database, 'agent_permissions')).toBe(0);
   });
 
   it('name no provider and no model', () => {
-    createRoster(database);
+    createRoster(storage);
     const columns = ['agents', 'agent_profiles'].flatMap((table) =>
       database.prepare(`PRAGMA table_info(${table})`).all(),
     );
@@ -178,8 +209,9 @@ describe('stored permissions', () => {
   const enabledTools = new Set(['file.read', 'email.send'] as const);
 
   it('decide what the gateway allows, at once', () => {
-    const database = openDatabase();
-    const roster = createRoster(database);
+    const storage = openTestStorage();
+    const { database } = storage;
+    const roster = createRoster(storage);
     const gateway = createGateway({
       policy: { get: roster.grantsOf },
       enabledTools,
@@ -193,13 +225,14 @@ describe('stored permissions', () => {
     database.exec("DELETE FROM agent_permissions WHERE agent_id = 'agent-02'");
     expect(decide()).toEqual({ outcome: 'denied', reason: 'tool_not_granted' });
     // Starting again doesn't bring back what was taken away.
-    expect(createRoster(database).grantsOf('agent-02')).toEqual({});
+    expect(createRoster(storage).grantsOf('agent-02')).toEqual({});
     database.close();
   });
 
   it('never go beyond the approved ones, whatever is stored', () => {
-    const database = openDatabase();
-    createRoster(database);
+    const storage = openTestStorage();
+    const { database } = storage;
+    createRoster(storage);
     database.exec(`
       INSERT INTO agent_permissions VALUES
         ('agent-02', 'file.read', 'security-logs', 'allowed', 1),
@@ -210,7 +243,7 @@ describe('stored permissions', () => {
         WHERE agent_id = 'agent-01' AND tool = 'email.send';
     `);
     const onProblem = vi.fn();
-    const roster = createRoster(database, { onProblem });
+    const roster = createRoster(storage, { onProblem });
     expect(roster.grantsOf('agent-02')).toEqual(INITIAL_POLICY.get('agent-02'));
     expect(roster.grantsOf('agent-01')).toEqual(INITIAL_POLICY.get('agent-01'));
     expect(onProblem).toHaveBeenCalledExactlyOnceWith(

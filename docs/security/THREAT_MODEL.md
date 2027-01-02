@@ -111,12 +111,25 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T09 | Reading employees needs the session, and changing them also a trusted origin and the CSRF token. |
 | T08 | The database and its copy are readable only by the owner's account, and always outside the source tree. A damaged database stops the start instead of being changed. |
 
+## Controls built in P14 B
+
+| Risk | Control |
+|---|---|
+| T08 | Private texts, credentials and copies are encrypted with AES-256-GCM. The key is in the macOS Keychain, not beside the data. It is never printed, logged or passed as an argument of a program. |
+| T08 | The recovery key is shown once, only in a terminal window and after the CEO's password. It has 160 random bits and is stored nowhere. |
+| T13 | A changed, swapped or foreign encrypted text is noticed and stops the start. |
+| Loss of data | No new key is ever made for data that needs an old one. The upgrade is all or nothing, and was tested with forced stops. |
+
 ## Residual risks
 
 These remain even if every planned control works:
 
 - Malware or another user with access to the Mac. Programs in the owner's account can read the database and reset the password.
-- The copy made before a migration still holds the password hash of that time. After a password reset, delete `office-version-*.db` if the old password was known to someone.
+- The Keychain entry was made with macOS's own tool, so other programs in the owner's account can ask that tool for the key without a question from macOS. Encryption protects a copied folder, disk or backup, not a Mac with malware in the owner's account.
+- If the Keychain entry and the recovery key are both lost, or `office-keys.json` is lost, the encrypted data can't be opened by anyone.
+- While the backend runs, the key is in its memory.
+- Old unencrypted text is removed from the files, but parts could remain on the disk itself or in earlier system backups such as Time Machine.
+- An older state of an encrypted text can't be told from the present one if somebody puts back a whole older database.
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.
@@ -125,6 +138,6 @@ These remain even if every planned control works:
 - Malicious or vulnerable dependencies.
 - Implementation errors and weaknesses in code isolation.
 - Compromised external services, once connectors are enabled.
-- SQLite is not encrypted by default. Only fields given specific protection will be encrypted.
+- The database as a whole is not encrypted. Names, permissions, dates and the length of texts stay readable, and so does the password hash, which can only be guessed slowly.
 - Ignore rules can't recognise a secret in an unexpected file or remove one already committed.
 - The CI secret scan runs after a push, so it can report a leak but not prevent it. It can also miss unusual secrets.

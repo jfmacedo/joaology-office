@@ -1,14 +1,14 @@
-import {
-  chmodSync,
-  closeSync,
-  openSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-} from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { MIGRATIONS } from './migrations.ts';
+import type { Cipher } from './cipher.ts';
+import { keepCopy, protectCopies } from './copies.ts';
+import { preparePrivateFile } from './files.ts';
+import type { KeyStore } from './keychain.ts';
+import { openKeys } from './keys.ts';
+import { MIGRATIONS, type Migration } from './migrations.ts';
+
+/** From this version on, texts in the database are encrypted. */
+const ENCRYPTED_SINCE = 3;
 
 /** Runs everything or nothing. */
 export function inTransaction<Result>(
@@ -30,17 +30,25 @@ export function inTransaction<Result>(
 const versionOf = (database: DatabaseSync) =>
   Number(database.prepare('PRAGMA user_version').get()?.user_version);
 
+function refuseNewer(version: number, migrations: readonly Migration[]): void {
+  if (version > migrations.length) {
+    throw new Error('The database was made by a newer version of the office');
+  }
+}
+
 /** Applies the migrations that this database doesn't have yet. */
 export function migrate(
   database: DatabaseSync,
-  migrations: readonly string[] = MIGRATIONS,
+  cipher: Cipher,
+  migrations: readonly Migration[] = MIGRATIONS,
 ): void {
   inTransaction(database, () => {
     const version = versionOf(database);
-    if (version > migrations.length) {
-      throw new Error('The database was made by a newer version of the office');
+    refuseNewer(version, migrations);
+    for (const change of migrations.slice(version)) {
+      if (typeof change === 'string') database.exec(change);
+      else change(database, cipher);
     }
-    for (const sql of migrations.slice(version)) database.exec(sql);
     if (database.prepare('PRAGMA foreign_key_check').get()) {
       throw new Error('The database has entries that belong to nothing');
     }
@@ -53,54 +61,81 @@ function checkIntegrity(database: DatabaseSync): void {
   if (result?.quick_check !== 'ok') throw new Error('The database is damaged');
 }
 
-/** Nobody else may read it, not even while it is being written. */
-function preparePrivateFile(path: string): void {
-  closeSync(openSync(path, 'a', 0o600));
-  chmodSync(path, 0o600);
-}
-
-const COPY = /^office-version-\d+\.db$/;
-
-/**
- * Keeps the database as it was, beside the real one, before it is changed.
- * Only the latest copy stays, because it holds private data too.
- */
-function keepCopy(database: DatabaseSync, folder: string): void {
-  const name = `office-version-${versionOf(database)}.db`;
-  const unfinished = join(folder, 'office-copy.tmp');
-  rmSync(unfinished, { force: true });
-  preparePrivateFile(unfinished);
-  database.prepare('VACUUM INTO ?').run(unfinished);
-  renameSync(unfinished, join(folder, name));
-  for (const file of readdirSync(folder)) {
-    if (COPY.test(file) && file !== name) rmSync(join(folder, file));
+/** Before anything is read or written with a key that isn't the right one. */
+function checkKey(database: DatabaseSync, cipher: Cipher): void {
+  const row = database.prepare('SELECT key_id, proof FROM encryption').get();
+  if (
+    row?.key_id !== cipher.keyId ||
+    cipher.open(['encryption', 'proof'], row.proof) !== cipher.keyId
+  ) {
+    throw new Error(
+      'office-keys.json belongs to another database. Nothing was changed',
+    );
   }
 }
 
-/** Opens the database in a folder, or in memory for tests. */
+/** Rewrites the file, so that no old unencrypted text is left inside it. */
+function removeLeftovers(database: DatabaseSync): void {
+  const row = database.prepare('SELECT cleaned FROM encryption').get();
+  if (row?.cleaned === 1) return;
+  database.exec('VACUUM');
+  const result = database.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+  // While another program reads the database, it is tried at the next start.
+  if (result?.busy === 0) {
+    database.exec('UPDATE encryption SET cleaned = 1');
+  }
+}
+
+function prepare(database: DatabaseSync): void {
+  database.exec(`
+    PRAGMA busy_timeout = 5000;
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    PRAGMA secure_delete = ON;
+    PRAGMA trusted_schema = OFF;
+    PRAGMA temp_store = MEMORY;
+  `);
+}
+
+/** An empty database for tests, only in memory. */
+export function openMemoryDatabase(cipher: Cipher): DatabaseSync {
+  const database = new DatabaseSync(':memory:');
+  prepare(database);
+  migrate(database, cipher);
+  return database;
+}
+
+export interface Storage {
+  database: DatabaseSync;
+  cipher: Cipher;
+}
+
+/** Opens the database in a folder, with the keys that belong to it. */
 export function openDatabase(
-  folder?: string,
-  migrations: readonly string[] = MIGRATIONS,
-): DatabaseSync {
-  const path = folder === undefined ? ':memory:' : join(folder, 'office.db');
+  folder: string,
+  store: KeyStore,
+  migrations: readonly Migration[] = MIGRATIONS,
+): Storage {
+  const path = join(folder, 'office.db');
   // The files that SQLite adds beside it get the same access.
-  if (folder !== undefined) preparePrivateFile(path);
+  preparePrivateFile(path);
   const database = new DatabaseSync(path);
   try {
-    database.exec(`
-      PRAGMA busy_timeout = 5000;
-      PRAGMA journal_mode = WAL;
-      PRAGMA foreign_keys = ON;
-      PRAGMA secure_delete = ON;
-      PRAGMA trusted_schema = OFF;
-    `);
+    prepare(database);
     checkIntegrity(database);
     const version = versionOf(database);
-    if (folder !== undefined && version > 0 && version < migrations.length) {
-      keepCopy(database, folder);
+    refuseNewer(version, migrations);
+    const encrypted = version >= ENCRYPTED_SINCE;
+    // Never a new key for data that needs the old one.
+    const cipher = openKeys(folder, store, !encrypted);
+    if (encrypted) checkKey(database, cipher);
+    if (version > 0 && version < migrations.length) {
+      keepCopy(database, folder, version, cipher);
     }
-    migrate(database, migrations);
-    return database;
+    migrate(database, cipher, migrations);
+    if (migrations.length >= ENCRYPTED_SINCE) removeLeftovers(database);
+    protectCopies(folder, cipher);
+    return { database, cipher };
   } catch (error) {
     database.close();
     throw error;

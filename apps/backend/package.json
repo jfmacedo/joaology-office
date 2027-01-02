@@ -8,6 +8,9 @@
     "dev": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning --watch src/index.ts",
     "start": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/index.ts",
     "reset-password": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/auth/resetPassword.ts",
+    "recovery-key": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/setRecoveryKey.ts",
+    "use-recovery-key": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/useRecoveryKey.ts",
+    "restore-copy": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/restoreCopy.ts",
     "test:ai": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/ai/smokeTest.ts",
     "typecheck": "tsc -p tsconfig.json"
   },

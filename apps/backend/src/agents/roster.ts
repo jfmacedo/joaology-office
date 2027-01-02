@@ -13,7 +13,9 @@ import {
   type Permission,
 } from '../security/policy.ts';
 import { isToolName, line } from '../security/tools.ts';
-import { inTransaction } from '../storage/database.ts';
+import type { Cipher } from '../storage/cipher.ts';
+import { inTransaction, type Storage } from '../storage/database.ts';
+import { profilePlace } from '../storage/migrations.ts';
 import { INSTRUCTIONS } from './instructions.ts';
 
 const isPersonality = line(200);
@@ -59,7 +61,12 @@ export function readProfileChange(value: unknown): ProfileChange | undefined {
 }
 
 /** Adds whoever is missing. Never changes anyone who is already stored. */
-function addMissing(database: DatabaseSync, team: Team, now: number): void {
+function addMissing(
+  database: DatabaseSync,
+  cipher: Cipher,
+  team: Team,
+  now: number,
+): void {
   const addDepartment = database.prepare(
     `INSERT INTO departments (id, name, description, active)
      VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
@@ -99,8 +106,14 @@ function addMissing(database: DatabaseSync, team: Team, now: number): void {
     if (Number(changes) === 0) continue;
     addProfile.run(
       id,
-      INSTRUCTIONS[id]?.personality ?? '',
-      JSON.stringify(employee.responsibilities),
+      cipher.seal(
+        profilePlace(id, 1, 'personality'),
+        INSTRUCTIONS[id]?.personality ?? '',
+      ),
+      cipher.seal(
+        profilePlace(id, 1, 'responsibilities'),
+        JSON.stringify(employee.responsibilities),
+      ),
       JSON.stringify(employee.teaches ?? []),
       now,
     );
@@ -134,7 +147,28 @@ function readList(row: Row, column: string): string[] {
   return value as string[];
 }
 
-function readProfile(row: Row): AgentProfile {
+/** The same row with its texts readable. */
+function openTexts(row: Row, cipher: Cipher): Row {
+  const id = readText(row, 'id');
+  const open = (column: 'personality' | 'responsibilities') => {
+    try {
+      const place = profilePlace(id, Number(row.version), column);
+      return cipher.open(place, row[column]);
+    } catch (error) {
+      throw new Error(`Stored employee data is invalid: ${column}`, {
+        cause: error,
+      });
+    }
+  };
+  return {
+    ...row,
+    personality: open('personality'),
+    responsibilities: open('responsibilities'),
+  };
+}
+
+function readProfile(protectedRow: Row, cipher: Cipher): AgentProfile {
+  const row = openTexts(protectedRow, cipher);
   const personality = readText(row, 'personality');
   const preferredLanguage = findLanguage(row.preferred_language);
   if (!isPersonality(personality) || !preferredLanguage) {
@@ -169,11 +203,11 @@ interface RosterOptions {
  * may ask for. Which AI answers for them is only in the AI settings.
  */
 export function createRoster(
-  database: DatabaseSync,
+  { database, cipher }: Storage,
   { now = Date.now, onProblem }: RosterOptions = {},
 ) {
   inTransaction(database, () => {
-    addMissing(database, INITIAL_TEAM, now());
+    addMissing(database, cipher, INITIAL_TEAM, now());
   });
 
   const current = `
@@ -194,10 +228,10 @@ export function createRoster(
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
 
-  const all = () => selectAll.all().map(readProfile);
+  const all = () => selectAll.all().map((row) => readProfile(row, cipher));
   const findStored = (agentId: string) => {
     const row = selectOne.get(agentId);
-    return row && readProfile(row);
+    return row && readProfile(row, cipher);
   };
 
   /**
@@ -285,8 +319,14 @@ export function createRoster(
         addVersion.run(
           agentId,
           after.version,
-          after.personality,
-          JSON.stringify(after.responsibilities),
+          cipher.seal(
+            profilePlace(agentId, after.version, 'personality'),
+            after.personality,
+          ),
+          cipher.seal(
+            profilePlace(agentId, after.version, 'responsibilities'),
+            JSON.stringify(after.responsibilities),
+          ),
           after.preferredLanguage,
           JSON.stringify(after.teaches ?? []),
           now(),

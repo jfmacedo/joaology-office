@@ -3,8 +3,9 @@
 import { INITIAL_TEAM } from '@office/shared';
 import { openDatabase } from '../storage/database.ts';
 import { openDatabaseFolder } from '../storage/dataDirectory.ts';
+import { createKeychain } from '../storage/keychain.ts';
 
-const database = openDatabase(openDatabaseFolder());
+const { database } = openDatabase(openDatabaseFolder(), createKeychain());
 const { changes } = database
   .prepare('DELETE FROM users WHERE id = ?')
   .run(INITIAL_TEAM.ceo.id);

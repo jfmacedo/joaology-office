@@ -38,7 +38,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
 | Queue | Lanes in backend memory | One local generation at a time | P12, saved in P14 C |
 | Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P15 C (conversations) |
-| Encryption | Undecided, see [OD-17](../roadmap/OPEN_DECISIONS.md#od-17-where-the-encryption-key-is-kept) | Protects sensitive fields, credentials, copies and backups | P14 B |
+| Encryption | AES-256-GCM, key in the macOS Keychain | Protects sensitive fields, credentials, copies and backups | P14 B |
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
 | Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
 | Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
@@ -120,20 +120,41 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `agents` | Who each employee is: name, role, department, workstation and 3D character |
 | `agent_profiles` | Personality, responsibilities, preferred language and languages taught. Every change adds a version |
 | `agent_permissions` | Which tool each employee may ask for, for which scope, and whether the CEO must approve |
+| `encryption` | Which key belongs to this database |
+| `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
 - **At every start** the file is checked for damage, missing migrations are applied in one transaction, and entries that belong to nothing undo the whole change.
-- **Copy first:** before an existing database is changed, a copy such as `office-version-1.db` is kept beside it. Only the latest one stays. To go back, stop the backend, delete `office.db-wal` and `office.db-shm`, and replace `office.db` with the copy. Changes made since then are lost. This is not a backup: that is S05-09 in P15.
+- **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a backup: that is S05-09 in P15.
 - **Transactions:** everything that belongs together goes through `inTransaction`, which does all or nothing.
 - **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
 - **Later tables**, such as tasks, conversations and memories, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
 
-### Planned: encryption
+### Encryption
 
-Not built yet. It comes in P14 B, before tasks, files, memories or conversations are stored ([OD-02](../roadmap/OPEN_DECISIONS.md#od-02-encryption-is-delivered-after-document-import-and-memory)).
+Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
-- **Protected:** free text such as personalities, tasks, results, messages and memories, and later the credentials of AI providers. IDs, states and dates stay readable for the database.
-- **Existing data** is encrypted by a migration that happens completely or not at all. Leftovers of the old text in the database file are removed, and copies made before a migration are protected too.
-- **Without the right key,** or after tampering, nothing is shown or overwritten, and the reason is reported.
+- **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
+- **Protected:** personalities and responsibilities, the copies made before an upgrade, and `credentials`. Tasks, results, messages and memories follow with the checkpoints that store them.
+- **Readable:** names, roles, IDs, permissions, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
+
+| Key | Where it is |
+|---|---|
+| Data key, encrypts everything | Only in encrypted form, in `office-keys.json` beside the database |
+| Keychain key, opens the data key | Entry "Joaology Office" in the macOS login Keychain |
+| Recovery key, opens the data key too | Only with the owner. It is shown once and stored nowhere |
+
+- **`office-keys.json` belongs to the data.** Without it, neither the Keychain nor the recovery key can open anything. It gives nothing away by itself. P15 B includes it in backups.
+- **Never a new key for old data:** if the key is missing, wrong or locked, or the file is damaged, the backend doesn't start, changes nothing and says what to do.
+- **Upgrade of an existing database:** the texts are encrypted in one transaction and each is opened again as a check. Then the file is rewritten, so that no old text is left in it. Unencrypted copies from before are encrypted too, and removed only after a check.
+- **Only macOS:** the backend needs the Keychain to start. Tests use keys in memory, or a temporary Keychain of their own. `OFFICE_KEYCHAIN` names such a file and is meant only for tests.
+
+| Command | Purpose |
+|---|---|
+| `npm run recovery-key` | Make or replace the recovery key. Asks for the CEO's password, shows the key on a page that disappears, and saves it only after it was typed correctly |
+| `npm run use-recovery-key` | Make a new Keychain entry when the old one is lost |
+| `npm run restore-copy` | Go back to a copy from before an upgrade. The backend must be stopped, and the present database is kept |
+
+All three need a real terminal window, so that no key ends in a log.
 
 ### Stored employees
 

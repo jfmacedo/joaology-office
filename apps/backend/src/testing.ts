@@ -10,7 +10,8 @@ import { createAuth } from './auth/auth.ts';
 import { HOST } from './config.ts';
 import { createOfficeServer, type OfficeOptions } from './server.ts';
 import { createPauseMemory } from './supervision/pauseFile.ts';
-import { openDatabase } from './storage/database.ts';
+import { createCipher, createKey } from './storage/cipher.ts';
+import { openMemoryDatabase, type Storage } from './storage/database.ts';
 
 export const ORIGIN = 'http://127.0.0.1:5173';
 export const PASSWORD = 'synthetic test phrase';
@@ -21,6 +22,12 @@ export const MOCK_SETTINGS = readSettings({
   models: { standard: { provider: 'test', name: 'mock:1' } },
 });
 
+/** An empty database in memory, with a key that exists only here. */
+export function openTestStorage(): Storage {
+  const cipher = createCipher('test', createKey());
+  return { database: openMemoryDatabase(cipher), cipher };
+}
+
 /** An office whose clock can be moved. */
 export async function startTestOffice({
   checkInterval = 20,
@@ -30,7 +37,8 @@ export async function startTestOffice({
 }: Partial<
   Pick<OfficeOptions, 'checkInterval' | 'ai' | 'abandonedAfter' | 'pauseStore'>
 > = {}) {
-  const database = openDatabase();
+  const storage = openTestStorage();
+  const { database } = storage;
   const clock = { now: Date.UTC(2030, 0, 1) };
   const codes: string[] = [];
   const auth = createAuth({
@@ -38,7 +46,7 @@ export async function startTestOffice({
     onSetupCode: (code) => codes.push(code),
     now: () => clock.now,
   });
-  const roster = createRoster(database, { now: () => clock.now });
+  const roster = createRoster(storage, { now: () => clock.now });
   const office = createOfficeServer({
     auth,
     roster,

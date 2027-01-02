@@ -20,7 +20,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 | OD-14 | Collisions are built, not only validated | P08 checkpoint B | Resolved |
 | OD-15 | Interface parts without a work item | P14 checkpoint B | Resolved |
 | OD-16 | AI providers, subscriptions and costs | P11 checkpoint B | Resolved |
-| OD-17 | Where the encryption key is kept | P14 checkpoint B | Open |
+| OD-17 | Where the encryption key is kept | P14 checkpoint B | Resolved |
 | OD-18 | What image generation is used for | P24 checkpoint C | Open |
 | OD-19 | Scope of recruitment | P22 checkpoint A | Resolved |
 
@@ -41,7 +41,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Decision:** on 30 December 2026 the owner moved encryption before the storage of tasks and conversations. S05-08 is now P14 checkpoint B, and the later checkpoints of P14 move by one letter.
 - **Effect:** it also protects what is already stored, the copies made before a migration and later backups. Sensitive real content waits until this checkpoint is verified.
 - **What encryption doesn't hide:** IDs, states, dates and links between records stay readable, because the database needs them to search and check. Free text is protected.
-- **Still needed:** where the key is kept, see [OD-17](#od-17-where-the-encryption-key-is-kept).
+- **Where the key is kept:** see [OD-17](#od-17-where-the-encryption-key-is-kept).
 
 ## OD-03: Which agents may use public research
 
@@ -175,7 +175,8 @@ A cloud provider would also send prompts outside this computer, so it needs its 
   - **Made from the CEO password:** nothing is readable before sign-in, but recovery and scheduled jobs must wait for it, and a forgotten password means lost data.
   - **A private file:** simple, but whoever copies the whole folder has the key as well.
 - **Recommendation:** the Keychain, which the specification also prefers, after a compatibility test. In addition a recovery key, shown once, which the owner keeps outside this computer. Without it, a backup can't be opened on another Mac.
-- **Needs approval:** creating the entry in the owner's Keychain.
+- **Decision:** on 30 December 2026 the owner approved the Keychain, with an entry of its own, and an independent recovery key.
+- **Effect:** built in P14 B, see [encryption](../architecture/ARCHITECTURE.md#encryption).
 
 ## OD-18: What image generation is used for
 

@@ -13,20 +13,32 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { inTransaction, migrate, openDatabase } from './database.ts';
+import {
+  inTransaction,
+  migrate,
+  openDatabase as openWithKeys,
+  openMemoryDatabase,
+} from './database.ts';
+import { createCipher, createKey } from './cipher.ts';
 import { openDatabaseFolder } from './dataDirectory.ts';
-import { MIGRATIONS } from './migrations.ts';
+import { createKeyMemory } from './keychain.ts';
+import { MIGRATIONS, type Migration } from './migrations.ts';
 
 let folder: string;
+let store: ReturnType<typeof createKeyMemory>;
+const cipher = createCipher('test', createKey());
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'office-test-'));
+  store = createKeyMemory();
 });
 
 afterEach(() => {
   rmSync(folder, { recursive: true });
 });
 
+const openDatabase = (path: string, migrations?: readonly Migration[]) =>
+  openWithKeys(path, store, migrations).database;
 const access = (path: string) => statSync(path).mode & 0o777;
 const version = (database: DatabaseSync) =>
   Number(database.prepare('PRAGMA user_version').get()?.user_version);
@@ -76,7 +88,9 @@ describe('migrations', () => {
       'agent_permissions',
       'agent_profiles',
       'agents',
+      'credentials',
       'departments',
+      'encryption',
       'sessions',
       'users',
     ]);
@@ -90,9 +104,13 @@ describe('migrations', () => {
     const database = new DatabaseSync(':memory:');
     const first =
       'CREATE TABLE one (id INTEGER) STRICT; INSERT INTO one VALUES (1);';
-    migrate(database, [first]);
+    migrate(database, cipher, [first]);
     expect(() => {
-      migrate(database, [first, 'CREATE TABLE two (id INTEGER)', 'wrong']);
+      migrate(database, cipher, [
+        first,
+        'CREATE TABLE two (id INTEGER)',
+        'wrong',
+      ]);
     }).toThrow();
     expect(version(database)).toBe(1);
     expect(database.prepare('SELECT * FROM one').all()).toHaveLength(1);
@@ -102,15 +120,15 @@ describe('migrations', () => {
 
   it('refuse a database from a newer version', () => {
     const database = new DatabaseSync(':memory:');
-    migrate(database, ['', '']);
+    migrate(database, cipher, ['', '']);
     expect(() => {
-      migrate(database, ['']);
+      migrate(database, cipher, ['']);
     }).toThrow('newer version');
     database.close();
   });
 
   it('never leave a session without its user', () => {
-    const database = openDatabase();
+    const database = openMemoryDatabase(cipher);
     expect(() => {
       database.exec(
         "INSERT INTO sessions VALUES ('a', 'nobody', 'b', 1, 2, 3)",
@@ -135,7 +153,9 @@ describe('a database that is already in use', () => {
     database.prepare('SELECT * FROM sessions').all(),
   ];
   const copies = () =>
-    readdirSync(folder).filter((file) => !file.startsWith('office.db'));
+    readdirSync(folder).filter(
+      (file) => !/^office(\.db|-keys\.json)/.test(file),
+    );
 
   it('keeps the password and sessions, and a private copy', () => {
     const old = openOld();
@@ -145,13 +165,9 @@ describe('a database that is already in use', () => {
     expect(version(database)).toBe(MIGRATIONS.length);
     expect(content(database)).toEqual(before);
     database.close();
-    expect(copies()).toEqual(['office-version-1.db']);
-    const path = join(folder, 'office-version-1.db');
+    expect(copies()).toEqual(['office-version-1.db.encrypted']);
+    const path = join(folder, 'office-version-1.db.encrypted');
     expect(access(path)).toBe(0o600);
-    const copy = new DatabaseSync(path);
-    expect(version(copy)).toBe(1);
-    expect(content(copy)).toEqual(before);
-    copy.close();
     // Nothing to do, so no other copy either.
     const { mtimeMs } = statSync(path);
     openDatabase(folder).close();
@@ -169,9 +185,7 @@ describe('a database that is already in use', () => {
          DEFERRABLE INITIALLY DEFERRED);
        INSERT INTO lost VALUES ('nobody');`,
     ]) {
-      expect(() =>
-        openDatabase(folder, [...MIGRATIONS.slice(0, 1), wrong]),
-      ).toThrow();
+      expect(() => openDatabase(folder, [MIGRATIONS[0]!, wrong])).toThrow();
       const same = openDatabase(folder, MIGRATIONS.slice(0, 1));
       expect(version(same)).toBe(1);
       expect(content(same)).toEqual(before);
@@ -182,12 +196,16 @@ describe('a database that is already in use', () => {
     database.close();
   });
 
-  it('keeps only the latest copy', () => {
+  it('keeps a copy for each version, all encrypted', () => {
     openOld().close();
     const two = [...MIGRATIONS.slice(0, 1), 'CREATE TABLE two (id INTEGER)'];
     openDatabase(folder, two).close();
-    openDatabase(folder, [...two, 'CREATE TABLE three (id INTEGER)']).close();
-    expect(copies()).toEqual(['office-version-2.db']);
+    const three = [...two, MIGRATIONS[1]!, MIGRATIONS[2]!];
+    openDatabase(folder, three).close();
+    expect(copies()).toEqual([
+      'office-version-1.db.encrypted',
+      'office-version-2.db.encrypted',
+    ]);
   });
 
   it('is not touched if it is damaged', () => {
@@ -199,7 +217,7 @@ describe('a database that is already in use', () => {
 
 describe('transactions', () => {
   it('happen completely or not at all', () => {
-    const database = openDatabase();
+    const database = openMemoryDatabase(cipher);
     const add = database.prepare(
       "INSERT INTO departments VALUES (?, ?, '', 1)",
     );
