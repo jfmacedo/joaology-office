@@ -5,13 +5,14 @@ import { attachEvents, type EventsOptions } from './api/events.ts';
 import { createConversations } from './conversations/conversations.ts';
 import { createLive } from './live/live.ts';
 import { createPresence } from './live/presence.ts';
+import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
 import type { PauseStore } from './supervision/pauseFile.ts';
 
 export interface OfficeOptions
   extends
-    Pick<AppOptions, 'auth' | 'trustedOrigins'>,
+    Pick<AppOptions, 'auth' | 'roster' | 'trustedOrigins'>,
     Pick<EventsOptions, 'checkInterval' | 'abandonedAfter'> {
   ai: Pick<
     Ai,
@@ -24,7 +25,7 @@ export interface OfficeOptions
 
 /** The API and its live events, without starting them. */
 export function createOfficeServer(options: OfficeOptions) {
-  const { ai, auth, pauseStore } = options;
+  const { ai, auth, pauseStore, roster } = options;
   const live = createLive(() => ({
     control: control.state(),
     queue: ai.queue(),
@@ -32,6 +33,10 @@ export function createOfficeServer(options: OfficeOptions) {
     approvals: approvals.pending(),
   }));
   const approvals = createApprovals({
+    gateway: createGateway({
+      team: roster.team(),
+      policy: { get: roster.grantsOf },
+    }),
     isPaused: () => control.state().paused,
     onChange: (pending) => {
       live.publish({ type: 'approvals', approvals: pending });

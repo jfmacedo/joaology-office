@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
+  AGENTS_PATH,
   AI_STATUS_PATH,
   CHAT_PATH,
   CSRF_HEADER,
@@ -18,6 +19,7 @@ import express, {
   type Request,
   type Response,
 } from 'express';
+import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
 import type { Conversations } from '../conversations/conversations.ts';
@@ -27,6 +29,7 @@ import {
   SESSION_COOKIE,
   sessionToken,
 } from '../security/requests.ts';
+import { createAgentRoutes } from './agents.ts';
 import { createChatRoutes } from './conversations.ts';
 import { fail, readTexts } from './http.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
@@ -72,6 +75,7 @@ export interface AppOptions extends Supervision {
   auth: Auth;
   ai: Pick<Ai, 'status'>;
   conversations: Conversations;
+  roster: Roster;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
 }
@@ -81,6 +85,7 @@ export function createApp({
   auth,
   ai,
   conversations,
+  roster,
   control,
   approvals,
   trustedOrigins,
@@ -188,9 +193,10 @@ export function createApp({
   });
 
   app.use(createSupervisionRoutes({ control, approvals }));
+  app.use(AGENTS_PATH, createAgentRoutes(roster));
   app.use(
     CHAT_PATH,
-    createChatRoutes(conversations, () => control.state().paused),
+    createChatRoutes(conversations, roster, () => control.state().paused),
   );
 
   app.use((_request, response) => {

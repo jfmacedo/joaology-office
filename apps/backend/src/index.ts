@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { createRoster } from './agents/roster.ts';
 import { createAi } from './ai/ai.ts';
 import { DEFAULT_SETTINGS, loadSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
@@ -25,6 +26,11 @@ function openAi() {
 }
 
 function start(database: DatabaseSync) {
+  const roster = createRoster(database, {
+    onProblem: (problem) => {
+      console.error(`Employees: ${problem}`);
+    },
+  });
   const auth = createAuth({
     database,
     // The only secret ever printed. It works once, and only until the CEO has
@@ -35,6 +41,7 @@ function start(database: DatabaseSync) {
   });
   const office = createOfficeServer({
     auth,
+    roster,
     ai: openAi(),
     pauseStore: createPauseFile(pauseFile()),
     trustedOrigins: TRUSTED_ORIGINS,

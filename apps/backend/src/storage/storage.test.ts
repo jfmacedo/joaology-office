@@ -6,13 +6,14 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { migrate, openDatabase } from './database.ts';
+import { inTransaction, migrate, openDatabase } from './database.ts';
 import { openDatabaseFolder } from './dataDirectory.ts';
 import { MIGRATIONS } from './migrations.ts';
 
@@ -71,7 +72,17 @@ describe('migrations', () => {
         "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name",
       )
       .all();
-    expect(tables.map(({ name }) => name)).toEqual(['sessions', 'users']);
+    expect(tables.map(({ name }) => name)).toEqual([
+      'agent_permissions',
+      'agent_profiles',
+      'agents',
+      'departments',
+      'sessions',
+      'users',
+    ]);
+    expect(readdirSync(folder).filter((file) => /version/.test(file))).toEqual(
+      [],
+    );
     database.close();
   });
 
@@ -105,6 +116,101 @@ describe('migrations', () => {
         "INSERT INTO sessions VALUES ('a', 'nobody', 'b', 1, 2, 3)",
       );
     }).toThrow('FOREIGN KEY');
+    database.close();
+  });
+});
+
+describe('a database that is already in use', () => {
+  /** As it was before the employees were stored. */
+  function openOld() {
+    const database = openDatabase(folder, MIGRATIONS.slice(0, 1));
+    database.exec(`
+      INSERT INTO users VALUES ('ceo', 'Synthetic', 'hash', 1);
+      INSERT INTO sessions VALUES ('s1', 'ceo', 'token', 1, 2, NULL);
+    `);
+    return database;
+  }
+  const content = (database: DatabaseSync) => [
+    database.prepare('SELECT * FROM users').all(),
+    database.prepare('SELECT * FROM sessions').all(),
+  ];
+  const copies = () =>
+    readdirSync(folder).filter((file) => !file.startsWith('office.db'));
+
+  it('keeps the password and sessions, and a private copy', () => {
+    const old = openOld();
+    const before = content(old);
+    old.close();
+    const database = openDatabase(folder);
+    expect(version(database)).toBe(MIGRATIONS.length);
+    expect(content(database)).toEqual(before);
+    database.close();
+    expect(copies()).toEqual(['office-version-1.db']);
+    const path = join(folder, 'office-version-1.db');
+    expect(access(path)).toBe(0o600);
+    const copy = new DatabaseSync(path);
+    expect(version(copy)).toBe(1);
+    expect(content(copy)).toEqual(before);
+    copy.close();
+    // Nothing to do, so no other copy either.
+    const { mtimeMs } = statSync(path);
+    openDatabase(folder).close();
+    expect(statSync(path).mtimeMs).toBe(mtimeMs);
+  });
+
+  it('is unchanged after a failed migration, and can try again', () => {
+    const old = openOld();
+    const before = content(old);
+    old.close();
+    for (const wrong of [
+      'DELETE FROM sessions; DELETE FROM users; wrong',
+      // Leaves an entry that belongs to nothing.
+      `CREATE TABLE lost (user_id TEXT REFERENCES users (id)
+         DEFERRABLE INITIALLY DEFERRED);
+       INSERT INTO lost VALUES ('nobody');`,
+    ]) {
+      expect(() =>
+        openDatabase(folder, [...MIGRATIONS.slice(0, 1), wrong]),
+      ).toThrow();
+      const same = openDatabase(folder, MIGRATIONS.slice(0, 1));
+      expect(version(same)).toBe(1);
+      expect(content(same)).toEqual(before);
+      same.close();
+    }
+    const database = openDatabase(folder);
+    expect(content(database)).toEqual(before);
+    database.close();
+  });
+
+  it('keeps only the latest copy', () => {
+    openOld().close();
+    const two = [...MIGRATIONS.slice(0, 1), 'CREATE TABLE two (id INTEGER)'];
+    openDatabase(folder, two).close();
+    openDatabase(folder, [...two, 'CREATE TABLE three (id INTEGER)']).close();
+    expect(copies()).toEqual(['office-version-2.db']);
+  });
+
+  it('is not touched if it is damaged', () => {
+    writeFileSync(join(folder, 'office.db'), 'not a database '.repeat(100));
+    expect(() => openDatabase(folder)).toThrow();
+    expect(copies()).toEqual([]);
+  });
+});
+
+describe('transactions', () => {
+  it('happen completely or not at all', () => {
+    const database = openDatabase();
+    const add = database.prepare(
+      "INSERT INTO departments VALUES (?, ?, '', 1)",
+    );
+    expect(() => {
+      inTransaction(database, () => {
+        add.run('one', 'One');
+        add.run('one', 'Again');
+      });
+    }).toThrow('UNIQUE');
+    expect(database.isTransaction).toBe(false);
+    expect(database.prepare('SELECT * FROM departments').all()).toEqual([]);
     database.close();
   });
 });

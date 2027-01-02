@@ -18,7 +18,7 @@ Credentials and encryption keys belong in neither. macOS Keychain is the preferr
 
 - It must be outside the source tree. The default is `~/Library/Application Support/joaology-office`, with the database in its folder `database`.
 - `OFFICE_DATA_DIR` in [`.env.example`](../../.env.example) shows the setting for changing it.
-- The backend refuses a location inside the source tree, also through a link, and lets only the owner's account read the database.
+- The backend refuses a location inside the source tree, also through a link, and lets only the owner's account read the database and the copy it keeps before an upgrade.
 - Demo data must use a separate directory from real data.
 
 ## Synthetic data

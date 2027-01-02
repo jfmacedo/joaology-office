@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { CSRF_HEADER, SETUP_PATH, type SessionState } from '@office/shared';
 import { expect } from 'vitest';
+import { createRoster } from './agents/roster.ts';
 import { createAi } from './ai/ai.ts';
 import { readSettings } from './ai/settings.ts';
 import { createAuth } from './auth/auth.ts';
@@ -37,8 +38,10 @@ export async function startTestOffice({
     onSetupCode: (code) => codes.push(code),
     now: () => clock.now,
   });
+  const roster = createRoster(database, { now: () => clock.now });
   const office = createOfficeServer({
     auth,
+    roster,
     ai,
     trustedOrigins: [ORIGIN],
     checkInterval,
@@ -67,6 +70,7 @@ export async function startTestOffice({
 
   return {
     auth,
+    roster,
     database,
     clock,
     codes,

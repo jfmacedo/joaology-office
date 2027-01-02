@@ -114,6 +114,20 @@ describe('conversations', () => {
     expect(activity()).toEqual(['request-started', 'request-answered']);
   });
 
+  it('start in the language that the employee prefers', async () => {
+    const { conversations, ai } = setUp();
+    // "Ok" is the same in both languages.
+    for (const [preferredLanguage, words] of [
+      ['auto', 'Answer completely in English'],
+      ['pt-BR', 'Responda tudo em português'],
+    ] as const) {
+      const employee = { ...SOPHIE, preferredLanguage };
+      await conversations.ask(employee, 'Ok', 'en-GB')!.done;
+      expect(ai.jobs.at(-1)!.messages.at(-1)!.content).toContain(words);
+      conversations.clear(SOPHIE.id);
+    }
+  });
+
   it('wait in line, and say so', async () => {
     const { conversations, ask, activity } = setUp(never);
     const first = ask('First?');

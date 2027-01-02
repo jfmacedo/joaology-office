@@ -12,7 +12,7 @@ interface Tool {
 const LONGEST_PATH = 300;
 
 /** One line without invisible characters, for names, titles and addresses. */
-const line =
+export const line =
   (longest: number): Check =>
   (text) =>
     text.trim().length > 0 && text.length <= longest && !/\p{C}/u.test(text);

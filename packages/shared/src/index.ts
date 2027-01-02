@@ -1,4 +1,10 @@
 export {
+  AGENTS_PATH,
+  PREFERRED_LANGUAGES,
+  type AgentProfile,
+  type PreferredLanguage,
+} from './agents.ts';
+export {
   AI_STATUS_PATH,
   isAiProblem,
   isAiStatus,

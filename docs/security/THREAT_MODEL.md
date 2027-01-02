@@ -102,11 +102,21 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T08 | A state names an employee, one of eight words and a short problem code, never words of a conversation. Signing out forgets the results. |
 | T01, T02 | The backend derives states from its own records. Text from a model can't set a state, and a state gives no permission. |
 
+## Controls built in P14 A
+
+| Risk | Control |
+|---|---|
+| T13 | Every value reaches SQL as a parameter. The database refuses wrong types, unknown references and duplicates itself, and everything read from it is checked again. |
+| T01, T02 | Stored permissions never count for more than the approved ones in the code. Anything beyond them is ignored and reported in the terminal. Profile changes can't touch identity, role or permissions, and no agent can make them. |
+| T09 | Reading employees needs the session, and changing them also a trusted origin and the CSRF token. |
+| T08 | The database and its copy are readable only by the owner's account, and always outside the source tree. A damaged database stops the start instead of being changed. |
+
 ## Residual risks
 
 These remain even if every planned control works:
 
 - Malware or another user with access to the Mac. Programs in the owner's account can read the database and reset the password.
+- The copy made before a migration still holds the password hash of that time. After a password reset, delete `office-version-*.db` if the old password was known to someone.
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.

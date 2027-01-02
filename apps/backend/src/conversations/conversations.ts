@@ -5,6 +5,7 @@ import {
   type ChatTurn,
   type Conversation,
   type Employee,
+  type PreferredLanguage,
 } from '@office/shared';
 import {
   instructionsFor,
@@ -158,10 +159,10 @@ export function createConversations(
      * employee still has an unfinished request, so none runs twice. The text
      * is only shown. It never reaches the gateway or a tool. The language is
      * the one of the interface, and only used while the CEO's own is not
-     * known.
+     * known. The employee can prefer another one.
      */
     ask(
-      employee: Employee,
+      employee: Employee & { preferredLanguage?: PreferredLanguage },
       question: string,
       language: ChatLanguage,
     ): { done: Promise<void> } | undefined {
@@ -183,10 +184,12 @@ export function createConversations(
       turns.push(turn);
       const forgotten = turns.length > MOST_TURNS ? turns.shift() : undefined;
       if (forgotten) conversation.sent.delete(forgotten.id);
+      const { preferredLanguage = 'auto' } = employee;
+      const first = preferredLanguage === 'auto' ? language : preferredLanguage;
       const { content, usual } = withReminders(
         question,
         employee,
-        conversation.usual ?? (language === 'pt-BR' ? 'pt' : 'en'),
+        conversation.usual ?? (first === 'pt-BR' ? 'pt' : 'en'),
       );
       conversation.usual = usual;
       conversation.sent.set(turn.id, content);

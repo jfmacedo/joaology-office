@@ -1,23 +1,24 @@
 import {
   CHAT_LANGUAGES,
   LONGEST_QUESTION,
-  type Employee,
+  type AgentProfile,
 } from '@office/shared';
 import { Router, type Response } from 'express';
-import { findAgent } from '../agents/instructions.ts';
+import type { Roster } from '../agents/roster.ts';
 import type { Conversations } from '../conversations/conversations.ts';
 import { fail, readTexts } from './http.ts';
 
 /** Talking to an employee. Only for use below the session check. */
 export function createChatRoutes(
   conversations: Conversations,
+  roster: Pick<Roster, 'find'>,
   isPaused: () => boolean,
 ): Router {
   const router = Router();
-  const agentOf = (response: Response) => response.locals.agent as Employee;
+  const agentOf = (response: Response) => response.locals.agent as AgentProfile;
 
   router.param('agentId', (_request, response, next, agentId: string) => {
-    const agent = findAgent(agentId);
+    const agent = roster.find(agentId);
     if (!agent) {
       fail(response, { error: 'not_found' });
       return;

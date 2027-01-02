@@ -26,6 +26,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Conflict:** login and sessions (P11), the queue (P12) and basic approvals (P13) come before SQLite (P14, S05-01). The specification requires a persistent queue and defines stored users, sessions and approvals.
 - **Options:** move the minimal SQLite and migration setup (S05-01) to the start of P11, or use temporary storage in P11 to P13 and replace it in P14.
 - **Decision:** on 30 December 2026 the owner moved the minimal SQLite and migration setup (S05-01) to P11 checkpoint A, with only the tables that sign-in needs. It uses the SQLite included in Node.js.
+- **P14 A:** the same database now also holds the employees, their profiles and permissions.
 - **P12 B:** the queue is kept in memory only, like the conversations it serves. Saving it follows with S05-04 in P14.
 - **P13 A:** open approvals are kept in memory only, because none can be carried out yet. The emergency pause is saved in a small private file, so that a restart never ends it.
 

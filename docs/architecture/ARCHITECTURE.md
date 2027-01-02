@@ -37,7 +37,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
 | Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
 | Queue | Lanes in backend memory | One local generation at a time | P12, saved in P14 |
-| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 |
+| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 B (tasks) |
 | Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
 | Isolated code runner | Undecided | Runs approved tests; stays disabled unless containment is verified | P18 |
 | Scheduler | Local, persisted | Recurring jobs and missed-job review | P23 |
@@ -81,7 +81,7 @@ The approved look and the delivery of each part are in the [interface direction]
 
 The code is in `apps/backend/src`. `server.ts` puts the parts together, and `index.ts` starts them with the real database.
 
-- **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. Only `users` and `sessions` exist.
+- **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. See [Database](#database).
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
 - **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation.
@@ -94,6 +94,8 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `POST /api/auth/setup` | Choose the password, with the code from the terminal |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Sign in and out |
 | `GET /api/ai` | Whether the AI is ready, disabled or has a problem |
+| `GET /api/agents` | The stored employees with their permissions |
+| `PATCH /api/agents/:agentId` | Change `personality` or `preferredLanguage`, with the `version` that was seen. Refused with 409 if the profile has changed since |
 | `GET /api/conversations/:agentId` | The conversation with one employee, and the state of the AI |
 | `POST /api/conversations/:agentId/messages` | Ask. The answer follows through `/api/events`. Refused with 409 while the employee has an unfinished request |
 | `POST /api/conversations/:agentId/stop` | Cancel the request, waiting or running |
@@ -104,6 +106,34 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `POST /api/approvals/:id/decision` | `approve` or `deny`, with the `digest` of what was shown. Refused with 409 if it was decided, has expired or is different |
 | `POST /api/approvals/test` | Create a harmless test request |
 | `/api/events` | WebSocket for live events |
+
+## Database
+
+One SQLite file, `office.db`, in the private data folder. The driver is `node:sqlite`, part of Node.js, so there is nothing to compile for an Intel Mac.
+
+| Table | Holds |
+|---|---|
+| `users`, `sessions` | The CEO's password hash and sign-ins |
+| `departments` | The seven departments |
+| `agents` | Who each employee is: name, role, department, workstation and 3D character |
+| `agent_profiles` | Personality, responsibilities, preferred language and languages taught. Every change adds a version |
+| `agent_permissions` | Which tool each employee may ask for, for which scope, and whether the CEO must approve |
+
+- **At every start** the file is checked for damage, missing migrations are applied in one transaction, and entries that belong to nothing undo the whole change.
+- **Copy first:** before an existing database is changed, a copy such as `office-version-1.db` is kept beside it. Only the latest one stays. To go back, stop the backend, delete `office.db-wal` and `office.db-shm`, and replace `office.db` with the copy. Changes made since then are lost. This is not a backup: that is S05-09 in P15.
+- **Transactions:** everything that belongs together goes through `inTransaction`, which does all or nothing.
+- **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
+- **Later tables**, such as tasks, conversations and memories, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
+
+### Stored employees
+
+`agents/roster.ts` is the only code that reads and writes them.
+
+- **First start:** the approved team from `initialTeam.ts`, the personalities from `instructions.ts` and the permissions from `policy.ts` are copied in. Later starts only add an employee who is missing completely. They never overwrite a change or bring back a permission that was taken away.
+- **Used by** conversations, for who can be talked to, the personality and the first language, and by the [gateway](#security-gateway), for permissions.
+- **Can be changed** so far: the personality, up to 200 characters on one line, and the preferred language, `auto`, `en-GB` or `pt-BR`. `auto` follows the interface. There is no page for it yet. Identity, role, responsibilities and permissions can't be changed through the API. The interface still shows them from `initialTeam.ts`, with their translations, so they must stay the same in both places.
+- **No AI in here:** no table names a provider or model. [Choosing models](#choosing-models) stays in the AI settings, by the same stable IDs. So a new model, Claude or OpenAI changes no employee. This differs from the specification, which puts `model_ref` in `agents`.
+- **Not stored:** expertise, way of working and the safety rules of the instructions are part of the program, because they are tested together with it.
 
 ## AI models
 
@@ -170,9 +200,9 @@ Neither is built, and the settings refuse both today. The provider interface fit
 
 `agents/instructions.ts` holds the instructions of the seven employees, and `conversations/conversations.ts` holds what was said.
 
-- **Instructions** are found by the employee's stable ID. Rules for everyone come first: write complete drafts at once, name assumptions, and never claim an action. Because this part is the same, Ollama remembers it and changing employees stays quick. Then come the role, personality, expertise and way of working. Increase `INSTRUCTIONS_VERSION` with every change.
+- **Instructions** are found by the employee's stable ID. Rules for everyone come first: write complete drafts at once, name assumptions, and never claim an action. Because this part is the same, Ollama remembers it and changing employees stays quick. Then come the role, personality, expertise and way of working. The personality comes from the [database](#stored-employees). Increase `INSTRUCTIONS_VERSION` with every change.
 - **Reminders:** a small model forgets rules in a long text, so the backend adds a short reminder to the message for the model only. It gives the language of the answer and the dates of named days. When a message asks for an action or for current facts, it adds that the employee cannot do that. `language.ts`, `dates.ts` and `requests.ts` find this with word lists in code. A wrong guess changes the wording of an answer and never what is allowed.
-- **Languages:** the answer follows the CEO's message, not the interface. A message without a clear language, such as "ok", keeps the one used before. The interface language counts only for the first message. Charlotte also teaches English, French, Czech and Spanish, listed as `teaches` in the team data, and explains in the CEO's English or Portuguese.
+- **Languages:** the answer follows the CEO's message, not the interface. A message without a clear language, such as "ok", keeps the one used before. The interface language counts only for the first message, unless the employee has a preferred language. Charlotte also teaches English, French, Czech and Spanish, listed as `teaches` in the team data, and explains in the CEO's English or Portuguese.
 - **No powers:** instructions are only words. An answer is shown and never reaches the gateway.
 - **Separate:** each employee sees only the own conversation.
 - **Memory only:** conversations end at sign-out or when the backend stops. Saving them needs a decision about encryption first (OD-02, P14).
@@ -198,7 +228,7 @@ The code is in `apps/backend/src/security`. The gateway answers one question: ma
 1. The backend says who is asking and for which task. The text of the model cannot.
 2. The text must be one JSON object with exactly `tool` and `parameters`. Text around it, or claims such as `approved`, make it invalid.
 3. The tool must be in `tools.ts`, and every parameter must pass its check. Hiring, changing permissions, deciding approvals, reading secrets and shell commands are always refused.
-4. `policy.ts` must grant the tool to this agent for this scope, such as `finance-documents`. Whatever is missing is denied.
+4. `policy.ts` must grant the tool to this agent for this scope, such as `finance-documents`, and so must the database. The stricter one counts, so a changed database can only take permissions away. Whatever is missing is denied.
 5. The tool must be enabled. None is yet, so nothing can run.
 6. Sensitive operations need the CEO's approval of the exact details, identified by a digest.
 

@@ -53,7 +53,8 @@ export const ENABLED_TOOLS: ReadonlySet<ToolName> = new Set();
 
 export interface GatewayOptions {
   team?: Team;
-  policy?: Policy;
+  /** Asked for every decision, so a change counts at once. */
+  policy?: Pick<Policy, 'get'>;
   enabledTools?: ReadonlySet<ToolName>;
 }
 
