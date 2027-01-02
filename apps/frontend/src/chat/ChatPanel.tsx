@@ -169,7 +169,10 @@ export function ChatPanel({
   );
   const answering = last !== undefined && isAnswering(last);
   const paused = useControl()?.paused === true;
-  const free = conversation !== undefined && !asking && !answering && !paused;
+  /** The queue takes one request for each employee. */
+  const onTask = work?.taskId !== undefined;
+  const free =
+    conversation !== undefined && !asking && !answering && !paused && !onTask;
   const waiting =
     work?.state === 'waiting'
       ? t.queue.waiting(format.number(work.position ?? 1))
@@ -299,13 +302,15 @@ export function ChatPanel({
       <div role="alert" className="problem">
         {paused
           ? t.supervision.chatPaused
-          : // Refused because of a pause that is over now.
-            failure && failure !== 'paused'
-            ? t.chat.unreachable
-            : conversation?.ai.status === 'problem' &&
-              // Otherwise the last answer already says it.
-              (!last || last.state === 'complete') &&
-              problemText(t, conversation.ai.problem, conversation.ai)}
+          : onTask
+            ? t.chat.onTask(name)
+            : // Refused because of a pause that is over now.
+              failure && failure !== 'paused'
+              ? t.chat.unreachable
+              : conversation?.ai.status === 'problem' &&
+                // Otherwise the last answer already says it.
+                (!last || last.state === 'complete') &&
+                problemText(t, conversation.ai.problem, conversation.ai)}
       </div>
       <form
         className="chat-form"

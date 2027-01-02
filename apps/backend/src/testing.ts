@@ -34,10 +34,13 @@ export async function startTestOffice({
   ai = createAi(MOCK_SETTINGS),
   abandonedAfter = 50,
   pauseStore = createPauseMemory(),
+  storage = openTestStorage(),
 }: Partial<
-  Pick<OfficeOptions, 'checkInterval' | 'ai' | 'abandonedAfter' | 'pauseStore'>
+  Pick<
+    OfficeOptions,
+    'checkInterval' | 'ai' | 'abandonedAfter' | 'pauseStore' | 'storage'
+  >
 > = {}) {
-  const storage = openTestStorage();
   const { database } = storage;
   const clock = { now: Date.UTC(2030, 0, 1) };
   const codes: string[] = [];
@@ -50,6 +53,7 @@ export async function startTestOffice({
   const office = createOfficeServer({
     auth,
     roster,
+    storage,
     ai,
     trustedOrigins: [ORIGIN],
     checkInterval,

@@ -5,6 +5,8 @@ import { chatStore } from '../chat/chatStore.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { findPerson } from '../people/roster.ts';
 import { cancelQueue } from '../services/live.ts';
+import { cancelTask } from '../services/tasks.ts';
+import { useCurrentTasks } from '../tasks/taskStore.ts';
 import { useQueue, workOf } from './liveStore.ts';
 
 /** Everyone with an unfinished request, in order. Nothing if there is none. */
@@ -13,8 +15,15 @@ export function QueueBar() {
   const { csrfToken, refresh } = use(SessionContext);
   const queue = useQueue();
   const [failed, setFailed] = useState(false);
+  const tasks = useCurrentTasks();
   if (!queue || queue.length === 0) return null;
 
+  /** Saved tasks that are not given to the AI yet. */
+  const later =
+    tasks?.filter(
+      ({ id, state }) =>
+        state === 'queued' && !queue.some(({ taskId }) => taskId === id),
+    ).length ?? 0;
   const after = async (done: Promise<boolean>) => {
     const worked = await done;
     setFailed(!worked);
@@ -32,11 +41,15 @@ export function QueueBar() {
             work?.position === undefined
               ? t.queue[work?.state === 'writing' ? 'writing' : 'reading']
               : t.queue.waiting(format.number(work.position));
-          const label = t.queue.cancel(name);
+          const taskId = work?.taskId;
+          const label = taskId
+            ? t.queue.cancelTask(name)
+            : t.queue.cancel(name);
           return (
             <li key={agentId} data-state={work?.state} title={text}>
               <span>
-                <strong>{name}</strong> {/* Short, so that everyone fits. */}
+                <strong>{name}</strong> {taskId && `${t.queue.task} `}
+                {/* Short, so that everyone fits. */}
                 {work?.position !== undefined && (
                   <span aria-hidden="true">{format.number(work.position)}</span>
                 )}
@@ -53,9 +66,15 @@ export function QueueBar() {
                 title={label}
                 onClick={() => {
                   void after(
-                    chatStore
-                      .stop(agentId, csrfToken)
-                      .then((failure) => failure === undefined),
+                    taskId
+                      ? cancelTask(taskId, csrfToken).then(
+                          // It has just ended, so there is nothing to cancel.
+                          (answer) =>
+                            typeof answer !== 'string' || answer === 'outdated',
+                        )
+                      : chatStore
+                          .stop(agentId, csrfToken)
+                          .then((failure) => failure === undefined),
                   );
                 }}
               >
@@ -65,12 +84,17 @@ export function QueueBar() {
           );
         })}
       </ol>
+      {later > 0 && (
+        <span className="secondary">
+          {t.queue.tasksLater(format.number(later))}
+        </span>
+      )}
       {failed && (
         <span role="alert" className="problem">
           {t.queue.failed}
         </span>
       )}
-      {queue.length > 1 && (
+      {queue.length + later > 1 && (
         <button
           type="button"
           onClick={() => {

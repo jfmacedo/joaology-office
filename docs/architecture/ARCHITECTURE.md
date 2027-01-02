@@ -36,7 +36,7 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Event stream | Authenticated WebSocket | Safe live events and resynchronisation after reconnect | P11 (handshake), P12 (queue, chat, activity), P13 (pause, approvals, 3D states) |
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
 | Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
-| Queue | Lanes in backend memory | One local generation at a time | P12, saved in P14 C |
+| Queue | Lanes in backend memory | One local generation at a time | P12, with saved tasks in front of it since P14 C |
 | Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P15 C (conversations) |
 | Encryption | AES-256-GCM, key in the macOS Keychain | Protects sensitive fields, credentials, copies and backups | P14 B |
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
@@ -57,16 +57,16 @@ The approved look and the delivery of each part are in the [interface direction]
 - **One selection:** the Office page holds who is selected, for the directory, the 3D view and the profile. It starts with the CEO, and only the owner changes it afterwards. A click on the floor or on empty space clears it.
 - **Events:** `src/events/eventStore.ts` keeps activity and notifications in memory until the page is reloaded, at most 200 and 50. It receives backend changes, 3D failures and what the backend reports about the employees. Demo content never enters the activity feed.
 - **Notifications:** the same problem is shown once, with a count. The owner can add three labelled examples. Requests that wait for approval stand above the others with every detail, and count on the bell until they are decided.
-- **Task board:** `src/tasks` holds the nine task states of the specification in five columns, with invented tasks. They cannot be changed and are not counted in the indicators. Real tasks come in P14 C.
-- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. Tasks show an em dash, and all actions except the conversation are marked as planned.
+- **Task board:** `src/tasks` holds the nine task states of the specification in five columns, filled with the CEO's real [tasks](#tasks). `taskStore.ts` keeps them as the backend reports them, and the higher version of a task always wins. Labelled demo tasks can be shown in their place, never together with real ones, and count nowhere. Without a connection the last known tasks stay, with a note that they may be out of date.
+- **Profile:** shows only the approved team data. It names the AI model in use and shows the live state and current activity. It also shows the open tasks and the one that ended last. *Assign task* and *Task history* open the Task Manager for this employee. Meetings, locating and performance are marked as planned.
 - **Conversation:** the second view of the same panel, for the employee selected in the directory or the 3D office. `src/chat/chatStore.ts` holds the conversations outside React, so writing an answer never redraws the 3D view, and it goes on while something else is selected. The browser saves none of it. Answers become text, bold text or code, never HTML, links or pictures.
 - **Queue:** `src/live` holds the queue as the backend reports it. A line above the activity feed lists everyone in order, with a way to cancel. Without a connection nothing is shown, because nothing is known.
-- **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* are about tasks and stay empty until P14 C.
+- **States:** the backend gives every employee one state (see [Agent states](#agent-states)). The directory, the profile, the conversation, the indicators and the 3D office all read this one value, so they can't disagree. *Working* counts thinking and working, *Active agents* also counts the queue. *In progress* and *Completed* count tasks: those that run now, and those with a complete result.
 - **Side panels:** each keeps its own width, so dragging its edge redraws only the panel and the 3D view. The edge also works with the arrow keys, and a double-click resets it. Narrow windows start with panels closed, unless the owner has chosen otherwise. The choices and sizes are saved.
 - **3D toolbar:** lies over the 3D view but is separate from it for the keyboard, so its keys never move anyone. It holds the camera, employee names, navigation guides, view options, help, fullscreen and Focus Mode.
 - **Focus Mode:** hides everything except the 3D view and its toolbar. A button or Escape ends it, and so does opening another page or losing the 3D view.
 - **Supervision:** `src/supervision` holds the pause button in the top bar, the list of approvals and the dialog that confirms sensitive steps. Pausing works with one click, because it is always safe. Resuming and approving ask first. The state shown is always the one that the backend reports. Focus Mode hides the button, like the rest of the top bar.
-- **Indicators:** only the team size, the number of employees being answered now, the open approvals and whether the office is running or paused are real. Everything else shows an em dash until the backend can report it.
+- **Indicators:** everything except *AI usage* is real. That one shows an em dash until P14 E.
 - **Backend status:** checked 10 seconds after each answer. No answer within 5 seconds counts as unavailable.
 - **Themes:** the colours are variables in `styles.css`, and tests check their contrast. The theme also sets the empty space around the 3D office, never the office itself. The brand can change the accent colours.
 - **Languages:** English (`en-GB`, the default) and Brazilian Portuguese (`pt-BR`), without a library. Interface texts are in `src/i18n/en-GB.ts` and `pt-BR.ts`. A missing key fails the type check, and tests find empty or untranslated texts. Components read them with `useI18n`, which also formats numbers, dates and times.
@@ -86,7 +86,7 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. See [Database](#database).
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
-- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation.
+- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
 
 | Route | Purpose |
@@ -102,7 +102,13 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `POST /api/conversations/:agentId/messages` | Ask. The answer follows through `/api/events`. Refused with 409 while the employee has an unfinished request |
 | `POST /api/conversations/:agentId/stop` | Cancel the request, waiting or running |
 | `DELETE /api/conversations/:agentId` | Delete the conversation |
-| `POST /api/queue/cancel` | Cancel all requests |
+| `GET /api/tasks` | All open tasks, and the latest 500 finished ones |
+| `POST /api/tasks` | Add a task, as a draft or started. The page chooses the ID, so sending it twice adds one task |
+| `GET /api/tasks/:taskId` | One task with its latest 20 attempts and their results |
+| `PATCH /api/tasks/:taskId` | Change the texts, employee, priority or deadline, with the `version` that was seen. Refused with 409 while it runs, when it is completed, or if it has changed since |
+| `POST /api/tasks/:taskId/start` | Start it, also again, with the `version` that was seen |
+| `POST /api/tasks/:taskId/cancel` | Cancel it, waiting or running |
+| `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running |
 | `POST /api/control/pause` | Emergency pause |
 | `POST /api/control/resume` | End the pause with this `id`. An older one is refused with 409 |
 | `POST /api/approvals/:id/decision` | `approve` or `deny`, with the `digest` of what was shown. Refused with 409 if it was decided, has expired or is different |
@@ -120,6 +126,8 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `agents` | Who each employee is: name, role, department, workstation and 3D character |
 | `agent_profiles` | Personality, responsibilities, preferred language and languages taught. Every change adds a version |
 | `agent_permissions` | Which tool each employee may ask for, for which scope, and whether the CEO must approve |
+| `tasks` | What the CEO asked for: texts, employee, priority, deadline, state and version |
+| `task_executions` | Every attempt to carry out a task, with its state, times, problem code, result and model |
 | `encryption` | Which key belongs to this database |
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
@@ -127,14 +135,14 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 - **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a backup: that is S05-09 in P15.
 - **Transactions:** everything that belongs together goes through `inTransaction`, which does all or nothing.
 - **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
-- **Later tables**, such as tasks, conversations and memories, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
+- **Later tables**, such as conversations and memories, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
 
 ### Encryption
 
 Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
 - **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
-- **Protected:** personalities and responsibilities, the copies made before an upgrade, and `credentials`. Tasks, results, messages and memories follow with the checkpoints that store them.
+- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the copies made before an upgrade, and `credentials`. Messages and memories follow with the checkpoints that store them.
 - **Readable:** names, roles, IDs, permissions, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
 
 | Key | Where it is |
@@ -190,9 +198,9 @@ The code is in `apps/backend/src/ai`. [Conversations](#conversations) use it.
 - **Problems:** each request ends with its own reason, and the next one starts. Nothing is tried again by itself. The 5 minutes count from the start of the answer, not while waiting.
 - **Cancelling:** a waiting request never reaches the model. For a running one the connection is closed, so Ollama stops too.
 - **Emergency pause:** stops every request at once and refuses new ones with `paused`, whichever provider they use. Nothing starts again by itself.
-- **Closed pages:** requests go on while a page reloads. If no page is open for 30 seconds, all are cancelled.
+- **Closed pages:** requests go on while a page reloads. If no page is open for 30 seconds, all messages are cancelled. Tasks go on, because their results are saved.
 - **Several at once, later:** another provider gets a lane of its own, as wide as `parallel` in its settings (1 to 4, and 1 by default). Its requests don't wait for the local ones. Today only the mock for tests can use this.
-- **Memory only:** a restart of the backend forgets the queue, like the conversations. Saving it is S05-04 in P14 C.
+- **Memory only:** a restart of the backend forgets this queue, and with it the messages in conversations. Tasks are saved before they come here, see [Tasks](#tasks).
 - **Why live events:** a browser opens at most six connections of this kind to one address. Seven answers, each with its own open request, would block everything else, including Stop.
 
 ### Choosing models
@@ -214,7 +222,7 @@ Without a settings file, all seven employees share `qwen3:4b-instruct`. To chang
 }
 ```
 
-- **Order:** a model chosen for one task comes first, then the agent's, then the default. Choosing one for a task is ready in the backend, and gets its place in the interface with real tasks.
+- **Order:** a model chosen for one task comes first, then the agent's, then the default. Choosing one for a task is ready in the backend, and gets its place in the interface with the AI models per employee and task in P18 C.
 - **Upgrade:** install the new model in Ollama, then change its name here. No agent has to change.
 - **Mistakes** in the file switch the AI off, and the terminal says why. The office still starts.
 - **No secrets:** unknown entries are refused, so an API key cannot be put in this file.
@@ -242,11 +250,57 @@ Neither is built, and the settings refuse both today. The provider interface fit
 - **Length:** at most 4,000 characters for a message and 768 tokens for an answer. When the history passes 6,000 characters, only about the last 2,000 are kept for the model, and a line in the chat shows where it still reads.
 - **Stopping:** the stop button, deleting the conversation, signing out, and keeping every page closed for 30 seconds all stop the model.
 
+## Tasks
+
+Built in P14 C, in `tasks` of the backend. `taskStore.ts` is the only code that changes a stored task, each time in one transaction. `tasks.ts` gives tasks to the AI.
+
+- **From the CEO only:** no agent and no text of a model can create, change or start one.
+- **One at a time:** a task waits in the database, the high priority first and then first come, first served. Only the next one is given to the [queue](#queue), so a conversation can come in between. It skips employees who are busy with a message. While an employee works on a task, the chat says so and takes no message.
+- **Any provider:** a task uses the same `ai.generate` as a conversation, with the same instructions and the same choice of model. The attempt records which model wrote the result.
+- **The result is a text.** It never reaches the gateway or a tool. Nothing is sent, booked or changed outside the office.
+- **Completed** needs a complete text. An empty one is a failure. One that reached the length limit of 1,024 tokens is a failure too, and its text is kept and labelled as incomplete.
+- **Nothing is tried again by itself** after a failure. The CEO starts it again, and every attempt is kept.
+- **Signing out or closing the page** doesn't stop tasks.
+- **No deletion yet:** a task can be cancelled but not deleted.
+
+| From | To |
+|---|---|
+| `draft` | `queued`, `cancelled` |
+| `queued` | `running`, `waiting_input`, `cancelled` |
+| `running` | `completed`, `failed`, `cancelled`, `waiting_input`, and `queued` only after a restart |
+| `waiting_dependency`, `waiting_input` | `queued`, `cancelled` |
+| `awaiting_approval` | `cancelled` |
+| `failed`, `cancelled` | `queued` |
+| `completed` | Nothing |
+
+`waiting_dependency` follows with P16 and `awaiting_approval` with P19. Until then nothing sets them. In the interface, `waiting_input` is called *Waiting for you*.
+
+### Never twice
+
+- The state of the task and the new attempt change in one transaction, and only from `queued`.
+- Unique indexes in the database refuse a second running attempt for the same task or the same employee.
+- Starting needs the version that the CEO has seen, so two windows or a double click start it once.
+- The backend looks at unfinished tasks only once it listens on its port. A second backend started by mistake can't get that far, so it never repeats the tasks of the first.
+
+### After a restart
+
+| What was left | What happens |
+|---|---|
+| Queued | Stays in the queue and goes on |
+| Running, only writes a text, first interruption | The attempt counts as interrupted. The task is queued again once, in its old place |
+| Running, second interruption in a row | Waits for the CEO |
+| Running, and may have had an effect outside | Waits for the CEO, always. This is `repeatable = 0` of the attempt. No such work exists yet. The first tool that acts must set it |
+| Anything, while the office is paused | Waits for the CEO |
+
+An interrupted attempt is never counted as completed, and what it had written so far is dropped. A normal end of the backend is treated like a crash. A result that can't be saved also counts as interrupted.
+
+The [emergency pause](#supervision) puts running and queued tasks into `waiting_input`. Resuming starts none of them.
+
 ## Supervision
 
 The code is in `apps/backend/src/supervision`. Only the CEO's session with its CSRF token reaches it. No agent, model answer or tool can.
 
-- **Emergency pause:** `control.ts` first stops the [queue](#queue), then withdraws open approvals and saves the pause. While paused, the API answers new messages with 423, and the queue refuses them too.
+- **Emergency pause:** `control.ts` first stops the [queue](#queue), then lets all queued and running tasks wait for the CEO, withdraws open approvals and saves the pause. A problem while saving tasks can't delay it. While paused, the API answers new messages with 423, and the queue refuses them too.
 - **Stays paused:** the file `paused.json` in the private data folder keeps the pause across a restart, signing out and other windows. A file that can't be read also means paused. It works without the database, so it needed no change to the owner's data.
 - **Resume:** names the pause that it ends, so an old window can't end a newer one. If the end can't be saved, the office stays paused.
 - **Approvals:** `approvals.ts` asks the [gateway](#security-gateway) first. A denied operation never becomes a request. Each request has every detail, a digest, and 60 minutes. A decision counts once.
@@ -422,14 +476,14 @@ Built in P13 B, in `live/presence.ts` of the backend. They replace the planned a
 | State | When |
 |---|---|
 | `available` | Free for a request. It doesn't mean that the AI service was tested |
-| `queued` | The request waits for the model |
+| `queued` | A request waits for the model, or a saved task waits for its turn |
 | `thinking` | The model reads the request |
 | `working` | The model writes the answer |
 | `completed`, `cancelled` | For 5 seconds after the end |
 | `error` | For 15 seconds after a failure, with its reason |
 | `paused` | The emergency pause is on, for everyone |
 
-A pause comes first, then the queue, then the last result. Resuming forgets the last results, so everyone is available at once. What the pause stopped stays in the conversation and the activity. It never starts again by itself, only with *Try again*. States come only from the queue, the pause and the recorded results, whichever AI provider answers, so later providers need no change here.
+A pause comes first, then the queue, then the last result. Resuming forgets the last results, so everyone is available at once. What the pause stopped stays in the conversation and the activity. It never starts again by itself, only with *Try again*. States come only from the queue, the waiting tasks, the pause and the recorded results, whichever AI provider answers, so later providers need no change here.
 
 Every message holds all seven employees and a growing revision. The interface ignores repeated or older revisions, and replaces everything with the snapshot after reconnecting.
 
@@ -444,7 +498,9 @@ These are proposed values, to be validated by tests.
 | Delegation depth | 3 |
 | Children per mission | 12 |
 | Model or tool steps per execution | 12 |
-| Retries, for transient and idempotent failures only | 1 |
+| Retries, for transient and idempotent failures only | 1. Today only a text interrupted by a restart |
+| Open tasks | 200 |
+| Title and description of a task | 120 and 4,000 characters |
 | Meeting turns | 6 |
 
 ## Not yet decided

@@ -1,0 +1,272 @@
+import { once } from 'node:events';
+import {
+  CSRF_HEADER,
+  EVENTS_PATH,
+  INITIAL_TEAM,
+  isLiveEvent,
+  isTaskDetails,
+  isTaskList,
+  LOGOUT_PATH,
+  LONGEST_DESCRIPTION,
+  PAUSE_PATH,
+  QUEUE_CANCEL_PATH,
+  TASKS_PATH,
+  type LiveEvent,
+  type Task,
+  type TaskState,
+} from '@office/shared';
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { createAi } from '../ai/ai.ts';
+import { createPauseMemory } from '../supervision/pauseFile.ts';
+import {
+  expectError,
+  MOCK_SETTINGS,
+  openTestStorage,
+  ORIGIN,
+  startTestOffice,
+} from '../testing.ts';
+
+const SOPHIE = INITIAL_TEAM.employees[0]!.id;
+let office: Awaited<ReturnType<typeof startTestOffice>>;
+let session: Awaited<ReturnType<typeof office.setUp>>;
+
+beforeEach(async () => {
+  office = await startTestOffice();
+  session = await office.setUp();
+});
+afterEach(async () => {
+  await office.stop();
+});
+
+const newTask = (change: Record<string, unknown> = {}) => ({
+  id: randomUUID(),
+  title: 'Plan the week',
+  description: '',
+  assigneeId: SOPHIE,
+  priority: 'medium',
+  dueAt: null,
+  language: 'en-GB',
+  start: false,
+  ...change,
+});
+const request = (method: string, path = '', body?: unknown) =>
+  fetch(`${office.baseUrl}${TASKS_PATH}${path}`, {
+    method,
+    headers: {
+      ...session,
+      origin: ORIGIN,
+      'content-type': 'application/json',
+    },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
+const add = async (change?: Record<string, unknown>) => {
+  const response = await request('POST', '', newTask(change));
+  expect(response.status).toBe(200);
+  return (await response.json()) as Task;
+};
+const until = (id: string, state: TaskState) =>
+  vi.waitFor(async () => {
+    const details: unknown = await (await request('GET', `/${id}`)).json();
+    if (!isTaskDetails(details)) throw new Error('No task');
+    expect(details.task.state).toBe(state);
+    return details;
+  });
+
+describe('task API', () => {
+  it('needs the CEO, and the CSRF token for every change', async () => {
+    const path = `${TASKS_PATH}/${randomUUID()}`;
+    for (const [method, address] of [
+      ['GET', TASKS_PATH],
+      ['POST', TASKS_PATH],
+      ['GET', path],
+      ['PATCH', path],
+      ['POST', `${path}/start`],
+      ['POST', `${path}/cancel`],
+    ] as const) {
+      const send = (headers: Record<string, string>) =>
+        fetch(office.baseUrl + address, {
+          method,
+          headers: { origin: ORIGIN, ...headers },
+        });
+      await expectError(await send({}), 401, 'not_authenticated');
+      if (method === 'GET') continue;
+      const { cookie } = session;
+      await expectError(await send({ cookie }), 403, 'csrf_failed');
+      await expectError(
+        await send({ cookie, [CSRF_HEADER]: 'wrong' }),
+        403,
+        'csrf_failed',
+      );
+    }
+  });
+
+  it.each([
+    ['no title', { title: '  ' }],
+    ['a long title', { title: 'a'.repeat(121) }],
+    ['a title with two lines', { title: 'a\nb' }],
+    [
+      'a long description',
+      { description: 'a'.repeat(LONGEST_DESCRIPTION + 1) },
+    ],
+    ['a hidden character', { description: 'a\u0000b' }],
+    ['another state', { state: 'completed' }],
+    ['a result', { result: 'Done' }],
+    ['an unknown priority', { priority: 'urgent' }],
+    ['a date as text', { dueAt: '2030-01-01' }],
+    ['a date in the wrong unit', { dueAt: 1e15 }],
+    ['an unknown language', { language: 'fr' }],
+    ['another kind of ID', { id: 'task-1' }],
+    ['a start that is no answer', { start: 'yes' }],
+  ])('refuses %s', async (_name, change) => {
+    const response = await request('POST', '', newTask(change));
+    await expectError(response, 400, 'invalid_request');
+    const list: unknown = await (await request('GET')).json();
+    expect(list).toEqual({ tasks: [] });
+  });
+
+  it('refuses the CEO and unknown people as assignee', async () => {
+    for (const assigneeId of ['ceo', 'agent-06', 'agent-99']) {
+      const response = await request('POST', '', newTask({ assigneeId }));
+      await expectError(response, 404, 'not_found');
+    }
+  });
+
+  it('adds, changes, starts and shows a task', async () => {
+    const draft = await add({ description: 'Line one\r\nLine two' });
+    expect(draft).toMatchObject({
+      state: 'draft',
+      description: 'Line one\nLine two',
+    });
+    const changed = await request('PATCH', `/${draft.id}`, {
+      version: draft.version,
+      priority: 'high',
+    });
+    const { version } = (await changed.json()) as Task;
+    await expectError(
+      await request('POST', `/${draft.id}/start`, { version: draft.version }),
+      409,
+      'outdated',
+    );
+    await request('POST', `/${draft.id}/start`, { version });
+    const { executions } = await until(draft.id, 'completed');
+    // The mock is always named.
+    expect(executions[0]).toMatchObject({ simulated: true, attempt: 1 });
+    const list: unknown = await (await request('GET')).json();
+    expect(isTaskList(list)).toBe(true);
+    await expectError(
+      await request('POST', `/${draft.id}/cancel`, {}),
+      409,
+      'outdated',
+    );
+  });
+
+  it.each([
+    ['PATCH', { version: 1 }],
+    ['PATCH', { title: 'x' }],
+    ['PATCH', { version: 1, state: 'completed' }],
+    ['PATCH', { version: 1.5, title: 'x' }],
+  ])('refuses a wrong change: %s %j', async (method, body) => {
+    const { id } = await add();
+    await expectError(
+      await request(method, `/${id}`, body),
+      400,
+      'invalid_request',
+    );
+  });
+
+  it('knows no other tasks', async () => {
+    const path = `/${randomUUID()}`;
+    await expectError(await request('GET', path), 404, 'not_found');
+    await expectError(
+      await request('POST', `${path}/start`, { version: 1 }),
+      404,
+      'not_found',
+    );
+    await expectError(
+      await request('POST', `${path}/cancel`, {}),
+      404,
+      'not_found',
+    );
+  });
+
+  it('starts none while the office is paused, and keeps drafts', async () => {
+    await office.post(PAUSE_PATH, {}, session);
+    await expectError(
+      await request('POST', '', newTask({ start: true })),
+      423,
+      'office_paused',
+    );
+    const { id, version } = await add();
+    await expectError(
+      await request('POST', `/${id}/start`, { version }),
+      423,
+      'office_paused',
+    );
+  });
+
+  it('tells every page about the task, the employee and the activity', async () => {
+    const socket = new WebSocket(
+      `ws://127.0.0.1:${office.port}${EVENTS_PATH}`,
+      { headers: { origin: ORIGIN, cookie: session.cookie } },
+    );
+    const events: LiveEvent[] = [];
+    socket.on('message', (data: Buffer) => {
+      events.push(JSON.parse(data.toString()) as LiveEvent);
+    });
+    await once(socket, 'message');
+    const { id } = await add({ start: true });
+    await until(id, 'completed');
+    await vi.waitFor(() => {
+      const states = events.flatMap((event) =>
+        event.type === 'states'
+          ? event.states.agents
+              .filter(({ agentId }) => agentId === SOPHIE)
+              .map(({ state }) => state)
+          : [],
+      );
+      expect(states.at(-1)).toBe('completed');
+    });
+    expect(events.every(isLiveEvent)).toBe(true);
+    const states = events.flatMap((event) =>
+      event.type === 'task' ? [event.task.state] : [],
+    );
+    expect(states).toEqual(['queued', 'running', 'completed']);
+    socket.close();
+  });
+
+  it('cancels tasks with the queue, but no drafts', async () => {
+    await office.stop();
+    const ai = createAi(MOCK_SETTINGS);
+    office = await startTestOffice({
+      ai: { ...ai, generate: () => new Promise<never>(() => {}) },
+    });
+    session = await office.setUp();
+    const queued = await add({ start: true });
+    const draft = await add();
+    await office.post(QUEUE_CANCEL_PATH, {}, session);
+    await until(queued.id, 'cancelled');
+    await until(draft.id, 'draft');
+  });
+
+  it('keeps tasks after signing out and after a restart', async () => {
+    await office.stop();
+    const storage = openTestStorage();
+    // The next backend uses the same database.
+    const close = storage.database.close.bind(storage.database);
+    storage.database.close = () => undefined;
+    office = await startTestOffice({ storage });
+    session = await office.setUp();
+    const { id } = await add({ title: 'Stays' });
+    await office.post(LOGOUT_PATH, {}, session);
+    await office.stop();
+    office = await startTestOffice({
+      storage,
+      pauseStore: createPauseMemory(),
+    });
+    const stored = storage.database.prepare('SELECT id FROM tasks').all();
+    expect(stored).toEqual([{ id }]);
+    storage.database.close = close;
+  });
+});

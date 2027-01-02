@@ -9,6 +9,8 @@ import { createGateway } from './security/gateway.ts';
 import { createApprovals } from './supervision/approvals.ts';
 import { createControl } from './supervision/control.ts';
 import type { PauseStore } from './supervision/pauseFile.ts';
+import type { Storage } from './storage/database.ts';
+import { createTasks } from './tasks/tasks.ts';
 
 export interface OfficeOptions
   extends
@@ -19,13 +21,16 @@ export interface OfficeOptions
     'status' | 'generate' | 'queue' | 'onQueueChange' | 'pause' | 'resume'
   >;
   pauseStore: PauseStore;
+  storage: Storage;
+  /** Something stored is not used or not saved, and why. */
+  onTaskProblem?: (problem: string) => void;
   /** Milliseconds for which the end of a request is shown. */
   showOutcome?: number;
 }
 
 /** The API and its live events, without starting them. */
 export function createOfficeServer(options: OfficeOptions) {
-  const { ai, auth, pauseStore, roster } = options;
+  const { ai, auth, pauseStore, roster, storage } = options;
   const live = createLive(() => ({
     control: control.state(),
     queue: ai.queue(),
@@ -51,10 +56,22 @@ export function createOfficeServer(options: OfficeOptions) {
     onChange: (state) => {
       live.publish({ type: 'control', control: state });
       live.add({ event: state.paused ? 'office-paused' : 'office-resumed' });
-      if (state.paused) approvals.cancelAll();
+      if (state.paused) {
+        tasks.hold();
+        approvals.cancelAll();
+      }
     },
   });
+  const tasks = createTasks({
+    storage,
+    ai,
+    roster,
+    live,
+    isPaused: () => control.state().paused,
+    onProblem: options.onTaskProblem,
+  });
   const presence = createPresence({
+    hasQueuedTask: tasks.hasQueued,
     queue: ai.queue,
     isPaused: () => control.state().paused,
     onChange: (states) => {
@@ -78,18 +95,24 @@ export function createOfficeServer(options: OfficeOptions) {
     presence.clear();
   });
   const server = createServer(
-    createApp({ ...options, conversations, control, approvals }),
+    createApp({ ...options, conversations, tasks, control, approvals }),
   );
   const events = attachEvents(server, {
     ...options,
     live,
+    // Tasks go on, because their results are saved.
     onAbandoned: conversations.stopAll,
+  });
+  // Not before: listening proves that no other backend is running.
+  server.once('listening', () => {
+    tasks.start();
   });
   return {
     server,
     close() {
       // Otherwise the backend would run until the last answer is written.
       conversations.stopAll();
+      tasks.stop();
       events.close();
       server.close();
       server.closeIdleConnections();

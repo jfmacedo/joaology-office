@@ -1,0 +1,183 @@
+import {
+  LONGEST_DESCRIPTION,
+  LONGEST_TITLE,
+  PRIORITIES,
+  type Task,
+} from '@office/shared';
+import { use, useState } from 'react';
+import { Dialog } from '../app/Dialog.tsx';
+import { SessionContext } from '../auth/useSession.ts';
+import { useI18n } from '../i18n/I18n.ts';
+import { useControl } from '../live/liveStore.ts';
+import { GROUPS } from '../people/roster.ts';
+import { addTask, changeTask, type TaskFailure } from '../services/tasks.ts';
+import { fromDateField, toDateField } from './dates.ts';
+import { taskStore } from './taskStore.ts';
+
+interface TaskFormProps {
+  /** Missing for a new one. */
+  task?: Task | undefined;
+  assigneeId?: string | undefined;
+  onClose: () => void;
+}
+
+/** Adds a task, or changes one that isn't running. */
+export function TaskForm({ task, assigneeId = '', onClose }: TaskFormProps) {
+  const { t, locale } = useI18n();
+  const { csrfToken, refresh } = use(SessionContext);
+  const paused = useControl()?.paused === true;
+  /** Stays the same when sending again, so that only one task is added. */
+  const [id] = useState(() => crypto.randomUUID());
+  /** What this form is based on, also if the task changes meanwhile. */
+  const [version] = useState(task?.version ?? 0);
+  const [content, setContent] = useState({
+    title: task?.title ?? '',
+    description: task?.description ?? '',
+    assigneeId: task?.assigneeId ?? assigneeId,
+    priority: task?.priority ?? 'medium',
+    due: toDateField(task?.dueAt ?? null),
+  });
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<TaskFailure>();
+  const change = (part: Partial<typeof content>) => {
+    setContent((before) => ({ ...before, ...part }));
+  };
+  const employees = GROUPS[locale]
+    .flatMap(({ people }) => people)
+    .filter(({ isCeo }) => !isCeo);
+
+  const save = async (start: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    const { due, ...others } = content;
+    const texts = { ...others, dueAt: fromDateField(due) };
+    const answer = await (task
+      ? changeTask(task.id, { ...texts, version }, csrfToken)
+      : addTask({ ...texts, id, language: locale, start }, csrfToken));
+    setBusy(false);
+    if (typeof answer === 'string') {
+      setFailure(answer);
+      if (answer === 'signed_out') await refresh();
+      return;
+    }
+    taskStore.apply(answer);
+    onClose();
+  };
+
+  return (
+    <Dialog
+      title={task ? t.tasks.edit : t.tasks.create}
+      className="task-dialog"
+      onClose={onClose}
+    >
+      <form
+        className="task-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save(!paused);
+        }}
+      >
+        <label>
+          {t.tasks.title}
+          <input
+            type="text"
+            name="title"
+            required
+            pattern=".*\S.*"
+            maxLength={LONGEST_TITLE}
+            value={content.title}
+            autoFocus
+            onChange={({ target }) => {
+              change({ title: target.value });
+            }}
+          />
+        </label>
+        <label>
+          {t.tasks.description}
+          <textarea
+            name="description"
+            rows={5}
+            maxLength={LONGEST_DESCRIPTION}
+            value={content.description}
+            onChange={({ target }) => {
+              change({ description: target.value });
+            }}
+          />
+        </label>
+        <div className="task-fields">
+          <label>
+            {t.tasks.employee}
+            <select
+              name="assignee"
+              required
+              value={content.assigneeId}
+              onChange={({ target }) => {
+                change({ assigneeId: target.value });
+              }}
+            >
+              <option value="">{t.tasks.choose}</option>
+              {employees.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t.tasks.priority}
+            <select
+              name="priority"
+              value={content.priority}
+              onChange={({ target }) => {
+                const priority = PRIORITIES.find((one) => one === target.value);
+                if (priority) change({ priority });
+              }}
+            >
+              {PRIORITIES.map((one) => (
+                <option key={one} value={one}>
+                  {t.tasks.priorities[one]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t.tasks.deadlineOptional}
+            <input
+              type="datetime-local"
+              name="due"
+              max="2100-12-31T23:59"
+              value={content.due}
+              onChange={({ target }) => {
+                change({ due: target.value });
+              }}
+            />
+          </label>
+        </div>
+        <p className="secondary">{t.tasks.onlyText}</p>
+        {paused && !task && <p className="secondary">{t.tasks.pausedHelp}</p>}
+        <div role="alert" className="problem">
+          {failure && t.tasks.failures[failure]}
+        </div>
+        <div className="confirm-actions">
+          <button type="button" onClick={onClose}>
+            {t.settings.cancel}
+          </button>
+          {!task && !paused && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={({ currentTarget }) => {
+                if (currentTarget.form?.reportValidity()) void save(false);
+              }}
+            >
+              {t.tasks.saveDraft}
+            </button>
+          )}
+          <button type="submit" className="primary" disabled={busy}>
+            {task ? t.tasks.save : paused ? t.tasks.saveDraft : t.tasks.start}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

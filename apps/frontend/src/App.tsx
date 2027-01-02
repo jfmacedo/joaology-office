@@ -12,6 +12,7 @@ import { OfficePage } from './pages/OfficePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 import { TeamPage } from './pages/TeamPage.tsx';
+import { taskStore } from './tasks/taskStore.ts';
 import { BACKDROP } from './theme.ts';
 
 /** Shows the office only to the signed-in CEO. */
@@ -69,8 +70,14 @@ function Office() {
 
   useLive();
 
-  // Conversations must not stay in the page after signing out.
-  useEffect(() => chatStore.reset, []);
+  // Conversations and tasks must not stay in the page after signing out.
+  useEffect(
+    () => () => {
+      chatStore.reset();
+      taskStore.reset();
+    },
+    [],
+  );
 
   useEffect(() => {
     document.title = `${t.navigation[page]} · ${brand.name}`;

@@ -7,6 +7,7 @@ import {
   type ApprovalRequest,
   type Control,
 } from './supervision.ts';
+import { isTask, isTaskProblem, type Task, type TaskProblem } from './tasks.ts';
 
 /**
  * What one employee's request to the AI is doing: in line, waiting for the
@@ -18,6 +19,8 @@ export type QueueState = (typeof QUEUE_STATES)[number];
 export interface QueueEntry {
   agentId: string;
   state: QueueState;
+  /** Missing for a message in a conversation. */
+  taskId?: string;
 }
 
 /** In the order in which they run. Every employee is in it once at most. */
@@ -34,6 +37,22 @@ export const AGENT_EVENTS = [
   'request-failed',
 ] as const;
 export type AgentEvent = (typeof AGENT_EVENTS)[number];
+
+export const TASK_EVENTS = [
+  'task-created',
+  'task-queued',
+  'task-started',
+  'task-completed',
+  'task-failed',
+  'task-cancelled',
+  /** Stopped by the emergency pause, and waits for the CEO. */
+  'task-held',
+  /** A restart interrupted it, and it is in the queue again. */
+  'task-recovered',
+  /** A restart interrupted it, and the CEO has to look at it. */
+  'task-interrupted',
+] as const;
+export type TaskEvent = (typeof TASK_EVENTS)[number];
 
 export const APPROVAL_EVENTS = [
   'approval-requested',
@@ -62,6 +81,16 @@ export interface AgentActivity extends Happened {
   problem?: AiProblem;
 }
 
+/** Without the texts of the task. A page that may know them has the task. */
+export interface TaskActivity extends Happened {
+  /** Whom the task belongs to. */
+  agentId: string;
+  taskId: string;
+  event: TaskEvent;
+  /** Only for `task-failed`. */
+  problem?: TaskProblem;
+}
+
 /** Without the details of the operation. */
 export interface ApprovalActivity extends Happened {
   agentId: string;
@@ -75,7 +104,8 @@ export interface ControlActivity extends Happened {
   event: ControlEvent;
 }
 
-export type Activity = AgentActivity | ApprovalActivity | ControlActivity;
+export type Activity =
+  AgentActivity | TaskActivity | ApprovalActivity | ControlActivity;
 
 /** One message of the WebSocket. The first one is the snapshot. */
 export type LiveEvent =
@@ -93,6 +123,8 @@ export type LiveEvent =
   /** Everything that waits for the CEO now. */
   | { type: 'approvals'; approvals: readonly ApprovalRequest[] }
   | { type: 'activity'; activity: Activity }
+  /** A new task, or one that has changed. */
+  | { type: 'task'; task: Task }
   | { type: 'chat'; agentId: string; event: ChatEvent };
 
 type Unknown = Record<string, unknown>;
@@ -108,7 +140,8 @@ function isQueue(value: unknown): value is Queue {
       (entry: unknown) =>
         isObject(entry) &&
         typeof entry.agentId === 'string' &&
-        QUEUE_STATES.some((state) => state === entry.state),
+        QUEUE_STATES.some((state) => state === entry.state) &&
+        (entry.taskId === undefined || typeof entry.taskId === 'string'),
     )
   );
 }
@@ -126,6 +159,12 @@ function isActivity(value: unknown): value is Activity {
   if (typeof value.agentId !== 'string') return false;
   if (APPROVAL_EVENTS.some((one) => one === event)) {
     return typeof value.test === 'boolean';
+  }
+  if (TASK_EVENTS.some((one) => one === event)) {
+    return (
+      typeof value.taskId === 'string' &&
+      (value.problem === undefined || isTaskProblem(value.problem))
+    );
   }
   return (
     AGENT_EVENTS.some((one) => one === event) &&
@@ -159,6 +198,8 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
       return isQueue(value.queue);
     case 'activity':
       return isActivity(value.activity);
+    case 'task':
+      return isTask(value.task);
     case 'chat':
       return typeof value.agentId === 'string' && isChatEvent(value.event);
     default:

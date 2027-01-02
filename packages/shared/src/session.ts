@@ -34,6 +34,8 @@ export const API_ERRORS = [
   'outdated',
   'setup_required',
   'too_many_attempts',
+  /** Finish or cancel some first. */
+  'too_many_tasks',
   'weak_password',
 ] as const;
 export type ApiErrorCode = (typeof API_ERRORS)[number];

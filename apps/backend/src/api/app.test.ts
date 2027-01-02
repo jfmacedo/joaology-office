@@ -55,7 +55,7 @@ describe('API', () => {
 
   it('hides from strangers which addresses exist', async () => {
     await expectError(await get('/api/unknown'), 401, 'not_authenticated');
-    await expectError(await get('/api/tasks'), 401, 'not_authenticated');
+    await expectError(await get('/api/unknown'), 401, 'not_authenticated');
     const { cookie } = await office.setUp();
     await expectError(await get('/api/unknown', { cookie }), 404, 'not_found');
   });

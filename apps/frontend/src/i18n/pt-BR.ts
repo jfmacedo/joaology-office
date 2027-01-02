@@ -163,6 +163,8 @@ export const ptBR: Messages = {
     cutOff: 'A resposta atingiu o limite de tamanho. Peça para continuar.',
     unavailable: (service) =>
       `${service} não responde. Verifique se está em execução.`,
+    onTask: (name) =>
+      `${name} está trabalhando em uma tarefa. Você pode escrever quando ela terminar.`,
     problems: {
       busy: 'Este funcionário ainda está ocupado com outro pedido.',
       cancelled: 'Interrompida.',
@@ -186,6 +188,9 @@ export const ptBR: Messages = {
     nothing: 'Nenhum pedido agora',
     cancel: (name) => `Cancelar o pedido para ${name}`,
     cancelAll: 'Cancelar todos',
+    task: 'Tarefa',
+    cancelTask: (name) => `Cancelar a tarefa de ${name}`,
+    tasksLater: (count) => `Tarefas aguardando: ${count}`,
     failed: 'O backend não respondeu. Tente novamente.',
     unavailable: 'O serviço de IA não responde.',
     workingHelp: 'Funcionários que a IA está respondendo agora',
@@ -465,6 +470,20 @@ export const ptBR: Messages = {
     'approval-cancelled': (name) => `Um pedido de ${name} foi retirado`,
   },
 
+  taskEvents: {
+    'task-created': (name, task) => `Você salvou ${task} para ${name}`,
+    'task-queued': (name, task) => `Você deu a ${name} ${task}`,
+    'task-started': (name, task) => `${name} começou ${task}`,
+    'task-completed': (name, task) => `${name} concluiu ${task}`,
+    'task-failed': (name, task) => `${name} não conseguiu concluir ${task}.`,
+    'task-cancelled': (name, task) => `Você cancelou ${task} (${name})`,
+    'task-held': (name, task) => `A pausa interrompeu ${task} (${name})`,
+    'task-recovered': (name, task) =>
+      `O backend foi reiniciado. ${name} escreve ${task} mais uma vez`,
+    'task-interrupted': (name, task) =>
+      `O backend foi reiniciado. Espera por você: ${task} (${name})`,
+  },
+
   notifications: {
     title: 'Notificações',
     unread: (count) => `Notificações, não lidas: ${count}`,
@@ -483,11 +502,70 @@ export const ptBR: Messages = {
     demoText:
       'Estas tarefas são inventadas. Ninguém está trabalhando nelas, e elas não são contadas em nenhum outro lugar.',
     noneTitle: 'Ainda não há tarefas.',
-    noneText: 'Criar e executar tarefas reais está planejado.',
+    noneText: 'Dê a primeira a um funcionário com “Nova tarefa”.',
+    unknownTitle: 'Sem conexão com o backend.',
+    unknownText: 'O que aparece aqui pode estar desatualizado.',
     showDemo: 'Mostrar tarefas de demonstração',
     employee: 'Funcionário',
     everyone: 'Todos',
-    create: 'Nova tarefa (planejado)',
+    create: 'Nova tarefa',
+    edit: 'Editar tarefa',
+    title: 'Título',
+    description: 'O que deve ser feito?',
+    choose: 'Escolha…',
+    priority: 'Prioridade',
+    deadline: 'Prazo',
+    deadlineOptional: 'Prazo (opcional)',
+    overdue: 'Atrasada',
+    onlyText:
+      'O funcionário escreve um texto como resultado. Nada é enviado, reservado ou alterado fora do escritório.',
+    pausedHelp:
+      'O escritório está pausado. Você pode salvar tarefas e iniciá-las depois de retomar.',
+    saveDraft: 'Salvar rascunho',
+    save: 'Salvar',
+    start: 'Iniciar',
+    startAgain: 'Iniciar de novo',
+    cancelTask: 'Cancelar tarefa',
+    close: 'Fechar',
+    createdAt: 'Criada em',
+    result: 'Resultado',
+    partialResult: 'Resultado incompleto',
+    writtenBy: (model) => `Escrito por ${model}.`,
+    history: 'Tentativas',
+    attempt: (number) => `Tentativa ${number}`,
+    none: 'Nenhuma',
+    more: (count) => `e mais ${count}`,
+    worksOn: (title) => `Trabalha em “${title}”`,
+    named: (title) => `a tarefa “${title}”`,
+    unnamed: 'uma tarefa',
+    inProgressHelp: 'Tarefas em que um funcionário trabalha agora',
+    completedHelp: 'Tarefas com um resultado completo',
+    problems: {
+      paused: 'Interrompida pela pausa de emergência. Inicie quando quiser.',
+      interrupted:
+        'O backend parou durante esta tarefa. Verifique antes de iniciar de novo.',
+      repeated:
+        'O backend parou durante esta tarefa, então ela é escrita mais uma vez.',
+      cut_off:
+        'O resultado atingiu o limite de tamanho. Peça menos ou divida a tarefa.',
+      too_long: 'Isto é longo demais para o modelo. Encurte a descrição.',
+    },
+    failures: {
+      signed_out: 'Sua sessão terminou. Entre novamente.',
+      unreachable: 'O backend não confirmou isto. Tente novamente.',
+      outdated:
+        'A tarefa mudou nesse meio-tempo. Feche isto e verifique de novo.',
+      paused: 'O escritório está pausado.',
+      too_many:
+        'Há tarefas abertas demais. Conclua ou cancele algumas primeiro.',
+    },
+    attemptStates: {
+      running: 'em execução',
+      completed: 'concluída',
+      failed: 'com falha',
+      cancelled: 'cancelada',
+      interrupted: 'interrompida',
+    },
     count: 'tarefas',
     demoCount: 'tarefas de demonstração',
     columns: {
@@ -505,7 +583,7 @@ export const ptBR: Messages = {
       queued: 'Na fila',
       running: 'Em execução',
       waiting_dependency: 'Aguardando outra tarefa',
-      waiting_input: 'Aguardando informações',
+      waiting_input: 'Aguardando você',
       awaiting_approval: 'Aguardando sua aprovação',
       completed: 'Concluída',
       failed: 'Com falha',

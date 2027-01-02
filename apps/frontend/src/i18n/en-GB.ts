@@ -163,6 +163,8 @@ export const enGB = {
     cutOff: 'The answer reached its length limit. Ask to continue.',
     unavailable: (service: string) =>
       `${service} does not answer. Check that it is running.`,
+    onTask: (name: string) =>
+      `${name} is working on a task. You can write when it is finished.`,
     problems: {
       busy: 'This employee is still busy with another request.',
       cancelled: 'Stopped.',
@@ -187,6 +189,9 @@ export const enGB = {
     nothing: 'No request now',
     cancel: (name: string) => `Cancel the request to ${name}`,
     cancelAll: 'Cancel all',
+    task: 'Task',
+    cancelTask: (name: string) => `Cancel the task of ${name}`,
+    tasksLater: (count: string) => `Tasks waiting: ${count}`,
     failed: 'The backend did not answer. Try again.',
     unavailable: 'The AI service does not answer.',
     workingHelp: 'Employees who are being answered by the AI now',
@@ -472,6 +477,26 @@ export const enGB = {
       `A request from ${name} was withdrawn`,
   },
 
+  /** What happened to a task. */
+  taskEvents: {
+    'task-created': (name: string, task: string) =>
+      `You saved ${task} for ${name}`,
+    'task-queued': (name: string, task: string) => `You gave ${name} ${task}`,
+    'task-started': (name: string, task: string) => `${name} started ${task}`,
+    'task-completed': (name: string, task: string) =>
+      `${name} completed ${task}`,
+    'task-failed': (name: string, task: string) =>
+      `${name} could not complete ${task}.`,
+    'task-cancelled': (name: string, task: string) =>
+      `You cancelled ${task} (${name})`,
+    'task-held': (name: string, task: string) =>
+      `The pause stopped ${task} (${name})`,
+    'task-recovered': (name: string, task: string) =>
+      `The backend was restarted. ${name} writes ${task} once more`,
+    'task-interrupted': (name: string, task: string) =>
+      `The backend was restarted. ${task} (${name}) waits for you`,
+  },
+
   notifications: {
     title: 'Notifications',
     unread: (count: string) => `Notifications, ${count} unread`,
@@ -489,11 +514,71 @@ export const enGB = {
     demoText:
       'These tasks are invented. Nobody is working on them, and they are not counted anywhere else.',
     noneTitle: 'No tasks yet.',
-    noneText: 'Creating and running real tasks is planned.',
+    noneText: 'Give an employee the first one with “New task”.',
+    unknownTitle: 'No connection to the backend.',
+    unknownText: 'What is shown here may be out of date.',
     showDemo: 'Show demo tasks',
     employee: 'Employee',
     everyone: 'Everyone',
-    create: 'New task (planned)',
+    create: 'New task',
+    edit: 'Edit task',
+    title: 'Title',
+    description: 'What should be done?',
+    choose: 'Choose…',
+    priority: 'Priority',
+    deadline: 'Deadline',
+    deadlineOptional: 'Deadline (optional)',
+    overdue: 'Overdue',
+    onlyText:
+      'The employee writes a text as the result. Nothing is sent, booked or changed outside the office.',
+    pausedHelp:
+      'The office is paused. Tasks can be saved, and started after you resume.',
+    saveDraft: 'Save as draft',
+    save: 'Save',
+    start: 'Start',
+    startAgain: 'Start again',
+    cancelTask: 'Cancel task',
+    close: 'Close',
+    createdAt: 'Created',
+    result: 'Result',
+    partialResult: 'Incomplete result',
+    writtenBy: (model: string) => `Written by ${model}.`,
+    history: 'Attempts',
+    attempt: (number: string) => `Attempt ${number}`,
+    none: 'None',
+    more: (count: string) => `and ${count} more`,
+    worksOn: (title: string) => `Works on “${title}”`,
+    named: (title: string) => `“${title}”`,
+    unnamed: 'a task',
+    inProgressHelp: 'Tasks that an employee works on now',
+    completedHelp: 'Tasks that have a complete result',
+    /** Why it has stopped or waits. */
+    problems: {
+      paused: 'Stopped by the emergency pause. Start it when you are ready.',
+      interrupted:
+        'The backend stopped during this task. Check it before you start it again.',
+      repeated:
+        'The backend stopped during this task, so it is written once more.',
+      cut_off:
+        'The result reached the length limit. Ask for less, or split the task.',
+      too_long: 'This is too long for the model. Shorten the description.',
+    },
+    /** Why the backend didn't do it. */
+    failures: {
+      signed_out: 'Your session has ended. Sign in again.',
+      unreachable: 'The backend did not confirm this. Try again.',
+      outdated:
+        'The task has changed meanwhile. Close this and check it again.',
+      paused: 'The office is paused.',
+      too_many: 'There are too many open tasks. Finish or cancel some first.',
+    },
+    attemptStates: {
+      running: 'running',
+      completed: 'completed',
+      failed: 'failed',
+      cancelled: 'cancelled',
+      interrupted: 'interrupted',
+    },
     count: 'tasks',
     demoCount: 'demo tasks',
     columns: {
@@ -511,7 +596,7 @@ export const enGB = {
       queued: 'Queued',
       running: 'Running',
       waiting_dependency: 'Waiting for another task',
-      waiting_input: 'Waiting for information',
+      waiting_input: 'Waiting for you',
       awaiting_approval: 'Awaiting your approval',
       completed: 'Completed',
       failed: 'Failed',

@@ -44,6 +44,10 @@ function start(storage: Storage, folder: string) {
   const office = createOfficeServer({
     auth,
     roster,
+    storage,
+    onTaskProblem: (problem) => {
+      console.error(`Tasks: ${problem}`);
+    },
     ai: openAi(),
     pauseStore: createPauseFile(pauseFile()),
     trustedOrigins: TRUSTED_ORIGINS,

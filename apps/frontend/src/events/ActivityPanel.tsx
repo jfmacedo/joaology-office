@@ -7,6 +7,8 @@ import { usePreference } from '../config/usePreference.ts';
 import { QueueBar } from '../live/QueueBar.tsx';
 import { findPerson } from '../people/roster.ts';
 import { useI18n } from '../i18n/I18n.ts';
+import { taskProblemText } from '../tasks/TaskParts.tsx';
+import { useTaskState } from '../tasks/taskStore.ts';
 import {
   filterActivity,
   FILTERS,
@@ -18,9 +20,21 @@ import { useEvents } from './useEvents.ts';
 
 function EventText({ entry }: { entry: ActivityEntry }) {
   const { t, locale } = useI18n();
+  const { tasks } = useTaskState();
   if (entry.agentId === undefined) return t.events[entry.event];
-  const { agentId, event } = entry;
-  const text = t.agentEvents[event](findPerson(agentId, locale)?.name ?? '');
+  const name = findPerson(entry.agentId, locale)?.name ?? '';
+  if ('taskId' in entry) {
+    const { taskId, event, problem } = entry;
+    const title = tasks?.get(taskId)?.title;
+    const text = t.taskEvents[event](
+      name,
+      title ? t.tasks.named(title) : t.tasks.unnamed,
+    );
+    const reason = taskProblemText(t, { state: 'failed', problem });
+    return reason ? `${text} ${reason}` : text;
+  }
+  const { event } = entry;
+  const text = t.agentEvents[event](name);
   if ('test' in entry) {
     if (!entry.test) return text;
     return (

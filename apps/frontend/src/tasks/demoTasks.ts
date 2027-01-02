@@ -1,11 +1,11 @@
 import type { Messages } from '../i18n/en-GB.ts';
-import type { Task } from './board.ts';
+import type { CardTask } from './board.ts';
 
 /**
  * Invented examples, one or more for each state. They contain no results,
  * because nobody has worked on them. Always show them as demo data.
  */
-const DEMO_TASKS: readonly (Omit<Task, 'title' | 'description'> & {
+const DEMO_TASKS: readonly (Omit<CardTask, 'title' | 'description'> & {
   id: keyof Messages['demoTasks'];
 })[] = [
   {
@@ -70,6 +70,6 @@ const DEMO_TASKS: readonly (Omit<Task, 'title' | 'description'> & {
   },
 ];
 
-export function demoTasks(t: Messages): Task[] {
+export function demoTasks(t: Messages): CardTask[] {
   return DEMO_TASKS.map((task) => ({ ...task, ...t.demoTasks[task.id] }));
 }

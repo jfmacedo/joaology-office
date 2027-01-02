@@ -491,3 +491,20 @@ describe.runIf(process.platform === 'darwin')('macOS Keychain', () => {
     expect(() => createKeychain('/a" -A "')).toThrow('OFFICE_KEYCHAIN');
   });
 });
+
+describe('the upgrade that adds tasks', () => {
+  it('keeps the encrypted employees and makes an encrypted copy', () => {
+    makeOld();
+    const before = openDatabase(folder, store, MIGRATIONS.slice(0, 3));
+    const employees = createRoster(before).all();
+    before.database.close();
+
+    const after = openDatabase(folder, store);
+    expect(createRoster(after).all()).toEqual(employees);
+    expect(after.database.prepare('SELECT * FROM tasks').all()).toEqual([]);
+    expect(employees[0]?.personality).toBe(SECRET);
+    after.database.close();
+    expect(listCopies(folder)).toContain('office-version-3.db');
+    expect(filesWith(SECRET)).toEqual([]);
+  });
+});

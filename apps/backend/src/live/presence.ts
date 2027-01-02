@@ -1,5 +1,6 @@
 import {
   INITIAL_TEAM,
+  isAiProblem,
   type AgentState,
   type AgentStates,
   type AgentStatus,
@@ -28,14 +29,17 @@ function outcomeOf(event: LiveEvent): (Outcome & { agentId: string }) | void {
   const { agentId } = activity;
   switch (activity.event) {
     case 'request-answered':
+    case 'task-completed':
       return { agentId, state: 'completed' };
     case 'request-cancelled':
+    case 'task-cancelled':
       return { agentId, state: 'cancelled' };
     case 'request-failed':
+    case 'task-failed':
       return {
         agentId,
         state: 'error',
-        ...(activity.problem && { problem: activity.problem }),
+        ...(isAiProblem(activity.problem) && { problem: activity.problem }),
       };
   }
 }
@@ -44,6 +48,8 @@ interface PresenceOptions {
   queue: () => Queue;
   isPaused: () => boolean;
   onChange: (states: AgentStates) => void;
+  /** Whether a saved task waits for this employee. */
+  hasQueuedTask?: (agentId: string) => boolean;
   showOutcome?: number;
   showError?: number;
 }
@@ -56,6 +62,7 @@ export function createPresence({
   queue,
   isPaused,
   onChange,
+  hasQueuedTask = () => false,
   showOutcome = SHOW_OUTCOME,
   showError = SHOW_ERROR,
 }: PresenceOptions) {
@@ -67,7 +74,11 @@ export function createPresence({
     if (isPaused()) return { state: 'paused' };
     const entry = now.find((one) => one.agentId === agentId);
     if (entry) return { state: AT_WORK[entry.state] };
-    return outcomes.get(agentId) ?? { state: 'available' };
+    return (
+      outcomes.get(agentId) ?? {
+        state: hasQueuedTask(agentId) ? 'queued' : 'available',
+      }
+    );
   };
   const everyone = (): readonly AgentStatus[] => {
     const now = queue();
@@ -137,7 +148,9 @@ export function createPresence({
         // conversation and the activity, but nobody waits at a desk for it.
         if (!isPaused()) forgetAll();
         update();
-      } else if (ended || event.type === 'queue') plan();
+      } else if (ended || event.type === 'queue' || event.type === 'task') {
+        plan();
+      }
     },
 
     /** Results are private to the session, like the conversations. */

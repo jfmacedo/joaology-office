@@ -168,4 +168,46 @@ describe('presence', () => {
   ])('is refused by pages if it is not valid', (value) => {
     expect(isAgentStates(value)).toBe(false);
   });
+
+  it('follow the tasks too, with a pause and a request before them', async () => {
+    const now = { queue: [] as Queue, paused: false };
+    const queued = new Set(['agent-01']);
+    const presence = createPresence({
+      queue: () => now.queue,
+      isPaused: () => now.paused,
+      onChange: () => undefined,
+      hasQueuedTask: (agentId) => queued.has(agentId),
+      showOutcome: 10_000,
+    });
+    const state = () => presence.current().agents[0];
+    const end = (event: 'task-completed' | 'task-failed') => {
+      presence.follow({
+        type: 'activity',
+        activity: {
+          id: event,
+          at: 1,
+          agentId: 'agent-01',
+          taskId: 'one',
+          event,
+          ...(event === 'task-failed' && { problem: 'cut_off' }),
+        },
+      });
+    };
+    expect(state()?.state).toBe('queued');
+    now.queue = [{ agentId: 'agent-01', taskId: 'one', state: 'writing' }];
+    expect(state()?.state).toBe('working');
+    now.queue = [];
+    end('task-completed');
+    expect(state()?.state).toBe('completed');
+    end('task-failed');
+    // This reason is only for tasks, and stands on the task itself.
+    expect(state()).toEqual({ agentId: 'agent-01', state: 'error' });
+    now.paused = true;
+    expect(state()?.state).toBe('paused');
+    presence.clear();
+    now.paused = false;
+    queued.clear();
+    await settle();
+    expect(state()?.state).toBe('available');
+  });
 });

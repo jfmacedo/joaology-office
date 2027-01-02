@@ -7,6 +7,8 @@ export interface Format {
   /** Hours, minutes and seconds. */
   time: (date: Date) => string;
   dateTime: (date: Date) => string;
+  /** Without seconds and with a short month. */
+  shortDateTime: (date: Date) => string;
 }
 
 /** Times are in the computer's time zone, unless another one is given. */
@@ -22,10 +24,16 @@ export function createFormat(locale: Locale, timeZone?: string): Format {
     timeStyle: 'medium',
     timeZone,
   });
+  const shortDateTime = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone,
+  });
   return {
     number: (value) => number.format(value),
     percent: (value) => percent.format(value / 100),
     time: (date) => time.format(date),
     dateTime: (date) => dateTime.format(date),
+    shortDateTime: (date) => shortDateTime.format(date),
   };
 }

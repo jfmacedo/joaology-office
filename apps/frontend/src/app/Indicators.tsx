@@ -1,7 +1,8 @@
-import { INITIAL_TEAM, type AgentState } from '@office/shared';
+import { INITIAL_TEAM, type AgentState, type TaskState } from '@office/shared';
 import type { Messages } from '../i18n/en-GB.ts';
 import { useI18n } from '../i18n/I18n.ts';
 import { useAgentStates, useApprovals, useControl } from '../live/liveStore.ts';
+import { useCurrentTasks } from '../tasks/taskStore.ts';
 import { Icon, type IconName } from './Icon.tsx';
 
 const EMPLOYEES = INITIAL_TEAM.employees.filter(({ active }) => active).length;
@@ -30,6 +31,9 @@ export function Indicators() {
       agents?.filter(({ state }) => states.includes(state)).length ?? 0,
     );
   const approvals = useApprovals()?.length;
+  const tasks = useCurrentTasks();
+  const countTasks = (state: TaskState) =>
+    format.number(tasks?.filter((task) => task.state === state).length ?? 0);
   const control = useControl();
   const paused = control?.paused;
   const measured: Partial<
@@ -45,6 +49,16 @@ export function Indicators() {
         help: t.queue.workingHelp,
       },
       available: { value: count('available'), help: t.queue.availableHelp },
+    }),
+    ...(tasks && {
+      inProgress: {
+        value: countTasks('running'),
+        help: t.tasks.inProgressHelp,
+      },
+      completed: {
+        value: countTasks('completed'),
+        help: t.tasks.completedHelp,
+      },
     }),
     ...(approvals !== undefined && {
       approvals: {

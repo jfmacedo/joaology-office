@@ -6,6 +6,7 @@ import type {
   ApprovalActivity,
   ControlActivity,
   LiveEvent,
+  TaskActivity,
 } from '@office/shared';
 import { randomUUID } from 'node:crypto';
 
@@ -35,7 +36,11 @@ export function createLive(state: () => LiveState) {
   };
 
   const add = (
-    happened: New<AgentActivity> | New<ApprovalActivity> | New<ControlActivity>,
+    happened:
+      | New<AgentActivity>
+      | New<TaskActivity>
+      | New<ApprovalActivity>
+      | New<ControlActivity>,
   ) => {
     const added: Activity = { id: randomUUID(), at: Date.now(), ...happened };
     activity = [...activity, added].slice(-MOST_ACTIVITY);

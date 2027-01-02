@@ -3,6 +3,7 @@ import { SessionContext } from '../auth/useSession.ts';
 import { chatStore } from '../chat/chatStore.ts';
 import { eventStore } from '../events/eventStore.ts';
 import { watchLive } from '../services/live.ts';
+import { taskStore } from '../tasks/taskStore.ts';
 import { liveStore } from './liveStore.ts';
 
 /** Keeps everything live up to date while the office is open. */
@@ -23,6 +24,7 @@ export function useLive() {
             eventStore.addActivity(event.activity);
             // Changes may have been missed.
             chatStore.reload();
+            void taskStore.load();
             break;
           case 'queue':
             liveStore.set({ queue: event.queue });
@@ -39,12 +41,16 @@ export function useLive() {
           case 'activity':
             eventStore.addActivity([event.activity]);
             break;
+          case 'task':
+            taskStore.apply(event.task);
+            break;
           case 'chat':
             chatStore.apply(event.agentId, event.event);
         }
       },
       onLost: () => {
         liveStore.reset();
+        taskStore.disconnect();
         // It also closes when the session has ended.
         void refresh();
       },
@@ -52,6 +58,7 @@ export function useLive() {
     return () => {
       stop();
       liveStore.reset();
+      taskStore.disconnect();
     };
   }, [refresh]);
 }

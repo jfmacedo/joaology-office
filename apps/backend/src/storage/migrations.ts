@@ -12,6 +12,18 @@ export const profilePlace = (
   column: 'personality' | 'responsibilities',
 ) => ['agent_profiles', agentId, String(version), column];
 
+/** The same for a text of a task, or of one attempt to carry it out. */
+export const taskPlace = (taskId: string, column: 'title' | 'description') => [
+  'tasks',
+  taskId,
+  column,
+];
+export const resultPlace = (executionId: string) => [
+  'task_executions',
+  executionId,
+  'result',
+];
+
 /** Encrypts the texts of the profiles. Keys and languages stay readable. */
 function encryptProfiles(database: DatabaseSync, cipher: Cipher): void {
   database.exec(`
@@ -152,4 +164,55 @@ export const MIGRATIONS: readonly Migration[] = [
   `,
   // Encryption (P14).
   encryptProfiles,
+  // Tasks (P14). Texts are encrypted, and states, dates and codes are not. The
+  // CEO's ID is no reference, because resetting the password removes the user.
+  // The indexes make it impossible to run a task twice at the same time.
+  `
+  CREATE TABLE tasks (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    created_by TEXT NOT NULL,
+    assigned_agent_id TEXT NOT NULL REFERENCES agents (id),
+    title BLOB NOT NULL CHECK (length(title) > 29),
+    description BLOB NOT NULL CHECK (length(description) >= 29),
+    language TEXT NOT NULL CHECK (language IN ('en-GB', 'pt-BR')),
+    priority TEXT NOT NULL CHECK (priority IN ('high', 'medium', 'low')),
+    status TEXT NOT NULL CHECK (status IN ('draft', 'queued', 'running',
+      'waiting_dependency', 'waiting_input', 'awaiting_approval', 'completed',
+      'failed', 'cancelled')),
+    problem TEXT,
+    due_at INTEGER,
+    queued_at INTEGER,
+    version INTEGER NOT NULL CHECK (version > 0),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    CHECK (status <> 'queued' OR queued_at IS NOT NULL)
+  ) STRICT;
+
+  CREATE INDEX tasks_by_status ON tasks (status, queued_at);
+
+  CREATE TABLE task_executions (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    task_id TEXT NOT NULL REFERENCES tasks (id),
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    attempt INTEGER NOT NULL CHECK (attempt > 0),
+    status TEXT NOT NULL CHECK (status IN
+      ('running', 'completed', 'failed', 'cancelled', 'interrupted')),
+    -- 1 only if it can have no effect besides its text.
+    repeatable INTEGER NOT NULL CHECK (repeatable IN (0, 1)),
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    problem TEXT,
+    result BLOB CHECK (length(result) > 29),
+    model TEXT,
+    simulated INTEGER CHECK (simulated IN (0, 1)),
+    UNIQUE (task_id, attempt),
+    CHECK ((status = 'running') = (ended_at IS NULL)),
+    CHECK (status <> 'completed' OR result IS NOT NULL)
+  ) STRICT;
+
+  CREATE UNIQUE INDEX one_execution_per_task
+    ON task_executions (task_id) WHERE status = 'running';
+  CREATE UNIQUE INDEX one_execution_per_agent
+    ON task_executions (agent_id) WHERE status = 'running';
+  `,
 ];

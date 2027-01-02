@@ -95,7 +95,7 @@ Taken from the [25-prompt plan](../roadmap/JOAOLOGY_OFFICE_25_PROMPTS.md).
 | Queue for several requests: marks in the directory, a line above the activity feed, current activity in the profile, number of employees working | P12 B (S04-07), built |
 | Emergency pause in the top bar, approvals in the notifications, their indicators | P13 A (S04-08), built |
 | Availability, and real states in the 3D office | P13 B (S04-09), built |
-| Real tasks, task history | P14 C |
+| Real tasks with their results and history, in the Task Manager and the profile; *In progress* and *Completed* | P14 C (S05-03, S05-04), built |
 | Files, with the Knowledge Center | P14 D, memories in P15 A |
 | CEO Dashboard, employee performance, "AI usage", locate and follow an employee | P14 E |
 | Conversations page with saved conversations, search | P15 C |

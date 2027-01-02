@@ -389,6 +389,7 @@ Checkpoint B — feat: protect sensitive stored data and credentials
 Checkpoint C — feat: implement tasks and execution recovery
 - S05-03: implement task creation assignment and deadlines. Checks: Create/assign/list/cancel tasks, priorities and deadlines; valid/invalid transitions and board refresh.
 - S05-04: persist execution history and queue recovery. Checks: Persistent execution attempts and queue recovery; interrupted task never marked successful; no unsafe retry. Task text, results and errors are stored encrypted from the first version.
+- Built, see [Tasks](../architecture/ARCHITECTURE.md#tasks). Choosing a model for one task gets its place in the interface in P18 C, tasks that wait for other tasks in P16, and carrying out approved operations in P19 A.
 - Proposed owner commit: feat: implement tasks and execution recovery
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

@@ -120,6 +120,19 @@ This changes one control of P12 A: closing the page stops the model after 30 sec
 | T13 | A changed, swapped or foreign encrypted text is noticed and stops the start. |
 | Loss of data | No new key is ever made for data that needs an old one. The upgrade is all or nothing, and was tested with forced stops. |
 
+## Controls built in P14 C
+
+| Risk | Control |
+|---|---|
+| T08 | Titles, descriptions and results of tasks are encrypted from the first version, each bound to its own row. Problems are stored as short codes, never as the text of an error. The activity and the terminal never hold words of a task. |
+| T09 | Reading tasks needs the session, and every change also a trusted origin and the CSRF token. Unknown fields, states and results in a request are refused. |
+| T01, T02 | Only the CEO creates and starts tasks. A result is only a text: it never reaches the gateway, and no tool is enabled. It is shown without HTML, links or pictures. |
+| T07 | An attempt that may have had an effect outside is never repeated by itself. Tasks can't approve anything. |
+| T10 | One task at a time, at most 200 open ones, the limits of the queue for time and length, and one automatic repetition after a restart. The emergency pause stops all of them, and resuming starts none. |
+| T13 | States change only along fixed ways, and the database refuses a second running attempt and a completed one without a result. A damaged or swapped task is left out and reported, and the others stay usable. |
+
+This changes one control of P12 A: tasks go on when no page is open or the CEO has signed out, because their results are saved. Conversations still stop.
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -133,7 +146,8 @@ These remain even if every planned control works:
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.
-- Incorrect or invented model output.
+- Incorrect or invented model output. *Completed* means that the text is complete, not that it is right.
+- Tasks can't be deleted yet, so their encrypted texts stay in the database.
 - Ollama has no password. Other programs on this Mac can use it while it runs, and a program that takes its port first could read prompts and invent answers.
 - Malicious or vulnerable dependencies.
 - Implementation errors and weaknesses in code isolation.

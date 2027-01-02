@@ -1,17 +1,20 @@
 import { useI18n } from '../i18n/I18n.ts';
 import { Portrait } from '../people/Portrait.tsx';
 import { findPerson } from '../people/roster.ts';
-import { arrangeTasks, type Task } from './board.ts';
+import { arrangeTasks, type CardTask } from './board.ts';
+import { Deadline, taskProblemText, useNow } from './TaskParts.tsx';
 
 interface TaskBoardProps {
-  tasks: readonly Task[];
+  tasks: readonly CardTask[];
   /** Marks every card, because these tasks are not real. */
   demo: boolean;
   assigneeId?: string | undefined;
+  onOpen?: ((id: string) => void) | undefined;
 }
 
-export function TaskBoard({ tasks, demo, assigneeId }: TaskBoardProps) {
+export function TaskBoard({ tasks, demo, assigneeId, onOpen }: TaskBoardProps) {
   const { t, format } = useI18n();
+  const now = useNow();
   return (
     <div className="board">
       {arrangeTasks(tasks, assigneeId).map(({ id, tasks }) => (
@@ -32,7 +35,7 @@ export function TaskBoard({ tasks, demo, assigneeId }: TaskBoardProps) {
             <ul>
               {tasks.map((task) => (
                 <li key={task.id}>
-                  <TaskCard task={task} demo={demo} />
+                  <TaskCard task={task} demo={demo} now={now} onOpen={onOpen} />
                 </li>
               ))}
             </ul>
@@ -43,9 +46,15 @@ export function TaskBoard({ tasks, demo, assigneeId }: TaskBoardProps) {
   );
 }
 
-function TaskCard({ task, demo }: { task: Task; demo: boolean }) {
+interface TaskCardProps extends Pick<TaskBoardProps, 'demo' | 'onOpen'> {
+  task: CardTask;
+  now: number;
+}
+
+function TaskCard({ task, demo, now, onOpen }: TaskCardProps) {
   const { t, locale } = useI18n();
-  const { title, description, assigneeId, priority, state } = task;
+  const { id, title, description, assigneeId, priority, state, dueAt } = task;
+  const reason = taskProblemText(t, task);
   const assignee = findPerson(assigneeId, locale);
   return (
     <article className="task" data-state={state}>
@@ -53,8 +62,27 @@ function TaskCard({ task, demo }: { task: Task; demo: boolean }) {
         {demo && <span className="demo-tag">{t.demo}</span>}
         <span className="task-state">{t.tasks.states[state]}</span>
       </p>
-      <h3>{title}</h3>
-      <p className="secondary">{description}</p>
+      <h3>
+        {demo ? (
+          title
+        ) : (
+          <button
+            type="button"
+            className="task-title"
+            aria-haspopup="dialog"
+            onClick={() => {
+              onOpen?.(id);
+            }}
+          >
+            {title}
+          </button>
+        )}
+      </h3>
+      {description && (
+        <p className="secondary task-description">{description}</p>
+      )}
+      {reason && <p>{reason}</p>}
+      {dueAt !== undefined && <Deadline task={{ state, dueAt }} now={now} />}
       <div className="task-footer">
         {assignee && (
           <span className="assignee">

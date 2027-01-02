@@ -1,37 +1,46 @@
-import { useState } from 'react';
 import { useI18n } from '../i18n/I18n.ts';
 import { GROUPS } from '../people/roster.ts';
 import { demoTasks } from '../tasks/demoTasks.ts';
 import { TaskBoard } from '../tasks/TaskBoard.tsx';
+import { TaskDetail } from '../tasks/TaskDetail.tsx';
+import { TaskForm } from '../tasks/TaskForm.tsx';
+import { taskStore, useTaskState } from '../tasks/taskStore.ts';
 
-/** The board with examples, until real tasks exist (P14). */
+const close = () => {
+  taskStore.show({ dialog: undefined });
+};
+
+/** The CEO's tasks, or labelled examples in their place. Never both. */
 export function TasksPage() {
   const { t, locale } = useI18n();
+  const { tasks, current, view } = useTaskState();
+  const { demo, assigneeId, dialog } = view;
   const employees = GROUPS[locale]
     .flatMap(({ people }) => people)
     .filter(({ isCeo }) => !isCeo);
-  const [demo, setDemo] = useState(true);
-  const [assigneeId, setAssigneeId] = useState('');
+  const shown =
+    dialog && dialog.kind !== 'new' ? tasks?.get(dialog.id) : undefined;
+  const notice = demo
+    ? ([t.tasks.demoTitle, t.tasks.demoText] as const)
+    : !current
+      ? ([t.tasks.unknownTitle, t.tasks.unknownText] as const)
+      : tasks?.size === 0 && ([t.tasks.noneTitle, t.tasks.noneText] as const);
   return (
     <div className="page-content tasks-page">
-      <div className="demo-notice" role="note">
-        {demo ? (
+      {notice && (
+        <div className="demo-notice" role="note">
           <p>
-            <strong>{t.tasks.demoTitle}</strong> {t.tasks.demoText}
+            <strong>{notice[0]}</strong> {notice[1]}
           </p>
-        ) : (
-          <p>
-            <strong>{t.tasks.noneTitle}</strong> {t.tasks.noneText}
-          </p>
-        )}
-      </div>
+        </div>
+      )}
       <div className="task-controls">
         <label>
           <input
             type="checkbox"
             checked={demo}
             onChange={({ target }) => {
-              setDemo(target.checked);
+              taskStore.show({ demo: target.checked });
             }}
           />
           {t.tasks.showDemo}
@@ -41,7 +50,7 @@ export function TasksPage() {
           <select
             value={assigneeId}
             onChange={({ target }) => {
-              setAssigneeId(target.value);
+              taskStore.show({ assigneeId: target.value });
             }}
           >
             <option value="">{t.tasks.everyone}</option>
@@ -52,15 +61,39 @@ export function TasksPage() {
             ))}
           </select>
         </label>
-        <button type="button" aria-disabled="true">
+        <button
+          type="button"
+          onClick={() => {
+            taskStore.show({ demo: false, dialog: { kind: 'new' } });
+          }}
+        >
           {t.tasks.create}
         </button>
       </div>
       <TaskBoard
-        tasks={demo ? demoTasks(t) : []}
+        tasks={demo ? demoTasks(t) : [...(tasks?.values() ?? [])]}
         demo={demo}
         assigneeId={assigneeId || undefined}
+        onOpen={(id) => {
+          taskStore.show({ dialog: { kind: 'task', id } });
+        }}
       />
+      {dialog?.kind === 'new' && (
+        <TaskForm assigneeId={assigneeId} onClose={close} />
+      )}
+      {dialog?.kind === 'task' && shown && (
+        <TaskDetail
+          key={shown.id}
+          task={shown}
+          onEdit={() => {
+            taskStore.show({ dialog: { kind: 'edit', id: shown.id } });
+          }}
+          onClose={close}
+        />
+      )}
+      {dialog?.kind === 'edit' && shown && (
+        <TaskForm key={shown.id} task={shown} onClose={close} />
+      )}
     </div>
   );
 }

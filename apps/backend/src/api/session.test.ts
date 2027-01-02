@@ -35,7 +35,7 @@ describe('session', () => {
   ])('refuses the cookie %j', async (cookie) => {
     await office.setUp();
     await expectError(
-      await get('/api/tasks', { cookie }),
+      await get('/api/unknown', { cookie }),
       401,
       'not_authenticated',
     );
@@ -47,9 +47,9 @@ describe('session', () => {
   it('ends after its time', async () => {
     const { cookie } = await office.setUp();
     office.clock.now += SESSION_LENGTH - 1;
-    expect((await get('/api/tasks', { cookie })).status).toBe(404);
+    expect((await get('/api/unknown', { cookie })).status).toBe(404);
     office.clock.now += 1;
-    expect((await get('/api/tasks', { cookie })).status).toBe(401);
+    expect((await get('/api/unknown', { cookie })).status).toBe(401);
   });
 
   it('ends on the server when signing out', async () => {
@@ -62,8 +62,8 @@ describe('session', () => {
     expect(response.headers.get('set-cookie')).toMatch(/office_session=;/);
     // A copy of the cookie is useless, and another browser stays signed in.
     const { cookie } = session;
-    expect((await get('/api/tasks', { cookie })).status).toBe(401);
-    expect((await get('/api/tasks', { cookie: other.cookie })).status).toBe(
+    expect((await get('/api/unknown', { cookie })).status).toBe(401);
+    expect((await get('/api/unknown', { cookie: other.cookie })).status).toBe(
       404,
     );
   });
@@ -71,7 +71,7 @@ describe('session', () => {
   it('is replaced when the same browser signs in again', async () => {
     const { cookie } = await office.setUp();
     await office.post(LOGIN_PATH, { password: PASSWORD }, { cookie });
-    expect((await get('/api/tasks', { cookie })).status).toBe(401);
+    expect((await get('/api/unknown', { cookie })).status).toBe(401);
   });
 });
 
@@ -96,7 +96,7 @@ describe('requests from other websites', () => {
       'forbidden_origin',
     );
     const { cookie } = session;
-    expect((await get('/api/tasks', { cookie })).status).toBe(404);
+    expect((await get('/api/unknown', { cookie })).status).toBe(404);
   });
 
   it('are refused without an origin, or if the browser says so', async () => {

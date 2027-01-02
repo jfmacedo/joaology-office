@@ -10,6 +10,7 @@ import {
   QUEUE_CANCEL_PATH,
   SESSION_PATH,
   SETUP_PATH,
+  TASKS_PATH,
   type HealthResponse,
   type SessionState,
 } from '@office/shared';
@@ -23,6 +24,7 @@ import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
 import type { Conversations } from '../conversations/conversations.ts';
+import type { Tasks } from '../tasks/tasks.ts';
 import {
   hasLocalHost,
   hasTrustedOrigin,
@@ -33,6 +35,7 @@ import { createAgentRoutes } from './agents.ts';
 import { createChatRoutes } from './conversations.ts';
 import { fail, readTexts } from './http.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
+import { createTaskRoutes } from './tasks.ts';
 
 const COOKIE = { httpOnly: true, sameSite: 'strict', path: '/api' } as const;
 const READING = ['GET', 'HEAD'];
@@ -76,6 +79,7 @@ export interface AppOptions extends Supervision {
   ai: Pick<Ai, 'status'>;
   conversations: Conversations;
   roster: Roster;
+  tasks: Tasks;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
 }
@@ -86,6 +90,7 @@ export function createApp({
   ai,
   conversations,
   roster,
+  tasks,
   control,
   approvals,
   trustedOrigins,
@@ -189,11 +194,13 @@ export function createApp({
 
   app.post(QUEUE_CANCEL_PATH, (_request, response) => {
     conversations.stopAll();
+    tasks.cancelAll();
     response.status(204).end();
   });
 
   app.use(createSupervisionRoutes({ control, approvals }));
   app.use(AGENTS_PATH, createAgentRoutes(roster));
+  app.use(TASKS_PATH, createTaskRoutes(tasks));
   app.use(
     CHAT_PATH,
     createChatRoutes(conversations, roster, () => control.state().paused),

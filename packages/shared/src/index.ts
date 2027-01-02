@@ -44,6 +44,8 @@ export {
   type Queue,
   type QueueEntry,
   type QueueState,
+  type TaskActivity,
+  type TaskEvent,
 } from './live.ts';
 export {
   CSRF_HEADER,
@@ -78,6 +80,32 @@ export {
   type ApprovalRequest,
   type Control,
 } from './supervision.ts';
+export {
+  canBecome,
+  canCancel,
+  canEdit,
+  canStart,
+  isOverdue,
+  isTask,
+  isTaskDetails,
+  isTaskList,
+  isTaskProblem,
+  LONGEST_DESCRIPTION,
+  LONGEST_TITLE,
+  PRIORITIES,
+  TASK_STATES,
+  TASKS_PATH,
+  type ExecutionState,
+  type NewTask,
+  type Priority,
+  type Task,
+  type TaskChange,
+  type TaskContent,
+  type TaskDetails,
+  type TaskExecution,
+  type TaskProblem,
+  type TaskState,
+} from './tasks.ts';
 export {
   findTeamProblems,
   type Ceo,

@@ -31,6 +31,7 @@ Discrepancies found in the approved planning documents, and findings that affect
 - **Decision:** on 30 December 2026 the owner moved the minimal SQLite and migration setup (S05-01) to P11 checkpoint A, with only the tables that sign-in needs. It uses the SQLite included in Node.js.
 - **P14 A:** the same database now also holds the employees, their profiles and permissions.
 - **P12 B:** the queue is kept in memory only, like the conversations it serves. Saving it follows with S05-04 in P14.
+- **P14 C:** tasks and every attempt are saved in the same database, encrypted. The queue in memory only holds what is given to the AI now, and conversations stay in memory until P15 C.
 - **P13 A:** open approvals are kept in memory only, because none can be carried out yet. The emergency pause is saved in a small private file, so that a restart never ends it.
 
 ## OD-02: Encryption is delivered after document import and memory

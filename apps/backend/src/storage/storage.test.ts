@@ -92,6 +92,8 @@ describe('migrations', () => {
       'departments',
       'encryption',
       'sessions',
+      'task_executions',
+      'tasks',
       'users',
     ]);
     expect(readdirSync(folder).filter((file) => /version/.test(file))).toEqual(

@@ -3,6 +3,8 @@ import type {
   AgentEvent,
   AiProblem,
   ApprovalEvent,
+  TaskEvent,
+  TaskProblem,
 } from '@office/shared';
 import type { Messages } from '../i18n/en-GB.ts';
 import type { BackendState } from '../services/health.ts';
@@ -22,6 +24,15 @@ const LEVELS: Record<Activity['event'], Level> = {
   'request-answered': 'success',
   'request-cancelled': 'warning',
   'request-failed': 'error',
+  'task-created': 'info',
+  'task-queued': 'info',
+  'task-started': 'info',
+  'task-completed': 'success',
+  'task-failed': 'error',
+  'task-cancelled': 'warning',
+  'task-held': 'warning',
+  'task-recovered': 'info',
+  'task-interrupted': 'warning',
   'approval-requested': 'warning',
   'approval-approved': 'success',
   'approval-denied': 'info',
@@ -46,6 +57,13 @@ export type ActivityEntry =
   | (Entry & { event: EventId; agentId?: undefined })
   /** What an employee did, and why it failed. */
   | (Entry & { event: AgentEvent; agentId: string; problem?: AiProblem })
+  /** What happened to a task. Its title is only with the task itself. */
+  | (Entry & {
+      event: TaskEvent;
+      agentId: string;
+      taskId: string;
+      problem?: TaskProblem;
+    })
   /** What an employee asked for, and what the CEO decided. */
   | (Entry & { event: ApprovalEvent; agentId: string; test: boolean });
 
@@ -89,6 +107,17 @@ function entryOf(reported: Activity, id: number): ActivityEntry {
   if ('test' in reported) {
     const { event, test } = reported;
     return { ...base, kind: 'approval', event, agentId, test };
+  }
+  if ('taskId' in reported) {
+    const { event, taskId, problem } = reported;
+    return {
+      ...base,
+      kind: 'task',
+      event,
+      agentId,
+      taskId,
+      ...(problem && { problem }),
+    };
   }
   const { event, problem } = reported;
   return {
