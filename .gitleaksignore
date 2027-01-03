@@ -1,0 +1,8 @@
+# Reviewed false positives in the Git history, one exact fingerprint each:
+# commit:file:rule:line. Files, folders and rules are never excluded.
+# Never add a real secret here. Revoke it instead.
+
+# An invented recovery key in a test that keeps secrets out of memories. It has
+# 16 characters, and a real one has 32, so it opens nothing. The test now puts
+# it together at run time, but the old line stays in the history.
+3f242f375a32f6fb1a884b887e4d2d1b6abcfd7e:apps/backend/src/security/secrets.test.ts:generic-api-key:22

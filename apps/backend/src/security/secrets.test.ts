@@ -19,7 +19,7 @@ describe('a text that looks like a secret', () => {
     'A chave de API é abc123',
     'código de segurança: 991',
     'token=abcdef',
-    'The recovery key is on this line: ABCD-1234-EFGH-5678',
+    `The recovery key is on this line: ${['AB12', 'CD34', 'EF56', 'GH78'].join('-')}`,
     `sk-ant-${'a1B2'.repeat(6)}`,
     `sk-proj-${'x9Y8'.repeat(6)}`,
     `Use ghp_${'a1B2'.repeat(9)} for GitHub`,
