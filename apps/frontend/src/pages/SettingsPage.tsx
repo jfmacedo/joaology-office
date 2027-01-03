@@ -1,4 +1,5 @@
 import { use, useState, type ReactNode } from 'react';
+import { BackupSettings } from '../backups/BackupSettings.tsx';
 import { usePanelOpen, type PanelName } from '../app/usePanelOpen.ts';
 import { SessionContext } from '../auth/useSession.ts';
 import { MOTIONS, preferences, SETTINGS } from '../config/preferences.ts';
@@ -153,6 +154,7 @@ export function SettingsPage() {
         </fieldset>
         <BrandForm />
       </div>
+      <BackupSettings />
       <RestoreSettings />
       <Account />
     </div>

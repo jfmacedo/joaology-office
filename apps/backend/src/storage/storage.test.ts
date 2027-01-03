@@ -93,6 +93,7 @@ describe('migrations', () => {
       'departments',
       'encryption',
       'files',
+      'interface_settings',
       'memories',
       'memory_grants',
       'memory_settings',

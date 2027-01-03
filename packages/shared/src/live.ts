@@ -84,6 +84,15 @@ export type ApprovalEvent = (typeof APPROVAL_EVENTS)[number];
 export const CONTROL_EVENTS = ['office-paused', 'office-resumed'] as const;
 export type ControlEvent = (typeof CONTROL_EVENTS)[number];
 
+/** What happened to all data together. The details are in the history. */
+export const OFFICE_BACKUP_EVENTS = [
+  'backup-created',
+  'backup-failed',
+  'backup-restored',
+  'restore-failed',
+] as const;
+export type OfficeBackupEvent = (typeof OFFICE_BACKUP_EVENTS)[number];
+
 interface Happened {
   /** Unique, also after a restart of the backend. */
   id: string;
@@ -135,13 +144,18 @@ export interface ControlActivity extends Happened {
   event: ControlEvent;
 }
 
+export interface BackupActivity extends Happened {
+  event: OfficeBackupEvent;
+}
+
 export type Activity =
   | AgentActivity
   | TaskActivity
   | FileActivity
   | MemoryActivity
   | ApprovalActivity
-  | ControlActivity;
+  | ControlActivity
+  | BackupActivity;
 
 /** One message of the WebSocket. The first one is the snapshot. */
 export type LiveEvent =
@@ -165,6 +179,8 @@ export type LiveEvent =
   | { type: 'files' }
   /** The list of memories has to be loaded again. */
   | { type: 'memories' }
+  /** The backups have to be loaded again. */
+  | { type: 'backups' }
   /** The figures of the AI have to be loaded again. */
   | { type: 'figures' }
   | { type: 'chat'; agentId: string; event: ChatEvent };
@@ -199,6 +215,7 @@ function isActivity(value: unknown): value is Activity {
   }
   const { event } = value;
   if (CONTROL_EVENTS.some((one) => one === event)) return true;
+  if (OFFICE_BACKUP_EVENTS.some((one) => one === event)) return true;
   if (FILE_EVENTS.some((one) => one === event)) {
     return typeof value.fileId === 'string';
   }
@@ -251,6 +268,7 @@ export function isLiveEvent(value: unknown): value is LiveEvent {
       return isTask(value.task);
     case 'files':
     case 'memories':
+    case 'backups':
     case 'figures':
       return true;
     case 'chat':

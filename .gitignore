@@ -25,6 +25,7 @@ CLAUDE.local.md
 # Encryption keys and encrypted copies
 office-keys.json*
 *.encrypted
+office-backup-*/
 *.keychain-db
 
 # Private runtime data (root only, so source folders are unaffected)

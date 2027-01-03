@@ -214,6 +214,17 @@ A cloud provider would also send prompts outside this computer, so it needs its 
 - **Never saved:** passwords, keys and other secrets.
 - **How it was built:** suggestions are made when the CEO asks for them, because each takes time on the local model. A trigger for the automatic mode, and what may leave this computer, belong to P24.
 
+## OD-22: Where backups are and how they are restored
+
+- **Decision:** on 30 December 2026 the owner approved automatic encrypted backups with configurable frequency, 7 daily and 4 weekly ones by default, a second folder of the CEO's choice, and restoring only after an explicit confirmation and a copy of the present state.
+- **How it was built:**
+  - Backups are in the private data folder. The second folder must be on the owner's own disks, and folders of known online services are refused.
+  - The confirmation asks for the CEO's password again, because a restore replaces everything.
+  - The recovery key is never typed into the web page. Restoring on another Mac therefore happens in the terminal, with `npm run restore-backup`.
+  - After a restore, the password is the one from the time of the backup.
+  - The settings of the interface were only in the browser. The office now keeps an encrypted copy, so that backups include the brand and the other choices.
+- **Open:** exporting single records in a readable form belongs to privacy (P20).
+
 ## Requests for later interface checkpoints
 
 The owner asked for these on 29 December 2026. They are not discrepancies. The suggested places follow the roadmap and are confirmed when each checkpoint starts.

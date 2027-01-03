@@ -1,5 +1,6 @@
 import { use, useEffect } from 'react';
 import { SessionContext } from '../auth/useSession.ts';
+import { backupStore } from '../backups/backupStore.ts';
 import { chatStore } from '../chat/chatStore.ts';
 import { eventStore } from '../events/eventStore.ts';
 import { figureStore } from '../figures/figureStore.ts';
@@ -31,6 +32,7 @@ export function useLive() {
             void figureStore.load();
             void fileStore.load();
             void memoryStore.load();
+            backupStore.refresh();
             break;
           case 'queue':
             liveStore.set({ queue: event.queue });
@@ -57,6 +59,9 @@ export function useLive() {
           case 'memories':
             void memoryStore.load();
             break;
+          case 'backups':
+            backupStore.refresh();
+            break;
           case 'figures':
             void figureStore.load();
             break;
@@ -70,6 +75,7 @@ export function useLive() {
         figureStore.disconnect();
         fileStore.disconnect();
         memoryStore.disconnect();
+        backupStore.disconnect();
         // It also closes when the session has ended.
         void refresh();
       },
@@ -81,6 +87,7 @@ export function useLive() {
       figureStore.disconnect();
       fileStore.disconnect();
       memoryStore.disconnect();
+      backupStore.disconnect();
     };
   }, [refresh]);
 }

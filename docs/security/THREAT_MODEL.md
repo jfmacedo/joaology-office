@@ -39,7 +39,7 @@ SEC identifiers refer to the test scenarios in section 10 of the specification. 
 | T13 | Unsafe HTML or database operations | Escaped rendering, schema validation, parameterised SQL | Injection tests; no SEC ID | P12, P14 |
 | T14 | Private data in the public repository | Private runtime directory, ignore rules, secret scanning, synthetic fixtures | SEC10 | P01, P02 (CI scan) |
 
-SEC12 (restoring a backup) covers recoverability rather than a specific threat above, and is delivered in P15.
+SEC12 (restoring a backup) covers recoverability rather than a specific threat above. It is met since P15 B.
 
 Unresolved points are tracked in [open decisions](../roadmap/OPEN_DECISIONS.md).
 
@@ -165,6 +165,18 @@ This changes one control of P12 A: tasks go on when no page is open or the CEO h
 | T10 | At most 500 memories, 5 with one message, and one request for suggestions for each employee, in the normal queue with its pause and time limit. |
 | T13 | The interface shows memories as text only. A damaged or swapped memory is left out and reported. |
 
+## Controls built in P15 B
+
+| Risk | Control |
+|---|---|
+| T08 | Everything private in a backup is encrypted. The keys in it are only in encrypted form. The recovery key is asked for only in a terminal and is never shown, logged or kept. |
+| T14 | Backups are in the private data folder. The source tree and every Git repository are refused as a second folder, and `.gitignore` names the backups too. |
+| T08 | The office uploads nothing. Folders of known online services are refused. |
+| T09 | Restoring needs the session, the CSRF token and the CEO's password again, with the same limit of attempts as the sign-in. IDs and paths are checked. All sessions end afterwards. |
+| SEC12 | Every part is checked by hash and by its encryption before anything is replaced. A changed, missing, added or swapped part is refused. The present state is kept first. An interruption at any moment leaves the old or the restored state, never a mixture. |
+| T10 | One backup, check or restore at a time. Old automatic backups are deleted, and the newest is always kept. |
+| T01, T02 | Employees and models can't make, read or restore a backup. |
+
 ## Residual risks
 
 These remain even if every planned control works:
@@ -175,6 +187,10 @@ These remain even if every planned control works:
 - While the backend runs, the key is in its memory.
 - Old unencrypted text is removed from the files, but parts could remain on the disk itself or in earlier system backups such as Time Machine.
 - An older state of an encrypted text can't be told from the present one if somebody puts back a whole older database.
+- A whole older backup is valid. Restoring one brings back permissions, memories and the password of that time. Only the CEO can do that, or somebody with the owner's account.
+- Whoever has a backup and the recovery key can read everything, also after the recovery key was replaced: an old backup keeps its old one.
+- The date, the size and the number of files of a backup are readable.
+- Online services can upload a folder that the office doesn't recognise. The backups in it are encrypted, but the owner should choose another place.
 - Cookies are shared between all ports of one address. Another local web server that the owner opens on `127.0.0.1` could receive the session cookie.
 - The cookie has no `Secure` attribute, because the office uses plain HTTP inside this computer and Safari would refuse it.
 - The emergency pause covers the office. It can't stop other programs that use Ollama, or a backend that no longer answers. In that case, stop the backend in its terminal.

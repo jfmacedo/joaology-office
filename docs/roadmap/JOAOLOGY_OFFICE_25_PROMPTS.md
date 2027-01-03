@@ -430,6 +430,7 @@ Checkpoint A — feat: implement private and shared agent memory
 
 Checkpoint B — feat: add protected local backup and restore
 - S05-09: add protected local backup and restore. Checks: Encrypted local backup/export and verified restore into temporary location, also with a recovery key on a system without the original key; corrupt backup rejected, no silent overwrite
+- Built with automatic backups, a second folder and a terminal command for another Mac, see [Backups](../architecture/ARCHITECTURE.md#backups) and [OD-22](OPEN_DECISIONS.md#od-22-where-backups-are-and-how-they-are-restored).
 - Proposed owner commit: feat: add protected local backup and restore
 - STOP for review and manual commit. Do not start the next checkpoint until I explicitly confirm.
 

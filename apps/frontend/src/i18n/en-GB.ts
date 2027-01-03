@@ -287,7 +287,8 @@ export const enGB = {
     accountHelp:
       'You are signed in for up to 12 hours. Signing out closes the office in this browser.',
     signOut: 'Sign out',
-    saved: 'All settings are saved in this browser only.',
+    saved:
+      'These settings are saved in this browser. The office keeps an encrypted copy, so that backups include them.',
     view: '3D view',
     accessibility: 'Accessibility',
     motion: 'Movement',
@@ -325,7 +326,7 @@ export const enGB = {
     logo: 'Logo',
     chooseLogo: 'Choose a picture',
     removeLogo: 'Use the original symbol',
-    logoHelp: 'PNG, JPEG or WebP, up to 5 MB. It stays in this browser.',
+    logoHelp: 'PNG, JPEG or WebP, up to 5 MB. It stays on this computer.',
     logoFailed: 'This picture could not be used. Choose another one.',
     saveBrand: 'Save branding',
     restoreBrand: 'Restore original branding',
@@ -340,6 +341,137 @@ export const enGB = {
     confirmRestore: 'Yes, restore',
     cancel: 'Cancel',
     restored: 'Default settings restored.',
+  },
+
+  backups: {
+    title: 'Backups',
+    help: 'A backup holds employees, permissions, memories, tasks, files and settings, encrypted. It stays on this computer and on the disk you choose. Nothing is uploaded.',
+    notCurrent: 'No connection. This may be out of date.',
+    lastSuccess: 'Last successful backup',
+    none: 'No backup yet',
+    failing: 'The latest attempt failed.',
+    noRecoveryKey:
+      'You have no recovery key yet. Without one, backups open only on this Mac. In a terminal, run:',
+    create: 'Back up now',
+    jobs: {
+      backup: 'A backup is being made…',
+      verify: 'A backup is being checked…',
+      restore: 'A backup is being restored…',
+    },
+    automatic: 'Make backups automatically while the office runs',
+    frequency: 'How often',
+    frequencies: {
+      'twice-daily': 'Twice a day',
+      daily: 'Every day',
+      weekly: 'Every week',
+    },
+    keepDaily: 'Daily backups to keep',
+    keepWeekly: 'Weekly backups to keep',
+    keepHelp:
+      'The newest automatic backup of each day and of each week counts. Older ones are deleted by themselves. Those you make yourself are never deleted automatically.',
+    destination: 'Second copy in this folder (optional)',
+    destinationHelp:
+      'For example on an external disk. In Finder, select the folder and press Option-Command-C to copy its path. Folders that an online service uploads are refused.',
+    notConnected:
+      'This folder is not available now. The copy follows when the disk is connected.',
+    save: 'Save backup settings',
+    saved: 'Backup settings saved.',
+    list: 'Available backups',
+    madeAt: 'Made',
+    kind: 'Kind',
+    kinds: {
+      automatic: 'Automatic',
+      manual: 'Made by you',
+      'before-restore': 'Before a restore',
+    },
+    size: 'Size',
+    place: 'Place',
+    local: 'This Mac',
+    external: 'Second folder',
+    state: 'State',
+    states: {
+      ok: 'Usable',
+      damaged: 'Damaged',
+      other_key: 'From another office',
+      too_new: 'From a newer version',
+    },
+    contents: 'Contents',
+    contentsText: (
+      employees: string,
+      tasks: string,
+      memories: string,
+      files: string,
+    ) =>
+      `Employees: ${employees} · Tasks: ${tasks} · Memories: ${memories} · Files: ${files}`,
+    opens: 'Opens',
+    withRecoveryKey: 'On this Mac, and elsewhere with your recovery key',
+    onlyHere: 'Only on this Mac, because it has no recovery key',
+    named: (time: string) => `Backup of ${time}`,
+    damagedFiles: (count: number, text: string) =>
+      count === 1
+        ? 'One file was already damaged when this backup was made.'
+        : `${text} files were already damaged when this backup was made.`,
+    checking: 'Checking everything. This can take a minute…',
+    complete: 'This backup is complete and undamaged.',
+    verify: 'Check',
+    remove: 'Delete backup',
+    deleteHelp: 'This backup is deleted for good, in every place shown here.',
+    restore: 'Restore…',
+    restoreHelp: 'This replaces everything in the office with this backup.',
+    restoreKeeps:
+      'The present state is first kept as a backup, so you can go back.',
+    restorePassword:
+      'The office restarts. You sign in with the password from the time of the backup.',
+    restoreTasks:
+      'Open conversations end. Tasks that were waiting then start only when you start them.',
+    password: 'Your present password',
+    confirmRestore: 'Replace everything',
+    restarting:
+      'The backup is complete. The office restarts now. Sign in again in a moment.',
+    history: 'History',
+    events: {
+      created: (backup: string) => `Backup made: ${backup}`,
+      failed: (backup: string) => `Backup failed. ${backup}`.trim(),
+      copied: (backup: string) => `Copied to the second folder: ${backup}`,
+      'copy-failed': (backup: string) =>
+        `Not copied to the second folder: ${backup}.`,
+      verified: (backup: string) => `Checked, undamaged: ${backup}`,
+      'verify-failed': (backup: string) => `Check failed: ${backup}.`,
+      deleted: (backup: string) => `You deleted: ${backup}`,
+      expired: (backup: string) => `Old one deleted: ${backup}`,
+      restored: (backup: string) => `Restored: ${backup}`,
+      'restore-failed': (backup: string) =>
+        `Not restored, nothing changed: ${backup}.`,
+    },
+    problems: {
+      damaged: 'It is damaged.',
+      other_key: 'It belongs to another office.',
+      too_new: 'It is from a newer version.',
+      no_space: 'There is not enough space on the disk.',
+      no_access: 'macOS did not allow access to the folder.',
+      unreachable: 'The folder is not available.',
+      in_use: 'Another program is using the database.',
+      failed: 'The reason is not known.',
+    },
+    failures: {
+      signed_out: 'You are signed out. Sign in again.',
+      unreachable: 'It did not work. Check the connection and try again.',
+      busy: 'Another backup or check is still running. Try again in a moment.',
+      damaged: 'This backup is damaged. Nothing was changed.',
+      other_key:
+        'This backup belongs to another office. It can only be restored in a terminal, with npm run restore-backup.',
+      too_new: 'This backup is from a newer version of the office.',
+      missing: 'This backup is no longer there. Is the disk connected?',
+      storage_full: 'There is not enough space on the disk.',
+      invalid_password: 'That is not your password.',
+      too_many_attempts: 'Too many attempts. Wait a minute and try again.',
+      folder_missing: 'There is no such folder. Is the disk connected?',
+      folder_protected: 'The office may not write in this folder.',
+      folder_refused:
+        'Choose another folder. This one belongs to the office or to a code repository.',
+      folder_synced:
+        'An online service uploads this folder. Choose one that stays on your own disks.',
+    },
   },
 
   view: {
@@ -461,6 +593,10 @@ export const enGB = {
     'characters-unavailable': 'The characters could not be loaded',
     'office-paused': 'You paused the office. All AI work was stopped',
     'office-resumed': 'You resumed the office',
+    'backup-created': 'A backup was made',
+    'backup-failed': 'A backup failed. See Backups in Settings.',
+    'backup-restored': 'A backup was restored',
+    'restore-failed': 'A backup could not be restored. Nothing was changed.',
     'demo-approval': 'An employee asks for your approval.',
     'demo-completed': 'A task is completed.',
     'demo-failed': 'A task has failed.',

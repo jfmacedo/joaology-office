@@ -394,4 +394,14 @@ export const MIGRATIONS: readonly Migration[] = [
   ALTER TABLE counted_requests RENAME TO ai_requests;
   CREATE INDEX ai_requests_by_start ON ai_requests (started_at);
   `,
+  `
+  -- What the CEO has chosen in the browser, encrypted. Backups include it.
+  CREATE TABLE interface_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    content BLOB NOT NULL CHECK (length(content) > 29),
+    -- It comes from a backup, and no browser has taken it over yet.
+    restored INTEGER NOT NULL CHECK (restored IN (0, 1)),
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+  `,
 ];

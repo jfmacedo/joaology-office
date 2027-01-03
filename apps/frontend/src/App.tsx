@@ -4,8 +4,10 @@ import { SessionContext, useSession } from './auth/useSession.ts';
 import { Sidebar } from './app/Sidebar.tsx';
 import { TopBar } from './app/TopBar.tsx';
 import { usePage } from './app/usePage.ts';
+import { backupStore } from './backups/backupStore.ts';
 import { chatStore } from './chat/chatStore.ts';
 import { usePreference } from './config/usePreference.ts';
+import { useSettingsCopy } from './config/useSettingsCopy.ts';
 import { useLive } from './live/useLive.ts';
 import { I18N, I18nContext, useI18n } from './i18n/I18n.ts';
 import { DashboardPage } from './pages/DashboardPage.tsx';
@@ -74,6 +76,7 @@ function Office() {
   const shownRef = useRef(page);
 
   useLive();
+  useSettingsCopy();
 
   // Conversations, tasks, files and figures must not stay in the page after signing out.
   useEffect(
@@ -83,6 +86,7 @@ function Office() {
       fileStore.reset();
       memoryStore.reset();
       figureStore.reset();
+      backupStore.reset();
     },
     [],
   );

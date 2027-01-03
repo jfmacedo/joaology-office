@@ -56,6 +56,10 @@ const LEVELS: Record<Activity['event'], Level> = {
   'approval-cancelled': 'info',
   'office-paused': 'warning',
   'office-resumed': 'success',
+  'backup-created': 'success',
+  'backup-failed': 'error',
+  'backup-restored': 'success',
+  'restore-failed': 'error',
 };
 
 interface Entry {
@@ -239,6 +243,15 @@ export function createEventStore(now: () => number = Date.now) {
         .toSorted((one, other) => other.at - one.at)
         .slice(0, MAX_ACTIVITY);
       update({ activity });
+      // The CEO should know this also when the feed is closed.
+      for (const { event } of added) {
+        if (event === 'backup-failed' || event === 'restore-failed') {
+          notify({ key: event, level: 'error', event });
+        }
+        if (event === 'backup-restored') {
+          notify({ key: event, level: 'success', event });
+        }
+      }
     },
     /** Takes every check, but only a change is an event. */
     reportBackend: (next: BackendState) => {

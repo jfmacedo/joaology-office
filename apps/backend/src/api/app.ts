@@ -2,11 +2,13 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   AGENTS_PATH,
   AI_STATUS_PATH,
+  BACKUPS_PATH,
   CHAT_PATH,
   CSRF_HEADER,
   FIGURES_PATH,
   FILES_PATH,
   HEALTH_PATH,
+  INTERFACE_SETTINGS_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
   MEMORIES_PATH,
@@ -26,10 +28,12 @@ import express, {
 import type { Roster } from '../agents/roster.ts';
 import type { Ai } from '../ai/ai.ts';
 import type { Auth, Session, SignInResult } from '../auth/auth.ts';
+import type { Backups } from '../backups/backups.ts';
 import type { Conversations } from '../conversations/conversations.ts';
 import type { FigureCounter } from '../figures/figures.ts';
 import type { Files } from '../files/files.ts';
 import type { Memories } from '../memories/memories.ts';
+import type { Storage } from '../storage/database.ts';
 import type { Tasks } from '../tasks/tasks.ts';
 import {
   hasLocalHost,
@@ -38,10 +42,12 @@ import {
   sessionToken,
 } from '../security/requests.ts';
 import { createAgentRoutes } from './agents.ts';
+import { createBackupRoutes } from './backups.ts';
 import { createChatRoutes } from './conversations.ts';
 import { createFigureRoutes } from './figures.ts';
 import { createFileRoutes } from './files.ts';
 import { fail, readTexts } from './http.ts';
+import { createInterfaceSettingsRoutes } from './interfaceSettings.ts';
 import { createMemoryRoutes } from './memories.ts';
 import { createSupervisionRoutes, type Supervision } from './supervision.ts';
 import { createTaskRoutes } from './tasks.ts';
@@ -91,6 +97,9 @@ export interface AppOptions extends Supervision {
   tasks: Tasks;
   files: Files;
   memories: Memories;
+  /** Missing where there is no folder for them. */
+  backups?: Backups | undefined;
+  storage: Storage;
   figures: Pick<FigureCounter, 'since'>;
   /** Pages that may use the API. */
   trustedOrigins: readonly string[];
@@ -105,6 +114,8 @@ export function createApp({
   tasks,
   files,
   memories,
+  backups,
+  storage,
   figures,
   control,
   approvals,
@@ -219,6 +230,8 @@ export function createApp({
   app.use(TASKS_PATH, createTaskRoutes(tasks));
   app.use(FILES_PATH, createFileRoutes(files));
   app.use(MEMORIES_PATH, createMemoryRoutes(memories));
+  if (backups) app.use(BACKUPS_PATH, createBackupRoutes(backups, auth));
+  app.use(INTERFACE_SETTINGS_PATH, createInterfaceSettingsRoutes(storage));
   app.use(FIGURES_PATH, createFigureRoutes(figures));
   app.use(
     CHAT_PATH,

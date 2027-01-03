@@ -161,6 +161,36 @@ export function createPreferences(storage: () => Storage) {
         return false;
       }
     },
+    /** Exactly what is saved, and nothing for what was never chosen. */
+    saved: (): Record<string, string> => {
+      const found: Record<string, string> = {};
+      try {
+        for (const { key } of Object.values(DEFINITIONS)) {
+          const text = storage().getItem(key);
+          if (text !== null) found[key] = text;
+        }
+      } catch {
+        // Storage can be blocked.
+      }
+      return found;
+    },
+    /** Replaces every choice. Each is checked like a saved one. */
+    takeOver: (saved: Readonly<Record<string, string>>) => {
+      const takeOne = <Name extends PreferenceName>(name: Name) => {
+        const { key, read, write } = DEFINITIONS[name];
+        try {
+          const text = saved[key];
+          const value = text === undefined ? undefined : read(text);
+          if (value === undefined || value === null) storage().removeItem(key);
+          else storage().setItem(key, write(value));
+        } catch {
+          // The one before stays.
+        }
+        values[name] = load(name);
+      };
+      NAMES.forEach(takeOne);
+      announce();
+    },
     restore: (names: readonly PreferenceName[]) => {
       const restoreOne = <Name extends PreferenceName>(name: Name) => {
         const { key, initial } = DEFINITIONS[name];

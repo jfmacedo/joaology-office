@@ -37,8 +37,9 @@ The last column is where each component is first delivered in the [25-prompt pla
 | Security gateway | Deterministic TypeScript | Checks every tool call and resource access | P11 |
 | Model provider | Configurable adapters; Ollama for local AI | Text generation, with no automatic change of provider | P11 |
 | Queue | Lanes in backend memory | One local generation at a time | P12, with saved tasks in front of it since P14 C |
-| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P14 D (what is known about files), P15 A (memories), P15 C (conversations) |
+| Database | SQLite with versioned migrations | Transactional persistent state | P11 (sign-in only, see [OD-01](../roadmap/OPEN_DECISIONS.md#od-01-storage-is-delivered-after-features-that-need-it)), P14 A (employees), P14 C (tasks), P14 D (what is known about files), P15 A (memories), P15 B (settings of the interface), P15 C (conversations) |
 | Files | One encrypted file for each content, in a private folder | The CEO's documents and pictures, and kept results | P14 D |
+| Backups | Encrypted folders, checked before use | Recovery on this Mac or another one | P15 B |
 | Encryption | AES-256-GCM, key in the macOS Keychain | Protects sensitive fields, credentials, copies and backups | P14 B |
 | Cloud AI providers | Adapters for Claude and OpenAI | Chosen per employee and task, off until the owner approves | P24 A to C |
 | Orchestrator | Custom deterministic code | Validated plans, bounded delegation, dependencies | P16 |
@@ -74,7 +75,7 @@ The approved look and the delivery of each part are in the [interface direction]
 - **Languages:** English (`en-GB`, the default) and Brazilian Portuguese (`pt-BR`), without a library. Interface texts are in `src/i18n/en-GB.ts` and `pt-BR.ts`. A missing key fails the type check, and tests find empty or untranslated texts. Components read them with `useI18n`, which also formats numbers, dates and times.
 - **Translated team and rooms:** the English originals stay in the team data and the floor plan. `src/i18n/pt-BR.content.ts` translates them by their stable IDs, and anything without a translation keeps its original text. Names and the brand are never translated.
 - **Changing the language** needs no reload and keeps the 3D view. Events are stored as codes, so older entries change too. Screens and boards painted inside the 3D office stay in English, as the owner decided on 30 December 2026.
-- **Preferences:** `src/config/preferences.ts` lists every saved choice with its key, its default and a check for saved text. Components use them through `usePreference`. Each has its own key in the browser's local storage, so one damaged value never affects the others, and the interface still works when storage is blocked. Never add secrets or personal data. The database table `settings` can take over later without changing the components.
+- **Preferences:** `src/config/preferences.ts` lists every saved choice with its key, its default and a check for saved text. Components use them through `usePreference`. Each has its own key in the browser's local storage, so one damaged value never affects the others, and the interface still works when storage is blocked. Never add secrets or personal data. The office keeps an encrypted [copy](#settings-of-the-interface), so that backups include them.
 - **Brand:** the office name, company, slogan, colours and logo are data (`src/config/brand.ts`), never identifiers. The office name is also on the reception wall, and the company on two screens in the 3D office. Those signs are drawn again when a new brand is saved. A logo is drawn again in the browser as a PNG of 128 pixels, which removes hidden details in the file. SVG and links are refused, and nothing is uploaded.
 - **Movement and sound:** the owner can reduce movement, or follow the system. Mute and volume are saved, but there is no sound yet.
 - **Keyboard:** opening a page moves the focus to it. When the sidebar shows only icons, their names appear on hover and on focus, and Escape hides them.
@@ -83,12 +84,12 @@ The approved look and the delivery of each part are in the [interface direction]
 
 ## Backend
 
-The code is in `apps/backend/src`. `server.ts` puts the parts together, and `index.ts` starts them with the real database.
+The code is in `apps/backend/src`. `server.ts` puts the parts together. `run.ts` starts them with the real database, and again after a restore.
 
 - **Database:** `storage` uses the SQLite included in Node.js, which Node.js 22 still calls experimental. `migrations.ts` lists all changes in order. They are applied together or not at all, and a database from a newer version is refused. See [Database](#database).
 - **Password and sessions:** `auth/auth.ts`. The [threat model](../security/THREAT_MODEL.md#controls-built-in-p11-a) describes the protection.
 - **API:** `api/app.ts` checks every request in this order: host and origin, session, CSRF token. Only the health check, the session state, setup and sign-in work without a session. New routes belong below these checks. Unknown addresses also need a session.
-- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. For new figures it only says that there are some. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
+- **Live events:** `api/events.ts` protects the WebSocket at `/api/events`. It sends a snapshot first, then every change of the pause, the queue, the states, the approvals, the tasks, the conversations and the activity. For new figures and changed backups it only says that there are some. It accepts no messages. The session is checked before each one is sent. `live/live.ts` keeps the latest 200 activities in memory: who, what and when, but never words of a conversation or a task, or the name of a file.
 - **Errors** are short codes, which the interface translates. Requests are never logged.
 
 | Route | Purpose |
@@ -124,6 +125,13 @@ The code is in `apps/backend/src`. `server.ts` puts the parts together, and `ind
 | `POST /api/memories/suggest/stop` | Stop looking |
 | `DELETE /api/memories/suggestions/:suggestionId` | Discard a suggestion |
 | `PUT /api/memories/mode` | Choose `manual` or `automatic`. Automatic is refused with 409 until a later checkpoint makes it available |
+| `GET /api/backups` | The backups, their settings, history and whether something is going on |
+| `POST /api/backups` | Make one. Answered at once, and the result follows through `/api/events` |
+| `PUT /api/backups/settings` | Frequency, how many are kept, and the second folder |
+| `POST /api/backups/:id/verify` | Check every part of it |
+| `POST /api/backups/:id/restore` | Replace everything with it. Needs the CEO's password again |
+| `DELETE /api/backups/:id` | Delete it everywhere it is |
+| `GET`, `PUT /api/interface-settings` | The copy of the browser's settings |
 | `GET /api/figures?since=` | The figures of every employee since a time, in milliseconds since 1970. 0 means from the beginning |
 | `POST /api/queue/cancel` | Cancel all requests, and all tasks that are queued or running |
 | `POST /api/control/pause` | Emergency pause |
@@ -151,11 +159,12 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 | `memories` | What employees may remember: the encrypted words, kind, owner, origin and version |
 | `memory_grants` | Which employees and departments may use shared knowledge |
 | `memory_settings` | Whether suggestions need the CEO's confirmation |
+| `interface_settings` | The encrypted copy of the browser's settings |
 | `encryption` | Which key belongs to this database |
 | `credentials` | Sign-in data for AI providers, encrypted. Empty until P24 |
 
 - **At every start** the file is checked for damage, missing migrations are applied in one transaction, and entries that belong to nothing undo the whole change.
-- **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a backup: that is S05-09 in P15.
+- **Copy first:** before an existing database is changed, an encrypted copy such as `office-version-1.db.encrypted` is kept beside it, one for each version. `npm run restore-copy` goes back to one. Changes made since then are then no longer in the office. This is not a [backup](#backups).
 - **Transactions:** everything that belongs together goes through `inTransaction`, which does all or nothing.
 - **Rules in the database itself:** strict types, checks and foreign keys refuse a second employee with the same ID, name, workstation or character, and permissions for nobody. An employee can't be deleted, only made inactive.
 - **Later tables**, such as conversations, can refer to the IDs in `agents`. They are added with the checkpoint that uses them.
@@ -165,7 +174,7 @@ One SQLite file, `office.db`, in the private data folder. The driver is `node:sq
 Built in P14 B, in `storage` of the backend, with the cryptography that is part of Node.js.
 
 - **Method:** AES-256-GCM, with a new random nonce each time. It also notices every change. Each text is bound to its table, row and column, so it can't be moved to another place.
-- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the copies made before an upgrade, and `credentials`. Messages follow with the checkpoint that stores them.
+- **Protected:** personalities and responsibilities, the titles, descriptions and results of tasks, the contents, names, folders and checksums of files, the words of memories, the copy of the browser's settings, backups, the copies made before an upgrade, and `credentials`. Messages follow with the checkpoint that stores them.
 - **Readable:** names, roles, IDs, permissions, languages, states and dates, because the database checks and sorts them. Passwords and session tokens were already stored only as hashes and are unchanged.
 
 | Key | Where it is |
@@ -174,7 +183,7 @@ Built in P14 B, in `storage` of the backend, with the cryptography that is part 
 | Keychain key, opens the data key | Entry "Joaology Office" in the macOS login Keychain |
 | Recovery key, opens the data key too | Only with the owner. It is shown once and stored nowhere |
 
-- **`office-keys.json` belongs to the data.** Without it, neither the Keychain nor the recovery key can open anything. It gives nothing away by itself. P15 B includes it in backups.
+- **`office-keys.json` belongs to the data.** Without it, neither the Keychain nor the recovery key can open anything. It gives nothing away by itself. Every backup includes it.
 - **Never a new key for old data:** if the key is missing, wrong or locked, or the file is damaged, the backend doesn't start, changes nothing and says what to do.
 - **Upgrade of an existing database:** the texts are encrypted in one transaction and each is opened again as a check. Then the file is rewritten, so that no old text is left in it. Unencrypted copies from before are encrypted too, and removed only after a check.
 - **Only macOS:** the backend needs the Keychain to start. Tests use keys in memory, or a temporary Keychain of their own. `OFFICE_KEYCHAIN` names such a file and is meant only for tests.
@@ -184,8 +193,9 @@ Built in P14 B, in `storage` of the backend, with the cryptography that is part 
 | `npm run recovery-key` | Make or replace the recovery key. Asks for the CEO's password, shows the key on a page that disappears, and saves it only after it was typed correctly |
 | `npm run use-recovery-key` | Make a new Keychain entry when the old one is lost |
 | `npm run restore-copy` | Go back to a copy from before an upgrade. The backend must be stopped, and the present database is kept |
+| `npm run restore-backup` | Restore a [backup](#backups) on another Mac, or when the office no longer starts |
 
-All three need a real terminal window, so that no key ends in a log.
+All of them need a real terminal window, so that no key ends in a log.
 
 ### Stored employees
 
@@ -356,7 +366,55 @@ Later pictures, reports and other documents of an AI use the same way: origin `g
 
 An entry is `storing` until its content is complete, and `deleting` until it is gone. At the next start both are removed. Contents that the database doesn't know are reported and left alone, because they can belong to a newer database when an older copy was put back.
 
-There is no bin. Files are not in the copies made before an upgrade, and P15 B must include the folder `files` in backups, together with `office-keys.json`.
+There is no bin. Files are not in the copies made before an upgrade, but they are in every [backup](#backups).
+
+## Backups
+
+Built in P15 B, in `backups` of the backend and of the interface. The CEO manages them in *Settings*, under *Backups*. The choices are recorded in [OD-22](../roadmap/OPEN_DECISIONS.md#od-22-where-backups-are-and-how-they-are-restored).
+
+### What a backup is
+
+A private folder such as `office-backup-20300101-120000-1a2b3c4d`, in `backups` of the private data folder:
+
+| Part | Holds |
+|---|---|
+| `manifest.json` | When and how it was made, `office-keys.json`, and an encrypted list of all parts with their size and SHA-256 |
+| `office.db.encrypted` | The whole database: employees, permissions, memories, tasks with their history, what is known about files, the settings of the interface, and the password as a hash |
+| `settings.encrypted` | The AI settings and the backup settings |
+| `files/` | The files, encrypted as they are in the office |
+
+- **Later tables come along by themselves**, such as conversations, employees that the CEO adds and layouts of the office. A new folder or settings file beside the database must be added in `create.ts` and `restore.ts`.
+- **No readable key and no readable text.** `office-keys.json` holds the key only in encrypted form. The Keychain key and the recovery key are never in a backup.
+- **All or nothing:** it is written under another name, opened and checked as a whole, and only then gets its real name. A file that was already damaged doesn't prevent a backup. It is counted and shown.
+- **Not included:** live conversations until P15 C, the emergency pause, the backup history, the address of the second folder, and AI models.
+
+### When they are made and kept
+
+- **Automatically** once a day by default, or twice a day or once a week. The backend checks a minute after its start and then every 10 minutes. It only works while the office runs, and what was missed is made up at the next start. After a failure it tries again an hour later and shows a notification.
+- **Kept:** the newest automatic one of each of 7 days and of each of 4 weeks by default. Those that the CEO made, and those made before a restore, stay until the CEO deletes them.
+- **Second folder:** the CEO can choose one, for example on an external disk. If the disk is missing, the backup on this Mac is made anyway and copied later. The office's own folder, code repositories and folders that a known online service uploads are refused. Nothing is ever uploaded by the office.
+- **Records:** `backup-settings.json`, `backup-destination.json` and `backup-history.json` are beside the database, so that a restore doesn't take back what happened since. They hold no private words.
+
+### Restoring
+
+1. The CEO chooses a backup, reads what it holds and gives the password again.
+2. Everything is decrypted and checked in a folder of its own: every hash, the database, its version and each file. An older version is upgraded there. A damaged backup, one with another key or one from a newer version is refused, and nothing has changed. If one of two copies is damaged, the other is tried.
+3. The office closes, and its present state becomes a backup of its own (*Before a restore*). If that fails, nothing is replaced.
+4. `restore.json` records the exchange, and the folders are exchanged by renaming them. If the Mac stops in between, the next start completes it before anything is opened.
+5. The office opens again in the same process. Everyone is signed out. The password is the one from the time of the backup. Tasks that were queued or running then wait for the CEO.
+
+**On another Mac**, or when the office no longer starts, use `npm run restore-backup` in the terminal with the backend stopped. It asks for the recovery key if the Keychain has no matching key, and makes a new Keychain entry. It never removes an existing one. Data that can't be opened is moved unchanged into `replaced-…`. A backup made before there was a recovery key opens only with the original Keychain, and an older backup needs the recovery key of its time.
+
+### Settings of the interface
+
+Language, theme, brand and the other [preferences](#application-interface) stay in the browser. A second after a change, the page also sends them to the backend, which keeps them encrypted. The browser takes this copy over only if it has no settings itself, for example on another Mac, or once after a restore. Each value is checked like a saved one.
+
+### Limits
+
+- A backup on the same disk doesn't help if the disk is lost. Only the second folder does.
+- Synchronised folders are recognised by their usual places and names only.
+- Each copy on another disk needs its full space. On this Mac, unchanged files share theirs.
+- Someone who has the Mac and the CEO's account can delete backups.
 
 ## Memories
 

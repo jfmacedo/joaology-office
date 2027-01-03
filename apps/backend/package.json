@@ -11,6 +11,7 @@
     "recovery-key": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/setRecoveryKey.ts",
     "use-recovery-key": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/useRecoveryKey.ts",
     "restore-copy": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/restoreCopy.ts",
+    "restore-backup": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/recovery/restoreBackup.ts",
     "test:ai": "node --env-file-if-exists=../../.env --disable-warning=ExperimentalWarning src/ai/smokeTest.ts",
     "typecheck": "tsc -p tsconfig.json"
   },

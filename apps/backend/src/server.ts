@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { Ai } from './ai/ai.ts';
 import { createApp, type AppOptions } from './api/app.ts';
 import { attachEvents, type EventsOptions } from './api/events.ts';
+import { createBackups, type BackupPlace } from './backups/backups.ts';
 import { createFigures } from './figures/figures.ts';
 import { createFiles } from './files/files.ts';
 import type { Vault } from './files/vault.ts';
@@ -33,6 +34,9 @@ export interface OfficeOptions
   onFileProblem?: (problem: string) => void;
   onFigureProblem?: (problem: string) => void;
   onMemoryProblem?: (problem: string) => void;
+  onBackupProblem?: (problem: string) => void;
+  /** Where backups go. Without it there are none. */
+  backups?: BackupPlace;
   /** Milliseconds for which the end of a request is shown. */
   showOutcome?: number;
 }
@@ -111,6 +115,15 @@ export function createOfficeServer(options: OfficeOptions) {
     live,
     onProblem: options.onFileProblem,
   });
+  const backups =
+    options.backups &&
+    createBackups({
+      ...options.backups,
+      storage,
+      live,
+      isSetUp: () => !auth.needsSetup(),
+      ...(options.onBackupProblem && { onProblem: options.onBackupProblem }),
+    });
   const presence = createPresence({
     hasQueuedTask: tasks.hasQueued,
     queue: ai.queue,
@@ -143,6 +156,7 @@ export function createOfficeServer(options: OfficeOptions) {
       tasks,
       files,
       memories,
+      backups,
       figures,
       control,
       approvals,
@@ -162,10 +176,16 @@ export function createOfficeServer(options: OfficeOptions) {
     files.start();
     figures.start();
     tasks.start();
+    backups?.start();
   });
   return {
     server,
-    close() {
+    /** Resolves when the database is no longer used for a backup. */
+    async settled() {
+      await backups?.stop();
+    },
+    close: () => {
+      void backups?.stop();
       // Otherwise the backend would run until the last answer is written.
       conversations.stopAll();
       memories.stopAll();

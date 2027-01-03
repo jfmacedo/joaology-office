@@ -78,6 +78,7 @@ export function decrypt(
 export function createCipher(keyId: string, dataKey: Buffer) {
   const fields = deriveKey(dataKey, 'fields');
   const files = deriveKey(dataKey, 'files');
+  const backups = deriveKey(dataKey, 'backups');
   return {
     /** Names the key without telling anything about it. */
     keyId,
@@ -90,6 +91,10 @@ export function createCipher(keyId: string, dataKey: Buffer) {
     sealFile: (name: string, content: Buffer) =>
       encrypt(files, [name], content),
     openFile: (name: string, sealed: Buffer) => decrypt(files, [name], sealed),
+    sealBackup: (place: readonly string[], content: Buffer) =>
+      encrypt(backups, place, content),
+    openBackup: (place: readonly string[], sealed: Buffer) =>
+      decrypt(backups, place, sealed),
   };
 }
 

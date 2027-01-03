@@ -19,7 +19,7 @@ import type { KeyStore } from './keychain.ts';
  * form: once with a key from the Keychain, and once with the recovery key
  * that the owner keeps. So this file alone opens nothing.
  */
-interface KeyFile {
+export interface KeyFile {
   format: 1;
   /** Belongs to the data key. */
   id: string;
@@ -34,16 +34,9 @@ const pathOf = (folder: string) => join(folder, 'office-keys.json');
 const HOW_TO_RECOVER =
   'Nothing was changed. To use your recovery key, run: npm run use-recovery-key';
 
-function readKeyFile(folder: string): KeyFile | undefined {
-  if (!existsSync(pathOf(folder))) return undefined;
-  const damaged = () => new Error('office-keys.json is damaged');
-  let value: unknown;
-  try {
-    value = JSON.parse(readFileSync(pathOf(folder), 'utf8'));
-  } catch {
-    throw damaged();
-  }
-  if (typeof value !== 'object' || value === null) throw damaged();
+/** Undefined if it is something else. */
+export function parseKeyFile(value: unknown): KeyFile | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
   const { format, id, entry, keychain, recovery } = value as Partial<
     Record<string, unknown>
   >;
@@ -54,7 +47,7 @@ function readKeyFile(folder: string): KeyFile | undefined {
     typeof keychain !== 'string' ||
     (recovery !== undefined && typeof recovery !== 'string')
   ) {
-    throw damaged();
+    return undefined;
   }
   return {
     format,
@@ -65,7 +58,20 @@ function readKeyFile(folder: string): KeyFile | undefined {
   };
 }
 
-const writeKeyFile = (folder: string, file: KeyFile, replace: boolean) =>
+/** What is stored for a folder. All keys in it are encrypted themselves. */
+export function readKeyFile(folder: string): KeyFile | undefined {
+  if (!existsSync(pathOf(folder))) return undefined;
+  let file: KeyFile | undefined;
+  try {
+    file = parseKeyFile(JSON.parse(readFileSync(pathOf(folder), 'utf8')));
+  } catch {
+    // The same as something else.
+  }
+  if (!file) throw new Error('office-keys.json is damaged');
+  return file;
+}
+
+export const writeKeyFile = (folder: string, file: KeyFile, replace: boolean) =>
   writePrivateFile(pathOf(folder), `${JSON.stringify(file, null, 2)}\n`, {
     replace,
   });
@@ -137,6 +143,10 @@ export function openKeys(
   if (!file) throw new Error('office-keys.json is missing');
   return createCipher(file.id, readDataKey(file, store));
 }
+
+/** For keys that are not in a folder yet, such as those in a backup. */
+export const openKeyFile = (file: KeyFile, store: KeyStore): Cipher =>
+  createCipher(file.id, readDataKey(file, store));
 
 export const hasKeys = (folder: string) => existsSync(pathOf(folder));
 

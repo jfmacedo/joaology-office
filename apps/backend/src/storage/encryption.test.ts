@@ -536,3 +536,22 @@ describe('the upgrade that adds memories', () => {
     expect(listCopies(folder)).toContain('office-version-6.db');
   });
 });
+
+describe('the upgrade that adds the copy of the settings', () => {
+  it('keeps every memory, and makes an encrypted copy', () => {
+    makeOld();
+    const before = openDatabase(folder, store, MIGRATIONS.slice(0, 7));
+    createRoster(before);
+    const employees = createRoster(before).all();
+    before.database.close();
+
+    const after = openDatabase(folder, store);
+    expect(createRoster(after).all()).toEqual(employees);
+    expect(
+      after.database.prepare('SELECT * FROM interface_settings').all(),
+    ).toEqual([]);
+    after.database.close();
+    expect(listCopies(folder)).toContain('office-version-7.db');
+    expect(filesWith(SECRET)).toEqual([]);
+  });
+});
